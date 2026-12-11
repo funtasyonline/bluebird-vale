@@ -1,0 +1,30 @@
+@echo off
+setlocal
+set "ENGINE=%GODOT_BIN%"
+if defined ENGINE if exist "%ENGINE%" goto play
+for %%G in (godot.exe godot4.exe) do (
+    if not "%%~$PATH:G"=="" (
+        set "ENGINE=%%~$PATH:G"
+        goto play
+    )
+)
+if exist "%USERPROFILE%\Desktop\Godot_v4.8-stable_win64.exe\Godot_v4.8-stable_win64.exe" (
+    set "ENGINE=%USERPROFILE%\Desktop\Godot_v4.8-stable_win64.exe\Godot_v4.8-stable_win64.exe"
+    goto play
+)
+echo Open project.godot in Godot 4.8 and press F6 on Main.tscn or F5 from the editor.
+echo To use this launcher, set GODOT_BIN to the full path of your Godot executable.
+pause
+exit /b 1
+:play
+pushd "%~dp0"
+"%ENGINE%" --headless --path . --import
+if errorlevel 1 (
+    echo Godot could not import the project.
+    pause
+    popd
+    exit /b 1
+)
+start "" "%ENGINE%" --path "%CD%"
+popd
+

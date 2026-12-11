@@ -1,0 +1,7 @@
+.godot/
+.import/
+build/
+export_credentials.cfg
+*.tmp
+.DS_Store
+
