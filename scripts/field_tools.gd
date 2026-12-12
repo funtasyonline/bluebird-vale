@@ -46,7 +46,7 @@ func open(key: String) -> void:
 	close()
 	current = key
 	move_to_front()
-	var height: int = {"channel":176,"mask":260,"motions":145,"emotes":145,"Party":360,"settings":244,"mail":313,"write":298,"letter":283,"album":294,"friends":241}.get(key,210)
+	var height: int = {"channel":176,"mask":260,"motions":145,"emotes":145,"Party":360,"settings":278,"mail":313,"write":298,"letter":283,"album":294,"friends":241}.get(key,210)
 	var at := Vector2((size.x-364)*.5,(size.y-height)*.5)
 	if key in ["channel","mask","motions","emotes"]: at = Vector2(6,size.y-72-height)
 	frame = S.plate(self,Rect2(at.round(),Vector2(364,height)),"indigo")
@@ -76,8 +76,9 @@ func _options(key: String) -> void:
 		_option("objective","Quest shortcut",66)
 		S.button(frame,Rect2(17,106,330,29),"NPC guide",_act.bind("guide"))
 		S.button(frame,Rect2(17,139,330,29),"Chat mask & filters",open.bind("mask"))
-		S.button(frame,Rect2(17,172,330,29),"Save and switch traveler",_act.bind("switch"),true)
-		_line(209,"F2 hides the interface. M toggles the minimap.")
+		S.button(frame,Rect2(17,172,330,29),"Display",_act.bind("display"),true)
+		S.button(frame,Rect2(17,205,330,29),"Save and switch traveler",_act.bind("switch"))
+		_line(242,"Alt+Enter toggles fullscreen. F2 hides the interface.")
 	else:
 		_option("mask","Shaded background",32)
 		for i in 5:

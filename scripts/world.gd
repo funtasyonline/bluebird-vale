@@ -15,7 +15,8 @@ var area: Areas
 var nav := AStarGrid2D.new()
 var path := PackedVector2Array()
 var trail := PackedVector2Array()
-const FOLLOW_GAP := 44.0
+const FOLLOW_GAP := 39.0
+var _field_zoom := 1.0
 var trail_length := 0.0
 var travel_time := 0.0
 var steering := false
@@ -49,7 +50,7 @@ func _ready() -> void:
 	for s in area.scenery:
 		var prop := Prop.new(s.kind,s.pos,s.width,s.flip)
 		depth.add_child(prop)
-		if s.width>135: large.append(prop)
+		if prop.height > 112: large.append(prop)
 	for key in area.points:
 		var t: Dictionary = area.points[key]
 		match t.kind:
@@ -62,18 +63,19 @@ func _ready() -> void:
 				if t.kind == "npc":
 					var n: Array = Areas.NPCS[key]
 					unit.persona = n[4]
-					unit.setup(n[5],76 if n[5]=="dwarf" else 85,n[6])
+					unit.setup(n[5],Actor.field_height(n[5]),n[6])
 				else:
-					unit.setup(key,47)
+					unit.setup(key,Actor.field_height(key))
 				unit.facing = 7 if unit.position.x>profile.spot.x else 1
 			"chest":
-				chests[key] = Prop.new("closed",t.pos,51)
+				chests[key] = Prop.new("closed",t.pos,46)
 				depth.add_child(chests[key])
 			"door":
 				if key in ["up","stairs"]:
 					var stair := Prop.new("stairs",t.pos,126)
 					depth.add_child(stair)
-		var above: int = {"npc":95,"wild":50,"chest":60,"door":55,"site":57}[t.kind]
+		var above: int = {"npc":82,"wild":38,"chest":52,"door":55,"site":57}[t.kind]
+		if t.kind=="npc": above = roundi(units[key]._height) + 9
 		if key == "street": above = 44
 		if area.id=="gion" and t.has("number"): above=22
 		var label := S.label(self,Rect2(t.pos-Vector2(127,above+16),Vector2(254,22)),"",12,S.CREAM,true,true)
@@ -82,30 +84,44 @@ func _ready() -> void:
 		signs[key] = label
 	for unit in [hero,ally]: depth.add_child(unit)
 	hero.facing = 1 if profile.area == "town" else 2
-	var name_tag := S.label(hero, Rect2(-90,-107,180,19),profile.hero_name,12,Color("#fff492"),true,true)
+	var name_tag := S.label(hero, Rect2(-90,-94,180,19),profile.hero_name,12,Color("#fff492"),true,true)
 	name_tag.add_theme_constant_override("outline_size",4)
 	name_tag.z_index = 4
 	signs["hero"] = name_tag
 	refresh()
 	_setup_grid()
 	if area.id=="gion":
-		camera.zoom=Vector2.ONE*.79
-		camera.offset=Vector2(0,-71)
+		camera.offset=Vector2(0,-48)
+	elif area.id=="town":
+		camera.offset=Vector2(0,-19)
 	camera.limit_left = 0
 	camera.limit_top = -int(camera.offset.y)
 	camera.limit_right = int(area.bounds.x)
 	camera.limit_bottom = int(area.bounds.y)
 	add_child(camera)
 	camera.make_current()
+	get_viewport().size_changed.connect(_fit_camera)
+	_fit_camera()
 	relocate(profile.spot)
 	roaming = randf_range(135,215)
 
+func set_field_zoom(value: float) -> void:
+	_field_zoom = value
+	_fit_camera()
+
+func _fit_camera() -> void:
+	# UI density changes logical coordinates. Keep the world framing independent.
+	var view := get_viewport_rect().size
+	camera.zoom = Vector2.ONE * minf(view.x / 800.0, view.y / 600.0) * _field_zoom
+	camera.force_update_scroll()
+
 func refresh() -> void:
-	hero.setup(profile.race.to_lower(),78 if profile.race=="Dwarf" else 88,profile.dye,profile)
-	signs["hero"].position.y = -99 if profile.race=="Dwarf" else -108
+	var model := profile.race.to_lower()
+	hero.setup(model,Actor.field_height(model),profile.dye,profile)
+	signs["hero"].position.y = -roundi(hero._height)-22
 	ally.visible = not profile.pet.is_empty()
 	if ally.visible:
-		ally.setup(profile.pet,{"slime":28,"fox":37,"hare":39}[profile.pet])
+		ally.setup(profile.pet,Actor.field_height(profile.pet))
 	for key in chests:
 		chests[key].set_kind("open" if key in profile.claimed else "closed")
 	var target := Areas.objective(profile)
@@ -149,11 +165,13 @@ func relocate(point: Vector2) -> void:
 		start = Areas.HOME[area.id]
 	hero.position = start
 	profile.spot = start
-	ally.position = start+Vector2(-34,15) if walkable(start+Vector2(-34,15)) else start
-	trail_length = 0.0
-	trail = PackedVector2Array([start])
+	var behind := start+Vector2(-34,15)
+	ally.position = behind if walkable(behind) and clear_segment(behind,start) else start
+	trail_length = start.distance_to(ally.position)
+	trail = PackedVector2Array([ally.position,start]) if trail_length>0 else PackedVector2Array([start])
 	camera.position = start
 	camera.force_update_scroll()
+	_fade_scenery(1.0)
 
 func walkable(point: Vector2) -> bool:
 	return area.walkable(point)
@@ -248,12 +266,17 @@ func navigate(point: Vector2, intent := "") -> bool:
 	if not walkable(point):
 		invalid_ground.emit()
 		return false
+	# A direct click must still leave the player at a restorable point from
+	# which the grid can plan the next route around a building.
+	var dest := _near_cell(point)
+	if dest.x < 0:
+		invalid_ground.emit()
+		return false
 	if clear_segment(hero.position, point):
 		_follow_route(PackedVector2Array([point]), intent)
 		return true
 	var start := _near_cell(hero.position)
-	var dest := _near_cell(point)
-	if start.x<0 or dest.x<0: return false
+	if start.x<0: return false
 	var raw := nav.get_point_path(start,dest)
 	if raw.is_empty(): return false
 	var route := PackedVector2Array()
@@ -389,16 +412,26 @@ func _start(species: String) -> void:
 	encounter.emit(species)
 
 func _process(delta: float) -> void:
+	if _names and not _in_battle:
+		# Fade the entire caption before its first or last letter is clipped.
+		var screen := get_viewport_rect().size
+		for label: Label in signs.values():
+			var center := label.get_global_transform_with_canvas() * (label.size*.5)
+			var margin := center.min(screen-center) - label.get_minimum_size()*camera.zoom*.5
+			label.modulate.a = clampf(minf(margin.x,margin.y)/12.0,0.0,1.0)
 	if blocked: return
 	var over := _at(get_local_mouse_position()) if not get_viewport().gui_get_hovered_control() else ""
 	if _cursor != over:
 		_cursor = over
 		queue_redraw()
 		Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND if not over.is_empty() else Input.CURSOR_ARROW)
+	_fade_scenery(delta*4)
+
+func _fade_scenery(step: float) -> void:
 	for prop in large:
 		var offset := prop.position-hero.position
-		var covers: bool = offset.y>0 and offset.y<prop.width*0.86 and absf(offset.x)<prop.width*0.5
-		prop.modulate.a = move_toward(prop.modulate.a,0.34 if covers else 1.0,delta*4)
+		var covers: bool = offset.y>0 and offset.y<prop.height-8 and absf(offset.x)<prop.width*0.5
+		prop.modulate.a = move_toward(prop.modulate.a,0.34 if covers else 1.0,step)
 
 func _exit_tree() -> void:
 	Input.set_default_cursor_shape(Input.CURSOR_ARROW)

@@ -35,6 +35,8 @@ var time_label: Label
 var guide: Panel
 var phase := 0.0
 var title: Label
+var portrait := preload("res://scripts/actor.gd").new()
+var ribbon: Panel
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -42,12 +44,12 @@ func _ready() -> void:
 	_top()
 	add_child(conversation)
 	conversation.build(world.profile)
-	conversation.position = Vector2(0,size.y-161)
+	conversation.position = Vector2(6,size.y-167)
 	conversation.set_anchors_preset(PRESET_BOTTOM_LEFT)
 	conversation.action.connect(action.emit)
 	chat = conversation.edit
 	log_text = conversation.mask
-	S.place(self,bar,Rect2(size.x-368,size.y-46,368,46))
+	S.place(self,bar,Rect2(size.x-374,size.y-52,368,46))
 	bar.set_anchors_preset(PRESET_BOTTOM_RIGHT)
 	bar.build(world.profile)
 	bar.chosen.connect(action.emit)
@@ -55,46 +57,58 @@ func _ready() -> void:
 	_create_map()
 	panels.profile = world.profile
 	add_child(panels)
+	panels.child_order_changed.connect(_fit_history,CONNECT_DEFERRED)
 	add_child(tools)
 	tools.setup(self)
 	get_viewport().size_changed.connect(_clamp_panels)
+	_fit_history()
 	refresh()
 
 func _top() -> void:
-	var top := Art.plate(self,Rect2(0,0,size.x,48))
-	top.set_anchors_preset(PRESET_TOP_WIDE)
+	# Three independent instruments leave the skyline visible on wide displays.
+	var top := Art.plate(self,Rect2(7,7,224,63))
+	level_button = Art.keycap(top,Rect2(6,6,51,51),"","Attributes",action.emit.bind("status"),"glass")
+	var crop := Control.new()
+	crop.mouse_filter = MOUSE_FILTER_IGNORE
+	crop.clip_contents = true
+	S.place(level_button,crop,Rect2(2,2,47,47))
+	crop.add_child(portrait)
+	portrait.preview = true
+	portrait.facing = 0
+	portrait.position = Vector2(24,80)
+	ribbon = S.plate(level_button,Rect2(0,33,51,18),"key")
+	ribbon.mouse_filter = MOUSE_FILTER_IGNORE
+	title = S.label(ribbon,Rect2(0,0,51,18),"",11,S.GOLD,true,true)
 	for i in 3:
-		var y := 4 + 13*i
-		var label: String = ["HP","MP","Food"][i]
-		var name_tag := S.label(top,Rect2(2,y-2,34,16),label,10,S.CREAM,true)
-		name_tag.add_theme_constant_override("outline_size",3)
-		gauges.append(Art.meter(top,Rect2(36,y,103,12),["green","blue","food"][i]))
-		var value := S.label(top,Rect2(36,y-2,103,16),"",10,Color.WHITE,true)
+		var y := 6 + 18*i
+		var caption: String = ["HP","MP","Food"][i]
+		S.label(top,Rect2(58,y-1,39,17),caption,11,S.CREAM,true)
+		gauges.append(Art.meter(top,Rect2(98,y,119,15),["green","blue","food"][i]))
+		var value := S.label(top,Rect2(98,y-2,119,18),"",11,Color.WHITE,true)
 		value.add_theme_constant_override("outline_size",3)
 		gauge_text.append(value)
-	meal_button = S.button(top,Rect2(3,29,137,14),"",action.emit.bind("eat"))
-	for state in ["normal","pressed","hover"]:
+	meal_button = S.button(top,Rect2(59,40,160,19),"",action.emit.bind("eat"))
+	for state in ["normal","pressed"]:
 		meal_button.add_theme_stylebox_override(state,StyleBoxEmpty.new())
-	level_button = Art.keycap(top,Rect2(145,4,48,39),"","Attributes",action.emit.bind("status"),"glass")
-	title = S.label(level_button,Rect2(0,0,48,38),"",12,S.CREAM,true,true)
+	meal_button.add_theme_stylebox_override("hover",S.box(Color("#fff6ce14"),S.GOLD,3))
+
+	var clock := Art.plate(self,Rect2(roundf(size.x*.5)-156,7,312,56))
+	clock.set_anchors_preset(PRESET_CENTER_TOP)
 	dial = Control.new()
-	S.place(top,dial,Rect2(198,2,43,43))
+	S.place(clock,dial,Rect2(7,6,44,44))
 	dial.draw.connect(func(): Art.sky(dial,day))
 	dial.tooltip_text = "Daylight from 06:00 to 18:00"
-	var calendar := Art.plate(top,Rect2(246,4,size.x-470,21),"paper")
-	calendar.set_anchors_preset(PRESET_TOP_WIDE)
-	time_label = S.label(calendar,Rect2(0,0,calendar.size.x,21),"",13,S.INK,true,true)
-	time_label.set_anchors_preset(PRESET_TOP_WIDE)
-	xp = Art.meter(top,Rect2(246,27,size.x-470,15),"xp")
-	xp.set_anchors_preset(PRESET_TOP_WIDE)
-	xp_text = S.label(top,Rect2(246,26,size.x-470,17),"",11,Color.WHITE,true)
-	xp_text.set_anchors_preset(PRESET_TOP_WIDE)
-	S.label(top,Rect2(252,26,32,17),"EXP",11,S.GOLD)
+	time_label = S.label(clock,Rect2(52,4,250,23),"",14,S.CREAM,true,true)
+	S.label(clock,Rect2(53,27,35,20),"EXP",11,S.GOLD,true)
+	xp = Art.meter(clock,Rect2(92,30,209,15),"xp")
+	xp_text = S.label(clock,Rect2(92,28,209,18),"",11,Color.WHITE,true)
+	xp_text.add_theme_constant_override("outline_size",3)
+	var social := Art.plate(self,Rect2(size.x-231,7,224,52))
+	social.set_anchors_preset(PRESET_TOP_RIGHT)
 	for i in 5:
 		var key: String = ["mail","Party","Trade","PvP","album"][i]
 		var tip: String = ["Pigeon mail","Join party","Trade","PvP","Cards & dolls"][i]
-		var b := Art.keycap(top,Rect2(size.x-215+i*42,4,40,39),key,tip,show_tool.bind(key))
-		b.set_anchors_preset(PRESET_TOP_RIGHT)
+		var b := Art.keycap(social,Rect2(6+i*43,6,40,40),key,tip,show_tool.bind(key))
 		if i==0:
 			unread = S.label(b,Rect2(20,21,20,17),"",13,S.GOLD,true,true)
 			unread.add_theme_constant_override("outline_size",5)
@@ -102,11 +116,11 @@ func _top() -> void:
 			requests[key] = b
 			crosses[key] = Art.reject_mark(b)
 			b.gui_input.connect(_request_input.bind(key))
-	quest = S.button(self,Rect2(size.x/2-135,49,270,23),"",action.emit.bind("objective"))
+	quest = S.button(self,Rect2(size.x*.5-156,67,312,26),"",action.emit.bind("objective"))
 	quest.set_anchors_preset(PRESET_CENTER_TOP)
-	quest.add_theme_stylebox_override("normal",S.box(Color("#142749bd"),Color("#f6ce80ba"),7))
-	quest.add_theme_font_size_override("font_size",11)
-	quest.add_theme_color_override("font_color",Color("#ffe29b"))
+	quest.add_theme_stylebox_override("normal",S.box(Color("#101d30e3"),Color("#bc9d68d0"),5))
+	quest.add_theme_font_size_override("font_size",12)
+	quest.add_theme_color_override("font_color",Color("#ffdc94"))
 	quest.tooltip_text = "Walk to the current objective"
 
 func _request_input(event: InputEvent,key: String) -> void:
@@ -124,17 +138,34 @@ func show_tool(key: String) -> void:
 	else: tools.open(key)
 
 func _clamp_panels() -> void:
+	_fit_history()
+	if mode==0 and map_panel.size.x!=_map_width():
+		var at := map_panel.position
+		_create_map()
+		map_panel.position = at
 	if is_instance_valid(map_panel):
 		map_panel.position=map_panel.position.clamp(Vector2.ZERO,get_viewport_rect().size-map_panel.size)
 	if is_instance_valid(guide): guide.position=guide.position.clamp(Vector2.ZERO,get_viewport_rect().size-guide.size)
 
+func _fit_history() -> void:
+	if not is_inside_tree(): return
+	var bottom := 0.0
+	for key in panels.windows:
+		if key != "bag": bottom = panels.windows[key].get_rect().end.y
+	conversation.fit_history(get_viewport_rect().size,bottom)
+
+func _map_width() -> float:
+	return 153.0 if get_viewport_rect().size.x < 900 else 183.0
+
 func refresh() -> void:
 	var p = world.profile
+	portrait.setup(p.race.to_lower(),78,p.dye,p)
 	var available: int = p.remaining_points()
-	title.text = ("Lv %d\n+%d" % [p.level,available]) if available else ("Lv %d" % p.level)
-	title.add_theme_color_override("font_color",S.INK if available else S.CREAM)
+	title.text = ("+%d" % available) if available else ("Lv %d" % p.level)
+	ribbon.add_theme_stylebox_override("panel",S.frame("amber" if available else "key"))
+	title.add_theme_color_override("font_color",Color.WHITE if available else S.GOLD)
 	title.add_theme_constant_override("outline_size",0 if available else 2)
-	level_button.tooltip_text = "Attributes · %d points available" % available
+	level_button.tooltip_text = "%s · %s · Lv %d\nAttributes · %d points available" % [p.hero_name,p.job,p.level,available]
 	if available>0 and not glow:
 		level_button.add_theme_stylebox_override("normal",Art.face("gold"))
 		glow = level_button.create_tween().set_loops()
@@ -186,7 +217,7 @@ func _create_map() -> void:
 	if is_instance_valid(map_panel):
 		map_panel.hide()
 		map_panel.queue_free()
-	var rect := Rect2(4,51,167,140) if mode!=1 else Rect2((size.x-624)/2,100,624,344)
+	var rect := Rect2(7,76,_map_width(),132) if mode!=1 else Rect2((size.x-624)/2,100,624,344)
 	map_panel = S.plate(self,rect,"azure")
 	S.titlebar(map_panel,"Area overview" if mode==1 else Areas.TITLES[world.area.id],set_map.bind(2))
 	map_view = MapView.new()

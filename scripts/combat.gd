@@ -145,6 +145,10 @@ func resolve(action: String, pet_action := "", target := 0, pet_target := 0) -> 
 		"seal":
 			var e := enemies[target]
 			if not profile.recruit(e.species): return false
+			# A capture can be called on the next round of this same pack.
+			# Repeated captures share the existing species' remaining MP.
+			if not pet_mana.has(e.species):
+				pet_mana[e.species]=PET_MP
 			profile.stones-=1
 			e.sealed=true
 			e.hp=0

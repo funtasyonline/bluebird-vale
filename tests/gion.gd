@@ -21,6 +21,15 @@ func run() -> void:
 	game.enter_world(p)
 	await _settle()
 	var w=game.world
+	check(is_equal_approx(w.hero._height,w.units.host._height),"Guide and human traveler share the same field scale")
+	check(w.units.katz._height < w.hero._height,"Dwarf stands shorter than a human")
+	for species in ["fox","hare"]:
+		check(is_equal_approx(w.units[species]._height,w.Actor.field_height(species)),"Consistent wild scale for "+species)
+	check(is_equal_approx(w.ally._height,w.Actor.field_height("slime")),"Companion uses its species scale")
+	var first_position: Vector2=w.ally.position
+	w._record_step(w.hero.position+Vector2(6,0))
+	check(w.ally.position.distance_to(first_position)<=6.01,"Companion starts moving without jumping")
+	w.relocate(Areas.Gion.HOME)
 	NavigationCases.new().run(self)
 	check(not w.walkable(Vector2(340,360)*Areas.Gion.UNIT),"Lake collision")
 	check(not w.clear_segment(Vector2(280,363)*Areas.Gion.UNIT,Vector2(384,363)*Areas.Gion.UNIT),"No path across pond")
@@ -54,12 +63,16 @@ func run() -> void:
 		overview=game.hud.map_view
 	game.hud.set_map(0)
 	if shots!="" and DisplayServer.get_name()!="headless":
-		for view in [["square",245,247],["shop",322,239],["pond",315,348],["farm",319,141],["pasture",111,134]]:
-			w.relocate(Vector2(view[1],view[2])*Areas.Gion.UNIT)
+		for view in [["square",245,247],["shop",322,239],["pond",315,348],["farm",315,151],["pasture",111,134]]:
+			var target := Vector2(view[1],view[2])*Areas.Gion.UNIT
+			w.relocate(target)
+			check(w.hero.position.is_equal_approx(target),"Review position is walkable at "+view[0])
 			await _settle()
 			await shot(view[0])
 		game.hud.hide()
 		w.show_tags(false)
+		var original_offset: Vector2=w.camera.offset
+		var original_top: int=w.camera.limit_top
 		w.relocate(Vector2(245,247)*Areas.Gion.UNIT)
 		await _settle()
 		w.freeze(true)
@@ -91,9 +104,9 @@ func run() -> void:
 		marked=marked.get_region(Rect2i((marked.get_width()-side)/2,0,side,side))
 		check(marked.save_webp(shots.path_join("Gion-map.webp"),true,.94)==OK,"Numbered review")
 		pins.queue_free()
-		w.camera.zoom=Vector2.ONE*.79
-		w.camera.offset=Vector2(0,-71)
-		w.camera.limit_top=71
+		w.camera.offset=original_offset
+		w.camera.limit_top=original_top
+		w.set_field_zoom(game.display.field_zoom)
 		w.freeze(false)
 		game.hud.show()
 		w.show_tags(true)
@@ -123,4 +136,19 @@ func run() -> void:
 	check(p.area=="town","Town Center entrance")
 	await _visit("street")
 	check(p.area=="gion" and p.spot==Areas.Gion.HOME,"Town Center exit")
+	game.free()
+	game=preload("res://scenes/Gion.tscn").instantiate()
+	var preview_dir := test_dir.path_join("preview")
+	game.preview_folder=preview_dir
+	root.add_child(game)
+	await _settle()
+	check(Data.save_root==preview_dir and game.profile.area=="gion","Preview starts in its own folder")
+	var preview_file: String=game.profile.file_path()
+	game.dispatch("switch")
+	press(game.modal,"Save and switch travelers")
+	await process_frame
+	check(FileAccess.file_exists(preview_file),"Switch saves the preview traveler")
+	check(Data.save_root==test_dir and game.entry!=null,"Normal slots visible after leaving preview")
+	DirAccess.remove_absolute(preview_file)
+	DirAccess.remove_absolute(preview_dir)
 	finish()

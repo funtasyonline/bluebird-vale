@@ -36,6 +36,20 @@ func point(at: Vector2,press_mouse := false) -> void:
 			root.push_input(click,true)
 		await process_frame
 
+func stage_point(a,local: Vector2) -> Vector2:
+	return a.stage.get_global_transform_with_canvas()*local
+
+func check_layout(a) -> void:
+	var canvas: Vector2 = a.size
+	var fit := minf(canvas.x/800.,canvas.y/600.)
+	var bounds: Rect2 = a.stage.get_global_rect()
+	check(bounds.get_center().is_equal_approx(canvas*.5) and bounds.size.is_equal_approx(Vector2(800,600)*fit),"Centered, uniformly scaled formation")
+	check(a.quick.get_global_rect().end.is_equal_approx(canvas-Vector2(6,6)),"Battle bar keeps the field dock's bottom-right margin")
+	for i in a.stage.targets.size():
+		var key := "foe%d"%i
+		var foot := stage_point(a,a.stage.home[key])
+		check(a.stage.targets[i].get_global_rect().has_point(foot) and a.actors[key].global_position.is_equal_approx(foot),"Actor and hit area align at ring %d"%i)
+
 func rules_for_packs(p: Data) -> void:
 	var sizes := {}
 	for i in 50:
@@ -71,6 +85,64 @@ func rules_for_packs(p: Data) -> void:
 	var tired:=Combat.new(p,"fox")
 	tired.pet_mana[p.pet]=0
 	check(not tired.resolve("guard","magic") and tired.round_no==1,"Exhausted pet cannot cast")
+	var duplicate:=Combat.new(p,p.pet,2)
+	duplicate.pet_mana[p.pet]=3
+	duplicate.enemy_hp=1
+	check(duplicate.resolve("seal","guard") and duplicate.pet_mana[p.pet]==3,"Capturing a known species never refills its MP")
+
+func capture_in_pack() -> void:
+	var p:=traveler(0,"slime")
+	game.enter_world(p)
+	await process_frame
+	game.encounter_size=3
+	game.start_battle("fox")
+	var a=game.arena
+	var c: Combat=a.fight
+	a.use_clock(func():return seconds)
+	a.pace=.08
+	await process_frame
+	await click_control(a.quick.tabs[1])
+	await click_control(a.quick.slots[0])
+	press(a.quick.picker,"Pet list")
+	await tap(KEY_1)
+	check(a.panel_key=="pets" and a.hero_order=="","Pet bar list shortcut opens Change pet during traveler choice")
+	await tap(KEY_ESCAPE)
+	await tap(KEY_F12)
+	await point(stage_point(a,a.stage.home.foe1))
+	check(a.chat.has_focus(),"Passive inspection does not steal chat focus")
+	await tap(KEY_ENTER)
+	check(not a.chat.has_focus(),"Submitting an empty chat releases input")
+	await point(stage_point(a,Vector2(420,124)))
+	c.enemies[0].hp=1
+	c.enemies[1].hp=1
+	await tap(KEY_F9)
+	check(a.stage.targets[0].has_focus(),"First eligible enemy gets initial focus")
+	await point(stage_point(a,a.stage.home.foe1))
+	check(a.stage.hovered==1 and a.stage.targets[1].has_focus(),"Gold ring and keyboard focus follow the same target")
+	await tap(KEY_ENTER)
+	check(a.hero_order=="seal" and a.hero_target==1 and not a.chat.has_focus(),"Enter queues the highlighted enemy without opening chat")
+	await tap(KEY_ESCAPE)
+	c.enemies[1].hp=c.enemies[1].maximum
+	await tap(KEY_F9)
+	await tap(KEY_ENTER)
+	check(a.hero_target==0 and not a.chat.has_focus(),"Enter on a single eligible target leaves pet controls active")
+	await tap(KEY_F7)
+	await until_acted()
+	if not check(c.captures==["fox"] and c.pet_mana.get("fox")==Combat.PET_MP,"Mid-pack capture adds a full MP pool"):
+		return
+	await tap(KEY_F10)
+	press(a.command_menu,"Cinder Fox   ·   Call")
+	await tap(KEY_F6)
+	press(a.command_menu,"Pounce")
+	await click_control(a.stage.targets[1])
+	await until_acted()
+	check(p.pet=="fox" and c.pet_mana.fox==Combat.PET_MP-Combat.SKILL_COST,"Newly caught companion can act immediately")
+	run_roll(c,true)
+	await tap(KEY_F11)
+	await tap(KEY_F7)
+	await until_acted()
+	press(a,"Return to field")
+	await process_frame
 
 func run() -> void:
 	for arg in OS.get_cmdline_user_args():
@@ -102,6 +174,7 @@ func run() -> void:
 	check(h.tools.party_members().size()==2,"Both local travelers joined")
 	await shot("local-party")
 	h.tools.close()
+	var chat_index: int = h.conversation.get_index()
 	game.encounter_size=8
 	game.start_battle("fox")
 	await process_frame
@@ -114,7 +187,19 @@ func run() -> void:
 	check(a.timer_bar.global_position.y<a.hp_top.global_position.y and a.hp_top.global_position.y<a.mana_bar.global_position.y,"Clock above HP and MP")
 	check(a.commands.size()==7 and a.commands[6].position.y>a.commands[0].position.y,"Seven vertical commands")
 	check(h.conversation.is_visible_in_tree() and a.chat==h.chat,"Shared chat panel is live")
-	await point(Vector2(410,99))
+	check_layout(a)
+	if DisplayServer.get_name()=="headless":
+		# Exercise logical canvas sizes even with the fixed dummy window.
+		var original: Vector2=a.size
+		for logical in [Vector2(1500,840),Vector2(800,840)]:
+			a.size=logical
+			await process_frame
+			check_layout(a)
+			await point(stage_point(a,a.stage.home.foe1+Vector2(29,3)))
+			check(a.stage.hovered==1,"Resized ring hit at %s"%logical)
+		a.size=original
+		await process_frame
+	await point(stage_point(a,Vector2(410,99)))
 	await shot("formation")
 	await click_control(h.conversation.selector)
 	press(h.tools.frame,"Local")
@@ -127,18 +212,17 @@ func run() -> void:
 	press(h.tools.frame,"Off")
 	h.tools.close()
 	for i in 8:
-		var foot: Vector2=a.stage.global_position+a.stage.home["foe%d"%i]
-		await point(foot+Vector2(29,3))
+		await point(stage_point(a,a.stage.home["foe%d"%i]+Vector2(29,3)))
 		check(a.stage.hovered==i and a.stage.rings["foe%d"%i].width>3.,"Hover ring %d"%i)
 	await click_control(a.commands[0])
 	check(a.pending=="attack" and a.mouse_default_cursor_shape==Control.CURSOR_CROSS,"Sword cursor")
-	await point(a.stage.global_position+Vector2(420,124),true)
+	await point(stage_point(a,Vector2(420,124)),true)
 	check(a.pending=="" and a.hero_order=="" and a.mouse_default_cursor_shape==Control.CURSOR_ARROW,"Click ground to put the sword away")
-	await point(a.stage.global_position+a.stage.home.foe1,true)
+	await point(stage_point(a,a.stage.home.foe1),true)
 	check(a.companion=="fox" and a.hero_target==1 and c.round_no==1 and not a.busy,"First click stages traveler order")
-	await point(a.stage.global_position+a.stage.home.foe2)
+	await point(stage_point(a,a.stage.home.foe2))
 	await shot("pet-turn")
-	await point(a.stage.global_position+a.stage.home.foe2,true)
+	await point(stage_point(a,a.stage.home.foe2),true)
 	check(a.busy and c.events[0].target=="foe1" and c.events[1].target=="foe2","Second click attacks independently")
 	check(c.events.any(func(e):return e.actor=="buddy0") and c.events.any(func(e):return e.actor=="ally1"),"Party participates")
 	await until_acted()
@@ -172,6 +256,7 @@ func run() -> void:
 	await process_frame
 	var saved:=Data.new()
 	check(saved.load_profile(0) and saved.pet=="slime" and h.conversation.get_parent()==h,"Store chosen pet and restore dock")
+	check(h.conversation.get_index()==chat_index and h.conversation.get_index()<h.panels.get_index(),"Returning chat is behind field windows")
 	check(saved.load_profile(1) and saved.hp==elf.hp and saved.load_profile(2) and saved.hp==dwarf.hp,"Ally saves untouched")
 	var solo:=traveler(0,"")
 	game.enter_world(solo)
@@ -190,4 +275,5 @@ func run() -> void:
 	check(a.fight.outcome=="Escaped","Petless Run acts immediately")
 	press(a,"Return to field")
 	await process_frame
+	await capture_in_pack()
 	finish()

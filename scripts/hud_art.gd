@@ -3,19 +3,14 @@ const S = preload("res://scripts/skin.gd")
 const SHEET = preload("res://assets/vale/toolbar.webp")
 const TILES = ["mail","Party","Trade","PvP","album","status","work","book","friends","bag","map","emotes","motions","settings","chat","eat"]
 const PALETTES = {
-	"rim":["1a3554","ecfaff","bbebff","609ed3","355f9c","204575"],
-	"pearl":["294674","fffefa","e3f8ff","a6dcfa","69abdc","467ba9"],
-	"gold":["704526","fff9da","ffecab","f4bd62","d98637","875030"],
-	"glass":["14365c","83b9e4","4278ac","235384","163368","0d223f"],
-	"well":["172f4a","486a90","1c3653","274868","33577a","80aecc"],
-	"paper":["81552c","ffe2a4","ffefc3","ffdea2","efbf75","fff2c9"],
-	"green":["14314b","b5ffb7","61e587","14b867","0b764b","144764"],
-	"blue":["14314b","bbefff","51ccff","1680ea","1258c1","144764"],
-	"food":["14314b","fff9bb","ffe75f","ffc222","d0800a","144764"],
-	"xp":["14314b","d7f8ff","74e7fd","36c5f5","2973c7","144764"]
+	"green":["0b2935","7ad6b3","55b69a","269979","167464","125351"],
+	"blue":["0c2347","72b9f7","5a9fe8","407ac1","305f99","183e64"],
+	"food":["524025","ffe4a4","e9c175","d79a4b","a86a31","583c22"],
+	"xp":["17334a","8ddfe0","6bc8c8","379cae","227285","15516b"]
 }
 static var styles := {}
-static func face(finish: String) -> StyleBoxTexture:
+static func face(finish: String) -> StyleBox:
+	if finish not in PALETTES: return S.frame(finish)
 	if styles.has(finish): return styles[finish]
 	var tex := GradientTexture2D.new()
 	tex.width = 12
@@ -31,8 +26,8 @@ static func face(finish: String) -> StyleBoxTexture:
 	var style := StyleBoxTexture.new()
 	style.texture = tex
 	style.set_content_margin_all(0)
-	style.set_texture_margin(SIDE_TOP,2)
-	style.set_texture_margin(SIDE_BOTTOM,2)
+	style.set_texture_margin(SIDE_TOP,1)
+	style.set_texture_margin(SIDE_BOTTOM,1)
 	styles[finish] = style
 	return style
 
@@ -58,7 +53,7 @@ static func keycap(parent: Node,r: Rect2,icon: String,tip: String,callback: Call
 	b.add_theme_stylebox_override("hover",face("gold"))
 	b.tooltip_text = tip
 	b.accessibility_name = tip.get_slice("\n",0)
-	if icon != "": S.tex(b,Rect2(Vector2(2,2),r.size-Vector2(4,4)),texture(icon))
+	if icon != "": S.tex(b,Rect2(Vector2(3,3),r.size-Vector2(6,6)),texture(icon))
 	return b
 
 static func field(parent: Node,r: Rect2,hint: String,limit: int) -> LineEdit:
@@ -66,10 +61,10 @@ static func field(parent: Node,r: Rect2,hint: String,limit: int) -> LineEdit:
 	edit.placeholder_text = hint
 	edit.max_length = limit
 	edit.add_theme_font_size_override("font_size",12)
-	edit.add_theme_color_override("font_color",Color("#243453"))
-	edit.add_theme_color_override("font_placeholder_color",Color("#755736"))
-	edit.add_theme_color_override("caret_color",Color("#402145"))
-	var paper := face("paper").duplicate() as StyleBoxTexture
+	edit.add_theme_color_override("font_color",S.CREAM)
+	edit.add_theme_color_override("font_placeholder_color",Color("#acbfd4"))
+	edit.add_theme_color_override("caret_color",S.GOLD)
+	var paper := S.frame("inset").duplicate() as StyleBoxFlat
 	paper.set_content_margin(SIDE_LEFT,6)
 	paper.set_content_margin(SIDE_RIGHT,5)
 	edit.add_theme_stylebox_override("normal",paper)
@@ -84,7 +79,7 @@ static func field(parent: Node,r: Rect2,hint: String,limit: int) -> LineEdit:
 
 static func meter(parent: Node,r: Rect2,fill: String) -> ProgressBar:
 	var gauge := S.bar(parent,r,0,100,Color.WHITE)
-	gauge.add_theme_stylebox_override("background",face("well"))
+	gauge.add_theme_stylebox_override("background",S.box(Color("#091627"),Color("#384960"),2))
 	gauge.add_theme_stylebox_override("fill",face(fill))
 	return gauge
 

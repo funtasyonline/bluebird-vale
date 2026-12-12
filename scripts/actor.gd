@@ -5,6 +5,14 @@ const Figure = preload("res://scripts/figure.gd")
 const SUITS = [Color("#31549d"), Color("#286653"), Color("#ad3942")]
 const HAIR = {"human": Color("#74381f"), "elf": Color("#d9a350"), "dwarf": Color("#9a492b")}
 const HEIGHTS = {"human": 2.37, "elf": 2.37, "dwarf": 2.09, "fox": 1.75, "hare": 1.93, "slime": 0.955}
+# Measured on the standing cast in Blender. A 2.605-unit human is 1.78 m
+# including boots and hair. HEIGHTS is the portrait framing, not the silhouette.
+const METRES_PER_UNIT = {"human":.684, "elf":.684, "dwarf":.684, "fox":.36, "hare":.309, "slime":.458}
+const PIXELS_PER_METRE := 44.0
+
+static func field_height(id: String) -> float:
+	return HEIGHTS[id] * METRES_PER_UNIT[id] * PIXELS_PER_METRE
+
 const FRUSTUM := 3.68
 const ELEVATION := 0.42
 const FOCUS := 1.15
@@ -173,10 +181,10 @@ func perform(expression: String) -> void:
 	if is_instance_valid(_bubble): _bubble.queue_free()
 	if expression in ["Joy","Sad","Surprise","Heart"]:
 		var text: String = {"Joy":"^‿^","Sad":"T_T","Surprise":"!","Heart":"♥"}[expression]
-		_bubble = preload("res://scripts/skin.gd").label(self,Rect2(-34,-149,68,34),text,24,Color("#ff98ae") if expression=="Heart" else Color("#ffe578"),true)
+		_bubble = preload("res://scripts/skin.gd").label(self,Rect2(-34,-_height-58,68,34),text,24,Color("#ff98ae") if expression=="Heart" else Color("#ffe578"),true)
 		_bubble.z_index = 6
 		var fx := _bubble.create_tween()
-		fx.tween_property(_bubble,"position:y",-158,0.28)
+		fx.tween_property(_bubble,"position:y",-_height-67,0.28)
 		fx.tween_property(_bubble,"modulate:a",0.,.34).set_delay(.92)
 		fx.tween_callback(_bubble.queue_free)
 	else:

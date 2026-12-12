@@ -24,8 +24,8 @@ const NPCS = {
 	"wayfinder":["Yui", "Village guide", "village", Vector2(936,804), "guide", "elf", 1],
 	"gardener":["Ren", "Gardener", "village", Vector2(480,864), "resident", "human", 1],
 	"keeper":["Ivo", "Keeper", "village", Vector2(1536,816), "keeper", "dwarf", 0],
-	"market":["Sora", "Potter", "village", Vector2(1572,432), "merchant", "human", 0],
-	"trainer":["Kai", "Pet trainer", "village", Vector2(2220,900), "resident", "elf", 2]
+	"market":["Sora", "Potter", "village", Vector2(1596,396), "merchant", "human", 0],
+	"trainer":["Kai", "Pet trainer", "village", Vector2(2262,862), "resident", "elf", 2]
 }
 const LINKS = {
 	"stairs":["town","dungeon",Vector2(456,384)],
@@ -88,7 +88,7 @@ func _init(area: String):
 	for key in NPCS:
 		var n: Array = NPCS[key]
 		if n[2] == id:
-			_point(key,n[0] + " · " + n[1],n[3],Vector2(52,92),Vector2(-60,24) if key in ["head","guide","keeper","wayfinder","porter"] else Vector2(0,48),"npc")
+			_point(key,n[0] + " · " + n[1],n[3],Vector2(48,74 if n[5]=="dwarf" else 84),Vector2(-60,24) if key in ["head","guide","keeper","wayfinder","porter"] else Vector2(0,48),"npc")
 			_block(n[3],Vector2(34,24))
 
 func _point(key: String, title: String, pos: Vector2, size: Vector2, approach: Vector2, kind: String) -> void:
@@ -108,11 +108,11 @@ func _hall() -> void:
 	_point("stairs","Newbie Dungeon",Vector2(1356,396),Vector2(132,132),Vector2(-72,48),"door")
 	_point("street","Gion",Vector2(768,768),Vector2(166,98),Vector2(0,-72),"door")
 	_block(Vector2(1356,348),Vector2(116,108))
-	_add("desk",744,410,238,Vector2(221,78))
+	_add("desk",744,410,220,Vector2(208,78))
 	for x in [504,984]:
 		_add("table",x,612,110,Vector2(110,65))
-		_add("chair",x,525,47,Vector2(46,32))
-		_add("chair",x+(-85 if x==504 else 85),596,46,Vector2(46,35),x==984)
+		_add("chair",x,525,41,Vector2(40,32))
+		_add("chair",x+(-85 if x==504 else 85),596,41,Vector2(40,32),x==984)
 	for x in [624,912]: _add("plant",x,744,50,Vector2(38,28))
 	for x in [370,474,913]: _add("books",x,300,101,Vector2(96,60))
 	for x in [636,876]: _add("lamp",x,322,46,Vector2(32,24))
@@ -137,25 +137,28 @@ func _dungeon() -> void:
 func _village() -> void:
 	bounds = Vector2(4176,1800)
 	floor_outline = PackedVector2Array([Vector2(204,300),Vector2(2364,300),Vector2(2436,432),Vector2(2436,792),Vector2(2700,792),Vector2(2700,492),Vector2(3012,336),Vector2(3792,336),Vector2(3996,492),Vector2(3996,1236),Vector2(3720,1452),Vector2(2880,1452),Vector2(2700,1272),Vector2(2700,936),Vector2(2436,936),Vector2(2436,1428),Vector2(2160,1560),Vector2(444,1560),Vector2(204,1416)])
-	_point("hall","Town Center",Vector2(600,744),Vector2(130,147),Vector2(0,60),"door")
-	_point("fox","Cinder Fox",Vector2(3264,876),Vector2(68,63),Vector2(-48,0),"wild")
-	_point("hare","Clover Hare",Vector2(3648,1032),Vector2(68,63),Vector2(-48,0),"wild")
-	_add("hall",600,744,449,Vector2(418,275))
-	_add("fountain",1344,888,132,Vector2(125,68))
+	_point("hall","Town Center",Vector2(600,744),Vector2(143,161),Vector2(0,60),"door")
+	_point("fox","Cinder Fox",Vector2(3264,876),Vector2(56,45),Vector2(-48,0),"wild")
+	_point("hare","Clover Hare",Vector2(3648,1032),Vector2(48,43),Vector2(-48,0),"wild")
+	_add("hall",600,744,565,Vector2(493,275))
+	_add("fountain",1344,888,156,Vector2(142,76))
 	_add("sign",1452,924,56,Vector2(30,22))
 	_add("sign",2360,804,61,Vector2(30,21))
 	_add("sign",2856,745,60,Vector2(35,24))
-	_add("inn",967,1284,382,Vector2(354,262))
-	_add("cottage",487,1488,362,Vector2(328,252))
-	_add("cottage",456,404,302,Vector2(270,185))
-	_add("cottage",1668,702,277,Vector2(251,182))
-	_add("forge",1980,486,380,Vector2(340,218))
-	_add("cottage",2220,732,277,Vector2(245,176))
-	_add("inn",2100,1314,340,Vector2(313,238))
+	_add("inn",967,1284,457,Vector2(404,262))
+	_add("cottage",487,1488,382,Vector2(348,252))
+	_add("cottage",456,404,366,Vector2(318,185))
+	_add("cottage",1668,702,354,Vector2(310,182))
+	_add("forge",1980,486,463,Vector2(396,218))
+	_add("cottage",2220,732,354,Vector2(308,176))
+	_add("inn",2100,1314,440,Vector2(384,238))
 	_add("fruit",1104,470,176,Vector2(156,88))
 	_add("wares",1500,402,156,Vector2(140,82))
 	_add("fruit",1074,676,164,Vector2(135,80),true)
-	_add("stores",2208,457,100,Vector2(98,56))
+	_add("stores",2227,457,100,Vector2(98,56))
+	# 3.10 m orthographic frame at 44 px/m. The plinth is only 0.74 m across.
+	for pos in [Vector2(446,774),Vector2(754,774),Vector2(1234,580),Vector2(1454,580),Vector2(2458,951),Vector2(2678,951)]:
+		_add("cedar_lantern",pos.x,pos.y,68.2,Vector2(30,20))
 	_block(POND.get_center(),POND.size)
 	for i in 3:
 		_add("fence",298+84*i,1092,92,Vector2(83,26))

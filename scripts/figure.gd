@@ -74,10 +74,10 @@ func build(id: String, coat: Color, hair: Color, skin: Color, look: int, feminin
 	_outfit(coat, armour)
 	for side in [-1, 1]:
 		_arm(side, skin, coat, armour, job, equipment.has("ring"))
-	# A compact, broad silhouette keeps the face and feet readable at field scale.
-	body.scale *= Vector3(1.09, 0.958, 1.09)
+	# Keep the face readable without widening the shoulders or compressing the legs.
+	body.scale *= Vector3(0.98, 1.02, 0.98)
 	head = joint(chest, Vector3(0, 0.723, 0.035))
-	head.scale = Vector3(1.19, 1.16, 1.19)
+	head.scale = Vector3(1.02, 1.03, 1.02)
 	oval(head, 0, -0.029, -0.009, 0.239, 0.231, 0.208, skin)
 	_features(skin, hair, feminine)
 	_hair(hair, look, feminine)
@@ -99,7 +99,7 @@ func _leg(side: int) -> void:
 	var ankle := joint(knee, Vector3(0, -0.43, 0))
 	feet.append(ankle)
 	ankle.rotation.y = side * 0.14
-	ankle.scale = Vector3(1.15, 1.06, 1.15)
+	ankle.scale = Vector3(1.03, 1.02, 1.03)
 	oval(ankle, 0, -0.024, 0.078, 0.269, 0.235, 0.461, LEATHER)
 	oval(ankle, 0, -0.097, 0.078, 0.279, 0.089, 0.48, SOLE)
 	for n in range(2):

@@ -12,7 +12,7 @@ Merge completed FUNTASY ONLINE updates into `main` after testing. Verify that `m
 
 ![The Gion field in Godot](docs/funtasy/Gion-street.webp)
 
-- **Start directly** with Play Gion.cmd or F6 on scenes/Gion.tscn. Rowan starts with a Dew Slime and uses the gion_preview subfolder of the project save directory. The preview resumes separately from normal slots. Use F5 for the complete character and quest flow.
+- **Start directly** with Play Gion.cmd or F6 on scenes/Gion.tscn. Rowan starts with a Dew Slime and uses the gion_preview subfolder of the project save directory. The preview resumes separately from normal slots. Saving and switching travelers restores access to the regular slots. Use F5 for the complete character and quest flow.
 - **Navigate** with the existing field controls. Ctrl+N opens the [numbered overview](docs/funtasy/Gion-guide.webp). Click a pin or its entry in the legend. Use the NPC Guide for the nine residents. The gold objective points to the trainer or the next errand contact. F2 hides the HUD.
 - **Test the field** at the healer (12), in the southwest wild grass and around the southeast pond. Cows and sheep are scenery. Foxes and hares use the existing turn-based encounter system. Defeat returns the traveler to the Town Center steps.
 - **Try the errands** by speaking to Stein, Angie or Katz. Deliver the message to Kirk, trade fruit with Mark or take rice to Lars. Return to the giver. These three optional routes pay 500 XP and 10 reputation, 300 XP and 10 reputation, or 500 XP and 100 coins respectively. The original XP amounts advance several levels in this prototype. Mika reports balances. Coins and reputation are counters with no spending system yet. Each step and reward saves atomically in an optional Gion section. Older saves start with empty errands.
@@ -58,15 +58,28 @@ The new field interface keeps combat resources, time and social controls across 
 | --- | --- | --- |
 | ![An evening level-up with trade and PvP turned off](docs/funtasy/level-up.webp) | ![Send a local letter](docs/funtasy/mail.webp) | ![Collect creature dolls](docs/funtasy/album.webp) |
 
+### Display and scale
+
+Use **Display** before signing in or **Settings → Display** in the field. Changes apply immediately. **Alt+Enter** toggles fullscreen. **Esc** or **Done** closes the menu. Window presets that exceed the available desktop are disabled. Manual resizing and maximized windows also work.
+
+| Option | Effect |
+| --- | --- |
+| Compact | Fits up to 840 logical pixels vertically. Best on larger displays. |
+| Balanced | Default. Fits up to 720 logical pixels vertically. |
+| Large | Fits 600 logical pixels vertically for larger text and controls. |
+| Field zoom | 90%, 100% or 110%. All field objects scale together. |
+
+On smaller displays the menu explains when available space limits a choice. The [display settings](docs/funtasy/display.webp) use `user://display.cfg`, shared by all local travelers. Headless and scripted runs ignore that file.
+
 ### Reading the HUD
 
 - **Top left** shows green HP, blue MP and yellow Food. Click Food to eat one meal for up to 30 satiety. Travelers start with three meals. Resting with Ivo restores the gauges and restocks meals. Satiety falls by one every 30 game minutes. There is no penalty at zero in this build.
 - **Level** pulses while points remain. Each level after the first grants three points, separate from the three creation points. Click the level or Attributes, then a **+** beside STR, DEX, INT, CHA, LUK or CON. Hover over a plus for its effect. Each click saves immediately.
-- **Top center** shows the date and clock above EXP. In the field one real second advances one game minute. Each season lasts 30 days. The sun appears at 06:00 and the moon at 18:00. The clock pauses in battle and while signed out.
+- **Top center** shows the date and clock above EXP. In the field one real second advances one game minute. Each season lasts 30 days. The sun appears at 06:00 and the moon at 18:00. The clock pauses in battle, in Display settings and while signed out.
 - **Top right** holds pigeon mail, party, trade, PvP and the collection book. Left-click an invitation icon to write a request. Right-click it to reject incoming requests of that kind by default. A red X marks each blocked type. Right-click again to allow it. Hatching unlocks a card and doll, sealing unlocks a card and victory unlocks a doll. There are three species in each set.
 - **Minimap** shows the area, current coordinates, facing, route and objective. Select Map to enlarge it and click a pin to walk there.
-- **Chat** sits above the nine shortcuts. The quill opens the background mask and separate filters for Local, Whisper, Party, Guild and System messages. Use the channel selector beside it. For a whisper, type the name in the lower field and press Enter, then type the message above.
-- **Bottom left** opens Attributes, Work Skills, Pets, Friends, Inventory, Map, Emotes, Motions and Settings in that order. Settings includes nameplates, the objective shortcut, NPC guide, chat options and traveler switching.
+- **Chat** sits above the nine shortcuts. The sliders button opens the background mask and separate filters for Local, Whisper, Party, Guild and System messages. Use the channel selector beside it. For a whisper, type the name in the lower field and press Enter, then type the message above.
+- **Bottom left** opens Attributes, Work Skills, Pets, Friends, Inventory, Map, Emotes, Motions and Settings in that order. Settings includes Display, nameplates, the objective shortcut, NPC guide, chat options and traveler switching.
 - **Bottom right** has eight initially empty slots per bar. Use the two portraits above slot eight to switch between traveler and pet. Click an empty slot to assign a command. Click a filled slot or press **1–8** to use it. Right-click to change or clear it. The bars carry into battle. Attacks still need a target. The active actor’s bar appears automatically during combat. Pet and traveler actions are chosen afresh each round. Changes made during battle save when you return to the field.
 
 ### Testing local delivery
@@ -118,6 +131,7 @@ Select **SnowWhite**, use a local profile name and pick **Create** in an empty s
 | Ctrl+Z, Ctrl+X, Ctrl+C or P | Switch the left window between Player Status, Work Skills and Pet List. The Collection tab shows numbered species discoveries. |
 | M, Ctrl+N | M toggles map visibility. Ctrl+N cycles compact, overview and hidden. Select a pin in overview to walk there. Gold rings indicate objectives. Red doors are locked. |
 | Esc | Close the current dialog or panel, then open the traveler switcher. |
+| Alt+Enter | Toggle fullscreen and restore the previous window. |
 | F2 | Hide or restore the field HUD and nameplates for screenshots. |
 | F5 through F12 | Inventory, Pet List, map, herb, egg, local chat, wave and status. |
 | Drag a title bar | Reposition a window. Inventory and the left window can stay open together. |
@@ -153,10 +167,13 @@ The first load of a recognized unversioned prototype save writes version 3 to th
 
 ## Development
 
-The project uses GDScript and GL Compatibility. The logical canvas is 800 × 600 with proportional expansion on wider screens. The camera follows the traveler at fixed scale. The field traveler is approximately 15% of the view height. Characters use separate orthographic 3D stages. The landscape combines textured floor polygons, depth-sorted cutouts and independent actors, shadows and effects.
+The project uses GDScript and GL Compatibility. The default window is 1600 × 900. The logical canvas has an 800 × 600 minimum and expands with the aspect ratio. At 100% zoom the camera shows 600 world units vertically on 4:3 and wider screens. A standing human takes up about 13% of that height. Changing interface size preserves the field of view.
+
+The Blender scale study uses a 1.78 m human in boots and 44 world units per metre. The same species uses one scale across travelers, residents, followers and wild encounters in the field. Battle uses closer framing to make smaller targets easier to read. The [cedar lantern](assets/vale/cedar_lantern.png) is an orthographic render of an original Blender model. The [village view](docs/funtasy/village.webp) shows its size beside the hall. Characters use separate orthographic 3D stages. The landscape combines textured floor polygons, depth-sorted cutouts and independent actors, shadows and effects.
 
 | Source | Responsibility |
 | --- | --- |
+| [display_settings.gd](scripts/display_settings.gd) | Window presets, fullscreen, device preferences, UI scale and field zoom |
 | [areas.gd](scripts/areas.gd), [world.gd](scripts/world.gd) | Connections, safe landings, obstacles, encounter territory, routing, camera, follower and approach validation |
 | [landscape.gd](scripts/landscape.gd), [props.gd](scripts/props.gd), [breeze.gd](scripts/breeze.gd) | Walls, prop origins, water, textured floors and drifting petals |
 | [entry.gd](scripts/entry.gd), [main.gd](scripts/main.gd) | Character selection, dialogue, transitions, checkpointing and scene orchestration |
@@ -180,6 +197,10 @@ Run in PowerShell from the repository root. Test profiles use an isolated tempor
 $godot = "$env:USERPROFILE\Downloads\Godot_v4.8-stable_win64.exe\Godot_v4.8-stable_win64_console.exe"
 & $godot --headless --import
 if ($LASTEXITCODE) { throw "Import failed" }
+& $godot --headless --fixed-fps 60 --script res://tests/display_settings.gd
+if ($LASTEXITCODE) { throw "Display test failed" }
+& $godot --headless --fixed-fps 60 --script res://tests/resize.gd
+if ($LASTEXITCODE) { throw "Resize test failed" }
 & $godot --headless --fixed-fps 60 --script res://tests/playtest.gd
 if ($LASTEXITCODE) { throw "Playtest failed" }
 & $godot --headless --fixed-fps 60 --script res://tests/hud.gd
@@ -202,4 +223,4 @@ For a continuous recording, run the separate [journey driver](tests/journey.gd) 
 & $godot --fixed-fps 30 --write-movie ".godot/first-journey.avi" --script res://tests/journey.gd
 ```
 
-The main playtest also checks the Gion map and teleporter. The [formation test](tests/formation.gd) adds 52 headless checks covering pack rules, local allies, all eight rings, the two action phases, pet switching, chat, spell costs, escape and playing without a companion. Graphical formation runs add three screenshots. The [HUD test](tests/hud.gd) covers 47 checks including v2 migration, point spending, delivery, saved preferences and both shortcut bars. Run it with a display and the same shots argument for three additional screenshot checks. The [live resize test](tests/resize.gd) covers 31 checks, including real button clicks from the realm through the first chest. Run it in a window with `--resolution 1024x768 --fixed-fps 60 --script res://tests/resize.gd`. [Profile](tests/profile_cases.gd), [navigation](tests/navigation_cases.gd) and [battle](tests/battle_cases.gd) cases run from the main [playtest](tests/playtest.gd).
+The main playtest also checks the Gion map and teleporter. The [formation test](tests/formation.gd) adds 96 headless checks covering pack rules, local allies, all eight rings, the two action phases, pet switching, chat, spell costs, escape and playing without a companion. Graphical formation runs add three screenshots. The [HUD test](tests/hud.gd) covers 47 checks including v2 migration, point spending, delivery, saved preferences and both shortcut bars. Run it with a display and the same shots argument for three additional screenshot checks. The [live resize test](tests/resize.gd) covers 51 checks, including real button clicks from the realm through the first chest. Run [display settings](tests/display_settings.gd) without `--headless` to verify rapid fullscreen toggles and maximized window restoration. Run the resize test in a window with `--resolution 1024x768 --fixed-fps 60 --script res://tests/resize.gd`. Append `-- --large` for 2560 × 1440, ultrawide 3440 × 1440, 3840 × 2160 and a tall 800 × 1024 window. The extended test checks the rendered image dimensions, field framing and pointer alignment at each size. [Profile](tests/profile_cases.gd), [navigation](tests/navigation_cases.gd) and [battle](tests/battle_cases.gd) cases run from the main [playtest](tests/playtest.gd).

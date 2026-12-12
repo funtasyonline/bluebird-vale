@@ -10,7 +10,11 @@ const Combat = preload("res://scripts/combat.gd")
 const Data = preload("res://scripts/profile.gd")
 const Spell = preload("res://scripts/spell.gd")
 const Sound = preload("res://scripts/battle_sound.gd")
-const HEIGHTS = {"fox":72,"hare":75,"slime":54,"dwarf":90}
+const DESIGN_SIZE := Vector2(800,600)
+static func _height(model: String) -> int:
+	# A closer view for battle. Preserve species ratios and keep small
+	# companions readable even among eight selectable creatures.
+	return roundi(Actor.field_height(model) * (1.74 if model in Data.PETS else 1.34))
 const HEROES = [Vector2(565,364),Vector2(668,288),Vector2(462,440)]
 const PETS = [Vector2(471,307),Vector2(559,206),Vector2(368,383)]
 const GOLD := Color("#ffe874")
@@ -45,18 +49,26 @@ func _foe_spot(i: int, count: int) -> Vector2:
 	if count>4: center += Vector2(-43,-32) if back else Vector2(43,32)
 	return center + Vector2(-78,58)*offset
 
+func _fit_stage() -> void:
+	# The formation, hit shapes, rings and in-flight tweens share this one
+	# transform. Edge-anchored commands and chat are siblings of the stage.
+	var canvas: Vector2 = get_parent().size
+	var fit := canvas / DESIGN_SIZE
+	scale = Vector2.ONE * minf(fit.x, fit.y)
+	position = (canvas - DESIGN_SIZE * scale) * 0.5
+
 func build(combat: Combat) -> void:
 	fight = combat
 	mouse_filter = MOUSE_FILTER_IGNORE
-	set_anchors_preset(Control.PRESET_CENTER)
-	size = Vector2(800,600)
-	position = (get_parent().size-size)*.5
+	size = DESIGN_SIZE
+	get_parent().resized.connect(_fit_stage)
+	_fit_stage()
 	add_child(sound)
 	units.y_sort_enabled = true
 	add_child(units)
 	for e in fight.enemies:
 		var point := _foe_spot(e.id,fight.enemies.size())
-		var height := roundi(HEIGHTS[e.species]*e.scale) + (10 if fight.enemies.size()<4 else 0)
+		var height := roundi(_height(e.species)*e.scale)
 		_spawn(e.key,e.species,point,height,e.maximum)
 		var b := Target.new()
 		b.flat = true
@@ -66,7 +78,7 @@ func build(combat: Combat) -> void:
 		b.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
 		S.place(self,b,Rect2(point-Vector2(41,height),Vector2(82,height+16)))
 		b.pressed.connect(targeted.emit.bind(e.id))
-		b.mouse_entered.connect(highlight.bind(e.id))
+		b.mouse_entered.connect(_hover.bind(e.id))
 		b.mouse_exited.connect(_leave.bind(e.id))
 		b.focus_entered.connect(highlight.bind(e.id))
 		b.focus_exited.connect(_leave.bind(e.id))
@@ -76,9 +88,9 @@ func build(combat: Combat) -> void:
 		var p: Data = players[i]
 		var key := "hero" if i==0 else "ally%d"%(i-1)
 		var model := p.race.to_lower()
-		_spawn(key,model,HEROES[i],HEIGHTS.get(model,102),p.max_hp(),p)
+		_spawn(key,model,HEROES[i],_height(model),p.max_hp(),p)
 		if p.pet!="":
-			_spawn("pet" if i==0 else "buddy%d"%(i-1),p.pet,PETS[i],HEIGHTS[p.pet])
+			_spawn("pet" if i==0 else "buddy%d"%(i-1),p.pet,PETS[i],_height(p.pet))
 		if i!=0:
 			S.label(actors[key],Rect2(-65,23,130,19),p.hero_name,11,S.CREAM,true).clip_text=true
 	add_child(indicator)
@@ -130,17 +142,17 @@ func preview_pet(id: String) -> void:
 			actors.pet.hide()
 			pads.pet.hide()
 		return
-	if not actors.has("pet"): _spawn("pet",id,PETS[0],HEIGHTS[id])
+	if not actors.has("pet"): _spawn("pet",id,PETS[0],_height(id))
 	actors.pet.show()
 	pads.pet.show()
-	actors.pet.setup(id,HEIGHTS[id])
+	actors.pet.setup(id,_height(id))
 
 func choose(actor: String, previous := -1) -> void:
 	active = actor
 	queued = previous
 	indicator.visible = actor!=""
 	if indicator.visible:
-		var offset := 117 if actor=="hero" else int(HEIGHTS[actors.pet.model])+15
+		var offset := _height(actors[actor].model)+15
 		indicator.position = home[actor]-Vector2(0,offset)
 	for i in targets.size():
 		var enabled := active!="" and fight.living(i)
@@ -149,8 +161,15 @@ func choose(actor: String, previous := -1) -> void:
 		if targets[i].has_focus(): targets[i].release_focus()
 	highlight(-1)
 
+func _hover(id: int) -> void:
+	# When a target already owns the keyboard, Enter must confirm the gold
+	# ring. Passive inspection must never pull focus from chat or a menu.
+	if get_viewport().gui_get_focus_owner() is Target:
+		targets[id].grab_focus()
+	highlight(id)
+
 func _leave(id: int) -> void:
-	if hovered==id: highlight(-1)
+	if hovered==id and not targets[id].has_focus(): highlight(-1)
 
 func highlight(id: int) -> void:
 	hovered = id if active!="" and fight.living(id) else -1
@@ -201,12 +220,12 @@ func play_event(event: Dictionary, pace: float) -> void:
 	var start := unit.position
 	var facing := unit.facing
 	var ranged: bool = event.effect in ["seal","fire","magic"]
-	var center := target.position+Vector2(0,-39)
+	var center := target.position+Vector2.UP*target._height*.5
 	if unit!=target:
 		unit.step_direction(target.position-start)
 		if ranged:
 			unit.strike()
-			await projectile(start+Vector2(0,-46),center,"stone" if event.effect=="seal" else event.effect,pace)
+			await projectile(start+Vector2.UP*unit._height*.54,center,"stone" if event.effect=="seal" else event.effect,pace)
 		else:
 			var end := target.position+target.position.direction_to(start)*54
 			unit.walk=true

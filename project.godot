@@ -20,8 +20,9 @@ config/icon="res://assets/slime.png"
 
 window/size/viewport_width=800
 window/size/viewport_height=600
-window/size/window_width_override=960
-window/size/window_height_override=720
+window/size/window_width_override=1600
+window/size/window_height_override=900
+window/dpi/allow_hidpi=true
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 

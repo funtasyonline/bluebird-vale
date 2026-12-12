@@ -54,6 +54,8 @@ var _clock: Callable
 var _deadline := 0.0
 var _round := 0
 var _submitted := true
+var _conversation_index: int
+var _tools_index: int
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -104,7 +106,7 @@ func _build_vitals() -> void:
 	prompt=S.label(banner,Rect2(48,25,226,21),"",12,S.CREAM,true)
 	turn_name.clip_text=true
 	prompt.clip_text=true
-	inspect=S.plate(self,Rect2(size.x-319,size.y-125,310,49),"paper")
+	inspect=S.plate(self,Rect2(size.x-319,size.y-142,310,49),"paper")
 	inspect.set_anchors_preset(PRESET_BOTTOM_RIGHT)
 	inspect.mouse_filter=MOUSE_FILTER_IGNORE
 	details=S.label(inspect,Rect2(5,3,300,43),"",13,S.INK,true)
@@ -143,11 +145,13 @@ func _hint(index: int) -> void:
 
 func _build_dock() -> void:
 	# Reuse the exact conversation, recipient, channel and scrollback in the field.
+	_conversation_index=hud.conversation.get_index()
+	_tools_index=hud.tools.get_index()
 	hud.conversation.reparent(self,false)
 	hud.tools.reparent(self,false)
 	hud.tools.in_battle=true
 	chat=hud.chat
-	S.place(self,quick,Rect2(size.x-368,size.y-46,368,46))
+	S.place(self,quick,Rect2(size.x-374,size.y-52,368,46))
 	quick.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	quick.build(fight.profile,true)
 	quick.chosen.connect(_shortcut)
@@ -158,10 +162,17 @@ func restore_dock() -> void:
 	hud.tools.in_battle=false
 	hud.conversation.reparent(hud,false)
 	hud.tools.reparent(hud,false)
+	# Reparent appends children, which otherwise leaves chat above field windows.
+	hud.move_child(hud.conversation,_conversation_index)
+	hud.move_child(hud.tools,mini(_tools_index,hud.get_child_count()-1))
 	_cursor(false)
 
 func _shortcut(key: String) -> void:
 	if not _accepts_input(): return
+	# Pet List is assigned on the pet bar, but switching uses the traveler turn.
+	if key=="book":
+		dispatch(key)
+		return
 	if quick.bar!=int(companion!=""):
 		message.emit("Choose the current actor’s action first.")
 		return
@@ -190,8 +201,11 @@ func _inspect(id: int) -> void:
 	inspect.visible=id>=0
 	if id<0: return
 	var e := fight.enemies[id]
-	details.text="%s   ·   %s   ·   %d / %d HP\n%s" % [fight.name_of(id),Data.PETS[e.species].element,e.hp,e.maximum,
-		"Ready to capture   ·   Item → Seal stone" if e.hp<=fight.seal_limit(id) else "Capture at %d HP or less"%fight.seal_limit(id)]
+	var hint := "Capture at %d HP or less"%fight.seal_limit(id)
+	if e.hp<=fight.seal_limit(id):
+		hint=fight.unavailable("seal",id)
+		if hint=="": hint="Ready to capture   ·   Item → Seal stone"
+	details.text="%s   ·   %s   ·   %d / %d HP\n%s" % [fight.name_of(id),Data.PETS[e.species].element,e.hp,e.maximum,hint]
 
 func _cursor(sword: bool) -> void:
 	if DisplayServer.get_name()!="headless":
@@ -409,6 +423,14 @@ func _order(action: String,id: int) -> void:
 	if next!="": _plan(next)
 	else: _resolve(false)
 
+func _input(e: InputEvent) -> void:
+	# Check focus before the GUI handles Enter. Choosing a target can release
+	# its button during this same event and must not also open chat.
+	if e is InputEventKey and e.pressed and not e.echo and not e.alt_pressed and e.keycode==KEY_ENTER:
+		if get_viewport().gui_get_focus_owner()==null:
+			get_viewport().set_input_as_handled()
+			dispatch("chat")
+
 func _unhandled_key_input(e: InputEvent) -> void:
 	if not (e is InputEventKey and e.pressed and not e.echo): return
 	var focus := get_viewport().gui_get_focus_owner()
@@ -416,7 +438,6 @@ func _unhandled_key_input(e: InputEvent) -> void:
 	if e.keycode>=KEY_1 and e.keycode<=KEY_8:
 		if _accepts_input(): quick.activate(e.keycode-KEY_1)
 	elif e.keycode>=KEY_F5 and e.keycode<=KEY_F12: dispatch(SHORTCUTS[e.keycode-KEY_F5])
-	elif e.keycode==KEY_ENTER and not focus is Button: dispatch("chat")
 	elif e.keycode==KEY_ESCAPE: _back()
 	else: return
 	get_viewport().set_input_as_handled()

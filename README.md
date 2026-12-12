@@ -12,6 +12,16 @@ A playable, offline Godot 4.8 prototype. Create a traveler, take Elder Nori’s 
 
 Left-click to move or interact. Click the objective at the top of the screen for directions. **I** opens the inventory, **P** opens the pet list and **F2** hides the interface.
 
+## Adjust the display
+
+Open **Display** on the realm or sign-in screen, or choose **Settings → Display** in the field. **Alt+Enter** switches between a window and fullscreen. The default window is 1600 × 900 on desktops with enough space.
+
+Choose **Compact**, **Balanced** or **Large** for the interface. Field zoom adjusts the scenery, characters and pets together. Choose **90%** for a wider view or **110%** for a closer look. The game remembers these choices for all travelers on this device.
+
+| [Display settings](docs/funtasy/display.webp) | [Bluebird Village](docs/funtasy/village.webp) |
+| --- | --- |
+| ![Window, interface and field zoom controls](docs/funtasy/display.webp) | ![A traveler and companion below the village hall](docs/funtasy/village.webp) |
+
 ## Try a group battle
 
 ![A party and three companions face a wild pack](docs/funtasy/formation.webp)

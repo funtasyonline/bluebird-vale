@@ -1,7 +1,13 @@
 extends Control
 signal enter_world(traveler)
+signal display_requested
 const Data = preload("res://scripts/profile.gd")
 const S = preload("res://scripts/skin.gd")
+const BASE := Vector2(800, 600)
+const TITLE := preload("res://assets/vale/funtasy.webp")
+const HILLS := preload("res://assets/creation.webp")
+const NAVY := Color("#101e36")
+const BRASS := Color("#d8b56b")
 var draft := Data.new()
 var stage := ""
 var selected := 0
@@ -26,25 +32,88 @@ var minus_buttons: Array[Button] = []
 var points_left: Label
 var option_labels: Dictionary = {}
 var local_profile := "Guest"
+var page: Control
+var left_wing: Control
+var right_wing: Control
+var menu: Panel
+var display_button: Button
 
 func _ready() -> void:
-	size = Vector2(800, 600)
+	texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	get_viewport().size_changed.connect(_center)
-	_center()
 	realm()
 
-# Keep the compass and the traveler aligned at any aspect ratio. The edges
-# extend the painting in soft focus without cropping the wordmark on 16:9.
-var surround: TextureRect
-
+# Use one transform for controls, the drag surface and the live actors.
+# Reposition the columns in place so a resize preserves focus and edits.
 func _center() -> void:
-	position = ((get_viewport_rect().size - size) * 0.5).round()
-	if is_instance_valid(surround):
-		surround.position = -position
-		surround.size = get_viewport_rect().size
-		surround.visible = position != Vector2.ZERO
+	var viewport := get_viewport_rect().size
+	var factor := minf(viewport.x / BASE.x, viewport.y / BASE.y)
+	if factor <= 0.0: return
+	scale = Vector2.ONE * factor
+	size = viewport / factor
+	var extra := size - BASE
+	page.position = extra * 0.5
+	if is_instance_valid(menu):
+		# Slide out of the river and into the right margin as it opens up.
+		var wide := smoothstep(825.0, 1050.0, size.x)
+		var x := minf(size.x - 200, (BASE.x + size.x) * 0.5)
+		var y := size.y * 0.5 + lerpf(148, 0, wide)
+		var gap := 14.0
+		var stack := menu.size + Vector2(0, display_button.size.y + gap)
+		menu.position = Vector2(x, y) - stack * 0.5
+		display_button.position = Vector2(x - display_button.size.x * 0.5, menu.get_rect().end.y + gap)
+	else:
+		var spread := minf(extra.x * 0.32, 164)
+		left_wing.position.x = -spread
+		right_wing.position.x = spread
+	queue_redraw()
+
+func _draw() -> void:
+	if is_instance_valid(menu):
+		# The painted wordmark sits close to the upper left corner. Keep
+		# that corner intact and fade the river into the menu on wide screens.
+		draw_rect(Rect2(Vector2.ZERO, size), NAVY)
+		var width := minf(size.x, BASE.x + 64)
+		var art := Rect2(0, page.position.y, width, width * BASE.y / BASE.x)
+		draw_texture_rect(TITLE, art, false)
+		var extra := size.x - BASE.x
+		var fade := minf(207, extra * 1.4)
+		if fade > 0:
+			var edge := Rect2(width - fade, art.position.y, fade, art.size.y)
+			_gradient(edge, Color(NAVY, 0), Color(NAVY, minf(extra / 64, 1)))
+		if size.x >= 1000:
+			var x := menu.get_rect().get_center().x
+			_rule(Vector2(x, menu.position.y - 29), 110)
+			_rule(Vector2(x, display_button.get_rect().end.y + 29), 110)
+	else:
+		# Hold the painted compass at its original height under the preview.
+		var cover := maxf(size.x / BASE.x, size.y / BASE.y)
+		var art_size := BASE * cover
+		var y := clampf(page.position.y + 428 * (1 - cover), size.y - art_size.y, 0)
+		var origin := Vector2((size.x - art_size.x) * 0.5, y)
+		draw_texture_rect(HILLS, Rect2(origin, art_size), false)
+		var center := page.position + Vector2(400, 40)
+		for side in [-1, 1]:
+			_rule(center + Vector2(193 * side, 0), 50)
+
+func _gradient(rect: Rect2, start: Color, end: Color) -> void:
+	var across := Vector2(rect.size.x, 0)
+	draw_polygon(PackedVector2Array([rect.position, rect.position + across, rect.end, rect.end - across]),
+			PackedColorArray([start, end, end, start]))
+
+func _rule(center: Vector2, radius: float) -> void:
+	for side in [-1, 1]:
+		var start := center + Vector2(10 * side, 0)
+		var end := center + Vector2(radius * side, 0)
+		draw_line(start, end, Color(NAVY, 0.75), 3, true)
+		draw_line(start, end, BRASS, 1.5, true)
+	draw_set_transform(center, PI / 4)
+	draw_rect(Rect2(-6, -6, 12, 12), NAVY)
+	draw_rect(Rect2(-4, -4, 8, 8), BRASS)
+	draw_set_transform(Vector2.ZERO, 0)
 
 func clean() -> void:
+	menu = null
 	for child in get_children():
 		remove_child(child)
 		child.queue_free()
@@ -57,20 +126,25 @@ func clean() -> void:
 	option_labels.clear()
 
 func backdrop(title: bool) -> void:
-	var art := preload("res://assets/vale/funtasy.webp") if title else preload("res://assets/creation.webp")
-	surround = S.tex(self, Rect2(Vector2.ZERO,get_viewport_rect().size), art, true)
-	var soft := ShaderMaterial.new()
-	soft.shader = preload("res://assets/vale/margins.gdshader")
-	surround.material = soft
+	page = Control.new()
+	page.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	S.place(self, page, Rect2(Vector2.ZERO, BASE))
+	if title:
+		var extent := Vector2(325, 139) if stage == "realm" else Vector2(360, 215)
+		menu = S.plate(self, Rect2(Vector2.ZERO, extent), "indigo")
+		display_button = S.button(self, Rect2(0, 0, 146, 36), "Display", display_requested.emit)
+		display_button.tooltip_text = "Display settings"
+		display_button.add_theme_font_size_override("font_size", 15)
+	else:
+		left_wing = Control.new()
+		right_wing = Control.new()
+		for wing in [left_wing, right_wing]:
+			wing.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			S.place(page, wing, Rect2(Vector2.ZERO, BASE))
 	_center()
-	var trim := ColorRect.new()
-	trim.color = Color("#c79e55")
-	trim.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	S.place(self, trim, Rect2(-2,-2,804,604))
-	S.tex(self, Rect2(0, 0, 800, 600), art)
 
 func plaque(title: String) -> void:
-	var p := S.plate(self, Rect2(267, 16, 266, 49), "indigo")
+	var p := S.plate(page, Rect2(267, 16, 266, 49), "indigo")
 	S.label(p, Rect2(3, 0, 260, 48), title, 22, S.CREAM, true, true)
 
 func input_box(parent: Node, r: Rect2, value: String, limit: int) -> LineEdit:
@@ -87,10 +161,10 @@ func realm() -> void:
 	clean()
 	stage = "realm"
 	backdrop(true)
-	var f := S.plate(self, Rect2(441, 403, 325, 139), "indigo")
+	var f := menu
 	S.label(f, Rect2(8, 10, 309, 32), "Choose a realm", 21, S.CREAM, true, true)
 	var row := S.plate(f, Rect2(17, 51, 291, 69), "paper")
-	S.tex(row, Rect2(15, 12, 45, 45), S.texture("dove"))
+	S.tex(row, Rect2(15, 12, 45, 45), preload("res://scripts/hud_art.gd").texture("mail"))
 	S.button(row, Rect2(68, 16, 121, 37), "SnowWhite", sign_in, true)
 	S.label(row, Rect2(190, 14, 91, 41), "Local play", 13, S.INK, true)
 
@@ -98,7 +172,7 @@ func sign_in() -> void:
 	clean()
 	stage = "login"
 	backdrop(true)
-	var f := S.plate(self, Rect2(419, 336, 360, 215), "indigo")
+	var f := menu
 	S.titlebar(f, "SnowWhite", realm, false)
 	S.label(f, Rect2(20, 44, 320, 31), "Local profile", 18, S.CREAM, true, true)
 	name_edit = input_box(f, Rect2(53, 85, 254, 33), local_profile, 32)
@@ -129,35 +203,38 @@ func slots() -> void:
 		if not exists and not t.error_message.is_empty():
 			blocked_slots.append(i)
 		pages.append(t if exists else null)
-		var x := 90 + i * 216
-		var base := S.plate(self, Rect2(x, 389, 186, 62), "jade")
+		var column: Control = [left_wing, page, right_wing][i]
+		var x := 184 + i * 216
+		var base := S.plate(column, Rect2(x - 102, 389, 204, 92), "indigo")
+		var details := "Slot %d" % (i + 1)
 		if exists:
 			var doll := Actor.new()
-			add_child(doll)
-			doll.position = Vector2(x + 93, 385)
+			column.add_child(doll)
+			doll.position = Vector2(x if t.pet.is_empty() else x - 16, 379)
 			doll.preview = true
 			doll.facing = [1,0,7][i]
-			doll.setup(t.race.to_lower(), 149 if t.race != "Dwarf" else 131, t.dye, t)
-			var details := "Lv %d   ·   %s   ·   %s" % [t.level, t.race, t.job]
-			S.label(self, Rect2(x-7, 451, 200, 24), details, 12, S.CREAM, true)
+			doll.setup(t.race.to_lower(), 166 if t.race != "Dwarf" else 146, t.dye, t)
+			details = "Lv %d   ·   %s   ·   %s" % [t.level, t.race, t.job]
 			if not t.pet.is_empty():
 				var companion := Actor.new()
-				add_child(companion)
-				companion.position = Vector2(x + 154, 385)
+				column.add_child(companion)
+				companion.position = Vector2(x + 60, 380)
+				companion.preview = true
 				companion.facing = 7
-				companion.setup(t.pet, 48)
+				companion.setup(t.pet, 53)
 		var title := t.hero_name if exists else "Empty"
-		var button := S.button(base, Rect2(40, 29, 106, 27), "Continue" if exists else "Create", choose_slot.bind(i), true)
+		var button := S.button(base, Rect2(36, 51, 132, 31), "Continue" if exists else "Create", choose_slot.bind(i), true)
 		if i in blocked_slots:
 			title = "Unreadable save"
 			button.text = "Unavailable"
 			button.disabled = true
 			base.tooltip_text = t.error_message
-		S.label(base, Rect2(7, 3, 172, 21), title, 15, S.CREAM, true, true).clip_text = true
+		S.label(base, Rect2(9, 6, 186, 23), title, 16, S.CREAM, true, true).clip_text = true
+		S.label(base, Rect2(7, 28, 190, 20), details, 12, S.GOLD, true).clip_text = true
 		slot_buttons.append(button)
 	if not blocked_slots.is_empty():
-		S.label(self, Rect2(90, 474, 618, 32), "Unavailable travelers are protected. Their save files have been kept.", 14, S.CREAM, true, true)
-	S.button(self, Rect2(353, 506, 94, 33), "Back", sign_in)
+		S.label(page, Rect2(90, 484, 620, 32), "Unavailable travelers are protected. Their save files have been kept.", 14, S.CREAM, true, true)
+	S.button(page, Rect2(337, 520, 126, 36), "Back", sign_in)
 
 func choose_slot(index: int) -> void:
 	if index in blocked_slots:
@@ -177,11 +254,11 @@ func create_traveler() -> void:
 	stage = "create"
 	backdrop(false)
 	plaque("New traveler")
-	var skill_card := S.plate(self, Rect2(266, 80, 268, 68), "paper")
-	skill_note = S.label(skill_card, Rect2(16, 7, 236, 54), "", 12, S.INK, true)
+	var skill_card := S.plate(page, Rect2(259, 80, 282, 72), "paper")
+	skill_note = S.label(skill_card, Rect2(16, 7, 250, 58), "", 13, S.INK, true)
 	skill_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	var stats := S.plate(self, Rect2(19, 139, 230, 310), "paper")
-	var looks := S.plate(self, Rect2(543, 139, 238, 310), "paper")
+	var stats := S.plate(left_wing, Rect2(19, 139, 230, 310), "paper")
+	var looks := S.plate(right_wing, Rect2(543, 139, 238, 310), "paper")
 	var head := S.plate(stats, Rect2(11, 12, 208, 39), "azure")
 	S.label(head, Rect2(9, 0, 104, 34), "STATS", 20, S.GOLD, true, true)
 	points_left = S.label(head, Rect2(115, 1, 86, 32), "", 13, S.CREAM, true)
@@ -217,20 +294,20 @@ func create_traveler() -> void:
 		slider.value_changed.connect(change_tint)
 	preview = Actor.new()
 	preview.preview = true
-	add_child(preview)
+	page.add_child(preview)
 	preview.position = Vector2(400, 409)
 	turn_drag = 0
 	var handle := Control.new()
-	S.place(self, handle, Rect2(259, 157, 277, 267))
+	S.place(page, handle, Rect2(259, 157, 282, 267))
 	handle.mouse_default_cursor_shape = Control.CURSOR_DRAG
 	handle.tooltip_text = "Drag to turn"
 	handle.gui_input.connect(_spin)
-	var left := S.button(self, Rect2(298, 425, 35, 30), "<", _turn.bind(-1))
+	var left := S.button(page, Rect2(298, 425, 35, 30), "<", _turn.bind(-1))
 	left.tooltip_text = "Turn left"
-	walk_toggle = S.button(self, Rect2(344, 425, 112, 30), "Walk", _toggle_walk)
-	var right := S.button(self, Rect2(467, 425, 35, 30), ">", _turn.bind(1))
+	walk_toggle = S.button(page, Rect2(344, 425, 112, 30), "Walk", _toggle_walk)
+	var right := S.button(page, Rect2(467, 425, 35, 30), ">", _turn.bind(1))
 	right.tooltip_text = "Turn right"
-	var card := S.plate(self, Rect2(231, 474, 337, 98), "paper")
+	var card := S.plate(page, Rect2(231, 474, 338, 98), "paper")
 	for i in range(2):
 		var row := _strip(card, Rect2(11, 10 + 40 * i, 315, 38), i)
 		S.label(row, Rect2(5, 1, 103, 36), ["NAME", "NICKNAME"][i], 14, S.INK, true, true)
@@ -239,9 +316,9 @@ func create_traveler() -> void:
 			name_edit = field
 		else:
 			nick = field
-	slot_note = S.label(self, Rect2(205, 572, 390, 24), "", 13, S.CREAM, true)
-	S.button(self, Rect2(601, 485, 117, 35), "START", confirm, true)
-	S.button(self, Rect2(601, 525, 117, 35), "EXIT", slots)
+	slot_note = S.label(page, Rect2(110, 572, 580, 24), "", 13, S.CREAM, true)
+	S.button(right_wing, Rect2(594, 502, 144, 42), "START", confirm, true)
+	S.button(left_wing, Rect2(62, 502, 144, 42), "EXIT", slots)
 	name_edit.text_changed.connect(func(_v): slot_note.text = "")
 	name_edit.text_submitted.connect(func(_s): confirm())
 	update_preview()

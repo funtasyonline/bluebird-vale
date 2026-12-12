@@ -11,6 +11,7 @@ const Actor = preload("res://scripts/actor.gd")
 const FIELD_KEYS = ["bag","book","map","herb","egg","chat","smile","money"]
 const CTRL_KEYS = {KEY_Z:"status",KEY_X:"work",KEY_C:"book",KEY_B:"bag",KEY_N:"map"}
 var ui := CanvasLayer.new()
+var display := preload("res://scripts/display_settings.gd").new()
 var entry: Entry
 var profile: Data
 var world: World
@@ -31,7 +32,21 @@ func _ready() -> void:
 	get_tree().auto_accept_quit = false
 	add_child(ui)
 	add_child(cue)
+	add_child(display)
+	display.changed.connect(_apply_display)
+	display.closed.connect(_display_closed)
 	to_entry()
+
+func _apply_display() -> void:
+	if world: world.set_field_zoom(display.field_zoom)
+
+func _open_display() -> void:
+	if arena or modal: return
+	if world: world.freeze(true)
+	display.toggle_menu()
+
+func _display_closed() -> void:
+	if world and not arena and not modal: world.freeze(false)
 
 func to_entry() -> void:
 	if is_instance_valid(arena): return
@@ -44,6 +59,7 @@ func to_entry() -> void:
 	entry = Entry.new()
 	ui.add_child(entry)
 	entry.enter_world.connect(enter_world)
+	entry.display_requested.connect(_open_display)
 
 func _clear_area() -> void:
 	for n in [world,hud]:
@@ -75,6 +91,8 @@ func _build_area() -> void:
 	world = World.new()
 	world.profile=profile
 	add_child(world)
+	move_child(display,-1)
+	_apply_display()
 	world.interact.connect(interact)
 	world.encounter.connect(start_battle)
 	world.invalid_ground.connect(log_line.bind("Choose open ground."))
@@ -130,6 +148,7 @@ func save() -> bool:
 
 func _process(delta: float) -> void:
 	if not world or arena: return
+	if display.is_open(): return
 	_clock_elapsed += delta
 	if _clock_elapsed>=1.0:
 		var tick := floori(_clock_elapsed)
@@ -346,6 +365,7 @@ func dispatch(key: String) -> void:
 	hud.tools.close()
 	hud.bar.close_picker()
 	match key:
+		"display": _open_display()
 		"eat":
 			if profile.eat(): _changed("Ate a meal. Satiety is now %d%%." % profile.satiety)
 			else: log_line(profile.error_message)
@@ -409,7 +429,7 @@ func return_from_battle() -> void:
 	save()
 
 func _unhandled_key_input(e: InputEvent) -> void:
-	if not (e is InputEventKey and e.pressed and not e.echo) or not world or arena: return
+	if not (e is InputEventKey and e.pressed and not e.echo) or not world or arena or display.is_open(): return
 	var focus := get_viewport().gui_get_focus_owner()
 	if focus is LineEdit or focus is TextEdit: return
 	if e.keycode==KEY_ESCAPE:

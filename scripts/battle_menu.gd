@@ -9,7 +9,7 @@ const Combat = preload("res://scripts/combat.gd")
 const TITLES = {"magic":"Spell","skills":"Skill","bag":"Battle inventory","pets":"Change pet"}
 const HINTS = {
 	"Diviner":"Send a bolt of fire at one enemy.",
-	"Soldier":"Strike and soften the next blow.",
+	"Soldier":"Strike and soften incoming hits this round.",
 	"Journeyman":"Leave at least 1 HP. Defend with your pet to spare the target."
 }
 const WIDTH := 250

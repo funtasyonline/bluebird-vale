@@ -22,7 +22,7 @@ func build(p: Data) -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 	size = Vector2(419,161)
 	mask = Panel.new()
-	S.place(self,mask,Rect2(0,0,419,94))
+	S.place(self,mask,Rect2(0,0,419,91))
 	mask.mouse_filter = MOUSE_FILTER_IGNORE
 	history = RichTextLabel.new()
 	history.scroll_following = true
@@ -33,21 +33,35 @@ func build(p: Data) -> void:
 	history.add_theme_constant_override("outline_size",3)
 	history.add_theme_constant_override("line_separation",2)
 	history.mouse_filter = MOUSE_FILTER_IGNORE
-	S.place(mask,history,Rect2(8,10,406,74))
+	S.place(mask,history,Rect2(10,7,400,78))
 	history.get_v_scroll_bar().custom_minimum_size.x = 7
 	var rail := Art.plate(self,Rect2(0,94,419,67))
-	Art.keycap(rail,Rect2(4,3,28,26),"chat","Chat mask and filters",action.emit.bind("mask"))
-	selector = Art.keycap(rail,Rect2(34,3,80,26),"","Select channel",action.emit.bind("channel"),"glass")
+	var filters := Art.keycap(rail,Rect2(5,4,28,27),"","Chat mask and filters",action.emit.bind("mask"))
+	filters.draw.connect(func():
+		for i in 3:
+			var y := 8 + 6*i
+			filters.draw_line(Vector2(5,y),Vector2(23,y),S.CREAM,1.5,true)
+			filters.draw_circle(Vector2([11,18,9][i],y),2.5,S.GOLD,true,-1,true)
+	)
+	selector = Art.keycap(rail,Rect2(36,4,83,27),"","Select channel",action.emit.bind("channel"),"glass")
 	selector.add_theme_font_size_override("font_size",12)
-	badge = S.tex(rail,Rect2(116,5,22,22),Art.texture("chat"))
-	edit = Art.field(rail,Rect2(139,3,275,26),"Type a message…",120)
+	badge = S.tex(rail,Rect2(121,6,22,22),Art.texture("chat"))
+	edit = Art.field(rail,Rect2(146,4,268,27),"Type a message…",120)
 	edit.text_submitted.connect(_send)
 	for i in MENU.size():
-		icons.append(Art.keycap(rail,Rect2(4+i*31,32,30,31),MENU[i],TIPS[i],action.emit.bind(MENU[i])))
+		icons.append(Art.keycap(rail,Rect2(5+i*31,33,29,29),MENU[i],TIPS[i],action.emit.bind(MENU[i])))
 	recipient = Art.field(rail,Rect2(285,33,129,29),"Whisper to…",16)
 	recipient.tooltip_text = "Enter a name and press Enter to start a whisper."
 	recipient.text_submitted.connect(whisper)
 	select(channel)
+
+func fit_history(view: Vector2, panel_bottom: float) -> void:
+	# Keep the center path visible beside chat in 4:3 windows.
+	var width := minf(419,floorf(view.x*.5)-95)
+	var height := clampf(view.y-80-panel_bottom,30,91)
+	mask.position.y = 91-height
+	mask.size = Vector2(width,height)
+	history.size = mask.size-Vector2(19,13)
 
 func _unhandled_input(event: InputEvent) -> void:
 	# Only consume wheel events over history. Let ordinary ground clicks through.
@@ -75,8 +89,8 @@ func _send(value: String) -> void:
 	submitted.emit(channel,value.strip_edges(),recipient.text.strip_edges())
 
 func render(lines: Array) -> void:
-	var shade := Color("#14203883") if profile.preferences.mask else Color.TRANSPARENT
-	mask.add_theme_stylebox_override("panel",S.box(shade,Color.TRANSPARENT,3,0))
+	var shade := Color("#0e1a2db5") if profile.preferences.mask else Color.TRANSPARENT
+	mask.add_theme_stylebox_override("panel",S.box(shade,Color("#a5b5ca48") if profile.preferences.mask else Color.TRANSPARENT,6,1))
 	history.clear()
 	for line in lines:
 		var type: String = line[0]

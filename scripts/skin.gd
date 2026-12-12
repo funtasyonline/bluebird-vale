@@ -26,38 +26,36 @@ static func place(parent: Node, node: Control, r: Rect2) -> void:
 const CELLS = ["dove", "map", "bag", "book", "sun", "moon", "strike", "guard", "skill", "egg", "herb", "stone", "chat", "smile", "money", "flee"]
 static var frames := {}
 
-# The atlas has two window finishes, followed by the blue and amber keys.
-# Cache smaller nine-slices for narrow title bars and small icon controls.
-const BINDINGS = preload("res://assets/vale/bindings.webp")
+# Shared surfaces for the field, menus and the battle dock. These are drawn
+# at the output resolution so the one-pixel outlines survive display changes.
 const FINISHES = {
-	"indigo": [0, 108, 20, Color("#cee2f5")],
-	"azure": [0, 60, 10, Color("#c1e2f7")],
-	"paper": [1, 114, 21, Color.WHITE],
-	"key": [2, 46, 6, Color("#c0dbe2")],
-	"sky": [2, 56, 7, Color.WHITE],
-	"amber": [3, 51, 6, Color.WHITE],
-	"ruby": [3, 38, 5, Color("#ff9984")],
-	"jade": [0, 44, 7, Color("#98dcbf")]
+	"indigo": ["101e32fa","bf9b60",9],
+	"azure":  ["162a40fa","bda16e",7],
+	"paper":  ["f3e0bc","be9253",7],
+	"key":    ["253f59","506984",4],
+	"sky":    ["315e77","f1cd84",4],
+	"amber":  ["865028","ecbf70",4],
+	"ruby":   ["5d3440","be8260",4],
+	"jade":   ["163d42","579188",6],
+	"inset":  ["0f1f32","394e67",4],
+	"slot":   ["102238","385267",4],
+	"rim":    ["102035f4","bc9d68",7],
+	"glass":  ["152d43","49657a",4],
+	"well":   ["0d1d30","40536a",4],
+	"gold":   ["ac7641","f9cf80",4],
+	"pearl":  ["223950","425d73",4]
 }
+static var display_face: SystemFont
 
-static func frame(key: String) -> StyleBox:
-	if frames.has(key):
-		return frames[key]
-	if key in FINISHES:
-		var spec: Array = FINISHES[key]
-		var image := BINDINGS.get_image().get_region(Rect2i(spec[0]%2*144, int(spec[0]/2)*144, 144,144))
-		image.resize(spec[1],spec[1],Image.INTERPOLATE_LANCZOS)
-		var style := StyleBoxTexture.new()
-		style.texture = ImageTexture.create_from_image(image)
-		for side in [SIDE_LEFT,SIDE_RIGHT,SIDE_TOP,SIDE_BOTTOM]:
-			style.set_texture_margin(side,spec[2])
+static func frame(key: String) -> StyleBoxFlat:
+	if not frames.has(key):
+		var spec: Array = FINISHES.get(key,FINISHES.inset)
+		var style := box(Color(spec[0]),Color(spec[1]),spec[2])
 		style.set_content_margin_all(0)
-		style.modulate_color = spec[3]
-		frames[key] = style
-	else:
-		var slot := key == "slot"
-		var style := box(Color("#122843") if slot else Color("#102039"),Color("#7899ad") if slot else Color("#8babbe"),4)
-		style.set_content_margin_all(0)
+		if key in ["indigo","azure","rim","paper"]:
+			style.shadow_color = Color("#030c1b66")
+			style.shadow_size = 5 if key=="indigo" else 3
+			style.shadow_offset = Vector2(0,2)
 		frames[key] = style
 	return frames[key]
 
@@ -73,7 +71,7 @@ static func panel(parent: Node, r: Rect2, fill: Color = TEAL, _border: Color = B
 static func label(parent: Node, r: Rect2, value: String, px: int = 16, color: Color = CREAM, center: bool = false, display: bool = false) -> Label:
 	var l := Label.new()
 	l.text = value
-	l.add_theme_constant_override("outline_size", 0 if color == INK else 3 if display else 2)
+	l.add_theme_constant_override("outline_size", 0 if color == INK else 1)
 	l.add_theme_color_override("font_outline_color", Color("#322437"))
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	l.add_theme_font_size_override("font_size", px)
@@ -82,10 +80,11 @@ static func label(parent: Node, r: Rect2, value: String, px: int = 16, color: Co
 	if center:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if display:
-		var face := SystemFont.new()
-		face.font_names = PackedStringArray(["Georgia", "Liberation Serif", "DejaVu Serif"])
-		face.font_weight = 700
-		l.add_theme_font_override("font", face)
+		if not display_face:
+			display_face = SystemFont.new()
+			display_face.font_names = PackedStringArray(["Georgia", "Liberation Serif", "DejaVu Serif"])
+			display_face.font_weight = 700
+		l.add_theme_font_override("font", display_face)
 	place(parent, l, r)
 	return l
 
@@ -93,7 +92,7 @@ static func button(parent: Node, r: Rect2, title: String, callback: Callable, go
 	var b := Button.new()
 	b.text = title
 	b.add_theme_font_size_override("font_size", 13)
-	b.add_theme_constant_override("outline_size", 3)
+	b.add_theme_constant_override("outline_size", 1)
 	b.add_theme_color_override("font_outline_color", Color("#392536"))
 	for state in ["normal", "hover", "pressed", "disabled"]:
 		b.add_theme_stylebox_override(state, frame("inset" if state in ["pressed", "disabled"] else "sky" if state == "hover" else "amber" if gold else "key"))
@@ -169,7 +168,7 @@ static func icon(parent: Node, r: Rect2, key: String, tip: String, callback: Cal
 static func titlebar(parent: Control, title: String, close: Callable, drag: bool = true) -> void:
 	var top := plate(parent, Rect2(2, 2, parent.size.x - 4, 22), "key")
 	label(top, Rect2(5, 0, top.size.x - 27, 22), title, 13, CREAM, true, true)
-	var x := button(top, Rect2(top.size.x - 19, 2, 17, 17), "×", close, true)
+	var x := button(top, Rect2(top.size.x - 22, 1, 21, 20), "×", close, true)
 	x.add_theme_stylebox_override("normal", frame("ruby"))
 	if drag:
 		top.mouse_default_cursor_shape = Control.CURSOR_MOVE

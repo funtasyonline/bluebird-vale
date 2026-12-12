@@ -6,26 +6,28 @@ const TILE := Vector2(64,16)
 const HOME := Vector2(37,194) * TILE
 const FOUNTAIN := Vector2(240,239)
 const PINS := [
-	# pin x/y, label, model, width, approach in town coordinates where known
-	[158,107,"Ahmi's House","leaf",286],
-	[213,118,"Cloudie's House","leaf",282],
-	[270,115,"Butcher","butcher",276,55,102],
-	[303,127,"Farmhouse","farm",268,61,114],
-	[327,141,"Tailor","tailor",266,67,126],
-	[351,159,"Cukaroo's House","leaf",285],
-	[162,155,"Kemmy's House","leaf",275],
-	[205,165,"Tavern","tavern",320,43,142],
-	[114,225,"Store","wares",268,24,194],
-	[177,222,"Town Center","council",397,37,194],
-	[301,226,"Deli","deli",305,63,194],
-	[336,226,"Healer","healer",285,70,194],
-	[369,226,"Ravel's House","leaf",269],
-	[147,277,"Carpenter","carpenter",282,32,237],
-	[170,301,"Armory","armorer",260,35,257],
-	[202,317,"Blacksmith","smith",282,41,271],
-	[286,281,"Seth's House","leaf",269],
-	[345,314,"Fish Market","fish",318,72,265],
-	[367,271,"Turkey's House","leaf",284],
+	# Pin x/y, label, model, width, approach in town coordinates where known.
+	# Door openings occupy different fractions of each drawing. These widths
+	# give ~92–100 units of headroom for the 76-unit standing traveler.
+	[158,107,"Ahmi's House","leaf",371],
+	[213,118,"Cloudie's House","leaf",371],
+	[270,115,"Butcher","butcher",434,55,102],
+	[303,127,"Farmhouse","farm",364,61,114],
+	[327,141,"Tailor","tailor",343,67,126],
+	[351,159,"Cukaroo's House","leaf",371],
+	[162,155,"Kemmy's House","leaf",371],
+	[205,165,"Tavern","tavern",391,43,142],
+	[114,225,"Store","wares",202,24,194],
+	[177,222,"Town Center","council",484,37,194],
+	[301,226,"Deli","deli",379,63,194],
+	[336,226,"Healer","healer",377,70,194],
+	[369,226,"Ravel's House","leaf",371],
+	[147,277,"Carpenter","carpenter",411,32,237],
+	[170,301,"Armory","armorer",358,35,257],
+	[202,317,"Blacksmith","smith",390,41,271],
+	[286,281,"Seth's House","leaf",371],
+	[345,314,"Fish Market","fish",356,72,265],
+	[367,271,"Turkey's House","leaf",371],
 	[151,460,"Southern Grassland","sign",86,34,388],
 	[31,19,"Northern Grassland","sign",86,10,30],
 	[444,442,"Frog Swamp","sign",86,94,373],
@@ -115,8 +117,10 @@ static func build(a) -> void:
 			for side in [-1,1]:
 				a._add("bush",pin.x+side*width*.44,pin.y+7,82,Vector2.ZERO,side<0)
 				a._add("flowers",pin.x+side*width*.35,pin.y+23,64)
-			if number in [8,9,10,11,12,18]:
-				a._add("lamp",pin.x-width*.56,pin.y+26,47,Vector2(24,19))
+			if number in [8,9,10,11,18]:
+				a._add("cedar_lantern",pin.x-width*.53,pin.y+26,68.2,Vector2(30,20))
+				if number==10:
+					a._add("cedar_lantern",pin.x+width*.53,pin.y+26,68.2,Vector2(30,20))
 		var kind := "door" if number in [10,23] else "site"
 		a._add(row[3],pin.x,pin.y,width,Vector2(width*.83,width*.57) if building else Vector2(width*.7,width*.25),number in [2,6,13,19])
 		a._point(key(number),row[2],pin,Vector2(width*.79,width*.79),landing-pin,kind)
@@ -130,8 +134,8 @@ static func build(a) -> void:
 		var edge := Geometry2D.intersect_polyline_with_polygon(PackedVector2Array([Vector2(water_bounds.position.x-UNIT,(y+.5)*UNIT),Vector2(water_bounds.end.x+UNIT,(y+.5)*UNIT)]),bank)
 		for span in edge:
 			a.blocks.append(Rect2(span[0].x,y*UNIT,span[-1].x-span[0].x,UNIT+.05).abs())
-	a._point("fox","Cinder Fox",Vector2(102,418)*UNIT,Vector2(70,64),Vector2(-48,0),"wild")
-	a._point("hare","Clover Hare",Vector2(143,402)*UNIT,Vector2(70,64),Vector2(-48,0),"wild")
+	a._point("fox","Cinder Fox",Vector2(102,418)*UNIT,Vector2(56,45),Vector2(-48,0),"wild")
+	a._point("hare","Clover Hare",Vector2(143,402)*UNIT,Vector2(48,43),Vector2(-48,0),"wild")
 	var rng := RandomNumberGenerator.new()
 	rng.seed=42107
 	for at in CANOPIES:
@@ -144,7 +148,7 @@ static func build(a) -> void:
 			a._add("apple",p.x,p.y,rng.randf_range(188,225),Vector2(53,39),rng.randf()>.5)
 	for i in FIELDS.size():
 		var at: Array=FIELDS[i]
-		a._add("cow" if i%2==0 else "sheep",at[0]*UNIT,at[1]*UNIT,97 if i%2==0 else 71,Vector2(58,27),i%3==1)
+		a._add("cow" if i%2==0 else "sheep",at[0]*UNIT,at[1]*UNIT,78 if i%2==0 else 52,Vector2(58,27),i%3==1)
 	for p in [Vector2(270,185),Vector2(265,331),Vector2(144,219)]:
 		a._add("farm" if p.y==185 else "cherry",p.x*UNIT,p.y*UNIT,236,Vector2(111,81))
 	for p in [Vector2(175,264),Vector2(211,266),Vector2(224,283),Vector2(191,282)]:

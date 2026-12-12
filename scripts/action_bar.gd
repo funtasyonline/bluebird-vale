@@ -22,7 +22,7 @@ func build(p: Data,in_battle := false) -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 	var backing := Art.plate(self,Rect2(0,0,368,46))
 	for i in 8:
-		var b := Art.keycap(backing,Rect2(4+i*45,3,44,40),"","",activate.bind(i),"well")
+		var b := Art.keycap(backing,Rect2(5+i*45,4,42,38),"","",activate.bind(i),"well")
 		if battle: b.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
 		b.gui_input.connect(func(event):
 			if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_RIGHT:
@@ -31,7 +31,7 @@ func build(p: Data,in_battle := false) -> void:
 		)
 		slots.append(b)
 	for i in 2:
-		tabs.append(Art.keycap(self,Rect2(304+i*31,-24,30,24),["status","book"][i],["Traveler skills","Pet skills"][i],switch.bind(i)))
+		tabs.append(Art.keycap(self,Rect2(293+i*38,-32,35,30),["status","book"][i],["Traveler skills","Pet skills"][i],switch.bind(i)))
 	refresh()
 
 func refresh() -> void:
@@ -45,8 +45,8 @@ func refresh() -> void:
 			child.queue_free()
 		var id: String = profile.bindings[bar][i]
 		if id!="":
-			S.tex(b,Rect2(7,3,32,32),Art.texture(ICONS.get(id,id)))
-		S.label(b,Rect2(4,1,13,13),str(i+1),10,Color("#f7e2ae") if id else Color("#98bddd"))
+			S.tex(b,Rect2(6,3,31,31),Art.texture(ICONS.get(id,id)))
+		S.label(b,Rect2(4,1,13,13),str(i+1),10,Color("#f7e2ae") if id else Color("#b2c2d3"))
 		var side := "Pet" if bar else "Traveler"
 		var description := _name(id) if id else "Empty · Click to assign"
 		b.accessibility_name = "%s %d · %s" % [side,i+1,description]

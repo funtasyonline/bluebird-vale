@@ -10,6 +10,7 @@ const RECT = {
 	"tavern":["b",4,410,403,385],"carpenter":["b",414,405,400,394],
 	"armorer":["b",866,400,366,397],"crown":["b",20,803,378,450],
 	"spring":["b",444,801,371,430],"portal":["b",843,803,402,433],
+	"cedar_lantern":["cedar_lantern",0,0,240,480],
 	"hall":["roofs",3,4,665,604],"inn":["roofs",668,29,586,579],
 	"forge":["roofs",0,619,675,600],"cottage":["roofs",682,680,572,540],
 	"oak":["grove",0,0,425,434],"cherry":["grove",426,0,466,434],"pine":["grove",893,0,361,438],
@@ -24,6 +25,7 @@ const RECT = {
 static var sheets := {}
 var sprite := Sprite2D.new()
 var width: float
+var height: float
 var kind: String
 var shade: float
 
@@ -53,9 +55,12 @@ func set_kind(key: String) -> void:
 	sprite.region_filter_clip_enabled = true
 	sprite.offset = Vector2(0,-r[4]*0.5)
 	sprite.scale = Vector2.ONE * (width / r[3])
-	if key == "table": sprite.scale.y *= 0.69
+	if key == "table": sprite.scale.y *= 0.65
+	if key in ["inn","forge"]: sprite.scale.y *= 1.09
 	if key == "stairs": sprite.scale.y *= 1.22
+	height = sprite.region_rect.size.y * sprite.scale.y
 	shade = width*0.12
+	if key=="cedar_lantern": shade *= .58
 	queue_redraw()
 
 func _draw() -> void:
@@ -63,7 +68,7 @@ func _draw() -> void:
 	for i in 5:
 		var a := 0.50-i*0.026
 		draw_set_transform(Vector2(width*0.045,-shade*0.6),0,Vector2(1,0.27))
-		draw_circle(Vector2.ZERO,width*a,Color(0.08,0.048,0.10,0.095))
+		draw_circle(Vector2.ZERO,width*a*(.58 if kind=="cedar_lantern" else 1.),Color(0.08,0.048,0.10,0.095))
 	draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
 	if kind == "lamp":
 		for i in 10:
