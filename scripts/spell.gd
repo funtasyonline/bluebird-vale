@@ -24,6 +24,15 @@ func _draw() -> void:
 			draw_circle(Vector2.ZERO, 10, Color("#ff8d28"))
 			draw_circle(Vector2.RIGHT * 2, 7, Color("#ffdf50"))
 			draw_circle(Vector2.RIGHT * 3, 5, Color("#fffaab"))
+		"magic":
+			for i in 20:
+				var t := i/20.0
+				var at := Vector2(-48*t,sin(11*t-15*progress)*10*t)
+				draw_circle(at,7-5*t,Color(.23,.91,1.,.85*(1.-t)))
+			draw_circle(Vector2.ZERO,14,Color("#89dfff58"))
+			draw_circle(Vector2.ZERO,7,Color("#b5fcff"))
+			draw_line(Vector2(-10,0),Vector2(10,0),Color.WHITE,2)
+			draw_line(Vector2(0,-11),Vector2(0,11),Color.WHITE,2)
 		"stone":
 			draw_set_transform(Vector2.ZERO, progress * TAU, Vector2.ONE)
 			draw_circle(Vector2.ZERO, 14, Color(0.58, 0.82, 1, 0.34))

@@ -35,7 +35,7 @@ const FIELDS = BASE_FIELDS + ["growth","satiety","meals","minutes","preferences"
 const CHANNELS = ["Local","Whisper","Party","Guild"]
 const REQUESTS = ["Party","Trade","PvP"]
 const HERO_ACTIONS = ["skill","strike","guard","herb","stone","eat","wave","map","bag"]
-const PET_ACTIONS = ["Assist","Guard","book","slime","hare","fox"]
+const PET_ACTIONS = ["Assist","Guard","pet_skill","pet_spell","book","slime","hare","fox"]
 const BAG_SIZE = 60
 static var save_root := "user://"
 
@@ -80,7 +80,7 @@ var minutes := 8*60
 var preferences := {
 	"Party":true,"Trade":true,"PvP":true,"mask":true,"names":true,"objective":true,
 	"Local chat":true,"Whisper chat":true,"Party chat":true,"Guild chat":true,"System chat":true,
-	"pet_bar":false,"pet_guard":false
+	"pet_bar":false
 }
 var bindings := [["","","","","","","",""],["","","","","","","",""]]
 var friends := []

@@ -31,7 +31,7 @@ const TALK = {
 	"wayfinder":"The fountain marks the crossroads. North for the market, south for the inn, east over the bridge for wild pets.",
 	"gardener":"That green roof belongs to Town Center. Cross its threshold to visit Elder Nori again.",
 	"market":"I fire these pots in the workshop east of here. The back lane loops around to the inn.",
-	"trainer":"Across the bridge, look for golden flowers in the tall grass. Give your pet the Guard order before you try a seal. Weaken the wild pet to half health first."
+	"trainer":"Find the golden flowers across the bridge. Weaken a foe to half HP, then choose Item and Seal stone. Pick Defend for your pet to keep it from striking."
 }
 
 var id: String

@@ -4,6 +4,24 @@ FUNTASY ONLINE is a 2.5D, class-based pet RPG in Godot 4.8. This offline prototy
 
 ![The FUNTASY ONLINE starter hall, with the traveler facing Elder Nori](docs/funtasy/town.webp)
 
+## December 12, 2026 battle update
+
+![Eight wild creatures face a three-traveler party](docs/funtasy/formation.webp)
+
+Hover over a wild creature or its ring to check HP, element and capture threshold. Click it to queue a basic attack. With a companion out, click a second target or the same one for its basic attack. The **gold arrow** follows the actor awaiting input. A **blue ring** marks the traveler’s queued target and the **gold enemy ring** marks the current selection. The portrait, action counter and shortcut bar change for the pet’s turn. Without a pet the first action commits immediately.
+
+| [Local party](docs/funtasy/party.webp) | [Choosing the pet’s target](docs/funtasy/pet-turn.webp) |
+| --- | --- |
+| ![Add two local allies](docs/funtasy/party.webp) | ![Send the traveler and pet to different enemies](docs/funtasy/pet-turn.webp) |
+
+### Bring a party
+
+Create up to two more travelers under the same profile. Each traveler can hatch a pet and choose an active companion before switching characters. From the field, left-click the party icon beside the pigeon and select **Add to party** or **Remove**. A red X on the other traveler’s party preference blocks joining. These choices last for the current session and clear when switching travelers. Sending a letter is separate from forming the local party.
+
+The prototype loads temporary copies of party members for each encounter. They fight automatically with their own appearances, stats and equipped pets. They target the healthiest enemy after your two actions. A fallen ally and its companion stop acting. Damage, captures and rewards never write to the allies’ saves. Live multiplayer remains future work.
+
+Solo packs range from one to four creatures, two travelers encounter two to six, and three travelers encounter three to eight. The first creature matches the field encounter. Other creatures can vary in species, size and health. Enemy damage scales with pack size, and surviving enemies spread their attacks across standing travelers.
+
 ## December 12, 2026 interface update
 
 The new field interface keeps combat resources, time and social controls across the top. The bottom corners hold chat, menus and two customizable shortcut bars. The screens below come from Godot 4.8.
@@ -21,7 +39,7 @@ The new field interface keeps combat resources, time and social controls across 
 - **Minimap** shows the area, current coordinates, facing, route and objective. Select Map to enlarge it and click a pin to walk there.
 - **Chat** sits above the nine shortcuts. The quill opens the background mask and separate filters for Local, Whisper, Party, Guild and System messages. Use the channel selector beside it. For a whisper, type the name in the lower field and press Enter, then type the message above.
 - **Bottom left** opens Attributes, Work Skills, Pets, Friends, Inventory, Map, Emotes, Motions and Settings in that order. Settings includes nameplates, the objective shortcut, NPC guide, chat options and traveler switching.
-- **Bottom right** has eight initially empty slots per bar. Use the two portraits above slot eight to switch between traveler and pet. Click an empty slot to assign a command. Click a filled slot or press **1–8** to use it. Right-click to change or clear it. The bars carry into battle. Attacks still need a target. Field pet orders set the starting order for the next fight. Changes made during battle save when you return to the field.
+- **Bottom right** has eight initially empty slots per bar. Use the two portraits above slot eight to switch between traveler and pet. Click an empty slot to assign a command. Click a filled slot or press **1–8** to use it. Right-click to change or clear it. The bars carry into battle. Attacks still need a target. The active actor’s bar appears automatically during combat. Pet and traveler actions are chosen afresh each round. Changes made during battle save when you return to the field.
 
 ### Testing local delivery
 
@@ -37,7 +55,7 @@ Mail, whispers, friends and invitations use the other two save slots on the same
 - The [realm screen](docs/funtasy/title.webp) and Godot window use the new name. The [character creator](docs/funtasy/creator.webp) shows the live model, the class skill and the selected dye. Drag across the traveler or use the arrows to turn. Toggle **Walk** and **Stand** to check the gait. Returning travelers appear with their level, class and active pet.
 - Town Center has a jade registry desk, arched windows and warm herringbone paving. The [dungeon](docs/funtasy/dungeon.webp) uses slate, stone foundations and pools of lamplight. The blue and gold interface leaves the field visible around small parchment conversations.
 - A click ends on the selected ground point. The minimap traces the current path. Hold the left button over open ground to steer as the camera follows. The pet retraces turns at a fixed distance.
-- Hover over a wild pet to see its element, health and capture threshold. When eligible, click **Seal** below the pet or press **F9**, then [confirm the target](docs/funtasy/battle.webp). Cancel with **Esc** before confirming to keep the stone.
+- Hover over a wild pet to see its element, health and capture threshold. Use **Item → Seal stone** or **F9** and [confirm the target](docs/funtasy/battle.webp). Press **Esc** to cancel targeting or undo the traveler’s queued action.
 
 [Earlier milestone recording](docs/milestone/first-journey.mp4) · [Earlier screenshots](docs/milestone/README.md) · [Earlier art and audio notes](docs/milestone/assets.md)
 
@@ -56,7 +74,7 @@ Select **SnowWhite**, use a local profile name and pick **Create** in an empty s
 5. Open **Inventory** with **I**. Right-click the egg or select it and press **Hatch** either downstairs or in the hall. Your first companion will be a Dew Slime, Cinder Fox or Clover Hare. Each has an equal chance.
 6. Return to Elder Nori and choose **Report success**. This conversation opens the street. Walk across the red rug into **Bluebird Village**. Both interior areas remain accessible through the timber hall.
 7. Follow the cobbles east to the fountain. Keeper Ivo restores health, mana, herbs and seal stones. Visit the market and workshop to the north, or follow the south lane past the inn and pond. The lanes reconnect. Cross the stone bridge to reach the meadow.
-8. Click a wild pet or walk through the gold-flowered grass. For a first capture, set the companion to **Guard** with **F10**, strike or cast until the target has half HP or less, then press **F9** and click the target. After returning to the field, open **P** and **Call** the new companion.
+8. Click a wild pet or walk through the gold-flowered grass. For a first capture, strike or cast until the target has half HP or less. Use **F7** to hold your pet back. On the next round press **F9**, click the weakened target and choose **Defend** for the pet. Clear the remaining enemies. After returning to the field, open **P** and **Call** the new companion.
 
 ## Controls
 
@@ -79,20 +97,23 @@ Select **SnowWhite**, use a local profile name and pick **Create** in an empty s
 
 ### Battles
 
-The 25-second decision clock continues during menus, pet orders, targeting and chat. The last five seconds show a warning. At the deadline the traveler and companion hold, no resources are spent and the enemy acts once. The clock stops during resolution and results. A new round starts only after the actors settle.
+One 25-second clock covers both actions. It sits above the traveler’s green HP and blue MP bars. Menus, targeting and chat keep the clock running. The last five seconds turn the timer yellow. At expiry all uncommitted choices are discarded, no supplies or mana are spent, and each surviving enemy gets one action while the party holds. Animation and results pause the clock.
 
-| Battle key | Action |
+| Right-side command, in order | How to use it |
 | --- | --- |
-| F5 | Strike, then click the enemy or confirm the focused target with Enter. |
-| F6 | Open the current skill list. Each skill uses 3 MP. |
-| F7 | Guard this turn. An assisting companion can still attack. |
-| F8 | Use a field herb to restore up to 18 HP. |
-| F9 | Select a seal stone, then confirm a target at or below half HP. |
-| F10 | Toggle Assist and Guard without spending the turn. |
-| F11, F12 | Flee or focus local chat. |
-| Esc | Cancel the pending target or close the active command panel. |
+| Attack · F5 | Arm the sword cursor and click a creature. Clicking empty ground restores the regular cursor. A direct click works without selecting Attack. |
+| Defend · F7 | Skip the current actor’s attack and reduce incoming damage. Use twice to hold back both actors. |
+| Spell | A Diviner casts Fire Bolt. Pets can use an elemental spell on their turn. |
+| Skill | Soldier uses Impact and Journeyman uses Feint. Pets can use a physical skill. F6 opens the traveler’s class action or the pet’s physical skill. |
+| Item | Use a field herb for up to 18 HP with F8, or select a seal stone with F9 and click a creature at half HP or less. |
+| Pet · F10 | Use the traveler’s action to call a different collected pet, then choose that pet’s move. Switching back preserves its remaining battle MP. |
+| Run · F11 | Queue an escape attempt, then choose the pet’s action if present. Success ends the fight immediately. Failure spends the traveler’s action and the pet and remaining units act normally. |
 
-The right strip includes separate Magical Skills, Class Skills, Item, Pet List and battle log panels. Soldier’s Impact reduces retaliation. Diviner’s Fire Bolt is a ranged spell. Journeyman’s Feint leaves at least 1 HP, but an assisting pet can still finish the enemy. Seals are guaranteed at the threshold. Victory and capture each award 12 XP. The first level requires 24 XP. Defeat restores the party at the safe village landing.
+**Esc** closes the active menu, cancels a targeting mode or undoes the traveler’s queued order. Each press backs up one step. **F12** focuses the same chat box used in the field. The log contains combat messages and chat, with the same channel and filter settings. The inventory and pet shortcuts open the battle versions. Field-only menus are unavailable in combat.
+
+The original class names are preserved for existing saves. Soldier is the warrior role and Journeyman is the wayfarer role. Traveler techniques cost 3 MP. Impact reduces incoming damage and Feint leaves at least 1 HP. Each pet starts the encounter with 9 MP. A pet skill or spell costs 3 MP from that pet’s pool. Basic attacks and defending are free.
+
+Capturing removes only the selected enemy and spends one stone. A pet whose target fell or was captured redirects to a surviving enemy. Choose Defend to avoid that follow-up. Clearing the pack grants 12 XP per creature, including captures. An escape grants no XP. Captures already made remain in the collection. Run succeeds on a 1–100 roll at or below 38 + 4 × LUK, capped at 95%. Defeat restores the player at the safe village landing.
 
 ## Saves and migration
 
@@ -135,6 +156,8 @@ if ($LASTEXITCODE) { throw "Import failed" }
 if ($LASTEXITCODE) { throw "Playtest failed" }
 & $godot --headless --fixed-fps 60 --script res://tests/hud.gd
 if ($LASTEXITCODE) { throw "HUD test failed" }
+& $godot --headless --fixed-fps 60 --script res://tests/formation.gd
+if ($LASTEXITCODE) { throw "Formation test failed" }
 foreach ($size in '800x600','1024x768','1280x720','1920x1080') {
     $shots = Join-Path $env:TEMP "funtasy-shots\$size"
     New-Item -ItemType Directory -Force -Path $shots | Out-Null
@@ -151,4 +174,4 @@ For a continuous recording, run the separate [journey driver](tests/journey.gd) 
 & $godot --fixed-fps 30 --write-movie ".godot/first-journey.avi" --script res://tests/journey.gd
 ```
 
-The current headless playtest covers 644 checks. Graphical runs add 37 screenshot checks. The [HUD test](tests/hud.gd) covers 47 checks including v2 migration, point spending, delivery, saved preferences and both shortcut bars. Run it with a display and the same shots argument for three additional screenshot checks. The [live resize test](tests/resize.gd) covers 31 checks, including real button clicks from the realm through the first chest. Run it in a window with `--resolution 1024x768 --fixed-fps 60 --script res://tests/resize.gd`. [Profile](tests/profile_cases.gd), [navigation](tests/navigation_cases.gd) and [battle](tests/battle_cases.gd) cases run from the main [playtest](tests/playtest.gd).
+The current headless playtest covers 645 checks. Graphical runs add 37 screenshot checks. The [formation test](tests/formation.gd) adds 52 headless checks covering pack rules, local allies, all eight rings, the two action phases, pet switching, chat, spell costs, escape and playing without a companion. Graphical formation runs add three screenshots. The [HUD test](tests/hud.gd) covers 47 checks including v2 migration, point spending, delivery, saved preferences and both shortcut bars. Run it with a display and the same shots argument for three additional screenshot checks. The [live resize test](tests/resize.gd) covers 31 checks, including real button clicks from the realm through the first chest. Run it in a window with `--resolution 1024x768 --fixed-fps 60 --script res://tests/resize.gd`. [Profile](tests/profile_cases.gd), [navigation](tests/navigation_cases.gd) and [battle](tests/battle_cases.gd) cases run from the main [playtest](tests/playtest.gd).

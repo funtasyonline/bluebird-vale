@@ -8,11 +8,21 @@ A playable, offline Godot 4.8 prototype. Create a traveler, take Elder Nori’s 
 
 [Download the project](https://github.com/funtasyonline/bluebird-vale/archive/refs/heads/main.zip) and extract it. With Godot 4.8 installed, run [Play.cmd](Play.cmd) on Windows or import [project.godot](project.godot) and press **F5**. Choose **SnowWhite**, enter a local profile name and pick an empty character slot. Existing travelers can resume under the same profile.
 
-Left-click to move or interact. Click the objective at the top of the screen for directions. **I** opens the inventory, **P** opens the pet list and **F2** hides the interface. In battle, **F10** switches your pet’s orders. Weaken the wild pet to half health, then use **F9** and click the target to capture it.
+Left-click to move or interact. Click the objective at the top of the screen for directions. **I** opens the inventory, **P** opens the pet list and **F2** hides the interface.
+
+## Try a group battle
+
+![A party and three companions face a wild pack](docs/funtasy/formation.webp)
+
+Hover over an enemy to highlight its ring. **Click once for your traveler and again for your pet.** The two attacks can hit different targets. The gold marker shows whose action you are choosing. Press **Esc** to undo an order before the round starts.
+
+To capture a creature, weaken it to half HP, choose **Item → Seal stone**, select the target and choose **Defend** for your companion. **F10** lets you call a different pet.
+
+For a party, create another traveler under your local profile. Open **Join party** in the field and choose **Add to party**. Your ally and their active pet join the next fight automatically.
 
 ## Try the new controls
 
-Win or capture twice to reach level 2. Click the glowing level button to spend **three points**. Click an empty slot to assign an action, use **1–8** to trigger it and right-click to reassign it. The two portraits above the bar switch between your traveler and pet.
+Clear two creatures to reach level 2. Click the glowing level button to spend **three points**. Click an empty slot to assign an action, use **1–8** to trigger it and right-click to reassign it. The two portraits above the bar switch between your traveler and pet.
 
 Create two characters on one local profile to try pigeon mail. Right-click the party, trade or PvP icon to decline that kind of invitation. Online services are still in development.
 

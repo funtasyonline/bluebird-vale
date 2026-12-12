@@ -17,6 +17,9 @@ var world: World
 var hud: Hud
 var modal: Control
 var arena: Arena
+# Optional authored encounter size. Zero rolls a wild pack.
+var encounter_size := 0
+var party_slots: Array[int] = []
 var logs: Array = []
 var _clock_elapsed := 0.0
 var last_saved_spot := Vector2.ZERO
@@ -57,6 +60,7 @@ func enter_world(traveler: Data) -> void:
 		entry.queue_free()
 		entry = null
 	profile = traveler
+	party_slots.clear()
 	logs.clear()
 	_clock_elapsed = 0.0
 	_previous_mode=0
@@ -77,6 +81,8 @@ func _build_area() -> void:
 	hud=Hud.new()
 	hud.world=world
 	ui.add_child(hud)
+	hud.tools.party_slots = party_slots
+	hud.tools.filters_changed.connect(func(): hud.conversation.render(logs))
 	hud.action.connect(dispatch)
 	hud.route.connect(_route)
 	hud.panels.changed.connect(_changed)
@@ -304,7 +310,10 @@ func close_modal() -> void:
 			hud.log_text.show()
 
 func dispatch(key: String) -> void:
-	if modal or arena: return
+	if modal: return
+	if arena:
+		arena.dispatch(key)
+		return
 	if key.begins_with("show:"):
 		var expression := key.trim_prefix("show:")
 		world.hero.perform(expression)
@@ -333,10 +342,8 @@ func dispatch(key: String) -> void:
 		"money": hud.panels.toggle("status")
 		"smile","wave": dispatch("show:Wave")
 		"strike","skill","guard": log_line("Use this command in a battle.")
-		"Assist","Guard":
-			if profile.pet=="": log_line("Hatch a companion first.")
-			elif profile.preferences.pet_guard!=(key=="Guard") and not profile.toggle_preference("pet_guard"): log_line(profile.error_message)
-			else: log_line("Pet order for the next battle · "+key)
+		"Assist","Guard","pet_skill","pet_spell":
+			log_line("Use this during your pet’s action in battle.")
 		"slime","fox","hare": hud.panels.choose_pet(key)
 		"chat": hud.chat.grab_focus()
 		"switch": dialog("Traveler","Return to the realm and choose a different traveler?","Save and switch travelers",to_entry)
@@ -355,7 +362,9 @@ func start_battle(species: String) -> void:
 	hud.hide()
 	world.battle_view(true)
 	arena=Arena.new()
-	arena.fight=Combat.new(profile,species)
+	arena.hud=hud
+	arena.message.connect(log_line)
+	arena.fight=Combat.new(profile,species,encounter_size,hud.tools.party_members())
 	ui.add_child(arena)
 	arena.finished.connect(return_from_battle)
 
@@ -365,6 +374,7 @@ func return_from_battle() -> void:
 	if fight.outcome=="Defeated":
 		profile.rest()
 		world.relocate(Areas.HOME["village"])
+	arena.restore_dock()
 	arena.hide()
 	arena.queue_free()
 	arena=null
@@ -373,7 +383,8 @@ func return_from_battle() -> void:
 	hud.show()
 	hud.bar.bar = int(profile.preferences.pet_bar)
 	hud.bar.refresh()
-	_changed("%s joined the Pet Collection." % Data.PETS[fight.species].name if fight.outcome=="Sealed" else fight.outcome+" · Back in the village.")
+	_changed(fight.outcome+" · Back in the village.")
+	for id in fight.captures: log_line("%s joined the Pet Collection." % Data.PETS[id].name)
 	save()
 
 func _unhandled_key_input(e: InputEvent) -> void:

@@ -162,7 +162,7 @@ func _status(f: Panel) -> void:
 		S.label(row, Rect2(6,1,38,27), Data.ATTRIBUTES[i], 12, S.CREAM)
 		S.label(row, Rect2(44,1,39,27), str(attrs[i]), 14, S.GOLD, true, true)
 		var b := S.button(row, Rect2(84,3,26,24), "+", _increase.bind(i),true)
-		b.tooltip_text = ["Strength · physical attack","Dexterity · defense and Feint","Intelligence · mana and Fire Bolt","Charisma · companion damage","Luck · battle rewards","Constitution · maximum HP"][i]
+		b.tooltip_text = ["Strength · physical attack","Dexterity · defense and Feint","Intelligence · mana and Fire Bolt","Charisma · companion damage","Luck · run chance and rewards","Constitution · maximum HP"][i]
 		b.accessibility_name = "Raise "+Data.ATTRIBUTES[i]
 		b.disabled = points<=0
 		increases.append(b)

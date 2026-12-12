@@ -33,7 +33,7 @@ func build(p: Data) -> void:
 	history.add_theme_constant_override("outline_size",3)
 	history.add_theme_constant_override("line_separation",2)
 	history.mouse_filter = MOUSE_FILTER_IGNORE
-	S.place(mask,history,Rect2(8,5,406,85))
+	S.place(mask,history,Rect2(8,10,406,74))
 	history.get_v_scroll_bar().custom_minimum_size.x = 7
 	var rail := Art.plate(self,Rect2(0,94,419,67))
 	Art.keycap(rail,Rect2(4,3,28,26),"chat","Chat mask and filters",action.emit.bind("mask"))
@@ -54,7 +54,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not is_visible_in_tree() or not mask.visible: return
 	if event is InputEventMouseButton and event.pressed and mask.get_global_rect().has_point(event.position):
 		if event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
-			history.get_v_scroll_bar().value += 36 if event.button_index==MOUSE_BUTTON_WHEEL_DOWN else -36
+			history.get_v_scroll_bar().value += 38 if event.button_index==MOUSE_BUTTON_WHEEL_DOWN else -38
 			get_viewport().set_input_as_handled()
 
 func select(value: String) -> void:

@@ -1,135 +1,169 @@
 extends Control
-## A fixed formation over the live field. Unit movement and all effects use
-## local coordinates so resizing mid-charge also moves the attack's destination.
-
+## Coordinates are local to the centered battlefield. The party and its pets
+## face two staggered ranks of individually selectable wild creatures.
 signal impact(event: Dictionary)
-
+signal targeted(id: int)
+signal inspecting(id: int)
 const S = preload("res://scripts/skin.gd")
 const Actor = preload("res://scripts/actor.gd")
 const Combat = preload("res://scripts/combat.gd")
 const Data = preload("res://scripts/profile.gd")
 const Spell = preload("res://scripts/spell.gd")
 const Sound = preload("res://scripts/battle_sound.gd")
-const PLACES = {"enemy": Vector2(218, 241), "hero": Vector2(520, 368), "pet": Vector2(624, 420)}
-const HEIGHTS = {"fox": 77, "hare": 78, "slime": 53, "dwarf": 95}
-const IDLE := Color("#edeadcbd")
-const TARGET := Color("#ffdc51")
-signal seal_requested
+const HEIGHTS = {"fox":72,"hare":75,"slime":54,"dwarf":90}
+const HEROES = [Vector2(565,364),Vector2(668,288),Vector2(462,440)]
+const PETS = [Vector2(471,307),Vector2(559,206),Vector2(368,383)]
+const GOLD := Color("#ffe874")
+const PEARL := Color("#fff5e4df")
 var actors := {}
 var bars := {}
-var target_button: Button
-var ring: Line2D
-var nameplate: Label
-var indicator: Polygon2D
-var seal_button: Button
-var inspect: Panel
-var inspector_text: Label
-var hitbox := Rect2()
-var choosing := false
-var target_frame: Panel
+var rings := {}
+var pads := {}
+var targets: Array[Button] = []
+var indicator := Node2D.new()
+var units := Node2D.new()
 var sound := Sound.new()
+var active := ""
+var hovered := -1
+var queued := -1
+var fight: Combat
+var home := {}
 
-func build(fight: Combat, foe_name: String) -> void:
-	mouse_filter = Control.MOUSE_FILTER_IGNORE
+class Target extends Button:
+	# Include the full ellipse and the body without overlapping adjacent ranks.
+	func _has_point(p: Vector2) -> bool:
+		var foot := p - Vector2(size.x*.5,size.y-16)
+		return (foot/Vector2(size.x*.5,16)).length_squared()<=1 or (foot.y<=0 and absf(foot.x)<size.x*.44 and p.y>=0)
+
+func _foe_spot(i: int, count: int) -> Vector2:
+	if count==1: return Vector2(229,246)
+	var front := mini(4,ceili(count*.5) if count>4 else count)
+	var back := i>=front
+	var seats := count-front if back else front
+	var offset := (i-front if back else i) - (seats-1)*.5
+	var center := Vector2(223,260)
+	if count>4: center += Vector2(-43,-32) if back else Vector2(43,32)
+	return center + Vector2(-78,58)*offset
+
+func build(combat: Combat) -> void:
+	fight = combat
+	mouse_filter = MOUSE_FILTER_IGNORE
 	set_anchors_preset(Control.PRESET_CENTER)
-	size = Vector2(800, 600)
-	position = (get_parent().size - size) * 0.5
+	size = Vector2(800,600)
+	position = (get_parent().size-size)*.5
 	add_child(sound)
-	var p := fight.profile
-	var models := {"enemy": fight.species, "hero": p.race.to_lower(), "pet": p.pet}
-	var units := Node2D.new()
 	units.y_sort_enabled = true
-	for key in models:
-		var model: String = models[key]
-		if model.is_empty():
-			continue
-		var loop := Line2D.new()
-		var radius := 48 if key == "enemy" else 39 if key == "hero" else 34
-		for i in range(49):
-			var angle := TAU * i / 48
-			loop.add_point(Vector2(cos(angle) * radius, sin(angle) * radius * .34))
-		loop.width = 1.6
-		loop.default_color = IDLE
-		loop.position = PLACES[key]
-		loop.antialiased = true
-		add_child(loop)
-		if key == "enemy":
-			ring = loop
-		var unit := Actor.new()
-		units.add_child(unit)
-		unit.position = PLACES[key]
-		actors[key] = unit
 	add_child(units)
-	for key in actors:
-		var unit: Actor = actors[key]
-		var model: String = models[key]
-		var height: int = HEIGHTS.get(model, 108)
-		if key == "enemy": height += 16
-		unit.setup(model, height, p.dye if key == "hero" else -1, p if key == "hero" else null)
-		unit.step_direction(Vector2(1, 0.65) if key == "enemy" else Vector2(-1, -0.65))
-		if key != "pet":
-			bars[key] = S.bar(unit, Rect2(-37, 18, 74, 6), 1, 1, Color("#ed4947" if key=="enemy" else "#26cc75"))
-	indicator = Polygon2D.new()
-	indicator.polygon = PackedVector2Array([Vector2(-8, -4), Vector2(0, -1), Vector2(8, -4), Vector2(0, 7)])
-	indicator.color = TARGET
-	indicator.position = PLACES.hero + Vector2(0, -132)
+	for e in fight.enemies:
+		var point := _foe_spot(e.id,fight.enemies.size())
+		var height := roundi(HEIGHTS[e.species]*e.scale) + (10 if fight.enemies.size()<4 else 0)
+		_spawn(e.key,e.species,point,height,e.maximum)
+		var b := Target.new()
+		b.flat = true
+		b.modulate.a = 0
+		b.accessibility_name = fight.name_of(e.id)
+		b.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+		b.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
+		S.place(self,b,Rect2(point-Vector2(41,height),Vector2(82,height+16)))
+		b.pressed.connect(targeted.emit.bind(e.id))
+		b.mouse_entered.connect(highlight.bind(e.id))
+		b.mouse_exited.connect(_leave.bind(e.id))
+		b.focus_entered.connect(highlight.bind(e.id))
+		b.focus_exited.connect(_leave.bind(e.id))
+		targets.append(b)
+	var players := [fight.profile]+fight.party
+	for i in players.size():
+		var p: Data = players[i]
+		var key := "hero" if i==0 else "ally%d"%(i-1)
+		var model := p.race.to_lower()
+		_spawn(key,model,HEROES[i],HEIGHTS.get(model,102),p.max_hp(),p)
+		if p.pet!="":
+			_spawn("pet" if i==0 else "buddy%d"%(i-1),p.pet,PETS[i],HEIGHTS[p.pet])
+		if i!=0:
+			S.label(actors[key],Rect2(-65,23,130,19),p.hero_name,11,S.CREAM,true).clip_text=true
 	add_child(indicator)
-	var bob := create_tween().set_loops().set_trans(Tween.TRANS_SINE)
-	bob.tween_property(indicator, "position:y", indicator.position.y - 5, 0.55)
-	bob.tween_property(indicator, "position:y", indicator.position.y, 0.55)
-	target_frame = S.plate(self, Rect2(PLACES.enemy + Vector2(-83, -132), Vector2(166, 26)), "azure")
-	target_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	nameplate = S.label(target_frame, Rect2(3, 0, 160, 26), foe_name, 13, S.CREAM, true, true)
-	hitbox = Rect2(PLACES.enemy + Vector2(-60, -102), Vector2(120, 118))
-	inspect = S.plate(self, Rect2(PLACES.enemy + Vector2(64,-90), Vector2(164,60)), "paper")
-	inspect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	inspector_text = S.label(inspect,Rect2(8,5,148,50),"",12,S.INK,true)
-	inspect.hide()
-	seal_button = S.button(self, Rect2(PLACES.enemy + Vector2(-62,31),Vector2(124,28)), "Seal   ·   F9", seal_requested.emit,true)
-	seal_button.tooltip_text = "Choose Seal, then select the wild pet to use one stone."
-	seal_button.hide()
-	target_button = Button.new()
-	target_button.flat = true
-	target_button.modulate.a = 0
-	target_button.accessibility_name = foe_name
-	target_button.mouse_default_cursor_shape = Control.CURSOR_CROSS
-	S.place(self, target_button, hitbox)
-	target_button.focus_mode = Control.FOCUS_ALL
-	target_button.focus_entered.connect(highlight.bind(true))
-	target_button.focus_exited.connect(highlight.bind(false))
-	target_button.mouse_entered.connect(highlight.bind(true))
-	target_button.mouse_exited.connect(func(): highlight(target_button.has_focus()))
-	target_button.hide()
+	indicator.draw.connect(_draw_arrow)
+	var glow := create_tween().set_loops().set_trans(Tween.TRANS_SINE)
+	glow.tween_property(indicator,"scale",Vector2(1.12,1.22),.48)
+	glow.tween_property(indicator,"scale",Vector2.ONE,.48)
 
-func update_inspection(fight: Combat, show_seal: bool) -> void:
-	var element: String = Data.PETS[fight.species].element
-	inspector_text.text = "%s  ·  %d / %d HP\nSeal at %d HP or less" % [element, fight.enemy_hp, fight.enemy_max, fight.seal_limit()]
-	seal_button.visible = choosing and show_seal and fight.allowed("seal")
+func _spawn(key: String,model: String,point: Vector2,height: int,cap := 0,player: Data = null) -> void:
+	home[key]=point
+	var ellipse := PackedVector2Array()
+	for j in 57:
+		var angle := TAU*j/56.0
+		ellipse.append(Vector2(cos(angle)*38,sin(angle)*13))
+	var pad := Polygon2D.new()
+	pad.position = point
+	pad.polygon = ellipse
+	pad.color = Color("#23333f42")
+	add_child(pad)
+	move_child(pad,0)
+	pads[key] = pad
+	var ring := Line2D.new()
+	ring.points = ellipse
+	ring.width = 1.55
+	ring.antialiased = true
+	ring.default_color = PEARL
+	pad.add_child(ring)
+	rings[key] = ring
+	var unit := Actor.new()
+	units.add_child(unit)
+	unit.position=point
+	unit.phase=actors.size()*.37
+	actors[key]=unit
+	unit.setup(model,height,player.dye if player else -1,player)
+	unit.step_direction(Vector2(1,.63) if key.begins_with("foe") else Vector2(-1,-.63))
+	if cap>0:
+		var wild := key.begins_with("foe")
+		bars[key]=S.bar(unit,Rect2(-30,16,60,5),cap if wild else player.hp,cap,Color("#ef6053" if wild else "#34dc77"))
 
-func _process(_delta: float) -> void:
-	if not choosing: return
-	inspect.visible = hitbox.has_point(get_local_mouse_position()) or target_button.visible
+func _draw_arrow() -> void:
+	var tip := PackedVector2Array([Vector2(-9,-12),Vector2(0,-9),Vector2(9,-12),Vector2(0,0),Vector2(-9,-12)])
+	indicator.draw_colored_polygon(tip,GOLD)
+	indicator.draw_polyline(tip,Color("#74421b"),1.4,true)
+	indicator.draw_circle(Vector2(0,-15),3,Color("#fffde3"),true,-1,true)
 
-func highlight(active: bool) -> void:
-	active = active and target_button.visible
-	ring.default_color = TARGET if active else IDLE
-	ring.width = 3.2 if active else 1.6
-	nameplate.add_theme_color_override("font_color", TARGET if active else S.CREAM)
+func preview_pet(id: String) -> void:
+	if id=="":
+		if actors.has("pet"):
+			actors.pet.hide()
+			pads.pet.hide()
+		return
+	if not actors.has("pet"): _spawn("pet",id,PETS[0],HEIGHTS[id])
+	actors.pet.show()
+	pads.pet.show()
+	actors.pet.setup(id,HEIGHTS[id])
 
-func set_targeting(active: bool) -> void:
-	target_button.visible = active
-	target_button.disabled = not active
-	if active:
-		target_button.grab_focus()
-	highlight(active)
+func choose(actor: String, previous := -1) -> void:
+	active = actor
+	queued = previous
+	indicator.visible = actor!=""
+	if indicator.visible:
+		var offset := 117 if actor=="hero" else int(HEIGHTS[actors.pet.model])+15
+		indicator.position = home[actor]-Vector2(0,offset)
+	for i in targets.size():
+		var enabled := active!="" and fight.living(i)
+		targets[i].disabled=not enabled
+		targets[i].visible=enabled
+		if targets[i].has_focus(): targets[i].release_focus()
+	highlight(-1)
 
-func set_ready_for_input(ready_for_input: bool) -> void:
-	indicator.visible = ready_for_input
-	target_frame.visible = ready_for_input
-	choosing = ready_for_input
-	if not choosing:
-		inspect.hide()
-		seal_button.hide()
+func _leave(id: int) -> void:
+	if hovered==id: highlight(-1)
+
+func highlight(id: int) -> void:
+	hovered = id if active!="" and fight.living(id) else -1
+	for key in rings:
+		var hot: bool = hovered>=0 and key==fight.enemies[hovered].key
+		var mark: bool = queued>=0 and key==fight.enemies[queued].key
+		var selected: bool = key==active
+		rings[key].width = 3.2 if hot else 2.4 if mark or selected else 1.55
+		rings[key].default_color = GOLD if hot or selected else Color("#82f5ff") if mark else PEARL
+		pads[key].color = Color("#ffe96265") if hot else Color("#47e8ff42") if mark else Color("#23333f42")
+		if key.begins_with("foe") and active!="" and pads[key].visible:
+			actors[key].modulate = Color(1.24,1.21,1.08) if hot else Color.WHITE
+	inspecting.emit(hovered)
 
 func projectile(start: Vector2, end: Vector2, effect: String, pace: float) -> void:
 	var spell := Spell.new()
@@ -138,8 +172,8 @@ func projectile(start: Vector2, end: Vector2, effect: String, pace: float) -> vo
 	spell.rotation = start.angle_to_point(end)
 	add_child(spell)
 	var launch := create_tween().set_parallel()
-	launch.tween_property(spell, "position", end, 0.39 * pace)
-	launch.tween_property(spell, "progress", 1.0, 0.39 * pace)
+	launch.tween_property(spell, "position", end, .36*pace)
+	launch.tween_property(spell, "progress", 1., .36*pace)
 	await launch.finished
 	spell.queue_free()
 
@@ -149,61 +183,71 @@ func burst(point: Vector2, effect: String, pace: float) -> void:
 	spark.position = point
 	add_child(spark)
 	var rise := create_tween()
-	rise.tween_property(spark, "progress", 1.0, (0.53 if effect == "swirl" else 0.16) * pace)
+	rise.tween_property(spark,"progress",1.,(.53 if effect=="swirl" else .16)*pace)
 	rise.tween_callback(spark.queue_free)
 
-func floating_word(target: Actor, value: String, pace: float) -> void:
+func floating_word(target: Actor,value: String,pace: float) -> void:
 	var color := Color("#98ffb0") if value.begins_with("+") else S.CREAM
-	var word := S.label(self, Rect2(target.position + Vector2(-78, -130), Vector2(156, 32)), value, 22, color, true, true)
-	word.add_theme_constant_override("outline_size", 5)
+	var word := S.label(self,Rect2(target.position+Vector2(-78,-111),Vector2(156,32)),value,21,color,true,true)
+	word.add_theme_constant_override("outline_size",5)
 	var rise := create_tween().set_parallel()
-	rise.tween_property(word, "position:y", word.position.y - 24, 0.46 * pace)
-	rise.tween_property(word, "modulate:a", 0.0, 0.17 * pace).set_delay(0.29 * pace)
+	rise.tween_property(word,"position:y",word.position.y-21,.46*pace)
+	rise.tween_property(word,"modulate:a",0.,.17*pace).set_delay(.29*pace)
 	rise.chain().tween_callback(word.queue_free)
 
-func play_event(event: Dictionary, action: String, job: String, pace: float) -> void:
+func play_event(event: Dictionary, pace: float) -> void:
 	var unit: Actor = actors[event.actor]
 	var target: Actor = actors[event.target]
 	var start := unit.position
-	var ranged: bool = event.actor == "hero" and (action == "seal" or (action == "skill" and job == "Diviner"))
-	var center := target.position + Vector2(0, -42)
-	if unit != target:
-		unit.step_direction(target.position - start)
+	var facing := unit.facing
+	var ranged: bool = event.effect in ["seal","fire","magic"]
+	var center := target.position+Vector2(0,-39)
+	if unit!=target:
+		unit.step_direction(target.position-start)
 		if ranged:
 			unit.strike()
-			await projectile(start + Vector2(0, -46), center, "stone" if action == "seal" else "fire", pace)
+			await projectile(start+Vector2(0,-46),center,"stone" if event.effect=="seal" else event.effect,pace)
 		else:
-			var end := target.position + target.position.direction_to(start) * 55
-			unit.walk = true
-			var charge := create_tween()
-			charge.tween_property(unit, "position", end, 0.39 * pace)
+			var end := target.position+target.position.direction_to(start)*54
+			unit.walk=true
+			var charge := create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+			charge.tween_property(unit,"position",end,.31*pace)
 			await charge.finished
-			unit.walk = false
+			unit.walk=false
 			unit.strike()
 	impact.emit(event)
-	var missed: bool = event.get("miss", false) or event.amount == "Miss"
-	if missed:
-		sound.cue("miss")
-	elif unit != target:
-		if action == "seal":
+	for key in bars:
+		bars[key].value=event.vitals[key]
+	if unit!=target:
+		if event.effect=="seal":
 			sound.cue("seal")
-			burst(target.position, "swirl", pace)
+			burst(target.position,"swirl",pace)
 		else:
 			sound.cue("fire" if ranged else "hit")
-			burst(center, "hit", pace)
+			burst(center,"hit",pace)
 			target.recoil()
-		target.modulate = Color(1.6, 1.28, 0.94)
-		create_tween().tween_property(target, "modulate", Color.WHITE, 0.20 * pace)
-	elif not event.amount.is_empty():
-		sound.cue("guard" if event.amount == "Guard" else "timeout" if action == "timeout" else "heal")
-	if missed or not event.amount.is_empty():
-		floating_word(target, "Miss" if missed else event.amount, pace)
-	if unit != target and not ranged:
-		await get_tree().create_timer(0.23 * pace).timeout
-		unit.walk = true
+		target.modulate=Color(1.55,1.25,.94)
+		var fallen: bool = event.vitals.get(event.target,1)<=0
+		create_tween().tween_property(target,"modulate",Color.TRANSPARENT if fallen else Color.WHITE,.27*pace)
+		if fallen:
+			pads[event.target].hide()
+			# Stop updating the miniature once its fade has completed.
+			create_tween().tween_callback(target.hide).set_delay(.28*pace)
+			if event.target.begins_with("ally"):
+				var buddy: String = "buddy"+event.target.trim_prefix("ally")
+				if actors.has(buddy):
+					actors[buddy].hide()
+					pads[buddy].hide()
+	elif event.amount!="":
+		sound.cue(event.effect if event.effect in ["miss","guard","timeout"] else "heal")
+	if event.amount!="": floating_word(target,event.amount,pace)
+	if unit!=target and not ranged:
+		await get_tree().create_timer(.18*pace).timeout
+		unit.walk=true
 		var retreat := create_tween()
-		retreat.tween_property(unit, "position", start, 0.31 * pace)
+		retreat.tween_property(unit,"position",start,.24*pace)
 		await retreat.finished
-		unit.walk = false
-	else:
-		await get_tree().create_timer((0.55 if missed or not event.amount.is_empty() else 0.20) * pace).timeout
+		unit.walk=false
+	elif event.amount!="":
+		await get_tree().create_timer(.56*pace).timeout
+	unit.facing=facing

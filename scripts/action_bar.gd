@@ -4,8 +4,8 @@ signal notice(message: String)
 const Data = preload("res://scripts/profile.gd")
 const S = preload("res://scripts/skin.gd")
 const Art = preload("res://scripts/hud_art.gd")
-const NAMES = {"stone":"Seal","herb":"Field herb","bag":"Inventory","book":"Pet list"}
-const ICONS = {"wave":"motions","Assist":"strike","Guard":"guard","slime":"egg","hare":"book","fox":"book"}
+const NAMES = {"pet_skill":"Pet skill","pet_spell":"Pet spell","Assist":"Attack","Guard":"Defend","stone":"Seal","herb":"Field herb","bag":"Inventory","book":"Pet list"}
+const ICONS = {"pet_skill":"skills","pet_spell":"magic","wave":"motions","Assist":"strike","Guard":"guard","slime":"egg","hare":"book","fox":"book"}
 var profile: Data
 var bar := 0
 var slots: Array[Button] = []
@@ -31,7 +31,7 @@ func build(p: Data,in_battle := false) -> void:
 		)
 		slots.append(b)
 	for i in 2:
-		tabs.append(Art.keycap(self,Rect2(304+i*31,-36 if battle else -24,30,24),["status","book"][i],["Traveler skills","Pet skills"][i],switch.bind(i)))
+		tabs.append(Art.keycap(self,Rect2(304+i*31,-24,30,24),["status","book"][i],["Traveler skills","Pet skills"][i],switch.bind(i)))
 	refresh()
 
 func refresh() -> void:
@@ -92,7 +92,7 @@ func configure(index: int) -> void:
 	# Both drawing and hit testing must put the picker above open field windows.
 	move_to_front()
 	editing = index
-	var commands := Data.HERO_ACTIONS.duplicate() if bar==0 else ["Assist","Guard","book"] + Array(profile.roster)
+	var commands := Data.HERO_ACTIONS.duplicate() if bar==0 else ["Assist","Guard","pet_skill","pet_spell","book"] + Array(profile.roster)
 	var height := 63 + 27 * ceili(commands.size()/2.0)
 	picker = S.plate(self,Rect2(59,-height-41,304,height),"indigo")
 	picker.z_index = 3

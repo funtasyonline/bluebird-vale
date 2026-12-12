@@ -10,6 +10,9 @@ const TITLES = {
 	"mask":"Chat mask","channel":"Choose channel","emotes":"Emotes","motions":"Motions","settings":"Settings"
 }
 var current := ""
+var in_battle := false
+signal filters_changed
+var party_slots: Array[int] = []
 var hud
 var profile: Data
 var post: Post
@@ -43,7 +46,7 @@ func open(key: String) -> void:
 	close()
 	current = key
 	move_to_front()
-	var height: int = {"channel":176,"mask":260,"motions":145,"emotes":145,"settings":244,"mail":313,"write":298,"letter":283,"album":294,"friends":241}.get(key,210)
+	var height: int = {"channel":176,"mask":260,"motions":145,"emotes":145,"Party":360,"settings":244,"mail":313,"write":298,"letter":283,"album":294,"friends":241}.get(key,210)
 	var at := Vector2((size.x-364)*.5,(size.y-height)*.5)
 	if key in ["channel","mask","motions","emotes"]: at = Vector2(6,size.y-72-height)
 	frame = S.plate(self,Rect2(at.round(),Vector2(364,height)),"indigo")
@@ -94,7 +97,11 @@ func _option(key: String,caption: String,y: int) -> void:
 	S.button(frame,Rect2(244,y,99,26),"On" if enabled else "Off",_toggle.bind(key),enabled)
 
 func _toggle(key: String) -> void:
-	hud.panels.changed.emit("" if profile.toggle_preference(key) else profile.error_message)
+	if in_battle:
+		# The pre-battle save remains intact even when chat filters change.
+		profile.preferences[key] = not profile.preferences[key]
+		filters_changed.emit()
+	else: hud.panels.changed.emit("" if profile.toggle_preference(key) else profile.error_message)
 	open(current)
 
 func _act(key: String) -> void:
@@ -248,6 +255,38 @@ func _invite(key: String) -> void:
 	S.button(frame,Rect2(99,119,166,26),"Allow" if enabled else "Decline",_toggle.bind(key),enabled)
 	note = _line(149,"Local invites only. Online play is pending.")
 	S.button(frame,Rect2(86,174,192,26),"Send invitation",_send.bind(key),true)
+
+	if key=="Party":
+		_line(207,"Local battle party   ·   This session",S.GOLD)
+		var contacts := post.directory()
+		if contacts.is_empty(): _line(251,"Create a second traveler to fight together.")
+		for i in contacts.size():
+			var other := contacts[i]
+			var row := S.plate(frame,Rect2(12,235+43*i,340,41),"inset")
+			var active := other.slot in party_slots
+			S.label(row,Rect2(8,1,202,20),other.hero_name,13,S.GOLD).clip_text=true
+			var detail: String = other.job + (" · "+Data.PETS[other.pet].name if other.pet!="" else "")
+			S.label(row,Rect2(8,19,202,18),detail,11,S.CREAM)
+			var b := S.button(row,Rect2(211,6,122,29),"Remove" if active else "Add to party",_party.bind(other.slot),active)
+			if not active and not other.preferences.Party:
+				b.text="Declined"
+				b.disabled=true
+		_line(325,"Allies and pets fight automatically.")
+
+func _party(slot: int) -> void:
+	if slot in party_slots: party_slots.erase(slot)
+	else:
+		for other in post.directory():
+			if other.slot==slot and other.preferences.Party: party_slots.append(slot)
+	open("Party")
+
+func party_members() -> Array[Data]:
+	# Fresh snapshots keep ally damage out of their independent save slots.
+	var team: Array[Data] = []
+	if party_slots.is_empty(): return team
+	for other in post.directory():
+		if other.slot in party_slots and other.preferences.Party: team.append(other)
+	return team
 
 func _send(kind: String) -> void:
 	var message := body.text if kind=="Mail" else "%s sent you a %s invitation. Reply by pigeon mail." % [profile.hero_name,kind]

@@ -79,6 +79,15 @@ func floor_click(point: Vector2) -> void:
 		root.push_input(event,true)
 	await physics_frame
 
+# Pick a deterministic RNG state on either side of the actual Luck threshold.
+func run_roll(fight: Combat, succeeds: bool) -> void:
+	for value in range(1000):
+		fight.rng.seed=value
+		if (fight.rng.randi_range(1,100)<=fight.escape_chance())==succeeds:
+			fight.rng.seed=value
+			return
+	check(false,"Could not find a suitable escape roll")
+
 func rules() -> void:
 	for race in Data.RACES:
 		for job in Data.JOBS:
@@ -88,29 +97,34 @@ func rules() -> void:
 			p.rest()
 			var encounter := Combat.new(p,"fox")
 			var initial_mana := p.mp
-			check(encounter.resolve("skill","Guard") and p.mp == initial_mana-3,"Class skill: %s %s" % [race,job])
+			check(encounter.resolve("skill","guard") and p.mp == initial_mana-3,"Class skill: %s %s" % [race,job])
 			check(encounter.enemy_hp < encounter.enemy_max and p.hp < p.max_hp(),"Skill and retaliation")
 			p.mp = 0
-			check(not encounter.resolve("skill","Assist"),"Insufficient MP")
+			check(not encounter.resolve("skill","attack"),"Insufficient MP")
 	var p := Data.new()
 	p.rest()
 	var battle := Combat.new(p,"fox")
-	check(not battle.resolve("seal","Guard"),"Healthy foe cannot be sealed")
-	check(not battle.resolve("herb","Guard"),"Full HP cannot waste a herb")
+	check(not battle.resolve("seal","guard"),"Healthy foe cannot be sealed")
+	check(not battle.resolve("herb","guard"),"Full HP cannot waste a herb")
 	p.hp = 1
-	check(battle.resolve("guard","Guard") and battle.outcome=="Defeated","Defeat")
-	check(not battle.resolve("attack","Guard"),"Finished combat locked")
+	check(battle.resolve("guard","guard") and battle.outcome=="Defeated","Defeat")
+	check(not battle.resolve("attack","guard"),"Finished combat locked")
 	p.rest()
 	p.legacy = true
 	p.recruit("slime")
 	battle = Combat.new(p,"hare")
 	p.hp -= 10
-	check(battle.resolve("herb","Guard") and p.herbs == 2,"Battle herb")
+	check(battle.resolve("herb","guard") and p.herbs == 2,"Battle herb")
 	while battle.outcome.is_empty():
-		battle.resolve("attack","Assist")
+		battle.resolve("attack","attack")
 	check(battle.outcome=="Victory" and p.xp==12,"Victory rewards")
 	battle = Combat.new(p,"hare")
-	battle.resolve("flee","Guard")
+	run_roll(battle,false)
+	var before:=p.hp
+	battle.resolve("flee","guard")
+	check(battle.outcome=="" and p.hp<before and battle.last_roll>battle.escape_chance(),"Failed run gives the enemy a turn")
+	run_roll(battle,true)
+	battle.resolve("flee","guard")
 	check(battle.outcome=="Escaped" and p.xp==12,"Flee gives no XP")
 	p.reward()
 	check(p.level == 2 and p.xp == 0,"Level-up threshold")
@@ -402,6 +416,7 @@ func _village(p: Data) -> void:
 	await shot("17-bridge")
 	await _walk(Vector2(2976,876))
 	await shot("17-wild-trail")
+	game.encounter_size=1
 	await _visit("fox",true)
 	if not check(is_instance_valid(game.arena),"Visible encounter"): return
 	await BattleCases.new().run(self)
@@ -417,15 +432,19 @@ func _village(p: Data) -> void:
 	game.arena.pace=0.08
 	var hp:=p.hp
 	await tap(KEY_F7)
+	await tap(KEY_F7)
 	await until_acted()
 	check(p.hp<hp and _resume().hp==hp,"Mid-battle reload uses checkpoint")
+	run_roll(game.arena.fight,true)
 	await tap(KEY_F11)
+	await tap(KEY_F7)
 	await until_acted()
 	check(game.arena.fight.outcome=="Escaped","Escape")
 	press(game.arena,"Return to field")
 	p.hp=1
 	await _visit("hare")
 	game.arena.pace=0.08
+	await tap(KEY_F7)
 	await tap(KEY_F7)
 	await until_acted()
 	check(game.arena.fight.outcome=="Defeated","Defeat")
