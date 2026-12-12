@@ -1,8 +1,32 @@
 # FUNTASY ONLINE
 
-FUNTASY ONLINE is a 2.5D, class-based pet RPG in Godot 4.8. This offline prototype covers the first errand, from meeting Elder Nori in Town Center to capturing a wild pet east of Bluebird Village. Use the same GitHub checkout after the name change.
+FUNTASY ONLINE is a 2.5D, class-based pet RPG in Godot 4.8. This offline prototype covers the first errand, from meeting Elder Nori in Town Center to capturing a wild pet in Gion. Use the same GitHub checkout after the name change.
 
 ![The FUNTASY ONLINE starter hall, with the traveler facing Elder Nori](docs/funtasy/town.webp)
+
+## Gion starter map
+
+![The Gion field in Godot](docs/funtasy/Gion-street.webp)
+
+- **Start directly** with Play Gion.cmd or F6 on scenes/Gion.tscn. Rowan starts with a Dew Slime and uses the gion_preview subfolder of the project save directory. The preview resumes separately from normal slots. Use F5 for the complete character and quest flow.
+- **Navigate** with the existing field controls. Ctrl+N opens the [numbered overview](docs/funtasy/Gion-guide.webp). Click a pin or its entry in the legend. Use the NPC Guide for the nine residents. The gold objective points to the trainer or the next errand contact. F2 hides the HUD.
+- **Test the field** at the healer (12), in the southwest wild grass and around the southeast pond. Cows and sheep are scenery. Foxes and hares use the existing turn-based encounter system. Defeat returns the traveler to the Town Center steps.
+- **Try the errands** by speaking to Stein, Angie or Katz. Deliver the message to Kirk, trade fruit with Mark or take rice to Lars. Return to the giver. These three optional routes pay 500 XP and 10 reputation, 300 XP and 10 reputation, or 500 XP and 100 coins respectively. The original XP amounts advance several levels in this prototype. Mika reports balances. Coins and reputation are counters with no spending system yet. Each step and reward saves atomically in an optional Gion section. Older saves start with empty errands.
+- **Scope** includes the outdoor map, the existing Town Center and dungeon, a working healer, and exterior dialogue for houses and shops. The five regional exits are marked but closed. The teleporter (23) currently links to Bluebird Village for regression testing. Use its hall to return to Town Center. Additional quests, interiors, trade, harvesting and regional maps remain unbuilt.
+
+### Layout and verification
+
+[Numbered overhead capture](docs/funtasy/Gion-map.webp) from tests/gion.gd. The user supplied a 479 by 479 map. scripts/gion.gd stores the 25 marker centers directly in those pixels. Each map pixel spans 64/4.8 world units. A displayed coordinate step is 64 units horizontally and 16 vertically. The walkable landing can differ from the marker. For instance the Town Center pin is (177,222) on the plan and its doorstep is (37,194) in the field. The roads and pond drive both terrain and overview. The 12-unit pathfinding grid is independent. Tree groups, buildings and farm plots are placed by hand. Scatter uses a fixed seed. Grass, water and the miniature sprite sheets are new art. The reference does not encode source collision shapes or the exact placement of every plant.
+
+The [map key](https://wmomusic.org/fl1/Ironwolves2020/Map_Pages/gion.php) supplies names, approach coordinates and exit numbering. The [walkthrough](https://www.youtube.com/watch?v=IBgwv0cy4_g) informed scale and scenery. The [quest index](https://wmomusic.org/fl1/Ironwolves2020/Quest_Pages/gion.html) supplies routes and rewards. Dialogue is original.
+
+Run the regular tests below and also run the following after import.
+
+```powershell
+& $godot --headless --fixed-fps 60 --script res://tests/gion.gd
+```
+
+Use the same command without --headless and append the shots argument shown below for screenshots. The focused test checks route clearance, the 25 map selections, the shore, healing, saved quest stages, duplicate rewards, encounters, defeat and hall travel.
 
 ## December 12, 2026 battle update
 
@@ -72,8 +96,8 @@ Select **SnowWhite**, use a local profile name and pick **Create** in an empty s
 3. Take the wooden stairs inside the east passage to the **Newbie Dungeon**. From Mina, walk east for the Armory, south around the crates for the Storeroom, then east along the lower passage for the Hatchery. Click each chest to approach and open it. You can go upstairs at any stage.
 4. The Armory holds the apprenticeship’s starter weapon. The Storeroom grants Scout Armour and a Clover Ring together. The Hatchery requires both gear chests and grants one Beast Egg. Wearing the gear is optional.
 5. Open **Inventory** with **I**. Right-click the egg or select it and press **Hatch** either downstairs or in the hall. Your first companion will be a Dew Slime, Cinder Fox or Clover Hare. Each has an equal chance.
-6. Return to Elder Nori and choose **Report success**. This conversation opens the street. Walk across the red rug into **Bluebird Village**. Both interior areas remain accessible through the timber hall.
-7. Follow the cobbles east to the fountain. Keeper Ivo restores health, mana, herbs and seal stones. Visit the market and workshop to the north, or follow the south lane past the inn and pond. The lanes reconnect. Cross the stone bridge to reach the meadow.
+6. Return to Elder Nori and choose **Report success**. This conversation opens the street. Walk across the red rug into **Gion**. Re-enter the Town Center at pin 10.
+7. Follow the cobbles east to the fountain and healer, then take the south road to the pasture west of the gate.
 8. Click a wild pet or walk through the gold-flowered grass. For a first capture, strike or cast until the target has half HP or less. Use **F7** to hold your pet back. On the next round press **F9**, click the weakened target and choose **Defend** for the pet. Clear the remaining enemies. After returning to the field, open **P** and **Call** the new companion.
 
 ## Controls
@@ -174,4 +198,4 @@ For a continuous recording, run the separate [journey driver](tests/journey.gd) 
 & $godot --fixed-fps 30 --write-movie ".godot/first-journey.avi" --script res://tests/journey.gd
 ```
 
-The current headless playtest covers 645 checks. Graphical runs add 37 screenshot checks. The [formation test](tests/formation.gd) adds 52 headless checks covering pack rules, local allies, all eight rings, the two action phases, pet switching, chat, spell costs, escape and playing without a companion. Graphical formation runs add three screenshots. The [HUD test](tests/hud.gd) covers 47 checks including v2 migration, point spending, delivery, saved preferences and both shortcut bars. Run it with a display and the same shots argument for three additional screenshot checks. The [live resize test](tests/resize.gd) covers 31 checks, including real button clicks from the realm through the first chest. Run it in a window with `--resolution 1024x768 --fixed-fps 60 --script res://tests/resize.gd`. [Profile](tests/profile_cases.gd), [navigation](tests/navigation_cases.gd) and [battle](tests/battle_cases.gd) cases run from the main [playtest](tests/playtest.gd).
+The main playtest also checks the Gion map and teleporter. The [formation test](tests/formation.gd) adds 52 headless checks covering pack rules, local allies, all eight rings, the two action phases, pet switching, chat, spell costs, escape and playing without a companion. Graphical formation runs add three screenshots. The [HUD test](tests/hud.gd) covers 47 checks including v2 migration, point spending, delivery, saved preferences and both shortcut bars. Run it with a display and the same shots argument for three additional screenshot checks. The [live resize test](tests/resize.gd) covers 31 checks, including real button clicks from the realm through the first chest. Run it in a window with `--resolution 1024x768 --fixed-fps 60 --script res://tests/resize.gd`. [Profile](tests/profile_cases.gd), [navigation](tests/navigation_cases.gd) and [battle](tests/battle_cases.gd) cases run from the main [playtest](tests/playtest.gd).

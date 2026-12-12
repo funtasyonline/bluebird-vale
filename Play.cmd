@@ -29,5 +29,9 @@ if errorlevel 1 (
     popd
     exit /b 1
 )
-start "" "%ENGINE%" --path "%CD%"
+if /i "%~1"=="gion" (
+    start "" "%ENGINE%" --path "%CD%" res://scenes/Gion.tscn
+) else (
+    start "" "%ENGINE%" --path "%CD%"
+)
 popd

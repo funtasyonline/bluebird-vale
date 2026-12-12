@@ -1,11 +1,21 @@
 extends RefCounted
 ## The field, map and guide all use these world coordinates. Points are at the feet.
-const TITLES = {"town":"Town Center", "dungeon":"Newbie Dungeon", "village":"Bluebird Village"}
-const HOME = {"town":Vector2(768,540), "dungeon":Vector2(456,384), "village":Vector2(680,864)}
+const Gion = preload("res://scripts/gion.gd")
+const TITLES = {"gion":"Gion", "town":"Town Center", "dungeon":"Newbie Dungeon", "village":"Bluebird Village"}
+const HOME = {"gion":Gion.HOME, "town":Vector2(768,540), "dungeon":Vector2(456,384), "village":Vector2(680,864)}
 const CHESTS = ["armory", "storeroom", "hatchery"]
 const MEADOW = Rect2(3024,552,800,700)
 const POND = Rect2(1490,1140,370,188)
 const NPCS = {
+	"stein":["Stein","Wainwright","gion",Vector2(35,198)*Gion.TILE,"resident","human",1],
+	"kirk":["Kirk","Carpenter","gion",Vector2(35,375)*Gion.TILE,"resident","dwarf",2],
+	"angie":["Angie","Orchardist","gion",Vector2(48,275)*Gion.TILE,"merchant","elf",0],
+	"mark":["Mark","Grower","gion",Vector2(46,167)*Gion.TILE,"resident","human",1],
+	"katz":["Katz","Cook","gion",Vector2(67,190)*Gion.TILE,"merchant","dwarf",2],
+	"lars":["Lars","Lookout","gion",Vector2(15,27)*Gion.TILE,"guide","human",0],
+	"host":["Mika", "Town guide", "gion", Vector2(41,192)*Gion.TILE, "guide", "human", 2],
+	"angler":["Lio", "Angler", "gion", Vector2(63,288)*Gion.TILE, "merchant", "dwarf", 0],
+	"ranger":["Taro", "Pet trainer", "gion", Vector2(35,322)*Gion.TILE, "resident", "elf", 1],
 	"head":["Elder Nori", "Village Head", "town", Vector2(864,480), "head", "human", 1],
 	"clerk":["Lian", "Archivist", "town", Vector2(588,420), "merchant", "elf", 0],
 	"porter":["Oren", "Porter", "town", Vector2(1056,672), "resident", "dwarf", 2],
@@ -20,10 +30,15 @@ const NPCS = {
 const LINKS = {
 	"stairs":["town","dungeon",Vector2(456,384)],
 	"up":["dungeon","town",Vector2(1284,456)],
-	"street":["town","village",Vector2(680,864)],
+	"street":["town","gion",Gion.HOME],
+	"center":["gion","town",Vector2(768,648)],
+	"bluebird":["gion","village",Vector2(680,864)],
 	"hall":["village","town",Vector2(768,648)]
 }
 const TALK = {
+	"host":"Welcome to Gion! Follow the road east to the fountain and healer. The pasture is northwest. Taro trains pets in the tall grass southwest of town.",
+	"angler":"You can see the fish market from here. They hang lanterns over the water for the last boats home.",
+	"ranger":"Wild pets hide in the southwest grass. Reduce one to half HP, then use a seal stone. Choose Defend for your companion.",
 	"clerk":"New arrivals sign the ledger with Elder Nori. Look for the gold diamond beside the reception desk.",
 	"porter":"The stairwell is through the east passage. The red carpet leads outside once the elder has your report.",
 	"guide":"East for the armory, then south past the crates. The last chest opens when you have both sets of gear. These stairs are always open.",
@@ -44,12 +59,15 @@ var blocks: Array[Rect2] = []
 static func can_travel(p, via: String) -> bool:
 	if not LINKS.has(via) or LINKS[via][0] != p.area:
 		return false
-	if via == "street" or via == "hall":
+	if via in ["street","hall","center","bluebird"]:
 		return p.quest == "complete"
 	return via == "up" or p.quest != "new"
 
 static func objective(p) -> String:
 	if p.quest == "complete":
+		if p.area=="gion":
+			var target: String=p.Errands.target(p)
+			return "ranger" if target=="" else target
 		return "street" if p.area == "town" else "up" if p.area == "dungeon" else "trainer"
 	if p.area == "town":
 		if p.quest in ["ready","new"]: return "head"
@@ -66,6 +84,7 @@ func _init(area: String):
 		"town": _hall()
 		"dungeon": _dungeon()
 		"village": _village()
+		"gion": Gion.build(self)
 	for key in NPCS:
 		var n: Array = NPCS[key]
 		if n[2] == id:
@@ -87,7 +106,7 @@ func _hall() -> void:
 	bounds = Vector2(1680,1056)
 	floor_outline = PackedVector2Array([Vector2(240,312),Vector2(360,228),Vector2(948,228),Vector2(1044,300),Vector2(1452,300),Vector2(1452,516),Vector2(1164,516),Vector2(1164,636),Vector2(1008,756),Vector2(912,792),Vector2(600,792),Vector2(444,732),Vector2(240,576)])
 	_point("stairs","Newbie Dungeon",Vector2(1356,396),Vector2(132,132),Vector2(-72,48),"door")
-	_point("street","Bluebird Village",Vector2(768,768),Vector2(166,98),Vector2(0,-72),"door")
+	_point("street","Gion",Vector2(768,768),Vector2(166,98),Vector2(0,-72),"door")
 	_block(Vector2(1356,348),Vector2(116,108))
 	_add("desk",744,410,238,Vector2(221,78))
 	for x in [504,984]:

@@ -1,5 +1,10 @@
 extends RefCounted
 
+const Errands = preload("res://scripts/gion_errands.gd")
+var errands := {}
+var gion_coins := 0
+var reputation := 0
+
 const JOBS = ["Soldier", "Diviner", "Journeyman"]
 const RACES = ["Human", "Elf", "Dwarf"]
 const DYES = ["Sapphire", "Juniper", "Cranberry"]
@@ -184,8 +189,11 @@ func objective() -> String:
 	if quest == "ready":
 		return "Report to the Village Head" if area == "town" else "Go upstairs to report to the Village Head"
 	if quest == "complete":
-		return {"town":"Step outside into Bluebird Village", "dungeon":"Climb back to Town Center",
-			"village":"Explore Bluebird Village"}[area]
+		if area=="gion":
+			var contact := Errands.target(self)
+			if contact!="": return "Find "+contact.capitalize()
+		return {"town":"Step outside into Gion", "dungeon":"Climb back to Town Center",
+			"gion":"Explore Gion", "village":"Explore Bluebird Village"}[area]
 	if egg:
 		return "Open Inventory → Beast Egg → Hatch"
 	if area == "town":
@@ -219,7 +227,7 @@ func item_note(id: String) -> String:
 # Apply small changes as a unit. No caller needs to undo an individual part
 # of a multi-item reward, an equipment change or a failed hatch.
 func _snapshot() -> Dictionary:
-	var state := {}
+	var state := {"errands":errands,"gion_coins":gion_coins,"reputation":reputation}
 	for key in FIELDS:
 		state[key] = get(key)
 	return state.duplicate(true)
@@ -364,12 +372,14 @@ func use_herb() -> int:
 	hp = mini(max_hp(), hp + 18)
 	return hp - before
 
-func reward() -> bool:
-	xp += 12
-	if xp < level * 24:
-		return false
-	xp -= level * 24
-	level += 1
+func reward(amount := 12) -> bool:
+	var start := level
+	xp += amount
+	while level<999 and xp>=level*24:
+		xp -= level*24
+		level+=1
+	if level==999: xp=mini(xp,level*24-1)
+	if level==start: return false
 	hp = max_hp()
 	mp = max_mp()
 	return true
@@ -394,6 +404,9 @@ func save_profile() -> Error:
 	error_message = ""
 	var cfg := ConfigFile.new()
 	cfg.set_value("traveler", "version", SAVE_VERSION)
+	cfg.set_value("gion","tasks",errands)
+	cfg.set_value("gion","coins",gion_coins)
+	cfg.set_value("gion","reputation",reputation)
 	for key in FIELDS:
 		cfg.set_value("traveler", key, get(key))
 	var path := file_path()
@@ -427,6 +440,15 @@ func load_profile(which: int) -> bool:
 
 func _read_traveler(cfg: ConfigFile) -> bool:
 	var data = func(key, fallback): return cfg.get_value("traveler", key, fallback)
+	var stages=cfg.get_value("gion","tasks",{})
+	var coins=cfg.get_value("gion","coins",0)
+	var fame=cfg.get_value("gion","reputation",0)
+	if not stages is Dictionary or not coins is int or not fame is int or coins<0 or fame<0: return false
+	for k in stages:
+		if k not in Errands.JOBS or not stages[k] is int or stages[k] not in [1,2,3]: return false
+	errands=stages
+	gion_coins=coins
+	reputation=fame
 	var unversioned := not cfg.has_section_key("traveler", "version")
 	if unversioned:
 		# Both shipped prototypes wrote these keys. A missing quest key alone
@@ -523,7 +545,7 @@ func _read_traveler(cfg: ConfigFile) -> bool:
 		spot = START if area == "town" else Vector2(680,864)
 		# Don't reveal a legacy egg until its one-time roll is safely on disk.
 		return save_profile() == OK
-	if area not in ["town","dungeon","village"] or (area == "village" and quest != "complete") or (area == "dungeon" and quest == "new"):
+	if area not in ["town","dungeon","village","gion"] or (area in ["gion","village"] and quest != "complete") or (area == "dungeon" and quest == "new"):
 		area = "town"
 		spot = START
 	return true

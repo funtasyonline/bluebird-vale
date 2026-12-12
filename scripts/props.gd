@@ -1,6 +1,15 @@
 extends Node2D
 ## Regions of the original sprite sheets, with origins at floor level.
 const RECT = {
+	"council":["atlas",1,0,412,416],"leaf":["atlas",434,24,392,382],
+	"deli":["atlas",831,29,423,379],"smith":["atlas",5,425,410,399],
+	"fish":["atlas",427,424,393,394],"healer":["atlas",832,415,418,406],
+	"apple":["atlas",0,826,416,427],"cow":["atlas",426,848,402,374],
+	"sheep":["atlas",845,856,407,354],"farm":["b",21,0,365,402],
+	"tailor":["b",425,23,374,373],"butcher":["b",833,0,421,397],
+	"tavern":["b",4,410,403,385],"carpenter":["b",414,405,400,394],
+	"armorer":["b",866,400,366,397],"crown":["b",20,803,378,450],
+	"spring":["b",444,801,371,430],"portal":["b",843,803,402,433],
 	"hall":["roofs",3,4,665,604],"inn":["roofs",668,29,586,579],
 	"forge":["roofs",0,619,675,600],"cottage":["roofs",682,680,572,540],
 	"oak":["grove",0,0,425,434],"cherry":["grove",426,0,466,434],"pine":["grove",893,0,361,438],
@@ -24,10 +33,18 @@ func _init(key: String, at: Vector2, w: float, flipped := false) -> void:
 	add_child(sprite)
 	sprite.flip_h = flipped
 	set_kind(key)
+	if kind in ["cow","sheep"]:
+		var resting := sprite.scale.y
+		var idle := create_tween().set_loops().set_trans(Tween.TRANS_SINE)
+		var half_cycle := 1.1+.25*sin(position.x)
+		idle.tween_property(sprite,"scale:y",resting*.974,half_cycle)
+		idle.tween_property(sprite,"scale:y",resting,half_cycle)
 
 func set_kind(key: String) -> void:
 	kind = key
 	var r: Array = RECT[key]
+	if r[0] in ["atlas","b"] and not sheets.has(r[0]):
+		sheets[r[0]] = preload("res://assets/gion/atlas.webp") if r[0]=="atlas" else preload("res://assets/gion/b.webp")
 	if not sheets.has(r[0]):
 		sheets[r[0]] = preload("res://assets/vale/registry.webp") if key == "desk" else load("res://assets/vale/%s.png" % r[0])
 	sprite.texture = sheets[r[0]]

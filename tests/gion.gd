@@ -1,0 +1,126 @@
+extends "res://tests/playtest.gd"
+
+func run() -> void:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--shots="): shots=arg.trim_prefix("--shots=")
+	test_dir=OS.get_temp_dir().path_join("gion-check-%d-%d"%[OS.get_process_id(),Time.get_ticks_usec()])
+	DirAccess.make_dir_recursive_absolute(test_dir)
+	Data.save_root=test_dir
+	game=preload("res://scenes/Main.tscn").instantiate()
+	root.add_child(game)
+	await process_frame
+	var p := Data.new()
+	p.hero_name="Rowan"
+	p.legacy=true
+	p.quest="complete"
+	p.claimed.assign(Data.CHESTS)
+	p.area="gion"
+	p.spot=Areas.Gion.HOME
+	p.recruit("slime")
+	p.rest()
+	game.enter_world(p)
+	await _settle()
+	var w=game.world
+	NavigationCases.new().run(self)
+	check(not w.walkable(Vector2(340,360)*Areas.Gion.UNIT),"Lake collision")
+	check(not w.clear_segment(Vector2(280,363)*Areas.Gion.UNIT,Vector2(384,363)*Areas.Gion.UNIT),"No path across pond")
+	check(Areas.Gion.PINS.size()==25,"25 numbered locations")
+	for i in 25:
+		var point: Dictionary=w.area.points[Areas.Gion.key(i+1)]
+		var pin: Array=Areas.Gion.PINS[i]
+		check(point.pos.distance_to(Vector2(pin[0],pin[1])*Areas.Gion.UNIT)<.01,"Pin %d" % (i+1))
+		if pin.size()>5:
+			check(point.landing.distance_to(Vector2(pin[5],pin[6])*Areas.Gion.TILE)<.01,"Landing %d" % (i+1))
+	await shot("gion")
+	if shots!="" and DisplayServer.get_name()!="headless":
+		var im:=root.get_texture().get_image()
+		check(im.save_webp(shots.path_join("Gion-street.webp"),true,.92)==OK,"Street review")
+	game.hud.set_map(1)
+	await shot("guide")
+	if shots!="" and DisplayServer.get_name()!="headless":
+		var im:=root.get_texture().get_image()
+		check(im.save_webp(shots.path_join("Gion-guide.webp"),true,.91)==OK,"Map guide")
+	var overview=game.hud.map_view
+	for i in 25:
+		var click:=InputEventMouseButton.new()
+		click.pressed=true
+		click.button_index=MOUSE_BUTTON_LEFT
+		click.position=Vector2(40 if i<13 else overview.size.x-40,16+(i%13)*21)
+		overview._gui_input(click)
+		check(w.arrival==Areas.Gion.key(i+1),"Map legend "+str(i+1))
+		w.freeze(true)
+		w.freeze(false)
+		game.hud.set_map(1)
+		overview=game.hud.map_view
+	game.hud.set_map(0)
+	if shots!="" and DisplayServer.get_name()!="headless":
+		for view in [["square",245,247],["shop",322,239],["pond",315,348],["farm",319,141],["pasture",111,134]]:
+			w.relocate(Vector2(view[1],view[2])*Areas.Gion.UNIT)
+			await _settle()
+			await shot(view[0])
+		game.hud.hide()
+		w.show_tags(false)
+		w.relocate(Vector2(245,247)*Areas.Gion.UNIT)
+		await _settle()
+		w.freeze(true)
+		w.camera.limit_top=0
+		w.camera.offset=Vector2.ZERO
+		w.camera.position=w.area.bounds*.5
+		w.camera.zoom=Vector2.ONE*(root.get_visible_rect().size.y/w.area.bounds.y)
+		w.camera.force_update_scroll()
+		await process_frame
+		await RenderingServer.frame_post_draw
+		var im:=root.get_texture().get_image()
+		var side:=im.get_height()
+		im=im.get_region(Rect2i((im.get_width()-side)/2,0,side,side))
+		check(im.save_png(shots.path_join("overhead.png"))==OK,"Orthographic review")
+		var pins:=Node2D.new()
+		pins.z_index=8
+		w.add_child(pins)
+		pins.draw.connect(func():
+			for i in 25:
+				var pin: Vector2=w.area.points[Areas.Gion.key(i+1)].pos
+				pins.draw_set_transform(pin,0,Vector2.ONE/w.camera.zoom)
+				pins.draw_circle(Vector2.ZERO,13,Color("#251a1d"),true,-1,true)
+				pins.draw_circle(Vector2.ZERO,11.5,Color("#fff8e4"),true,-1,true)
+				pins.draw_string(ThemeDB.fallback_font,Vector2(-12,5),str(i+1),HORIZONTAL_ALIGNMENT_CENTER,24,14,Color("#241920"))
+		)
+		await process_frame
+		await RenderingServer.frame_post_draw
+		var marked:=root.get_texture().get_image()
+		marked=marked.get_region(Rect2i((marked.get_width()-side)/2,0,side,side))
+		check(marked.save_webp(shots.path_join("Gion-map.webp"),true,.94)==OK,"Numbered review")
+		pins.queue_free()
+		w.camera.zoom=Vector2.ONE*.79
+		w.camera.offset=Vector2(0,-71)
+		w.camera.limit_top=71
+		w.freeze(false)
+		game.hud.show()
+		w.show_tags(true)
+	w.relocate(Areas.Gion.HOME)
+	p.hp=1
+	await _visit("gion_12")
+	check(p.hp==p.max_hp() and game.modal!=null,"Healer works")
+	game.close_modal()
+	check(_resume().area=="gion" and _resume().spot==p.spot,"Gion save and reload")
+	for source in Data.Errands.JOBS:
+		var job: Dictionary=Data.Errands.JOBS[source]
+		for step in 3:
+			await _visit(job.to if step==1 else source)
+			if not check(game.modal!=null,"Quest dialog"): break
+			press(game.modal,["Accept quest","Deliver","Collect reward"][step])
+			check(_resume().errands.get(source)==step+1,"Saved step "+source)
+		var before:=p.xp
+		Data.Errands.advance(game,source,2)
+		check(p.xp==before,"Reward paid once")
+	check(_resume().reputation==20 and _resume().gion_coins==100 and p.level==10 and p.xp==220,"All rewards persist")
+	await _visit("fox")
+	if check(game.arena!=null,"Gion wild encounter"):
+		game.arena.fight.outcome="Defeated"
+		game.return_from_battle()
+		check(p.spot==Areas.Gion.HOME and p.area=="gion","Gion recovery")
+	await _visit("center")
+	check(p.area=="town","Town Center entrance")
+	await _visit("street")
+	check(p.area=="gion" and p.spot==Areas.Gion.HOME,"Town Center exit")
+	finish()

@@ -177,6 +177,7 @@ func _update_map() -> void:
 		dial.queue_redraw()
 	if mode==2: return
 	var pos: Vector2i = world.cell(world.hero.position)
+	if world.area.id=="gion": pos=Vector2i((world.hero.position/Areas.Gion.TILE).round())
 	coords.text = "%d, %d" % [pos.x,pos.y]
 	if mode==1: coords.text += "     •     Select a pin to walk there     •     Gold marks your objective"
 	map_view.queue_redraw()
@@ -213,7 +214,9 @@ func toggle_guide() -> void:
 	var index := 0
 	for key in Areas.NPCS:
 		var n: Array = Areas.NPCS[key]
+		if (world.area.id=="gion") != (n[2]=="gion"): continue
 		var at: Vector2i = world.cell(n[3])
+		if n[2]=="gion": at=Vector2i((n[3]/Areas.Gion.TILE).round())
 		var y := 32+index*31
 		var here: bool = n[2]==world.area.id
 		S.label(guide,Rect2(15,y,170,26),n[0]+" · "+n[1],12,S.GOLD if here else S.CREAM)

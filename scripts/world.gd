@@ -40,10 +40,10 @@ var _cursor := ""
 func _ready() -> void:
 	area = Areas.new(profile.area)
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	var environment := Landscape.new(area)
+	var environment: Node2D = preload("res://scripts/gion_ground.gd").new(area) if area.id=="gion" else Landscape.new(area)
 	environment.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	add_child(environment)
-	if area.id=="village": add_child(preload("res://scripts/breeze.gd").new())
+	if area.id in ["gion","village"]: add_child(preload("res://scripts/breeze.gd").new())
 	add_child(depth)
 	depth.y_sort_enabled = true
 	for s in area.scenery:
@@ -73,8 +73,9 @@ func _ready() -> void:
 				if key in ["up","stairs"]:
 					var stair := Prop.new("stairs",t.pos,126)
 					depth.add_child(stair)
-		var above: int = {"npc":95,"wild":50,"chest":60,"door":55}[t.kind]
+		var above: int = {"npc":95,"wild":50,"chest":60,"door":55,"site":57}[t.kind]
 		if key == "street": above = 44
+		if area.id=="gion" and t.has("number"): above=22
 		var label := S.label(self,Rect2(t.pos-Vector2(127,above+16),Vector2(254,22)),"",12,S.CREAM,true,true)
 		label.z_index = 4
 		label.add_theme_constant_override("outline_size",4)
@@ -87,8 +88,11 @@ func _ready() -> void:
 	signs["hero"] = name_tag
 	refresh()
 	_setup_grid()
+	if area.id=="gion":
+		camera.zoom=Vector2.ONE*.79
+		camera.offset=Vector2(0,-71)
 	camera.limit_left = 0
-	camera.limit_top = 0
+	camera.limit_top = -int(camera.offset.y)
 	camera.limit_right = int(area.bounds.x)
 	camera.limit_bottom = int(area.bounds.y)
 	add_child(camera)
@@ -117,6 +121,9 @@ func refresh() -> void:
 		if t.kind == "chest" and key in profile.claimed:
 			caption = "Opened"
 			col = Color("#c6d2da")
+		if key in Data.Errands.JOBS and profile.errands.get(key,0)==0:
+			caption="!  "+caption
+			col=Color("#ffdc82")
 		if key == target:
 			caption = "◆   "+caption
 			col = Color("#ffe579")
@@ -161,10 +168,17 @@ func _setup_grid() -> void:
 	nav.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE
 	nav.default_estimate_heuristic = AStarGrid2D.HEURISTIC_OCTILE
 	nav.update()
+	# Rasterize each footprint once. Avoid testing every house and tree
+	# at each of the 284,089 grid points in Gion.
 	for y in nav.region.size.y:
 		for x in nav.region.size.x:
-			var id := Vector2i(x,y)
-			nav.set_point_solid(id,not walkable(Vector2(id)*CELL))
+			if not Geometry2D.is_point_in_polygon(Vector2(x,y)*CELL,area.floor_outline):
+				nav.set_point_solid(Vector2i(x,y),true)
+	for rect in area.blocks:
+		var start := Vector2i((rect.position/CELL).ceil())
+		var end := Vector2i((rect.end/CELL).ceil())
+		var region := Rect2i(start,end-start).intersection(nav.region)
+		if region.has_area(): nav.fill_solid_region(region,true)
 
 func clear_segment(a: Vector2, b: Vector2) -> bool:
 	# A sampled line can miss a corner entirely. Clip the segment against
@@ -333,7 +347,8 @@ func _physics_process(delta: float) -> void:
 	profile.spot = hero.position
 	travel_time += delta
 	queue_redraw()
-	if area.id=="village" and Areas.MEADOW.has_point(hero.position) and arrival.is_empty():
+	var wild := (area.id=="village" and Areas.MEADOW.has_point(hero.position)) or (area.id=="gion" and Areas.Gion.GLADE.has_point(hero.position/Areas.Gion.UNIT))
+	if wild and arrival.is_empty():
 		roaming -= hero.position.distance_to(previous)
 		if roaming<=0:
 			_start("hare" if last_species=="fox" else "fox")

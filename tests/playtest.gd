@@ -384,6 +384,13 @@ func run() -> void:
 	await _walk(Vector2(768,540))
 	await shot("13-unlocked")
 	await _visit("street",true)
+	if not check(p.area=="gion" and _resume().area=="gion","Gion opens"):
+		finish()
+		return
+	await _match_view("14-gion")
+	await _visit("bluebird")
+	press(game.modal,"Visit Bluebird")
+	await _settle()
 	if not check(p.area=="village" and _resume().area=="village","Village opens"):
 		finish()
 		return

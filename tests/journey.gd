@@ -9,7 +9,7 @@ func linger(seconds: float) -> void:
 
 func walk_to(key: String) -> void:
 	check(game.world.approach(key),"Walk to "+key)
-	for i in 600:
+	for i in 1100:
 		await process_frame
 		if game.world.path.is_empty(): break
 	check(game.world.path.is_empty(),"Arrived at "+key)
@@ -80,6 +80,9 @@ func run() -> void:
 	await tap(KEY_N,true)
 	await linger(1.6)
 	await tap(KEY_ESCAPE)
+	await walk_to("bluebird")
+	press(game.modal,"Visit Bluebird")
+	await linger(0.6)
 	await walk_to("keeper")
 	await linger(1.8)
 	press(game.modal,"Thanks")

@@ -69,7 +69,7 @@ func enter_world(traveler: Data) -> void:
 
 func _build_area() -> void:
 	_clear_area()
-	if (profile.area=="village" and profile.quest!="complete") or (profile.area=="dungeon" and profile.quest=="new"):
+	if (profile.area in ["gion","village"] and profile.quest!="complete") or (profile.area=="dungeon" and profile.quest=="new"):
 		profile.area="town"
 		profile.spot=Data.START
 	world = World.new()
@@ -165,11 +165,28 @@ func interact(key: String) -> void:
 	var info: Dictionary=world.area.points[key]
 	if world.hero.position.distance_to(info.landing)>15: return
 	match info.kind:
-		"door": _travel(key)
+		"site":
+			if info.number==12:
+				profile.rest()
+				cue.cue("heal")
+				_changed("Rested and restocked at the Gion healer.")
+				hud.panels.refresh()
+				if save(): dialog(info.title,"Health, mana and food restored. Your travel supplies have been replenished.","Thanks",close_modal)
+			elif info.number>19:
+				dialog(info.title,"This trail leaves Gion. The next region is not open in this build.")
+			else:
+				dialog(info.title,Areas.Gion.NOTES[info.number-1])
+		"door":
+			if key=="bluebird":
+				dialog("Teleporter","The gates to Rainbow City and the Garden of Dreams are closed. The local route to Bluebird Village is open.","Visit Bluebird",_take_portal)
+			else: _travel(key)
 		"chest": _chest(key)
 		"npc":
 			world.units[key].step_direction(world.hero.position-info.pos)
-			if key=="head": _head()
+			if profile.area=="gion" and Data.Errands.talk(self,key): return
+			if key=="host":
+				dialog(info.title,Areas.TALK[key]+"  •  %d coins, %d reputation."%[profile.gion_coins,profile.reputation],"Continue",close_modal,key)
+			elif key=="head": _head()
 			elif key=="keeper":
 				profile.rest()
 				cue.cue("heal")
@@ -177,6 +194,10 @@ func interact(key: String) -> void:
 				hud.panels.refresh()
 				if save(): dialog(info.title,"You and your companion are ready for the road. I’ve packed meals, herbs and stones, too.","Thanks",close_modal,"keeper")
 			else: dialog(info.title,Areas.TALK[key],"Continue",close_modal,key)
+
+func _take_portal() -> void:
+	close_modal()
+	_travel("bluebird")
 
 func _travel(key: String) -> void:
 	if not Areas.can_travel(profile,key):
@@ -214,7 +235,7 @@ func _head() -> void:
 		"ready":
 			dialog(title,"A %s! Looks like you two already trust each other. Ready to sign the village register and take your first walk outside?" % Data.PETS[profile.hatched_species].name,"Report success",_report,"head")
 		"complete":
-			dialog(title,"The road is yours. Look for Ivo at the fountain if you need supplies or a rest.","Continue",close_modal,"head")
+			dialog(title,"The road is yours. The healer east of the fountain can help you rest and resupply.","Continue",close_modal,"head")
 
 func _missing() -> String:
 	for key in Data.CHESTS:
@@ -349,7 +370,7 @@ func dispatch(key: String) -> void:
 		"switch": dialog("Traveler","Return to the realm and choose a different traveler?","Save and switch travelers",to_entry)
 
 func start_battle(species: String) -> void:
-	if arena or profile.area!="village" or profile.quest!="complete" or species not in ["fox","hare"]: return
+	if arena or profile.area not in ["gion","village"] or profile.quest!="complete" or species not in ["fox","hare"]: return
 	world.freeze(true)
 	if not save():
 		dialog("Encounter postponed",profile.error_message)
@@ -373,7 +394,7 @@ func return_from_battle() -> void:
 	var fight := arena.fight
 	if fight.outcome=="Defeated":
 		profile.rest()
-		world.relocate(Areas.HOME["village"])
+		world.relocate(Areas.HOME[profile.area])
 	arena.restore_dock()
 	arena.hide()
 	arena.queue_free()

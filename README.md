@@ -1,12 +1,14 @@
 # FUNTASY ONLINE
 
-![FUNTASY ONLINE realm selection](docs/funtasy/title.webp)
+![The first steps outside Gion Town Center](docs/funtasy/Gion-street.webp)
 
-A playable, offline Godot 4.8 prototype. Create a traveler, take Elder Nori’s errand, hatch a companion and cross the bridge to your first turn-based pet battle.
+**Jump straight into Gion** with [Play Gion.cmd](Play%20Gion.cmd) on Windows or open [Gion.tscn](scenes/Gion.tscn) in Godot 4.8 and press **F6**. This uses an isolated preview traveler. Press **Ctrl+N** to walk to a numbered pin or choose a destination from the map legend. [View all 25 landmarks](docs/funtasy/Gion-map.webp).
+
+A playable, offline Godot 4.8 prototype. Create a traveler, take Elder Nori’s errand, hatch a companion and step into Gion. Find wild pets in the southwest meadow.
 
 ## Play
 
-[Download the project](https://github.com/funtasyonline/bluebird-vale/archive/refs/heads/main.zip) and extract it. With Godot 4.8 installed, run [Play.cmd](Play.cmd) on Windows or import [project.godot](project.godot) and press **F5**. Choose **SnowWhite**, enter a local profile name and pick an empty character slot. Existing travelers can resume under the same profile.
+[Download the project](https://github.com/funtasyonline/bluebird-vale/archive/refs/heads/gion-starter.zip) and extract it. With Godot 4.8 installed, run [Play.cmd](Play.cmd) on Windows or import [project.godot](project.godot) and press **F5**. Choose **SnowWhite**, enter a local profile name and pick an empty character slot. Existing travelers can resume under the same profile.
 
 Left-click to move or interact. Click the objective at the top of the screen for directions. **I** opens the inventory, **P** opens the pet list and **F2** hides the interface.
 
