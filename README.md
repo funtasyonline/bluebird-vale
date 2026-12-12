@@ -8,7 +8,7 @@ A playable, offline Godot 4.8 prototype. Create a traveler, take Elder Nori’s 
 
 ## Play
 
-[Download the project](https://github.com/funtasyonline/bluebird-vale/archive/refs/heads/gion-starter.zip) and extract it. With Godot 4.8 installed, run [Play.cmd](Play.cmd) on Windows or import [project.godot](project.godot) and press **F5**. Choose **SnowWhite**, enter a local profile name and pick an empty character slot. Existing travelers can resume under the same profile.
+[Download the project](https://github.com/funtasyonline/bluebird-vale/archive/refs/heads/main.zip) and extract it. With Godot 4.8 installed, run [Play.cmd](Play.cmd) on Windows or import [project.godot](project.godot) and press **F5**. Choose **SnowWhite**, enter a local profile name and pick an empty character slot. Existing travelers can resume under the same profile.
 
 Left-click to move or interact. Click the objective at the top of the screen for directions. **I** opens the inventory, **P** opens the pet list and **F2** hides the interface.
 

@@ -4,6 +4,10 @@ FUNTASY ONLINE is a 2.5D, class-based pet RPG in Godot 4.8. This offline prototy
 
 ![The FUNTASY ONLINE starter hall, with the traveler facing Elder Nori](docs/funtasy/town.webp)
 
+## GitHub workflow
+
+Merge completed FUNTASY ONLINE updates into `main` after testing. Verify that `main` includes the changes and share the [latest project ZIP](https://github.com/funtasyonline/bluebird-vale/archive/refs/heads/main.zip).
+
 ## Gion starter map
 
 ![The Gion field in Godot](docs/funtasy/Gion-street.webp)
