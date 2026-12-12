@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<defs>
+<linearGradient id="steel" x2="1" y2="0.6"><stop stop-color="#edf9ff"/><stop offset=".6" stop-color="#9cbedd"/><stop offset="1" stop-color="#4a649f"/></linearGradient>
+<linearGradient id="gold" x2=".5" y2="1"><stop stop-color="#fff89e"/><stop offset=".48" stop-color="#ffbf47"/><stop offset=".78" stop-color="#c06b2b"/><stop offset="1" stop-color="#ffce69"/></linearGradient>
+<linearGradient id="gem" x2=".6" y2="1"><stop stop-color="#7effe0"/><stop offset=".55" stop-color="#17b1b5"/><stop offset="1" stop-color="#255488"/></linearGradient>
+</defs>
+<g stroke="#3c2631" stroke-width="3" stroke-linejoin="round">
+<path d="M20 7Q32 13 44 7l10 7-5 15-4 10 5 13-18 8-18-8 5-13-4-10-5-15z" fill="url(#steel)"/>
+<path d="M17 10L32 26 47 10l-5-3-10 8-10-8z" fill="url(#gold)"/>
+<path d="M19 40l13 5 13-5 2 6-15 6-15-6z" fill="#a2562d"/>
+<path d="M5 24L9 12l11-4 2 12-4 8zM59 24l-4-12-11-4-2 12 4 8z" fill="url(#gold)"/>
+<path d="M32 24l6 7-6 7-6-7z" fill="url(#gem)"/>
+</g>
+</svg>

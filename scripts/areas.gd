@@ -1,0 +1,168 @@
+extends RefCounted
+## The field, map and guide all use these world coordinates. Points are at the feet.
+const TITLES = {"town":"Town Center", "dungeon":"Newbie Dungeon", "village":"Bluebird Village"}
+const HOME = {"town":Vector2(768,540), "dungeon":Vector2(456,384), "village":Vector2(680,864)}
+const CHESTS = ["armory", "storeroom", "hatchery"]
+const MEADOW = Rect2(3024,552,800,700)
+const POND = Rect2(1490,1140,370,188)
+const NPCS = {
+	"head":["Elder Nori", "Village Head", "town", Vector2(864,480), "head", "human", 1],
+	"clerk":["Lian", "Archivist", "town", Vector2(588,420), "merchant", "elf", 0],
+	"porter":["Oren", "Porter", "town", Vector2(1056,672), "resident", "dwarf", 2],
+	"guide":["Mina", "Dungeon guide", "dungeon", Vector2(552,360), "guide", "human", 2],
+	"inn":["Emi", "Innkeeper", "village", Vector2(1200,1224), "merchant", "human", 2],
+	"wayfinder":["Yui", "Village guide", "village", Vector2(936,804), "guide", "elf", 1],
+	"gardener":["Ren", "Gardener", "village", Vector2(480,864), "resident", "human", 1],
+	"keeper":["Ivo", "Keeper", "village", Vector2(1536,816), "keeper", "dwarf", 0],
+	"market":["Sora", "Potter", "village", Vector2(1572,432), "merchant", "human", 0],
+	"trainer":["Kai", "Pet trainer", "village", Vector2(2220,900), "resident", "elf", 2]
+}
+const LINKS = {
+	"stairs":["town","dungeon",Vector2(456,384)],
+	"up":["dungeon","town",Vector2(1284,456)],
+	"street":["town","village",Vector2(680,864)],
+	"hall":["village","town",Vector2(768,648)]
+}
+const TALK = {
+	"clerk":"New arrivals sign the ledger with Elder Nori. Look for the gold diamond beside the reception desk.",
+	"porter":"The stairwell is through the east passage. The red carpet leads outside once the elder has your report.",
+	"guide":"East for the armory, then south past the crates. The last chest opens when you have both sets of gear. These stairs are always open.",
+	"inn":"Walk east and you’ll find the lily pond. The lane turns north beyond it, all the way to the workshop.",
+	"wayfinder":"The fountain marks the crossroads. North for the market, south for the inn, east over the bridge for wild pets.",
+	"gardener":"That green roof belongs to Town Center. Cross its threshold to visit Elder Nori again.",
+	"market":"I fire these pots in the workshop east of here. The back lane loops around to the inn.",
+	"trainer":"Across the bridge, look for golden flowers in the tall grass. Give your pet the Guard order before you try a seal. Weaken the wild pet to half health first."
+}
+
+var id: String
+var bounds: Vector2
+var floor_outline: PackedVector2Array
+var points := {}
+var scenery: Array[Dictionary] = []
+var blocks: Array[Rect2] = []
+
+static func can_travel(p, via: String) -> bool:
+	if not LINKS.has(via) or LINKS[via][0] != p.area:
+		return false
+	if via == "street" or via == "hall":
+		return p.quest == "complete"
+	return via == "up" or p.quest != "new"
+
+static func objective(p) -> String:
+	if p.quest == "complete":
+		return "street" if p.area == "town" else "up" if p.area == "dungeon" else "trainer"
+	if p.area == "town":
+		if p.quest in ["ready","new"]: return "head"
+		return "" if p.egg else "stairs"
+	if p.area == "dungeon":
+		for chest in CHESTS:
+			if chest not in p.claimed: return chest
+		return "" if p.egg else "up"
+	return ""
+
+func _init(area: String):
+	id = area
+	match area:
+		"town": _hall()
+		"dungeon": _dungeon()
+		"village": _village()
+	for key in NPCS:
+		var n: Array = NPCS[key]
+		if n[2] == id:
+			_point(key,n[0] + " · " + n[1],n[3],Vector2(48,82),Vector2(-60,24) if key in ["head","guide","keeper","wayfinder","porter"] else Vector2(0,48),"npc")
+			_block(n[3],Vector2(34,24))
+
+func _point(key: String, title: String, pos: Vector2, size: Vector2, approach: Vector2, kind: String) -> void:
+	points[key] = {"pos":pos,"title":title,"hit":Rect2(pos-Vector2(size.x/2,size.y-6),size),"landing":pos+approach,"kind":kind}
+
+func _block(center: Vector2, size: Vector2) -> void:
+	blocks.append(Rect2(center-size/2,size))
+
+func _add(kind: String, x: float, y: float, width: float, solid := Vector2.ZERO, flip := false) -> void:
+	scenery.append({"kind":kind,"pos":Vector2(x,y),"width":width,"flip":flip})
+	if solid.x > 0:
+		_block(Vector2(x,y-solid.y*0.35),solid)
+
+func _hall() -> void:
+	bounds = Vector2(1680,1056)
+	floor_outline = PackedVector2Array([Vector2(240,312),Vector2(360,228),Vector2(948,228),Vector2(1044,300),Vector2(1452,300),Vector2(1452,516),Vector2(1164,516),Vector2(1164,636),Vector2(1008,756),Vector2(912,792),Vector2(600,792),Vector2(444,732),Vector2(240,576)])
+	_point("stairs","Newbie Dungeon",Vector2(1356,396),Vector2(132,132),Vector2(-72,48),"door")
+	_point("street","Bluebird Village",Vector2(768,768),Vector2(166,98),Vector2(0,-72),"door")
+	_block(Vector2(1356,348),Vector2(116,108))
+	_add("desk",756,385,196,Vector2(194,70))
+	for x in [504,984]:
+		_add("table",x,612,110,Vector2(110,65))
+		_add("chair",x,525,47,Vector2(46,32))
+		_add("chair",x+(-85 if x==504 else 85),596,46,Vector2(46,35),x==984)
+	for x in [624,912]: _add("plant",x,744,50,Vector2(38,28))
+	for x in [370,474,913]: _add("books",x,300,101,Vector2(96,60))
+	for x in [636,876]: _add("lamp",x,322,46,Vector2(32,24))
+	_add("plant",305,467,55,Vector2(36,26))
+	_add("plant",1130,502,48,Vector2(34,25))
+	_add("lamp",1220,354,40,Vector2(28,25))
+
+func _dungeon() -> void:
+	bounds = Vector2(2544,1416)
+	floor_outline = PackedVector2Array([Vector2(204,264),Vector2(1176,264),Vector2(1272,348),Vector2(1272,708),Vector2(2088,708),Vector2(2232,792),Vector2(2232,1092),Vector2(1980,1092),Vector2(1896,1008),Vector2(948,1008),Vector2(828,900),Vector2(828,516),Vector2(624,516),Vector2(552,468),Vector2(300,468),Vector2(204,408)])
+	_point("up","Town Center",Vector2(336,348),Vector2(128,198),Vector2(72,36),"door")
+	_block(Vector2(336,295),Vector2(126,108))
+	for row in [["armory","Armory",792,336],["storeroom","Storeroom",1152,804],["hatchery","Hatchery",2040,840]]:
+		var at := Vector2(row[2],row[3])
+		_point(row[0],row[1],at,Vector2(67,57),Vector2(-60,24),"chest")
+		_block(at-Vector2(0,9),Vector2(63,42))
+	for pos in [Vector2(1000,350),Vector2(911,602),Vector2(1190,570),Vector2(911,856),Vector2(1350,795),Vector2(1680,958),Vector2(1910,801),Vector2(2160,944)]:
+		_add("stores",pos.x,pos.y,111,Vector2(106,66))
+	for pos in [Vector2(696,320),Vector2(1080,327),Vector2(1212,704),Vector2(1572,774),Vector2(2124,820)]:
+		_add("lamp",pos.x,pos.y,44,Vector2(28,24))
+
+func _village() -> void:
+	bounds = Vector2(4176,1800)
+	floor_outline = PackedVector2Array([Vector2(204,300),Vector2(2364,300),Vector2(2436,432),Vector2(2436,792),Vector2(2700,792),Vector2(2700,492),Vector2(3012,336),Vector2(3792,336),Vector2(3996,492),Vector2(3996,1236),Vector2(3720,1452),Vector2(2880,1452),Vector2(2700,1272),Vector2(2700,936),Vector2(2436,936),Vector2(2436,1428),Vector2(2160,1560),Vector2(444,1560),Vector2(204,1416)])
+	_point("hall","Town Center",Vector2(600,744),Vector2(130,147),Vector2(0,60),"door")
+	_point("fox","Cinder Fox",Vector2(3264,876),Vector2(68,63),Vector2(-48,0),"wild")
+	_point("hare","Clover Hare",Vector2(3648,1032),Vector2(68,63),Vector2(-48,0),"wild")
+	_add("hall",600,744,449,Vector2(418,275))
+	_add("fountain",1344,888,132,Vector2(125,68))
+	_add("sign",1452,924,56,Vector2(30,22))
+	_add("sign",2360,804,61,Vector2(30,21))
+	_add("sign",2856,745,60,Vector2(35,24))
+	_add("inn",967,1284,382,Vector2(354,262))
+	_add("cottage",487,1488,362,Vector2(328,252))
+	_add("cottage",456,404,302,Vector2(270,185))
+	_add("cottage",1668,702,277,Vector2(251,182))
+	_add("forge",1980,486,380,Vector2(340,218))
+	_add("cottage",2220,732,277,Vector2(245,176))
+	_add("inn",2100,1314,340,Vector2(313,238))
+	_add("fruit",1104,470,176,Vector2(156,88))
+	_add("wares",1500,402,156,Vector2(140,82))
+	_add("fruit",1074,676,164,Vector2(135,80),true)
+	_add("stores",2208,457,100,Vector2(98,56))
+	_block(POND.get_center(),POND.size)
+	for i in 3:
+		_add("fence",298+84*i,1092,92,Vector2(83,26))
+		_add("fence",1710+84*i,1032,92,Vector2(83,26))
+	for x in [430,783,1600,1770,2050,2238]:
+		_add("bush",x,757 if x<800 else 730,80,Vector2(57,24))
+	for pos in [Vector2(293,723),Vector2(317,1140),Vector2(708,1300),Vector2(946,550),Vector2(1216,708),Vector2(1860,748),Vector2(1940,1354),Vector2(1480,1439),Vector2(2304,1197),Vector2(2904,684),Vector2(2796,1248),Vector2(3096,1404),Vector2(3840,1404),Vector2(3696,552),Vector2(3960,816)]:
+		_add("cherry" if int(pos.x)%3 else "oak",pos.x,pos.y,230,Vector2(63,50))
+		_add("bush",pos.x-37,pos.y+20,76,Vector2(47,24))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11982
+	for x in range(30,4250,111):
+		for y in [240,1700,1820]:
+			if x >= 2410 and x < 2680: continue
+			_add(["oak","pine","cherry"][rng.randi_range(0,2)],x+rng.randf_range(-24,24),y+rng.randf_range(-24,24),rng.randf_range(180,265))
+	for y in range(294,1650,103):
+		for x in [115,4110]: _add(["oak","pine"][rng.randi_range(0,1)],x,y,255)
+	for i in 125:
+		var x := rng.randf_range(220,4020)
+		var y := rng.randf_range(360,1520)
+		if (x>2400 and x<2750) or POND.has_point(Vector2(x,y)) or absf(y-864)<110 or absf(x-1344)<80: continue
+		_add("flowers" if i%5 else "stones", x,y,rng.randf_range(24,58))
+
+func walkable(point: Vector2) -> bool:
+	if not Geometry2D.is_point_in_polygon(point,floor_outline):
+		return false
+	for r in blocks:
+		if r.has_point(point): return false
+	return true

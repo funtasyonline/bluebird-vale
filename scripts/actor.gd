@@ -1,72 +1,142 @@
 extends Node2D
+## One orthographic, foot-anchored stage per visible miniature. The stage is
+## allocated on first appearance and redrawn only when a pose changes.
 const Figure = preload("res://scripts/figure.gd")
-const SUITS = [Color("#3461b1"), Color("#32895a"), Color("#ba414c")]
-const HAIR = {"human": Color("#79462c"), "elf": Color("#ecc376"), "dwarf": Color("#ae5a36")}
-var art := Sprite2D.new()
+const SUITS = [Color("#31549d"), Color("#286653"), Color("#ad3942")]
+const HAIR = {"human": Color("#74381f"), "elf": Color("#d9a350"), "dwarf": Color("#9a492b")}
+const HEIGHTS = {"human": 2.37, "elf": 2.37, "dwarf": 2.09, "fox": 1.75, "hare": 1.93, "slime": 0.955}
+const FRUSTUM := 3.45
+const ELEVATION := 0.42
+const FOCUS := 1.15
+const ACTION_SECONDS := 0.24
+
 var walk := false
 var phase := 0.0
-var clock := 0.0
 var facing := 1
 var model := ""
-var appearance: Array = []
-var portrait := SubViewport.new()
+var persona := ""
+var preview := false
+var portrait: SubViewport
 var figure: Figure
-var shadow := Sprite2D.new()
-var last_frame := -2
-var heading_drawn := -1
+var art: Sprite2D
+var shadow: Sprite2D
+var appearance: Array = []
+var _height := 0.0
+var _age := 0.0
+var _stride := 0.0
+var _hit := 0.0
+var _frame := -1
+var _heading := -1
+var _moving := false
+static var _outline: ShaderMaterial
+static var _shade: ShaderMaterial
 
-func stage() -> void:
-	portrait.size = Vector2i(136, 154)
+# A soft, warm silhouette stroke makes the sprites readable over both dark
+# carpet and pale stone. The same alpha mask projects a short cast shadow.
+static func _ink(source: String) -> ShaderMaterial:
+	var material := ShaderMaterial.new()
+	material.shader = Shader.new()
+	material.shader.code = "shader_type canvas_item; " + source
+	return material
+
+func _stage() -> void:
+	portrait = SubViewport.new()
 	portrait.transparent_bg = true
 	portrait.world_3d = World3D.new()
 	portrait.render_target_update_mode = SubViewport.UPDATE_ONCE
+	portrait.msaa_3d = Viewport.MSAA_2X
 	add_child(portrait)
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color.TRANSPARENT
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("#f2eaff")
-	env.ambient_light_energy = 0.44
 	portrait.world_3d.environment = env
 	var camera := Camera3D.new()
 	portrait.add_child(camera)
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
-	camera.size = 2.57
-	camera.look_at_from_position(Vector3(0, 4.5, 8), Vector3(0, 1.07, 0), Vector3.UP)
+	camera.size = FRUSTUM
+	var aim := Vector3.UP * FOCUS
+	camera.look_at_from_position(aim + Vector3(0, sin(ELEVATION), cos(ELEVATION)) * 8, aim, Vector3.UP)
 	camera.current = true
-	for info in [[Vector3(-42, -36, 0), 1.02, Color("#fff1d8")], [Vector3(-32, 150, 0), 0.32, Color("#ffe7bc")]]:
-		var light := DirectionalLight3D.new()
-		portrait.add_child(light)
-		light.rotation_degrees = info[0]
-		light.light_energy = info[1]
-		light.light_color = info[2]
-	var shader := Shader.new()
-	shader.code = "shader_type canvas_item; void fragment(){ COLOR=vec4(0.095,0.053,0.067,texture(TEXTURE,UV).a*0.74); }"
-	var ink := ShaderMaterial.new()
-	ink.shader = shader
-	shadow.material = ink
-	for sprite in [shadow, art]:
-		sprite.centered = false
-		sprite.offset = Vector2(-68, -136)
-		sprite.texture = portrait.get_texture()
-		sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		add_child(sprite)
+	if not _outline:
+		_outline = _ink("""
+			varying vec4 tint;
+			void vertex(){ tint = COLOR; }
+			void fragment() {
+				vec2 d = TEXTURE_PIXEL_SIZE * 1.5;
+				vec4 p = texture(TEXTURE, UV);
+				float rim = texture(TEXTURE, UV + vec2(d.x, 0.0)).a + texture(TEXTURE, UV - vec2(d.x, 0.0)).a
+					+ texture(TEXTURE, UV + vec2(0.0, d.y)).a + texture(TEXTURE, UV - vec2(0.0, d.y)).a;
+				float a = p.a + (1.0-p.a) * min(0.84, rim * 0.45);
+				COLOR = vec4(mix(vec3(0.105,0.052,0.083), p.rgb, p.a), a) * tint;
+			}
+		""")
+		_shade = _ink("""
+			void fragment() {
+				vec2 d = TEXTURE_PIXEL_SIZE * vec2(2.4, 5.0);
+				float a = texture(TEXTURE,UV).a * 2.0 + texture(TEXTURE, UV+d).a + texture(TEXTURE, UV-d).a
+					+ texture(TEXTURE, UV+vec2(-d.x,d.y)).a + texture(TEXTURE,UV+vec2(d.x,-d.y)).a;
+				COLOR = vec4(0.067, 0.032, 0.075, a * 0.063);
+			}
+		""")
+	shadow = Sprite2D.new()
+	art = Sprite2D.new()
+	shadow.material = _shade
+	art.material = _outline
+	for layer in [shadow, art]:
+		layer.centered = false
+		layer.texture = portrait.get_texture()
+		layer.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		add_child(layer)
+	get_viewport().size_changed.connect(_resize_portrait)
+
+func _resize_portrait() -> void:
+	# Keep the world-space height independent of the supersampling factor.
+	if not is_inside_tree():
+		return
+	var big := _height > 115 or get_viewport().get_window().size.y >= 1000
+	# A fox at full extension needs another tail's width at headings 2/6.
+	var width := 336 if model == "fox" else 256
+	portrait.size = Vector2i(width * 3 / 2, 432) if big else Vector2i(width, 288)
+	var origin := Vector2(0.5, 0.5 + FOCUS * cos(ELEVATION) / FRUSTUM)
+	art.offset = -origin * Vector2(portrait.size)
+	shadow.offset = art.offset
+	var native: float = HEIGHTS.get(model, 2.30)
+	var k := _height * FRUSTUM / (portrait.size.y * native)
+	art.scale = Vector2.ONE * k
+	shadow.transform = Transform2D(Vector2(k, 0), Vector2(-0.34 * k, 0.18 * k), Vector2(0, 1))
+	portrait.render_target_update_mode = SubViewport.UPDATE_ONCE
+	queue_redraw()
+
+func _draw() -> void:
+	if not portrait:
+		return
+	var foot := _height * (0.44 if model == "slime" else 0.34 if model in ["fox", "hare"] else 0.21)
+	draw_set_transform(Vector2(1, 0), 0, Vector2(1, 0.39))
+	for i in range(9):
+		draw_circle(Vector2.ZERO, foot * (1.15 - 0.072 * i), Color(0.085, 0.04, 0.08, 0.066), true, -1, true)
 
 func setup(key: String, height: float, dye: int = -1, p = null) -> void:
-	if not portrait.get_parent():
-		stage()
+	if not portrait:
+		_stage()
 	var suit: Color = SUITS[clampi(dye, 0, 2)]
 	var hair: Color = HAIR.get(key, Color.BROWN)
-	var skin := Color("#efbd95")
+	var skin := Color("#f2b98d")
+	var look := 0
+	var feminine := false
+	var job := ""
+	var equipment: Dictionary = {}
 	if p != null:
 		if p.suit_color.a > 0:
 			suit = p.suit_color
 		if p.hair_color.a > 0:
 			hair = p.hair_color
 		skin = p.skin_color
-	var look: int = p.look if p != null else 0
-	var feminine: bool = p.feminine if p != null else false
-	var signature := [key, height, suit, hair, skin, look, feminine]
+		look = p.look
+		feminine = p.feminine
+		job = p.job
+		equipment = p.equipment.duplicate()
+	# Include a snapshot of the gear because the profile is mutated in place.
+	var signature := [key, height, suit, hair, skin, look, feminine, job, equipment, persona]
 	if signature == appearance:
 		return
 	appearance = signature
@@ -74,15 +144,12 @@ func setup(key: String, height: float, dye: int = -1, p = null) -> void:
 		portrait.remove_child(figure)
 		figure.queue_free()
 	model = key
+	_height = height
+	_resize_portrait()
 	figure = Figure.new()
 	portrait.add_child(figure)
-	figure.build(key, suit, hair, skin, look, feminine)
-	var native: float = {"dwarf": 107, "slime": 62, "fox": 98, "hare": 113}.get(key, 120)
-	var k := height / native
-	art.scale = Vector2.ONE * k
-	shadow.transform = Transform2D(Vector2(k, 0), Vector2(-0.42 * k, -0.19 * k), Vector2(0, 1))
-	last_frame = -2
-	draw_pose(-1)
+	figure.build(key, suit, hair, skin, look, feminine, persona, job, equipment)
+	_pose()
 
 func step_direction(motion: Vector2) -> void:
 	if motion.length_squared() > 0.001:
@@ -91,18 +158,37 @@ func step_direction(motion: Vector2) -> void:
 func face(delta_x: float) -> void:
 	step_direction(Vector2(delta_x, absf(delta_x) * 0.35))
 
+func strike() -> void:
+	_hit = 1.0
+	_pose()
+
+func recoil() -> void:
+	_hit = -1.0
+	_pose()
+
 func _process(delta: float) -> void:
 	if not figure or not is_visible_in_tree():
 		return
+	_age += delta
 	if walk:
-		clock += delta * 10
-	var frame := posmod(floori((clock + phase) * 12 / TAU), 12) if walk else - 1
-	if frame != last_frame or facing != heading_drawn:
-		draw_pose(frame)
+		_stride = fmod(_stride + delta * 15.5, TAU)
+	var changing := _hit != 0.0
+	_hit = move_toward(_hit, 0.0, delta / ACTION_SECONDS)
+	var frame := floori((_age + phase) * (24.0 if walk or changing else 12.0 if preview else 7.0))
+	if frame == _frame and facing == _heading and walk == _moving and not changing:
+		return
+	# Hidden villagers outside the camera should not render idle frames.
+	var screen := get_global_transform_with_canvas().origin
+	if not get_viewport_rect().grow(_height * 1.5).has_point(screen):
+		return
+	_frame = frame
+	_pose()
 
-func draw_pose(frame: int) -> void:
-	last_frame = frame
-	heading_drawn = facing
+func _pose() -> void:
+	if not figure:
+		return
+	_heading = facing
+	_moving = walk
 	figure.rotation.y = facing * PI / 4
-	figure.pose(TAU * frame / 12, walk)
+	figure.pose(_stride, walk, (_age + phase) * (1.35 if preview else 1.0), _hit)
 	portrait.render_target_update_mode = SubViewport.UPDATE_ONCE

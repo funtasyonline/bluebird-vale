@@ -2,6 +2,10 @@ extends SceneTree
 ## Run after the editor has imported the project. See project.md.
 const Data = preload("res://scripts/profile.gd")
 const Combat = preload("res://scripts/combat.gd")
+const Areas = preload("res://scripts/areas.gd")
+const BattleCases = preload("res://tests/battle_cases.gd")
+const NavigationCases = preload("res://tests/navigation_cases.gd")
+const ProfileCases = preload("res://tests/profile_cases.gd")
 var game
 var errors := 0
 var checks := 0
@@ -29,12 +33,17 @@ func press(parent: Node, caption: String) -> bool:
 func shot(name_of_shot: String) -> void:
 	if shots.is_empty() or DisplayServer.get_name()=="headless":
 		return
+	await process_frame
 	await RenderingServer.frame_post_draw
 	var im := root.get_texture().get_image()
 	check(im.save_png(shots.path_join(name_of_shot+".png")) == OK,"Render " + name_of_shot)
 
 func until_still() -> void:
-	for i in range(900):
+	for i in range(260):
+		# Simulate extra field ticks between rendered frames on long routes.
+		for step in 10:
+			if game.world.path.is_empty(): break
+			game.world._physics_process(1.0/60)
 		await physics_frame
 		if game.world.path.is_empty():
 			return
@@ -92,7 +101,8 @@ func rules() -> void:
 	check(battle.resolve("guard","Guard") and battle.outcome=="Defeated","Defeat")
 	check(not battle.resolve("attack","Guard"),"Finished combat locked")
 	p.rest()
-	p.hatch()
+	p.legacy = true
+	p.recruit("slime")
 	battle = Combat.new(p,"hare")
 	p.hp -= 10
 	check(battle.resolve("herb","Guard") and p.herbs == 2,"Battle herb")
@@ -105,18 +115,125 @@ func rules() -> void:
 	p.reward()
 	check(p.level == 2 and p.xp == 0,"Level-up threshold")
 
+func tap(key: Key, ctrl := false) -> void:
+	for down in [true,false]:
+		var e := InputEventKey.new()
+		e.keycode = key
+		e.pressed = down
+		e.ctrl_pressed=ctrl
+		root.push_input(e,true)
+	await process_frame
+
+func _settle() -> void:
+	for i in 40:
+		game.world._physics_process(1.0/60)
+	game.hud._update_map()
+	await process_frame
+	await process_frame
+
+func _visit(key: String, mouse := false) -> void:
+	if not check(game.world.area.points.has(key),"Present on this map: "+key): return
+	if mouse:
+		await _settle()
+		await floor_click(game.world.area.points[key].hit.get_center())
+	else:
+		check(game.world.approach(key),"Approach "+key)
+	await until_still()
+	await _settle()
+
+func _match_view(name_of_shot: String) -> void:
+	NavigationCases.new().run(self)
+	await shot(name_of_shot)
+	await tap(KEY_F2)
+	check(not game.hud.visible,"F2 clean field view")
+	await shot(name_of_shot+"-clean")
+	await tap(KEY_F2)
+
+func _resume() -> Data:
+	var loaded := Data.new()
+	check(loaded.load_profile(0),"Reload traveler at "+game.profile.quest)
+	return loaded
+
+func _walk(point: Vector2) -> void:
+	check(game.world.navigate(point),"Safe route to "+str(point))
+	var previous:Vector2=game.world.hero.position
+	for next in game.world.path:
+		check(game.world.clear_segment(previous,next),"Route clears footprints")
+		previous=next
+	await until_still()
+	await _settle()
+	check(game.world.ally.position.distance_to(game.world.hero.position)<70,"Follower stays in range")
+	check(game.world.hero.position.distance_to(point)<12 and not game.arena,"Reached "+str(point))
+
+func _drag(f: Control) -> void:
+	var original:=f.position
+	var start:=original+Vector2(40,12)
+	var down:=InputEventMouseButton.new()
+	down.button_index=MOUSE_BUTTON_LEFT
+	down.pressed=true
+	down.position=start
+	down.button_mask=MOUSE_BUTTON_MASK_LEFT
+	root.push_input(down,true)
+	var e:=InputEventMouseMotion.new()
+	e.position=start+Vector2(-24,18)
+	e.relative=Vector2(-24,18)
+	e.button_mask=MOUSE_BUTTON_MASK_LEFT
+	root.push_input(e,true)
+	var up:=InputEventMouseButton.new()
+	up.position=e.position
+	up.button_index=MOUSE_BUTTON_LEFT
+	root.push_input(up,true)
+	await process_frame
+	check(f.position!=original and f.position.x>=0,"Panel drag within client")
+
+func _controls() -> void:
+	await tap(KEY_M)
+	check(game.hud.mode==2,"M hides minimap")
+	await tap(KEY_M)
+	await tap(KEY_N,true)
+	check(game.hud.mode==1,"Overview")
+	await tap(KEY_N,true)
+	await tap(KEY_N,true)
+	check(game.hud.mode==0,"Cycle to compact")
+	await tap(KEY_I)
+	var panels=game.hud.panels
+	await tap(KEY_Z,true)
+	check(panels.windows.has_all(["status","bag"]),"Inventory with status")
+	await tap(KEY_X,true)
+	check(panels.windows.has_all(["work","bag"]) and not panels.windows.has("status"),"Work and Inventory")
+	await tap(KEY_C,true)
+	check(panels.windows.has_all(["book","bag"]),"Pet List and Inventory")
+	await _drag(panels.windows.bag)
+	await click_control(panels.bag_grid.get_child(0))
+	await click_control(panels.page_buttons[1])
+	await click_control(panels.bag_grid.get_child(2))
+	check(game.profile.bag_slots.herb==17 and game.world.path.is_empty(),"Page swap without click-through")
+	panels.change_page(0)
+	panels.close_all()
+	await tap(KEY_B,true)
+	check(panels.windows.has("bag"),"Ctrl+B")
+	await tap(KEY_ESCAPE)
+	await tap(KEY_F10)
+	check(game.hud.chat.has_focus(),"F10 local chat")
+	await tap(KEY_C,true)
+	await tap(KEY_F5)
+	check(panels.windows.is_empty(),"No shortcuts during chat")
+	game.hud.chat.release_focus()
+
 func run() -> void:
 	for arg in OS.get_cmdline_user_args():
-		if arg.begins_with("--shots="):
-			shots = arg.trim_prefix("--shots=")
+		if arg.begins_with("--shots="): shots=arg.trim_prefix("--shots=")
 	test_dir = OS.get_temp_dir().path_join("bluebird-playtest-%d-%d" % [OS.get_process_id(),Time.get_ticks_usec()])
 	DirAccess.make_dir_recursive_absolute(test_dir)
 	Data.save_root = test_dir
+	if DisplayServer.get_name()=="headless": root.size=Vector2i(800,600)
+	seed(1649)
 	rules()
+	ProfileCases.new().run(self)
 	game = preload("res://scenes/Main.tscn").instantiate()
 	root.add_child(game)
 	await process_frame
-	await shot("realm")
+	await shot("00-realm")
 	press(game.entry,"SnowWhite")
 	check(game.entry.stage=="login","Realm leads to local sign-in")
 	press(game.entry,"Sign in")
@@ -141,7 +258,7 @@ func run() -> void:
 	check(game.entry.stage=="create","Reject empty traveler name")
 	game.entry.name_edit.text = "Rowan"
 	game.entry.name_edit.text_changed.emit("Rowan")
-	await shot("creation")
+	await shot("00-traveler")
 	press(game.entry,"START")
 	await process_frame
 	if not check(is_instance_valid(game.world),"Enter the field"):
@@ -149,105 +266,168 @@ func run() -> void:
 		return
 	var p: Data = game.profile
 	check(p.race=="Elf" and p.job=="Diviner" and p.dye==1,"Creator selections survive entry")
-	check(p.area=="basement" and p.feminine and p.nickname=="Finch" and p.hair_color.a==1,"Creator appearance and starting area")
-	game.toggle_map()
-	check(not game.map_panel.visible,"Minimap hides")
-	game.toggle_map()
-	game.open_menu("bag")
-	await shot("inventory")
-	game.bag_click(1,"herb")
-	game.change_page(1)
-	game.bag_click(17,"")
-	check(p.bag_slots.herb==17,"Move an item to a second inventory page")
-	game.change_page(0)
-	game.select_item("egg")
-	await click_control(game.bag_grid.get_child(0), MOUSE_BUTTON_RIGHT)
-	check(not p.egg and p.pet=="slime" and game.world.ally.visible,"Hatch and follow")
-	check(not p.hatch(),"Egg cannot hatch twice")
-	await shot("bag")
-	game.close_modal()
-	await process_frame
-	await shot("field")
-	await floor_click(Vector2(530,501))
-	await until_still()
-	check(p.spot.distance_to(Vector2(530,501)) <= 10,"Viewport click moves traveler")
-	check(not game.world.navigate(Vector2(200,55)),"Blocked building rejects movement")
-	# This route would cross the fountain if the pathfinder used a straight segment.
-	check(game.world.navigate(Vector2(730,601)),"Store detour exists")
-	var previous:Vector2=game.world.hero.position
-	for point in game.world.path:
-		check(game.world.clear_segment(previous,point),"Every segment clears the supplies")
-		previous=point
-	await until_still()
-	check(game.world.ally.position.distance_to(game.world.hero.position)<70,"Follower stays close")
-	await shot("walk-start")
-	game.world.navigate(Vector2(799,635))
-	for i in range(9):
-		await physics_frame
-		await physics_frame
-		if not shots.is_empty(): await shot("walk_%02d"%i)
-	await until_still()
-	game.world.click_world(Vector2(1032,535))
-	await until_still()
-	if not check(is_instance_valid(game.arena),"Wild pet interaction enters battle"):
+
+	check(p.area=="town" and p.feminine and p.nickname=="Finch" and p.hair_color.a==1,"Creator appearance and starting area")
+	check(p.claimed.is_empty() and p.equipment.is_empty() and not p.egg and not p.can_recruit(),"No quest gear or pets")
+	check(_resume().quest=="new","Saving does not accept the quest")
+	p.starter_pool=["hare"]
+	await _settle()
+	await _match_view("01-town-center")
+	await _controls()
+	await _visit("street",true)
+	check(game.modal!=null and p.area=="town","Street locked before acceptance")
+	await shot("02-locked-street")
+	await tap(KEY_ESCAPE)
+	await _visit("stairs")
+	check(game.modal!=null and p.area=="town","Stair locked before acceptance")
+	await tap(KEY_ESCAPE)
+	await _visit("head")
+	check(game.modal.get_child(0).get_node("Dialogue").size.x<=378,"Intro wraps within dialogue")
+	await shot("03-village-head")
+	press(game.modal,"Back")
+	check(p.quest=="new","Back out of the offer")
+	await _visit("head",true)
+	press(game.modal,"Accept quest")
+	check(p.quest=="active" and Areas.can_travel(p,"stairs") and not Areas.can_travel(p,"street"),"Only stairs unlocked")
+	await _walk(Vector2(1152,420))
+	await shot("04-east-stairs")
+	await _visit("stairs",true)
+	if not check(p.area=="dungeon","Stairs to Newbie Dungeon"):
 		finish()
 		return
-	game.arena.pace = 0.05
-	game.arena.toggle_order()
-	check(game.arena.order=="Guard","Change companion order")
-	await shot("battle")
-	game.arena.dispatch("skill")
-	press(game.arena,"Fire Bolt")
-	check(game.arena.pending=="skill" and game.arena.fight.round_no==1,"Skill waits for a target")
-	await click_control(game.arena.target_button)
+	await _match_view("05-dungeon")
+	await _visit("armory",true)
+	check("weapon" in p.bag_slots and _resume().claimed==["armory"],"Armory")
+	await shot("06-armory")
+	await tap(KEY_ESCAPE)
+	await _visit("armory")
+	check(p.claimed.size()==1 and not game.modal,"Revisit open chest")
+	await _visit("up")
+	check(p.area=="town" and not Areas.can_travel(p,"street"),"Partial return")
+	await _visit("head")
+	press(game.modal,"Continue")
+	await _visit("stairs")
+	await _visit("storeroom")
+	check(p.bag_slots.has_all(["armour","ring"]),"Storeroom")
+	await shot("07-storeroom")
+	await tap(KEY_ESCAPE)
+	await _visit("up")
+	check(p.area=="town" and not Areas.can_travel(p,"street"),"Return after second chest")
+	await _visit("stairs")
+	await _visit("hatchery")
+	check(p.egg and _resume().egg_roll=="hare","Stable hidden outcome")
+	await shot("08-hatchery")
+	press(game.modal,"Inventory")
+	var panels=game.hud.panels
+	for id in Data.GEAR:
+		await click_control(panels.bag_grid.get_child(p.bag_slots[id]),MOUSE_BUTTON_RIGHT)
+	check(p.equipment.size()==3,"Equip all three items")
+	await tap(KEY_Z,true)
+	await shot("09-equipment")
+	panels.close_all()
+	await _visit("up")
+	check(not Areas.can_travel(p,"street") and p.area=="town","No street before hatch")
+	await _visit("head")
+	press(game.modal,"Continue")
+	await tap(KEY_I)
+	panels=game.hud.panels
+	await shot("10-inventory-egg")
+	await click_control(panels.item_action)
+	check(not p.egg and p.pet=="hare" and game.world.ally.visible and game.world.ally.model=="hare" and p.quest=="ready","Hatch uses saved species")
+	check(not p.hatch() and not Areas.can_travel(p,"street"),"No duplicate or early exit")
+	await shot("11-hatched")
+	panels.close_all()
+	var resumed:=_resume()
+	check(resumed.equipment==p.equipment and resumed.bag_slots.herb==17 and resumed.quest=="ready" and resumed.pet=="hare","Ready saved")
+	check(resumed.nickname=="Finch" and resumed.look==1 and resumed.feminine and resumed.hair_color==p.hair_color and resumed.bonus==p.bonus,"Appearance and bonus survive")
+	await _visit("street")
+	check(game.modal!=null and p.area=="town","Report mandatory")
+	press(game.modal,"Find the Head")
+	await until_still()
+	await _settle()
+	await shot("12-report")
+	press(game.modal,"Report success")
+	check(p.quest=="complete" and _resume().quest=="complete" and not p.report(),"Report exactly once")
+	await _walk(Vector2(768,540))
+	await shot("13-unlocked")
+	await _visit("street",true)
+	if not check(p.area=="village" and _resume().area=="village","Village opens"):
+		finish()
+		return
+	await _match_view("14-village")
+	await _village(p)
+	finish()
+
+func _village(p: Data) -> void:
+	await tap(KEY_N,true)
+	await shot("14-village-map")
+	await tap(KEY_ESCAPE)
+	game.dispatch("guide")
+	await shot("14-village-npcs")
+	game.dispatch("guide")
+	await _visit("wayfinder",true)
+	check(game.modal!=null,"Village NPC via viewport")
+	await tap(KEY_ESCAPE)
+	await _walk(Vector2(1332,540))
+	await shot("15-market")
+	await _walk(Vector2(1932,540))
+	await _walk(Vector2(1944,1392))
+	await _walk(Vector2(1344,1392))
+	await shot("15-pond")
+	await _walk(Vector2(1272,936))
+	await shot("16-fountain")
+	await _visit("keeper")
+	check(p.hp==p.max_hp() and p.mp==p.max_mp(),"Keeper recovery")
+	await tap(KEY_ESCAPE)
+	await _walk(Vector2(2532,864))
+	await shot("17-bridge")
+	await _walk(Vector2(2976,876))
+	await shot("17-wild-trail")
+	await _visit("fox",true)
+	if not check(is_instance_valid(game.arena),"Visible encounter"): return
+	await BattleCases.new().run(self)
+	await tap(KEY_P)
+	game.hud.panels.choose_pet("fox")
+	check(p.pet=="fox" and _resume().pet=="fox","New active follower persists")
+	game.dispatch("collection")
+	await shot("28-collection")
+	game.world.roaming=12
+	check(game.world.navigate(Vector2(3504,1080)),"Walk in meadow")
+	await until_still()
+	if not check(game.arena!=null and game.hud.panels.windows.is_empty(),"Walking battle clears panels"): return
+	game.arena.pace=0.08
+	var hp:=p.hp
+	await tap(KEY_F7)
 	await until_acted()
-	game.arena.dispatch("strike")
-	await click_control(game.arena.target_button)
+	check(p.hp<hp and _resume().hp==hp,"Mid-battle reload uses checkpoint")
+	await tap(KEY_F11)
 	await until_acted()
-	check(game.arena.fight.allowed("seal"),"Weakened target can be sealed")
-	game.arena.dispatch("skill")
-	press(game.arena,"Seal stone")
-	await click_control(game.arena.target_button)
-	await until_acted()
-	check(game.arena.fight.outcome=="Sealed" and p.stones==4 and p.roster.has("fox"),"Sealing consumes stone and collects pet")
+	check(game.arena.fight.outcome=="Escaped","Escape")
 	press(game.arena,"Return to field")
-	game.open_menu("book")
-	game.choose_pet("fox")
+	p.hp=1
+	await _visit("hare")
+	game.arena.pace=0.08
+	await tap(KEY_F7)
+	await until_acted()
+	check(game.arena.fight.outcome=="Defeated","Defeat")
+	press(game.arena,"Return to field")
+	check(p.quest=="complete" and p.spot==Areas.HOME.village and p.hp==p.max_hp(),"Safe return")
+	await _visit("hall",true)
+	check(p.area=="town","Village to town")
+	await _visit("stairs")
+	check(p.area=="dungeon" and game.world.chests.hatchery.kind=="open","Revisit dungeon")
+	await _visit("up")
+	check(p.area=="town" and p.quest=="complete","Free return")
+	Data.save_root=test_dir.path_join("missing/sub")
+	game.to_entry()
+	check(game.profile==p and game.modal!=null,"Failed switch preserves traveler")
+	Data.save_root=test_dir
 	game.close_modal()
-	check(p.pet=="fox","Equip captured companion")
-	var resumed := Data.new()
-	check(resumed.load_profile(0) and resumed.roster==p.roster and resumed.pet=="fox" and resumed.hp==p.hp and resumed.xp==p.xp and resumed.spot==p.spot,"Save and reload full traveler")
-	check(resumed.bag_slots.herb==17 and resumed.nickname=="Finch" and resumed.look==1 and resumed.feminine and resumed.hair_color==p.hair_color,"Inventory layout and appearance persist")
-	check(resumed.bonus == p.bonus,"Attribute allocation persists")
-	var another_profile := Data.new()
-	another_profile.local_profile = "Another profile"
-	check(not another_profile.load_profile(0),"Profile names isolate traveler slots")
-	game.world.roaming = 5.0
-	game.world.navigate(Vector2(1176,612))
-	await until_still()
-	check(is_instance_valid(game.arena),"Walking in the meadow triggers an encounter")
-	if is_instance_valid(game.arena):
-		game.arena.pace = 0.05
-		game.arena.dispatch("flee")
-		await until_acted()
-		press(game.arena,"Return to field")
-	game.world.click_world(game.world.keeper_at-Vector2(0,30))
-	await until_still()
-	check(p.hp == p.max_hp() and p.mp==p.max_mp() and p.stones>=5,"Fountain restores and restocks")
-	game.world.click_world(game.world.door)
-	await until_still()
-	await process_frame
-	check(p.area=="village" and game.world.walkable(p.spot),"Door reaches Bluebird Village")
-	await shot("village")
-	game.world.click_world(game.world.door)
-	await until_still()
-	await process_frame
-	check(p.area=="basement" and game.world.walkable(p.spot),"Return downstairs")
 	game.to_entry()
 	game.entry.slots()
 	press(game.entry,"Continue")
-	check(game.profile.hero_name=="Rowan" and game.profile.pet=="fox","Continue from traveler picker")
-	finish()
+	check(game.profile.hero_name=="Rowan" and game.profile.pet=="fox" and game.profile.quest=="complete","Resume from traveler picker")
+	await process_frame
 
 func finish() -> void:
 	if is_instance_valid(game):
@@ -257,4 +437,3 @@ func finish() -> void:
 	DirAccess.remove_absolute(test_dir)
 	print("PLAYTEST: %d checks, %d failures" % [checks,errors])
 	quit(1 if errors else 0)
-

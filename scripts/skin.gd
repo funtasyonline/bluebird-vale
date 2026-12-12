@@ -26,14 +26,22 @@ static func place(parent: Node, node: Control, r: Rect2) -> void:
 const CELLS = ["dove", "map", "bag", "book", "sun", "moon", "strike", "guard", "skill", "egg", "herb", "stone", "chat", "smile", "money", "flee"]
 static var frames := {}
 
-static func frame(key: String) -> StyleBoxTexture:
+static func frame(key: String) -> StyleBoxFlat:
 	if frames.has(key):
 		return frames[key]
-	var style := StyleBoxTexture.new()
-	style.texture = load("res://assets/frame_" + key + ".png")
-	for side in [SIDE_TOP, SIDE_BOTTOM, SIDE_LEFT, SIDE_RIGHT]:
-		style.set_texture_margin(side, 6)
-		style.set_content_margin(side, 0)
+	var colors := {
+		"azure":["192f48f7","b49c6b"],"indigo":["18283e","d5ad6a"],"inset":["101f33","4f6880"],
+		"amber":["815226","e0b870"],"jade":["214856","9bb9a5"],"ruby":["893d36","d39f74"],
+		"slot":["11253f","546784"]
+	}
+	var c: Array = colors[key]
+	var style := box(Color(c[0]),Color(c[1]),4)
+	style.set_content_margin_all(0)
+	style.anti_aliasing = true
+	if key == "azure":
+		style.shadow_size = 3
+		style.shadow_color = Color(0.02,0.03,0.07,0.32)
+		style.shadow_offset = Vector2(0,2)
 	frames[key] = style
 	return style
 
@@ -74,6 +82,9 @@ static func button(parent: Node, r: Rect2, title: String, callback: Callable, go
 	for state in ["normal", "hover", "pressed", "disabled"]:
 		b.add_theme_stylebox_override(state, frame("inset" if state in ["pressed", "disabled"] else "amber" if gold or state == "hover" else "azure"))
 	b.add_theme_color_override("font_color", CREAM)
+	b.add_theme_color_override("font_disabled_color", Color("#96a5b6"))
+	b.add_theme_stylebox_override("hover", box(Color("#44698a"),GOLD,4))
+	b.add_theme_stylebox_override("focus", box(Color.TRANSPARENT,GOLD,4,2))
 	b.focus_mode = Control.FOCUS_NONE
 
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -84,6 +95,7 @@ static func button(parent: Node, r: Rect2, title: String, callback: Callable, go
 static func tex(parent: Node, r: Rect2, texture: Texture2D, fill: bool = false) -> TextureRect:
 	var t := TextureRect.new()
 	t.texture = texture
+	t.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED if fill else TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -91,11 +103,12 @@ static func tex(parent: Node, r: Rect2, texture: Texture2D, fill: bool = false) 
 	return t
 
 static func texture(key: String) -> Texture2D:
+	key = {"magic":"skill", "skills":"sun", "log":"chat"}.get(key,key)
 	if key in CELLS:
 		var i := CELLS.find(key)
 		var t := AtlasTexture.new()
-		t.atlas = preload("res://assets/icons.webp")
-		t.region = Rect2((i % 4) * 64, floori(i / 4.0) * 64, 64, 64)
+		t.atlas = preload("res://assets/vale/icons.png")
+		t.region = Rect2((i % 4) * 313.5, floori(i / 4.0) * 313.5, 313.5, 313.5)
 		t.filter_clip = true
 		return t
 	return load("res://assets/%s.png" % key)
@@ -115,7 +128,7 @@ static func shade(parent: Node, alpha: float, block: bool = false) -> ColorRect:
 	var dim := ColorRect.new()
 	dim.color = Color(0.055, 0.10, 0.12, alpha)
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP if block else Control.MOUSE_FILTER_IGNORE
-	place(parent, dim, Rect2(0, 0, 800, 600))
+	place(parent, dim, Rect2(Vector2.ZERO,parent.get_viewport().get_visible_rect().size))
 	return dim
 
 static func dye_material(index: int) -> ShaderMaterial:
@@ -125,8 +138,8 @@ static func dye_material(index: int) -> ShaderMaterial:
 	return mat
 
 
-static func edit_frame() -> StyleBoxTexture:
-	var bg: StyleBoxTexture = frame("inset").duplicate()
+static func edit_frame() -> StyleBoxFlat:
+	var bg: StyleBoxFlat = frame("inset").duplicate()
 	bg.content_margin_left = 8
 	bg.content_margin_right = 8
 	return bg
@@ -146,26 +159,32 @@ static func titlebar(parent: Control, title: String, close: Callable, drag: bool
 		top.mouse_default_cursor_shape = Control.CURSOR_MOVE
 		top.gui_input.connect(func(e):
 			if e is InputEventMouseMotion and e.button_mask & MOUSE_BUTTON_MASK_LEFT:
-				parent.position = (parent.position + e.relative).clamp(Vector2.ZERO, Vector2(800, 600) - parent.size)
+				parent.position = (parent.position + e.relative).clamp(Vector2.ZERO, parent.get_viewport().get_visible_rect().size - parent.size)
 		)
 
 static func dock(parent: Node, dispatch: Callable, battle: bool = false) -> LineEdit:
-	var left := plate(parent, Rect2(0, 544, 412, 56), "azure")
-	var strip := plate(left, Rect2(5, 3, 402, 24), "amber")
-	var items := ["chat", "smile", "book", "dove", "bag", "map", "herb", "stone"]
+	var size: Vector2 = parent.get_viewport().get_visible_rect().size
+	var left := plate(parent, Rect2(5,size.y-56,382,52), "azure")
+	left.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	var items := ["chat","smile","book","dove","bag","map","herb","stone"] if not battle else ["strike","guard","magic","skills","bag","pets","flee","log"]
 	for i in items.size():
-		icon(strip, Rect2(2 + i * 26, 0, 24, 23), items[i], items[i].capitalize(), dispatch.bind(items[i]))
+		var key: String = items[i]
+		icon(left,Rect2(5+i*25,3,23,23), "book" if key == "pets" else key, key.capitalize(), dispatch.bind(key))
+	label(left, Rect2(222,3,150,23),"LOCAL   ·   Chat",11,GOLD,true)
 	var edit := LineEdit.new()
-	edit.placeholder_text = "Say..."
+	edit.placeholder_text = "Local chat"
+	edit.max_length = 120
 	edit.add_theme_font_size_override("font_size", 12)
 	edit.add_theme_stylebox_override("normal", edit_frame())
-	place(left, edit, Rect2(6, 29, 399, 21))
-	var right := plate(parent, Rect2(409, 552, 391, 48), "azure")
-	var keys := ["strike", "skill", "guard", "herb", "stone", "book", "flee", "chat"] if battle else ["bag", "book", "map", "herb", "egg", "chat", "smile", "money"]
+	place(left,edit,Rect2(5,28,372,21))
+	var right := plate(parent,Rect2(size.x-389,size.y-51,384,47),"azure")
+	right.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	var keys := ["strike","skill","guard","herb","stone","book","flee","chat"] if battle else ["bag","book","map","herb","egg","chat","smile","money"]
+	var names := ["Strike","Skill","Guard","Herb","Seal","Pet order","Flee","Chat"] if battle else ["Inventory","Pet List","Map","Herb","Beast Egg","Chat","Wave","Status"]
 	for i in keys.size():
-		var b := button(right, Rect2(6 + 44 * i, 5, 43, 38), "", dispatch.bind(keys[i]), true)
-		label(b, Rect2(4, 0, 34, 14), "F%d" % (5 + i), 10, GOLD)
-		tex(b, Rect2(15, 12, 21, 21), texture(keys[i]))
-		b.tooltip_text = keys[i].capitalize()
-	tex(right, Rect2(358, 11, 26, 26), texture("money"))
+		var b := button(right,Rect2(5+47*i,4,44,39),"",dispatch.bind(keys[i]))
+		tex(b,Rect2(12,6,29,29),texture(keys[i]))
+		label(b,Rect2(3,0,34,14),"F%d" % (5+i),10,GOLD)
+		b.tooltip_text = names[i]
+		b.accessibility_name = names[i]
 	return edit

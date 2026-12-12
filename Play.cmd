@@ -8,6 +8,10 @@ for %%G in (godot.exe godot4.exe) do (
         goto play
     )
 )
+if exist "%USERPROFILE%\Downloads\Godot_v4.8-stable_win64.exe\Godot_v4.8-stable_win64.exe" (
+    set "ENGINE=%USERPROFILE%\Downloads\Godot_v4.8-stable_win64.exe\Godot_v4.8-stable_win64.exe"
+    goto play
+)
 if exist "%USERPROFILE%\Desktop\Godot_v4.8-stable_win64.exe\Godot_v4.8-stable_win64.exe" (
     set "ENGINE=%USERPROFILE%\Desktop\Godot_v4.8-stable_win64.exe\Godot_v4.8-stable_win64.exe"
     goto play
@@ -27,4 +31,3 @@ if errorlevel 1 (
 )
 start "" "%ENGINE%" --path "%CD%"
 popd
-

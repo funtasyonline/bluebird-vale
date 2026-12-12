@@ -1,57 +1,54 @@
 extends Node
-
 const Data = preload("res://scripts/profile.gd")
 const S = preload("res://scripts/skin.gd")
 const Entry = preload("res://scripts/entry.gd")
 const World = preload("res://scripts/world.gd")
+const Areas = preload("res://scripts/areas.gd")
+const Hud = preload("res://scripts/field_hud.gd")
 const Arena = preload("res://scripts/arena.gd")
 const Combat = preload("res://scripts/combat.gd")
+const Actor = preload("res://scripts/actor.gd")
+const FIELD_KEYS = ["bag","book","map","herb","egg","chat","smile","money"]
+const CTRL_KEYS = {KEY_Z:"status",KEY_X:"work",KEY_C:"book",KEY_B:"bag",KEY_N:"map"}
 var ui := CanvasLayer.new()
 var entry: Entry
 var profile: Data
 var world: World
-var hud: Control
+var hud: Hud
 var modal: Control
 var arena: Arena
-var modal_kind := ""
 var logs: Array[String] = []
-var labels := {}
-var hp_bar: ProgressBar
-var mp_bar: ProgressBar
-var xp_bar: ProgressBar
-const Actor = preload("res://scripts/actor.gd")
-const Map = preload("res://scripts/minimap.gd")
-var map_panel: Panel
-var map_view: Map
-var chat: LineEdit
-var item_key := ""
-var item_action: Button
-var bag_page := 0
-var bag_held := ""
-var bag_grid: Control
-var page_buttons: Array[Button] = []
-var clock := 0.0
 var last_saved_spot := Vector2.ZERO
+var cue := preload("res://scripts/battle_sound.gd").new()
+var _elapsed := 0.0
+var _previous_mode := 0
 
 func _ready() -> void:
+	get_tree().auto_accept_quit = false
 	add_child(ui)
+	add_child(cue)
 	to_entry()
 
 func to_entry() -> void:
+	if is_instance_valid(arena): return
+	if profile and not save():
+		dialog("Progress is unsaved",profile.error_message,"Try again",to_entry)
+		return
 	close_modal()
-	if is_instance_valid(world):
-		save()
-		world.hide()
-		world.freeze(true)
-		world.queue_free()
-		world = null
-	if is_instance_valid(hud):
-		hud.queue_free()
-		hud = null
+	_clear_area()
 	profile = null
 	entry = Entry.new()
 	ui.add_child(entry)
 	entry.enter_world.connect(enter_world)
+
+func _clear_area() -> void:
+	for n in [world,hud]:
+		if is_instance_valid(n):
+			n.hide()
+			n.process_mode = Node.PROCESS_MODE_DISABLED
+			n.queue_free()
+	world = null
+	hud = null
 
 func enter_world(traveler: Data) -> void:
 	if is_instance_valid(entry):
@@ -59,374 +56,294 @@ func enter_world(traveler: Data) -> void:
 		entry.queue_free()
 		entry = null
 	profile = traveler
-	world = World.new()
-	world.profile = profile
-	add_child(world)
-	world.portal.connect(change_area)
-	world.encounter.connect(start_battle)
-	world.arrived_at_fountain.connect(at_spring)
-	world.location_changed.connect(location_changed)
-	world.invalid_ground.connect(func(): log_line("Choose open ground."))
 	logs.clear()
-	make_hud()
-	log_line("Walk east to find wild pets. Click the blue door to visit Bluebird." if profile.area == "basement" else "Click the cellar arch to return to Town Basement.")
-	log_line("Open your bag [I] and hatch the egg." if profile.egg else "Welcome back, %s." % profile.hero_name)
-	last_saved_spot = profile.spot
-	refresh()
+	_previous_mode=0
+	_build_area()
+	log_line("Welcome, %s.   %s." % [profile.hero_name,profile.objective()])
 
-func change_area() -> void:
-	world.freeze(true)
-	world.hide()
-	world.queue_free()
-	hud.hide()
-	hud.queue_free()
-	profile.area = "village" if profile.area == "basement" else "basement"
-	profile.spot = Vector2(240, 620) if profile.area == "village" else Vector2(399, 318)
-	enter_world(profile)
-	save()
-
-func area_name() -> String:
-	return "Town Basement" if profile.area == "basement" else "Bluebird Village"
-
-func make_hud() -> void:
-	hud = Control.new()
-	hud.size = Vector2(800, 600)
-	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
+func _build_area() -> void:
+	_clear_area()
+	if (profile.area=="village" and profile.quest!="complete") or (profile.area=="dungeon" and profile.quest=="new"):
+		profile.area="town"
+		profile.spot=Data.START
+	world = World.new()
+	world.profile=profile
+	add_child(world)
+	world.interact.connect(interact)
+	world.encounter.connect(start_battle)
+	world.invalid_ground.connect(log_line.bind("Choose open ground."))
+	hud=Hud.new()
+	hud.world=world
 	ui.add_child(hud)
-	var top := S.plate(hud, Rect2(0, 0, 800, 46), "azure")
-	hp_bar = S.bar(top, Rect2(6, 6, 99, 8), 0, 1, Color("#dc343c"))
-	mp_bar = S.bar(top, Rect2(6, 18, 99, 8), 0, 1, Color("#2679ee"))
-	S.bar(top, Rect2(6, 30, 99, 8), 1, 1, Color("#eaa537"))
-	for i in range(3):
-		S.label(top, Rect2(106, 1 + i * 12, 24, 16), ["HP", "MP", "FP"][i], 10, S.CREAM, true, true)
-	var lv := S.button(top, Rect2(131, 4, 43, 36), "", open_menu.bind("status"))
-	S.label(lv, Rect2(1, 0, 41, 36), "LEVEL\nUP", 10, S.GOLD, true, true)
-	S.tex(top, Rect2(185, 0, 46, 45), S.texture("sun"))
-	var ribbon := S.plate(top, Rect2(230, 3, 308, 26), "amber")
-	labels.location = S.label(ribbon, Rect2(6, 0, 296, 25), "", 13, S.CREAM, true, true)
-	xp_bar = S.bar(top, Rect2(235, 34, 298, 6), 0, 24, Color("#58c869"))
-	for i in range(7):
-		var x := 543 + i * 36
-		if i in [3, 4, 5]:
-			var cell := S.plate(top, Rect2(x, 4, 35, 36), "ruby")
-			S.label(cell, Rect2(1, 0, 32, 34), "×", 25, Color("#eda386"), true, true)
-			cell.tooltip_text = "Unavailable slot"
-		else:
-			var key: String = ["dove", "map", "bag", "", "", "", "book"][i]
-			S.icon(top, Rect2(x, 4, 35, 36), key, {"dove": "Travelers [Esc]", "map": "Minimap [M]", "bag": "Inventory [I]", "book": "Pets [P]"}[key], dispatch.bind(key))
-	map_panel = S.plate(hud, Rect2(1, 48, 176, 180), "azure")
-	S.titlebar(map_panel, area_name(), toggle_map)
-	map_view = Map.new()
-	map_view.world = world
-	map_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	S.place(map_panel, map_view, Rect2(5, 25, 166, 132))
-	var base := S.plate(map_panel, Rect2(5, 157, 166, 18), "amber")
-	labels.coords = S.label(base, Rect2(1, 0, 164, 18), "", 11, S.CREAM, true)
-	labels.log = S.label(hud, Rect2(6, 457, 785, 85), "", 14, Color("#ffeb58"))
-	labels.log.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-	labels.log.add_theme_constant_override("line_spacing", 0)
-	chat = S.dock(hud, dispatch)
-	chat.text_submitted.connect(func(v):
-		if not v.strip_edges().is_empty():
-			log_line(profile.hero_name + ": " + v.strip_edges())
-		chat.clear()
-		chat.release_focus()
-	)
+	hud.action.connect(dispatch)
+	hud.route.connect(_route)
+	hud.panels.changed.connect(_changed)
+	hud.chat.text_submitted.connect(_say)
+	if _previous_mode==2: hud.set_map(2)
+	last_saved_spot=profile.spot
+	log_line(Areas.TITLES[profile.area])
 
-func toggle_map() -> void:
-	map_panel.visible = not map_panel.visible
-
-func dispatch(key: String) -> void:
-	match key:
-		"map": toggle_map()
-		"bag", "book": open_menu(key)
-		"dove": open_menu("crest")
-		"money": open_menu("status")
-		"chat": chat.grab_focus()
-		"smile": log_line("%s waves." % profile.hero_name)
-		"herb", "stone", "egg":
-			if modal_kind != "bag":
-				open_menu("bag")
-			select_item(key)
+func _say(message: String) -> void:
+	if not message.strip_edges().is_empty():
+		log_line(profile.hero_name+" · "+message.strip_edges())
+	hud.chat.clear()
+	hud.chat.release_focus()
 
 func log_line(message: String) -> void:
-	if logs.is_empty() or logs[-1] != message:
-		logs.append(message)
-	while logs.size() > 4:
-		logs.pop_front()
-	if is_instance_valid(hud):
-		labels.log.text = "\n".join(logs)
+	if logs.is_empty() or logs[-1]!=message: logs.append(message)
+	while logs.size()>3: logs.pop_front()
+	if is_instance_valid(hud): hud.log_text.text="\n".join(logs)
 
-func refresh() -> void:
-	for info in [[hp_bar, profile.hp, profile.max_hp()], [mp_bar, profile.mp, profile.max_mp()], [xp_bar, profile.xp, profile.level * 24]]:
-		info[0].max_value = info[2]
-		info[0].value = info[1]
-		info[0].tooltip_text = "%d / %d" % [info[1], info[2]]
-	location_changed(world.in_meadow)
-	update_coords()
+func _changed(message: String = "") -> void:
+	world.refresh()
+	hud.refresh()
+	if message.contains("hatched and is following"):
+		cue.cue("seal")
+	if message!="": log_line(message)
 
-func update_coords() -> void:
-	var pos := world.cell(world.hero.position)
-	labels.coords.text = "%d , %d" % [pos.x, pos.y]
-	map_view.queue_redraw()
-
-func location_changed(_east: bool) -> void:
-	labels.location.text = "Bluebird   •   %s   •   Lv. %d" % [area_name(), profile.level]
-
-func save() -> void:
-	if profile and profile.save_profile() != OK:
-		log_line("Could not save this traveler to disk.")
-	elif profile:
-		last_saved_spot = profile.spot
+func save() -> bool:
+	if not profile or profile.save_profile()!=OK:
+		log_line("Could not save this traveler. Check the save folder.")
+		return false
+	last_saved_spot = profile.spot
+	return true
 
 func _process(delta: float) -> void:
-	if not is_instance_valid(world) or is_instance_valid(arena):
-		return
-	clock += delta
-	if clock > 0.22:
-		update_coords()
-		clock = 0
-		if world.path.is_empty() and profile.spot.distance_to(last_saved_spot) > 2:
+	if not world or arena: return
+	_elapsed+=delta
+	if _elapsed>=0.24:
+		_elapsed=0
+		if world.path.is_empty() and profile.spot.distance_to(last_saved_spot)>2:
 			save()
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_CLOSE_REQUEST and profile and not is_instance_valid(arena):
-		save()
-
-func at_spring() -> void:
-	profile.rest()
-	save()
-	log_line("The keeper restored your HP, MP and supplies.")
-	refresh()
-
-func open_menu(which: String) -> void:
-	if is_instance_valid(arena):
+	if what != NOTIFICATION_WM_CLOSE_REQUEST: return
+	if profile and not arena and not save():
+		dialog("Progress is unsaved",profile.error_message,"Try again",_retry_close)
 		return
-	if is_instance_valid(modal):
-		var prior := modal_kind
-		close_modal()
-		if prior == which:
-			return
-	world.freeze(true)
-	modal_kind = which
-	modal = Control.new()
-	modal.size = Vector2(800, 600)
-	ui.add_child(modal)
-	modal.mouse_filter = Control.MOUSE_FILTER_STOP
-	match which:
-		"bag": inventory()
-		"book": pet_book()
-		"crest": travel_menu()
-		"status": status_window()
+	get_tree().quit()
 
-func window(title: String, w: int, h: int) -> Panel:
-	var panel := S.plate(modal, Rect2((800 - w) * 0.58, (600 - h) * 0.48, w, h), "azure")
-	S.titlebar(panel, title, close_modal)
-	return panel
+func _retry_close() -> void:
+	_notification(NOTIFICATION_WM_CLOSE_REQUEST)
+
+func _route(key: String) -> void:
+	if arena or modal: return
+	if not world.approach(key): log_line("That route is unavailable.")
+
+func interact(key: String) -> void:
+	if arena or modal or not world.area.points.has(key): return
+	var info: Dictionary=world.area.points[key]
+	if world.hero.position.distance_to(info.landing)>15: return
+	match info.kind:
+		"door": _travel(key)
+		"chest": _chest(key)
+		"npc":
+			world.units[key].step_direction(world.hero.position-info.pos)
+			if key=="head": _head()
+			elif key=="keeper":
+				profile.rest()
+				cue.cue("heal")
+				_changed("Ivo restored your HP, MP, herbs and seal stones.")
+				hud.panels.refresh()
+				if save(): dialog(info.title,"You and your companion are ready for the road. I’ve topped up your herbs and stones, too.","Thanks",close_modal,"keeper")
+			else: dialog(info.title,Areas.TALK[key],"Continue",close_modal,key)
+
+func _travel(key: String) -> void:
+	if not Areas.can_travel(profile,key):
+		var line := "Speak to the Village Head by the jade desk to start your first errand."
+		if profile.quest=="active": line = "The street is still closed. Collect all three chests and hatch your Beast Egg, then report to the Village Head."
+		if profile.quest=="ready": line="One step left. Report your hatch to the Village Head before leaving."
+		dialog("Route locked",line,"Find the Head",_head_route)
+		return
+	var old_area := profile.area
+	var old_spot := profile.spot
+	var link: Array = Areas.LINKS[key]
+	profile.area = link[1]
+	profile.spot = link[2]
+	if not save():
+		profile.spot=old_spot
+		profile.area=old_area
+		dialog("Travel postponed",profile.error_message)
+		return
+	_previous_mode=hud.mode
+	_build_area()
+
+func _head_route() -> void:
+	close_modal()
+	_route("head")
+
+func _head() -> void:
+	var title := "Elder Nori   ·   Village Head"
+	match profile.quest:
+		"new":
+			dialog(title,"A traveler needs a companion. Take the east stairs inside this hall. Find your gear in the first two chests, then hatch the Beast Egg from the third. Come back and show me who chose you.","Accept quest",_accept,"head")
+		"active":
+			var task := "Find the %s chest downstairs." % _missing()
+			if profile.egg: task="Your egg is warm! Open Inventory, select the Beast Egg, then choose Hatch."
+			dialog(title,task+" Bring your new companion back to me before you leave.","Continue",close_modal,"head")
+		"ready":
+			dialog(title,"A %s! Looks like you two already trust each other. Ready to sign the village register and take your first walk outside?" % Data.PETS[profile.hatched_species].name,"Report success",_report,"head")
+		"complete":
+			dialog(title,"The road is yours. Look for Ivo at the fountain if you need supplies or a rest.","Continue",close_modal,"head")
+
+func _missing() -> String:
+	for key in Data.CHESTS:
+		if key not in profile.claimed: return key.capitalize()
+	return "Hatchery"
+
+func _accept() -> void:
+	if not profile.accept_quest():
+		dialog("Quest not saved",profile.error_message,"Try again",_accept)
+		return
+	close_modal()
+	cue.cue("heal")
+	_changed("Quest accepted. Take the east stairs to the Newbie Dungeon.")
+
+func _report() -> void:
+	if not profile.report():
+		dialog("Report not saved",profile.error_message,"Try again",_report)
+		return
+	close_modal()
+	cue.cue("seal")
+	_changed("Quest complete! Take your %s outside across the red carpet." % Data.PETS[profile.hatched_species].name)
+
+func _chest(key: String) -> void:
+	if key in profile.claimed:
+		log_line("This chest is already open.")
+		return
+	if not profile.claim(key):
+		dialog(key.capitalize(),profile.error_message)
+		return
+	cue.cue("heal")
+	var rewards := PackedStringArray()
+	for item in Data.REWARDS[key]: rewards.append(profile.item_name(item))
+	var message := "Received "+ "  +  ".join(rewards)
+	_changed(message)
+	hud.panels.refresh()
+	dialog(key.capitalize()+"   ·   Chest opened",message+"\n"+profile.objective()+".","Inventory" if key=="hatchery" else "Continue",_inventory if key=="hatchery" else close_modal)
+	var card := modal.get_child(0)
+	var reward := card.get_node("Dialogue") as Label
+	reward.position.x = 99
+	reward.size.x = 376
+	var items: Array = Data.REWARDS[key]
+	for i in items.size():
+		var width := 53 if items.size()==1 else 36
+		S.tex(card, Rect2(15+i*39+(10 if width==53 else 0),76-width*0.5,width,width),hud.panels.item_icon(items[i]))
+
+func _inventory() -> void:
+	close_modal()
+	hud.panels.show_item("egg")
+
+func dialog(title: String, message: String, caption := "Continue", confirm: Callable = Callable(), npc := "") -> void:
+	close_modal()
+	world.camera.position=world.hero.position
+	world.camera.force_update_scroll()
+	world.freeze(true)
+	hud.chat.release_focus()
+	hud.close_guide()
+	if hud.mode==1: hud.set_map(0)
+	modal=S.shade(ui,0.13,true)
+	modal.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var panel := S.plate(modal,Rect2((modal.size.x-488)/2,modal.size.y-251,488,171),"indigo")
+	panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	S.titlebar(panel,title,close_modal)
+	var x := 18
+	if not npc.is_empty():
+		x=93
+		var portrait:=Actor.new()
+		var n: Array=Areas.NPCS[npc]
+		panel.add_child(portrait)
+		portrait.position=Vector2(49,132)
+		portrait.persona=n[4]
+		portrait.preview=true
+		portrait.setup(n[5],90,n[6])
+	var body := S.label(panel,Rect2(x,29,471-x,93),"",14,S.CREAM)
+	body.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	body.text=message
+	body.size=Vector2(471-x,93)
+	body.name="Dialogue"
+	hud.log_text.hide()
+	var callback := confirm if confirm.is_valid() else close_modal
+	if caption not in ["Continue","Thanks"]:
+		S.button(panel,Rect2(137,127,112,31),"Back",close_modal)
+	S.button(panel,Rect2(259,127,209,31),caption,callback,true)
 
 func close_modal() -> void:
 	if is_instance_valid(modal):
 		modal.hide()
 		modal.queue_free()
-		modal = null
-		modal_kind = ""
-		bag_held = ""
-		if is_instance_valid(world):
+		modal=null
+		if world and not arena:
 			world.freeze(false)
+			hud.log_text.show()
 
-func inventory() -> void:
-	var f := Panel.new()
-	f.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
-	S.place(modal, f, Rect2(257, 159, 354, 250))
-	S.tex(f, Rect2(0, 0, 354, 250), preload("res://assets/bag_frame.png"))
-	var title := Control.new()
-	S.place(f, title, Rect2(54, 1, 247, 27))
-	S.label(title, Rect2(0, 0, 247, 27), "Item", 16, Color("#fff0d2"), true, true)
-	title.mouse_default_cursor_shape = Control.CURSOR_MOVE
-	title.gui_input.connect(func(e):
-		if e is InputEventMouseMotion and e.button_mask & MOUSE_BUTTON_MASK_LEFT:
-			f.position = (f.position + e.relative).clamp(Vector2.ZERO, Vector2(800, 600) - f.size)
-	)
-	S.button(f, Rect2(331, 7, 18, 19), "×", close_modal, true)
-	var doll := Actor.new()
-	f.add_child(doll)
-	doll.position = Vector2(68, 141)
-	doll.setup(profile.race.to_lower(), 88, profile.dye, profile)
-	for i in range(6):
-		S.plate(f, Rect2(11 + (i % 2) * 91, 42 + floori(i / 2.0) * 33, 23, 26), "slot")
-	S.label(f, Rect2(12, 143, 110, 17), profile.hero_name, 11, S.GOLD, true)
-	for i in range(3):
-		var y := 163 + 23 * i
-		S.label(f, Rect2(14, y, 30, 21), ["HP", "MP", "Lv"][i], 12, S.GOLD)
-		var val: String = ["%d / %d" % [profile.hp, profile.max_hp()], "%d / %d" % [profile.mp, profile.max_mp()], str(profile.level)][i]
-		S.label(f, Rect2(45, y, 75, 21), val, 12, S.CREAM, true)
-	page_buttons.clear()
-	for i in range(4):
-		page_buttons.append(S.button(f, Rect2(145 + i * 48, 36, 45, 22), ["I", "II", "III", "IV"][i], change_page.bind(i), true))
-	bag_grid = Control.new()
-	S.place(f, bag_grid, Rect2(140, 60, 200, 129))
-	labels.item_note = S.label(f, Rect2(140, 188, 199, 17), "", 11, S.CREAM, true)
-	item_action = S.button(f, Rect2(251, 211, 82, 23), "", func(): use_item(item_key), true)
-	S.label(f, Rect2(141, 211, 104, 22), "Item   %d / 60" % [int(profile.egg) + int(profile.herbs > 0) + int(profile.stones > 0)], 12, S.GOLD, true, true)
-	change_page(bag_page)
-	select_item("egg" if profile.egg else "herb")
-
-func change_page(which: int) -> void:
-	bag_page = which
-	for i in range(4):
-		page_buttons[i].disabled = i == bag_page
-	refresh_grid()
-
-func refresh_grid() -> void:
-	for child in bag_grid.get_children():
-		bag_grid.remove_child(child)
-		child.queue_free()
-	for i in range(15):
-		var index := bag_page * 15 + i
-		var key: String = profile.bag_slots.find_key(index) if index in profile.bag_slots.values() else ""
-		var qty: int = {"egg": int(profile.egg), "herb": profile.herbs, "stone": profile.stones, "": 0}[key]
-		if qty == 0:
-			key = ""
-		var b := S.button(bag_grid, Rect2((i % 5) * 40, floori(i / 5.0) * 42, 40, 41), "", bag_click.bind(index, key))
-		b.add_theme_stylebox_override("normal", S.frame("slot"))
-		if key.is_empty():
-			continue
-		S.tex(b, Rect2(5, 4, 30, 31), S.texture(key))
-		S.label(b, Rect2(16, 23, 20, 16), str(qty), 11, S.CREAM, true, true)
-		b.tooltip_text = "Right-click to use. Left-click to move."
-		b.gui_input.connect(func(e):
-			if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_RIGHT:
-				use_item(key)
-				b.accept_event()
-		)
-
-func bag_click(index: int, key: String) -> void:
-	if bag_held.is_empty():
-		if key.is_empty():
-			return
-		bag_held = key
-		select_item(key)
-		return
-	var source: int = profile.bag_slots[bag_held]
-	var other = profile.bag_slots.find_key(index)
-	if other != null:
-		profile.bag_slots[other] = source
-	profile.bag_slots[bag_held] = index
-	bag_held = ""
-	save()
-	refresh_grid()
-
-func select_item(key: String) -> void:
-	item_key = key
-	labels.item_note.text = {"egg": "Pet egg · Ready to hatch", "herb": "Field herb · Restores 18 HP", "stone": "Seal stone · Weaken a wild pet first"}[key]
-	item_action.text = {"egg": "Hatch", "herb": "Use", "stone": "In battle"}[key]
-	item_action.disabled = (key == "egg" and not profile.egg) or (key == "herb" and (profile.herbs == 0 or profile.hp == profile.max_hp())) or key == "stone"
-
-func use_item(key: String) -> void:
-	var message := ""
-	if key == "egg" and profile.hatch():
-		world.refresh_pet()
-		message = "A Dew Slime hatched! It will follow you into battle."
-	elif key == "herb":
-		var n := profile.use_herb()
-		if n > 0:
-			message = "Recovered %d HP." % n
-	if not message.is_empty():
-		log_line(message)
-		save()
-		refresh()
-		close_modal()
-		open_menu("bag")
-		select_item("herb" if key == "egg" else key)
-
-func pet_book() -> void:
-	var f := window("Pet Book", 374, 199)
-	for i in range(3):
-		var key: String = ["slime", "fox", "hare"][i]
-		var known := key in profile.roster
-		var tile := S.plate(f, Rect2(7 + i * 120, 32, 117, 153), "inset")
-		if known:
-			var doll := Actor.new()
-			tile.add_child(doll)
-			doll.position = Vector2(58, 84)
-			doll.setup(key, 59)
-		S.label(tile, Rect2(3, 88, 111, 23), Data.PETS[key].name if known else "Unrecorded", 13, S.GOLD, true, true)
-		S.button(tile, Rect2(8, 115, 101, 28), "Following" if profile.pet == key else "Call", choose_pet.bind(key), true).disabled = not known or profile.pet == key
-
-func choose_pet(key: String) -> void:
-	if key not in profile.roster:
-		return
-	profile.pet = key
-	world.refresh_pet()
-	save()
-	log_line("%s is now your active companion." % Data.PETS[key].name)
-	close_modal()
-	open_menu("book")
-
-func status_window() -> void:
-	var f := window("Character", 274, 209)
-	S.label(f, Rect2(10, 29, 254, 30), profile.hero_name + "   Lv. " + str(profile.level), 18, S.GOLD, true, true)
-	S.label(f, Rect2(10, 60, 254, 22), profile.race + "   " + profile.job, 13, S.CREAM, true)
-	var values := profile.stats()
-	for i in range(6):
-		S.label(f, Rect2(21 + (i % 2) * 124, 95 + floori(i / 2.0) * 29, 115, 23), "%s     %d" % [["STR", "DEX", "INT", "CHA", "LUK", "CON"][i], values[i]], 14, S.CREAM)
-
-func travel_menu() -> void:
-	var f := window("Traveler", 259, 142)
-	S.button(f, Rect2(26, 39, 207, 34), "Keep exploring", close_modal)
-	S.button(f, Rect2(26, 87, 207, 34), "Save and switch travelers", to_entry, true)
+func dispatch(key: String) -> void:
+	if modal or arena: return
+	match key:
+		"map": hud.set_map((hud.mode+1)%3)
+		"quick_map": hud.set_map(0 if hud.mode==2 else 2)
+		"guide": hud.toggle_guide()
+		"objective":
+			var next := Areas.objective(profile)
+			if next.is_empty(): hud.panels.show_item("egg")
+			else: _route(next)
+		"bag","book","work","status","collection":
+			hud.close_guide()
+			hud.panels.toggle(key)
+		"egg","herb","stone": hud.panels.show_item(key)
+		"money": hud.panels.toggle("status")
+		"smile": log_line(profile.hero_name+" waves.")
+		"chat": hud.chat.grab_focus()
+		"dove": dialog("Traveler","Return to the realm and choose a different traveler?","Save and switch travelers",to_entry)
 
 func start_battle(species: String) -> void:
-	if is_instance_valid(arena):
-		return
+	if arena or profile.area!="village" or profile.quest!="complete" or species not in ["fox","hare"]: return
 	world.freeze(true)
-	save()
-	world.hide()
+	if not save():
+		dialog("Encounter postponed",profile.error_message)
+		return
+	hud.panels.close_all()
+	hud.close_guide()
+	hud.chat.release_focus()
 	hud.hide()
-	arena = Arena.new()
-	arena.fight = Combat.new(profile, species)
+	world.battle_view(true)
+	arena=Arena.new()
+	arena.fight=Combat.new(profile,species)
 	ui.add_child(arena)
 	arena.finished.connect(return_from_battle)
 
 func return_from_battle() -> void:
+	if not arena or arena.busy or arena.fight.outcome.is_empty(): return
 	var fight := arena.fight
-	if fight.outcome.is_empty():
-		return
-	var last := fight.outcome
-	if last == "Defeated":
+	if fight.outcome=="Defeated":
 		profile.rest()
-		var home := Data.START if profile.area == "basement" else Vector2(491, 647)
-		profile.spot = home
-		world.hero.position = home
-		world.ally.position = home + Vector2(-16, 4)
-		world.trail.clear()
-		world.last_trail = home
-		world.camera.position = home
-	world.in_meadow = world.hero.position.x > 895
+		world.relocate(Areas.HOME["village"])
 	arena.hide()
 	arena.queue_free()
-	arena = null
-	world.show()
+	arena=null
+	world.battle_view(false)
+	world.show_tags(true)
 	hud.show()
-	world.freeze(false)
-	world.refresh_pet()
-	refresh()
+	_changed("%s joined the Pet Collection." % Data.PETS[fight.species].name if fight.outcome=="Sealed" else fight.outcome+" · Back in the village.")
 	save()
-	log_line("%s was recorded in the pet book." % Data.PETS[fight.species].name if last == "Sealed" else "%s. You are back in the field." % last)
 
-func _unhandled_key_input(event: InputEvent) -> void:
-	if not (event is InputEventKey and event.pressed and not event.echo) or not is_instance_valid(world) or is_instance_valid(arena):
-		return
-	match event.keycode:
-		KEY_M: toggle_map()
-		KEY_F5, KEY_F6, KEY_F7, KEY_F8, KEY_F9, KEY_F10, KEY_F11, KEY_F12:
-			dispatch(["bag", "book", "map", "herb", "egg", "chat", "smile", "money"][event.keycode - KEY_F5])
-		KEY_I: open_menu("bag")
-		KEY_P: open_menu("book")
-		KEY_ESCAPE:
-			if is_instance_valid(modal):
-				close_modal()
-			else:
-				open_menu("crest")
-		_: return
+func _unhandled_key_input(e: InputEvent) -> void:
+	if not (e is InputEventKey and e.pressed and not e.echo) or not world or arena: return
+	if get_viewport().gui_get_focus_owner() is LineEdit: return
+	if e.keycode==KEY_ESCAPE:
+		if modal: close_modal()
+		elif hud.close_guide(): pass
+		elif hud.mode==1: hud.set_map(0)
+		elif not hud.panels.close_top(): dispatch("dove")
+	elif modal: return
+	elif e.ctrl_pressed and CTRL_KEYS.has(e.keycode): dispatch(CTRL_KEYS[e.keycode])
+	elif e.keycode>=KEY_F5 and e.keycode<=KEY_F12:
+		dispatch("quick_map" if e.keycode==KEY_F7 else FIELD_KEYS[e.keycode-KEY_F5])
+	elif e.keycode==KEY_I: dispatch("bag")
+	elif e.keycode==KEY_P: dispatch("book")
+	elif e.keycode==KEY_M: dispatch("quick_map")
+	elif e.keycode==KEY_F2:
+		hud.visible=not hud.visible
+		world.show_tags(hud.visible)
+	else: return
 	get_viewport().set_input_as_handled()

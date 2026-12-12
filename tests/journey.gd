@@ -1,0 +1,132 @@
+extends "res://tests/playtest.gd"
+## A short, deterministic tour for Godot Movie Maker. No cheats or injected
+## rewards. Everything after creation runs through real routes and commands.
+const FPS := 30.0
+
+func linger(seconds: float) -> void:
+	for i in roundi(seconds*FPS):
+		await process_frame
+
+func walk_to(key: String) -> void:
+	check(game.world.approach(key),"Walk to "+key)
+	for i in 600:
+		await process_frame
+		if game.world.path.is_empty(): break
+	check(game.world.path.is_empty(),"Arrived at "+key)
+	await linger(0.45)
+
+func walk_to_floor(pos: Vector2) -> void:
+	check(game.world.navigate(pos),"Walk to "+str(pos))
+	for i in 500:
+		await process_frame
+		if game.world.path.is_empty(): break
+	await linger(0.4)
+
+func run() -> void:
+	test_dir = OS.get_temp_dir().path_join("vale-film-%d-%d" % [OS.get_process_id(),Time.get_ticks_usec()])
+	DirAccess.make_dir_recursive_absolute(test_dir)
+	Data.save_root=test_dir
+	seed(129)
+	game = preload("res://scenes/Main.tscn").instantiate()
+	root.add_child(game)
+	await linger(1.25)
+	press(game.entry,"SnowWhite")
+	await linger(0.55)
+	press(game.entry,"Sign in")
+	await linger(0.55)
+	press(game.entry,"Create")
+	await linger(0.4)
+	game.entry.name_edit.text="Rowan"
+	game.entry.cycle("Apprenticeship",1)
+	game.entry.spend(2,1)
+	game.entry.spend(5,1)
+	game.entry.spend(0,1)
+	await linger(1.3)
+	press(game.entry,"START")
+	await linger(1.4)
+	game.profile.starter_pool=["hare"]
+	await walk_to("street")
+	await linger(1.6)
+	press(game.modal,"Back")
+	await walk_to("head")
+	await linger(3.2)
+	press(game.modal,"Accept quest")
+	await linger(0.9)
+	Engine.time_scale=1.32
+	await walk_to("stairs")
+	await linger(1.0)
+	for id in ["armory","storeroom","hatchery"]:
+		await walk_to(id)
+		await linger(1.45)
+		press(game.modal,"Inventory" if id=="hatchery" else "Continue")
+		await linger(0.6)
+	var panels = game.hud.panels
+	for id in Data.GEAR:
+		await click_control(panels.bag_grid.get_child(game.profile.bag_slots[id]),MOUSE_BUTTON_RIGHT)
+		await linger(0.75)
+	await click_control(panels.bag_grid.get_child(game.profile.bag_slots.egg))
+	await linger(1.1)
+	await click_control(panels.item_action)
+	await linger(2.5)
+	check(game.profile.pet=="hare" and game.profile.quest=="ready","Hatched underground")
+	panels.close_all()
+	await walk_to("up")
+	await walk_to("head")
+	await linger(2.4)
+	press(game.modal,"Report success")
+	await linger(1.1)
+	await walk_to("street")
+	await linger(1.7)
+	await tap(KEY_N,true)
+	await linger(1.6)
+	await tap(KEY_ESCAPE)
+	await walk_to("keeper")
+	await linger(1.8)
+	press(game.modal,"Thanks")
+	await walk_to("trainer")
+	await linger(2.2)
+	press(game.modal,"Continue")
+	await walk_to_floor(Vector2(2568,864))
+	await walk_to_floor(Vector2(2976,864))
+	Engine.time_scale=1.0
+	await walk_to("fox")
+	var a = game.arena
+	a.use_clock(func(): return Engine.get_process_frames()/FPS)
+	await linger(1.4)
+	await click_control(a.commands[5])
+	await linger(0.6)
+	press(a.command_menu,"Guard")
+	await linger(0.9)
+	await tap(KEY_F5)
+	await linger(0.9)
+	await click_control(a.target_button)
+	await until_acted()
+	await linger(0.75)
+	await tap(KEY_F6)
+	await linger(1)
+	press(a.command_menu,"Fire Bolt")
+	await linger(0.6)
+	await click_control(a.target_button)
+	await until_acted()
+	await linger(0.8)
+	await click_control(a.commands[4])
+	await linger(1.3)
+	press(a.command_menu,"Seal stone")
+	await linger(0.75)
+	await click_control(a.target_button)
+	await until_acted()
+	check(a.fight.outcome=="Sealed" and game.profile.xp==12,"Seal and collect reward")
+	await linger(1.7)
+	press(a,"Return to field")
+	await linger(0.6)
+	await tap(KEY_P)
+	await linger(0.9)
+	press(game.hud.panels,"Call")
+	await linger(1.2)
+	game.dispatch("collection")
+	await linger(1.2)
+	await tap(KEY_ESCAPE)
+	await walk_to_floor(Vector2(3108,900))
+	await linger(1)
+	check(game.profile.pet=="fox" and not game.arena,"Changed follower")
+	finish()

@@ -1,91 +1,110 @@
 # Bluebird Vale
 
-A native Godot playtest of Fairyland-style exploration, turn-based combat, and pet collecting. New travelers start in Town Basement. The blue door leads outside to Bluebird Village, and the stone cellar arch takes you back downstairs.
+An offline, isometric pet RPG in Godot 4.8. Milestone one follows a new traveler from the Village Head’s desk through the Newbie Dungeon to their first capture on the outskirts of Bluebird Village.
 
-[Watch the recorded playthrough](docs/playthrough.mp4) · [View the six game screens at native resolution](docs/screens.jpg)
+[Watch the 95-second gameplay recording](docs/milestone/first-journey.mp4) · [Follow the full quest and battle in screenshots](docs/milestone/README.md) · [Art and audio sources](docs/milestone/assets.md)
 
-## Run
+![A traveler and Clover Hare on the village street](docs/milestone/1024x768/14-village-clean.png)
 
-Open `project.godot` in Godot 4.8 and press **F5**. The Windows launcher `Play.cmd` also imports and starts the project using Godot on PATH, `GODOT_BIN`, or the desktop installation described in the launcher. This revision was also imported, rendered, and playtested with Godot 4.7.2 on Linux using the Compatibility renderer.
+## Play
 
-The client draws at **800 × 600** and keeps its 4:3 aspect ratio when resized. Artwork, actor models, and UI skins are included in the checkout. No account or game server is required.
+On Windows, double-click [Play.cmd](Play.cmd). It imports the assets and launches the game. The launcher looks for `GODOT_BIN`, Godot on PATH, and the extracted Godot 4.8 Windows build in Downloads or Desktop. Alternatively open [project.godot](project.godot) in Godot 4.8 and press **F5**.
 
-## First playtest
+Select **SnowWhite**, use a local profile name and pick **Create** in an empty slot. The profile name selects local files and has no network login. Each profile holds three independent travelers. Use a new traveler to play the first errand. Existing prototype travelers keep their village access.
 
-1. Select **SnowWhite**, sign in locally, and choose an empty character slot. Set race, appearance, apprenticeship, name, and optional nickname. Spend up to three bonus points.
-2. In Town Basement, open the bag with **I**. Right-click the egg or select it and press **Hatch**. Close the bag. Click the floor on the far side of the supplies to watch the traveler route around the crates and the pet follow.
-3. Click the fox to the east. The traveler walks into range, then the match switches to a fixed formation on the same location's floor. Walking in the eastern encounter area can also start a battle.
-4. Set the pet to **Guard** with **F10**. Click the sword and then the fox to strike. The wand opens class skills and item commands. Weaken the foe to half HP or less, select **Seal stone**, and click the foe to capture it.
-5. Return to the field and open **P** to choose the captured companion. Click the keeper to recover HP, MP, herbs, and stones. Use **Esc** to switch travelers.
+### First journey
 
-| Field input | Behavior |
+1. Choose Human, Elf or Dwarf and one of Soldier, Diviner or Journeyman. Customize the traveler, spend up to three bonus points and select **START**.
+2. In **Town Center**, click Elder Nori by the jade desk. Accept the errand. The red street rug stays locked while the east passage opens. Click the gold objective below the location title at any point to walk to the next interaction.
+3. Take the wooden stairs inside the east passage to the **Newbie Dungeon**. From Mina, walk east for the Armory, south around the crates for the Storeroom, then east along the lower passage for the Hatchery. Click each chest to approach and open it. You can go upstairs at any stage.
+4. The Armory holds the apprenticeship’s starter weapon. The Storeroom grants Scout Armour and a Clover Ring together. The Hatchery requires both gear chests and grants one Beast Egg. Wearing the gear is optional.
+5. Open **Inventory** with **I**. Right-click the egg or select it and press **Hatch** either downstairs or in the hall. Your first companion will be a Dew Slime, Cinder Fox or Clover Hare. Each has an equal chance.
+6. Return to Elder Nori and choose **Report success**. This conversation opens the street. Walk across the red rug into **Bluebird Village**. Both interior areas remain accessible through the timber hall.
+7. Follow the cobbles east to the fountain. Keeper Ivo restores health, mana, herbs and seal stones. Visit the market and workshop to the north, or follow the south lane past the inn and pond. The lanes reconnect. Cross the stone bridge to reach the meadow.
+8. Click a wild pet or walk through the gold-flowered grass. For a first capture, set the companion to **Guard** with **F10**, strike or cast until the target has half HP or less, then press **F9** and click the target. After returning to the field, open **P** and **Call** the new companion.
+
+## Controls
+
+| Field input | Action |
 | --- | --- |
-| Left-click floor | Walk. A new click replaces the current route. Walls, void, the keeper, and stacked supplies block routes. |
-| Click a door, keeper, or wild pet | Approach before traveling, resting, or entering a battle. Right-click also works on the keeper. |
-| I / P / M | Open the inventory, open the pet book, or toggle the minimap. Drag a window by its title bar. |
-| Left-click an item, then a slot | Move or swap it. Roman numeral tabs select four inventory pages. Layout persists with the character. |
-| Right-click an egg or herb | Hatch it or heal. A seal stone is used in battle. |
-| F5–F12 | Activate the corresponding bottom-right shortcut. The shortcuts change in battle. |
-| Chat entry / Enter | Add a message to the local chat log. |
+| Left-click ground or a character, chest or door | Walk, replace the current route, or approach and interact. Right-click also works on Ivo. |
+| Gold objective | Walk to the next NPC, chest or exit, or select the egg in Inventory. |
+| Speech bubble in the top strip | Open the NPC Guide. Use Walk on this map to approach a resident. |
+| I or Ctrl+B | Inventory on the right. Left-click an item and another slot to move or swap. Use the Roman numerals to change page. Right-click to use or equip. Right-click equipped gear to remove it. |
+| Ctrl+Z, Ctrl+X, Ctrl+C or P | Switch the left window between Player Status, Work Skills and Pet List. The Collection tab shows numbered species discoveries. |
+| M, Ctrl+N | M toggles map visibility. Ctrl+N cycles compact, overview and hidden. Select a pin in overview to walk there. Gold rings indicate objectives. Red doors are locked. |
+| Esc | Close the current dialog or panel, then open the traveler switcher. |
+| F2 | Hide or restore the field HUD and nameplates for screenshots. |
+| F5 through F12 | Inventory, Pet List, map, herb, egg, local chat, wave and status. |
+| Drag a title bar | Reposition a window. Inventory and the left window can stay open together. |
+| Enter in chat | Add a local message. Text editing takes priority over game shortcuts. |
 
-| Battle input | Behavior |
+### Battles
+
+The 25-second decision clock continues during menus, pet orders, targeting and chat. The last five seconds show a warning. At the deadline the traveler and companion hold, no resources are spent and the enemy acts once. The clock stops during resolution and results. A new round starts only after the actors settle.
+
+| Battle key | Action |
 | --- | --- |
-| Sword / F5 | Select Strike, then click the enemy. |
-| Shield / F7 | Guard this turn. |
-| Wand / F6 | Open the class skill, item, companion order, and flee commands. |
-| F8 / F9 | Use a herb, or select a seal stone and click a weakened enemy. |
-| F10 / F11 | Toggle the pet's Assist or Guard order, or flee. |
-| Esc | Cancel targeting and close the command menu. |
+| F5 | Strike, then click the enemy or confirm the focused target with Enter. |
+| F6 | Open the current skill list. Each skill uses 3 MP. |
+| F7 | Guard this turn. An assisting companion can still attack. |
+| F8 | Use a field herb to restore up to 18 HP. |
+| F9 | Select a seal stone, then confirm a target at or below half HP. |
+| F10 | Toggle Assist and Guard without spending the turn. |
+| F11, F12 | Flee or focus local chat. |
+| Esc | Cancel the pending target or close the active command panel. |
 
-## Visual references
+The right strip includes separate Magical Skills, Class Skills, Item, Pet List and battle log panels. Soldier’s Impact reduces retaliation. Diviner’s Fire Bolt is a ranged spell. Journeyman’s Feint leaves at least 1 HP, but an assisting pet can still finish the enemy. Seals are guaranteed at the threshold. Victory and capture each award 12 XP. The first level requires 24 XP. Defeat restores the party at the safe village landing.
 
-| Screen | Implemented details |
+## Saves and migration
+
+Saves live under Godot’s `user://` directory, normally `%APPDATA%\Godot\app_userdata\Bluebird Vale` on Windows. The filename combines a hash of the trimmed, lowercased local profile name with the traveler slot. The game saves on creation, after movement stops, on inventory and quest changes, on travel, before a battle and on return from its result. Closing during a battle leaves the pre-encounter checkpoint in place.
+
+Version 2 stores the quest stage, three chest claims, rolled egg outcome, hatched species, roster, active pet, bag and equipment, attributes, appearance, supplies, area and location. The Hatchery records its choice before revealing it. Reloading cannot reroll the egg. Failed quest or inventory writes restore the previous in-memory state. Closing or switching travelers after a failed save leaves the current traveler available for a retry.
+
+The first load of a recognized unversioned prototype save writes version 2 to the same slot. The former basement maps to Town Center and old outdoor positions move to the village forecourt. These travelers retain existing equipment-independent stats, items, remaining slot assignments, appearance and pets. They retain access, and their three quest chests count as spent. An existing unhatched egg receives a one-time roll. Missing quest data on its own never unlocks access. Unsupported or damaged slots are preserved and blocked from creation.
+
+## Development
+
+The project uses GDScript and GL Compatibility. The logical canvas is 800 × 600 with proportional expansion on wider screens. The camera follows the traveler at fixed scale. At 1024 × 768 a standing human measures about 101–106 pixels across the eight headings. Characters use separate orthographic 3D stages. The landscape combines textured floor polygons, depth-sorted cutouts and independent actors, shadows and effects.
+
+| Source | Responsibility |
 | --- | --- |
-| Realm and creation | Patchwork title art, paired gold realm rows, raised indigo headers, jade attribute and appearance controls, RGB sliders, and a live traveler on a golden compass. [Creator footage](https://www.youtube.com/watch?v=p3NWQWgGrYc) |
-| Field | Fixed isometric projection, rose stone pavers, cream cutaway walls, a black exterior, offset character shadows, and a second outdoor map with bulbous trees and rounded cottages. [Field and battle footage](https://www.youtube.com/watch?v=r1M8juSXGIA) · [Outdoor reference](https://www.youtube.com/watch?v=1iLHdPGmhxI) |
-| HUD and inventory | Edge-mounted status strips, a floating map with facing and coordinates, an open chat log, hotkeys, a paper doll, a status area, and five-column inventory pages. [Official interface guide](https://fairyland.alta.hk/index/newbie/index_01_04.html) · [English inventory reference](https://www.wmomusic.org/fl1/Ironwolves2020/Html_Pages/school.php) |
-| Battle | Enemy upper left, party lower right, ground rings, HP at the feet, three orange command buttons at the right edge, and the persistent lower dock. Melee units approach, strike, and return. Fire Bolt and sealing have traveling effects. |
+| [areas.gd](scripts/areas.gd), [world.gd](scripts/world.gd) | Connections, safe landings, obstacles, encounter territory, routing, camera, follower and approach validation |
+| [landscape.gd](scripts/landscape.gd), [props.gd](scripts/props.gd), [breeze.gd](scripts/breeze.gd) | Walls, prop origins, water, textured floors and drifting petals |
+| [entry.gd](scripts/entry.gd), [main.gd](scripts/main.gd) | Character selection, dialogue, transitions, checkpointing and scene orchestration |
+| [profile.gd](scripts/profile.gd) | Save schema, validation, transactional quest and gear actions, progression and roster |
+| [field_hud.gd](scripts/field_hud.gd), [panels.gd](scripts/panels.gd), [minimap.gd](scripts/minimap.gd), [skin.gd](scripts/skin.gd) | Shared controls, guides, inventory, status, pet views and maps |
+| [actor.gd](scripts/actor.gd), [figure.gd](scripts/figure.gd), [miniature.gd](scripts/miniature.gd) | Orthographic stages, articulated poses, equipment and materials |
+| [combat.gd](scripts/combat.gd), [arena.gd](scripts/arena.gd) | Combat rules, eligibility, event snapshots, deadline and submission |
+| [battle_stage.gd](scripts/battle_stage.gd), [battle_menu.gd](scripts/battle_menu.gd), [spell.gd](scripts/spell.gd), [battle_sound.gd](scripts/battle_sound.gd) | Command panels, formation, motion, impact cues and effects |
 
-The maps, character models, pets, wordmark, panels, and icons are original artwork. The prototype recreates the composition and controls by eye. The original client textures, models, fonts, and animation frames are not part of the project. The food gauge is a visual placeholder. The three red toolbar slots are reserved. The local battle waits for a player command without a countdown.
-
-## Gameplay and saves
-
-Human, Elf, and Dwarf can select Soldier, Diviner, or Journeyman. Each class skill costs 3 MP. Soldier's Impact reduces the next hit. Diviner's Fire Bolt deals high single-target damage. Journeyman's Feint can leave the target at one HP. A pet in Assist mode can finish a target before it is sealed.
-
-A victory or capture gives 12 XP. The first level takes 24 XP. An eligible seal always succeeds in this playtest. The pet book keeps one entry per species. Defeat returns the traveler to a safe point in the current map. The [Fairyland database](https://wmomusic.org/fl1/fl1global/) informed the race, class, and pet concepts. Combat values are prototype tuning.
-
-Each local profile has three save slots under Godot's `user://` directory. The game saves at creation, when a route finishes, on inventory or companion changes, at map transitions, and after battles. Quitting during battle resumes the pre-encounter checkpoint. Saves from the first prototype retain their characters and rosters and open in the revised village. A position outside its new walkable outline falls back to a safe spawn.
-
-This slice runs on one computer. Network accounts, server-authoritative movement and combat, trading, and a shared persistent world remain future work.
-
-## Developer notes
-
-| File | Responsibility |
-| --- | --- |
-| `scripts/world.gd` | Both maps, walkable outlines, prop footprints, path smoothing, projected movement speed, camera, following, and encounter triggers. Each backdrop uses 1536 × 1024 art coordinates. |
-| `scripts/figure.gd` and `actor.gd` | Jointed 3D miniatures, race and color variations, eight headings, and walking poses. Each figure renders into a transparent orthographic viewport. The field sorts its sprite by the position of its feet. |
-| `scripts/skin.gd` and `minimap.gd` | Shared panel frames, icon atlas, shortcut docks, movable title bars, and the map display. |
-| `scripts/entry.gd` and `main.gd` | Realm and character selection, creation, travel, chat, inventory placement, companions, and saving. |
-| `scripts/profile.gd` and `combat.gd` | Save schema, attributes, resources, roster, legal moves, damage, capture, and rewards. |
-| `scripts/arena.gd` and `spell.gd` | Battle targeting, approach and return movement, hit and spell feedback, action locking, and results. |
-| `tests/playtest.gd` | Drives the game scene, saves, navigation, field and battle inputs, combat rules, and optional screenshot capture. |
-
-When changing a map, update its walk polygon, portal landing, and interactable footprints together. Preserve the foot origin for every depth-sorted sprite. Keep the logical 800 × 600 client rectangle when repositioning the HUD. Use a feature branch for collaborative changes and commit Godot UID and import settings alongside new assets.
+Networking and server authority are future work. Chat is local, stores are scenery and Work Skills has an empty state. The current pet pool has three species. The quest, movement, equipment, recruitment and battle rules run offline.
 
 ## Verification
 
-From the project directory, run the following commands after a fresh checkout.
+Run in PowerShell from the repository root. Test profiles use an isolated temporary directory. The graphical run saves snapshots of in-engine play. On this desktop fullscreen avoids the Windows title bar reducing the 1080p capture height.
 
-```sh
-godot --headless --import
-godot --headless --fixed-fps 60 --script res://tests/playtest.gd
+```powershell
+$godot = "$env:USERPROFILE\Downloads\Godot_v4.8-stable_win64.exe\Godot_v4.8-stable_win64_console.exe"
+& $godot --headless --import
+if ($LASTEXITCODE) { throw "Import failed" }
+& $godot --headless --fixed-fps 60 --script res://tests/playtest.gd
+if ($LASTEXITCODE) { throw "Playtest failed" }
+foreach ($size in '800x600','1024x768','1280x720','1920x1080') {
+    $shots = Join-Path $env:TEMP "bluebird-vale-shots\$size"
+    New-Item -ItemType Directory -Force -Path $shots | Out-Null
+    $display = @('--resolution', $size)
+    if ($size -eq '1920x1080') { $display += '--fullscreen' }
+    & $godot @display --fixed-fps 60 --script res://tests/playtest.gd -- "--shots=$shots"
+    if ($LASTEXITCODE) { throw "Playtest failed at $size" }
+}
 ```
 
-For visual checks, create a screenshots folder and run the test in graphical mode.
+For a continuous recording, run the separate [journey driver](tests/journey.gd) in Movie Maker mode. It uses isolated saves, a fixed companion for repeatability, 1.32× travel speed for the middle stretch and a frame-based battle clock for offline rendering. Normal play uses a monotonic clock.
 
-```sh
-godot --resolution 800x600 --fixed-fps 60 --script res://tests/playtest.gd -- --shots=/absolute/path/to/screenshots
+```powershell
+& $godot --fixed-fps 30 --write-movie ".godot/first-journey.avi" --script res://tests/journey.gd
 ```
 
-The script uses temporary profiles and returns a nonzero exit code on a failed assertion. The run covers all nine race/class combinations, starting and resuming a character, color and nickname persistence, both map entrances, route clearance and following, inventory pages, hatching, targeted strikes and skills, sealing, pet orders, fleeing, defeat, rest, and rewards.
-
+The milestone run passed 626 headless checks and 663 checks at each of the four sizes, including 37 screenshots per size. The movie driver passed 30 checks. The [live resize test](tests/resize.gd) passed 22 checks, including real button clicks from the realm through the first chest. Run it in a window with `--resolution 1024x768 --fixed-fps 60 --script res://tests/resize.gd`. [Profile](tests/profile_cases.gd), [navigation](tests/navigation_cases.gd) and [battle](tests/battle_cases.gd) cases run from the main [playtest](tests/playtest.gd).
