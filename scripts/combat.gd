@@ -113,6 +113,9 @@ func resolve(action: String, pet_order: String) -> bool:
 	if enemy_hp == 0:
 		outcome = "Victory"
 	if not outcome.is_empty():
+		if outcome == "Victory" and species not in profile.dolls:
+			profile.dolls.append(species)
+			note("hero", "hero", name_of_pet + " doll added to your album.")
 		var advanced := profile.reward()
 		note("hero", "hero", "Gained 12 XP." + (" Level %d reached!" % profile.level if advanced else ""))
 		if int(attributes[4]) >= 8:

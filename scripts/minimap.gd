@@ -1,5 +1,7 @@
 extends Control
 const Areas = preload("res://scripts/areas.gd")
+const PAVING = preload("res://assets/vale/stonework.webp")
+const GRASS = preload("res://assets/vale/surfaces.png")
 signal selected(key: String)
 var world
 var scale_factor: float
@@ -15,9 +17,16 @@ func _draw() -> void:
 	scale_factor = minf((size.x-16)/bounds.size.x,(size.y-16)/bounds.size.y)
 	origin = (size-bounds.size*scale_factor)*0.5-bounds.position*scale_factor
 	var poly := PackedVector2Array()
-	for point in area.floor_outline: poly.append(origin+point*scale_factor)
-	draw_colored_polygon(poly,Color({"village":"61835a","town":"b88856","dungeon":"565479"}[area.id]))
-	draw_polyline(poly+PackedVector2Array([poly[0]]), Color("#d0c598"),1,true)
+	var uv := PackedVector2Array()
+	var tile := Vector2(.505 if area.id=="dungeon" else .005,.005)
+	for point in area.floor_outline:
+		poly.append(origin+point*scale_factor)
+		uv.append(tile+(point-bounds.position)/bounds.size*.49)
+	var border := poly + PackedVector2Array([poly[0]])
+	draw_polyline(border,Color("#564032"),3.5,true)
+	draw_colored_polygon(poly,Color({"village":"48634b","town":"885739","dungeon":"635982"}[area.id]))
+	draw_colored_polygon(poly,Color(1,1,1,.64),uv,GRASS if area.id=="village" else PAVING)
+	draw_polyline(border,Color("#eed8a0"),1,true)
 	if area.id=="village":
 		draw_rect(Rect2(origin+Areas.MEADOW.position*scale_factor,Areas.MEADOW.size*scale_factor),Color("#b59052"))
 		for road in [[225,864,3000,864],[1344,364,1344,1416],[840,528,1956,528],[1344,1416,1956,1416],[1956,528,1956,1416],[840,528,840,864]]:
@@ -35,8 +44,12 @@ func _draw() -> void:
 			if key in world.profile.claimed: continue
 			color=Color("#ebba77")
 		if point.kind=="wild": color=Color("#ff7e56")
-		if goal==key: draw_arc(at,6.5,0,TAU,20,S_GOLD,1.65,true)
-		draw_circle(at,4.0 if overview else 2.4,color)
+		if goal==key:
+			draw_arc(at,6.5,0,TAU,20,Color("#593618"),3.5,true)
+			draw_arc(at,6.5,0,TAU,20,S_GOLD,1.65,true)
+		var radius := 4.0 if overview else 2.4
+		draw_circle(at,radius+1,Color("#192643"),true,-1,true)
+		draw_circle(at,radius,color,true,-1,true)
 		if overview:
 			var title: String = point.title.split(" · ")[0]
 			if point.kind=="door" and not Areas.can_travel(world.profile,key): title+=" (locked)"

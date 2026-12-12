@@ -177,30 +177,3 @@ static func titlebar(parent: Control, title: String, close: Callable, drag: bool
 			if e is InputEventMouseMotion and e.button_mask & MOUSE_BUTTON_MASK_LEFT:
 				parent.position = (parent.position + e.relative).clamp(Vector2.ZERO, parent.get_viewport().get_visible_rect().size - parent.size)
 		)
-
-static func dock(parent: Node, dispatch: Callable, battle: bool = false) -> LineEdit:
-	var size: Vector2 = parent.get_viewport().get_visible_rect().size
-	var left := plate(parent, Rect2(5,size.y-56,382,52), "azure")
-	left.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	var items := ["chat","smile","book","dove","bag","map","herb","stone"] if not battle else ["strike","guard","magic","skills","bag","pets","flee","log"]
-	for i in items.size():
-		var key: String = items[i]
-		icon(left,Rect2(5+i*25,3,23,23), "book" if key == "pets" else key, key.capitalize(), dispatch.bind(key))
-	label(left, Rect2(222,3,150,23),"LOCAL   ·   Chat",11,GOLD,true)
-	var edit := LineEdit.new()
-	edit.placeholder_text = "Local chat"
-	edit.max_length = 120
-	edit.add_theme_font_size_override("font_size", 12)
-	edit.add_theme_stylebox_override("normal", edit_frame())
-	place(left,edit,Rect2(5,28,372,21))
-	var right := plate(parent,Rect2(size.x-389,size.y-51,384,47),"azure")
-	right.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	var keys := ["strike","skill","guard","herb","stone","book","flee","chat"] if battle else ["bag","book","map","herb","egg","chat","smile","money"]
-	var names := ["Strike","Skill","Guard","Herb","Seal","Pet order","Flee","Chat"] if battle else ["Inventory","Pet List","Map","Herb","Beast Egg","Chat","Wave","Status"]
-	for i in keys.size():
-		var b := button(right,Rect2(5+47*i,4,44,39),"",dispatch.bind(keys[i]))
-		tex(b,Rect2(12,6,29,29),texture(keys[i]))
-		label(b,Rect2(3,0,34,14),"F%d" % (5+i),10,GOLD)
-		b.tooltip_text = names[i]
-		b.accessibility_name = names[i]
-	return edit

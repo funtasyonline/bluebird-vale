@@ -6,6 +6,8 @@ const S = preload("res://scripts/skin.gd")
 const Data = preload("res://scripts/profile.gd")
 const Combat = preload("res://scripts/combat.gd")
 const BattleMenu = preload("res://scripts/battle_menu.gd")
+const Art = preload("res://scripts/hud_art.gd")
+const QuickBar = preload("res://scripts/action_bar.gd")
 const Formation = preload("res://scripts/battle_stage.gd")
 const SHORTCUTS = ["strike", "skill", "guard", "herb", "stone", "book", "flee", "chat"]
 const COMMANDS = [
@@ -47,6 +49,7 @@ var command_menu := BattleMenu.new()
 var strip: Panel
 var commands: Array[Button] = []
 var dock_buttons: Array[Button] = []
+var quick := QuickBar.new()
 var reward_panel: Panel
 var log_text: Label
 var info: Label
@@ -69,6 +72,7 @@ func _ready() -> void:
 	field.material = tint
 	add_child(field)
 	field.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	if fight.profile.preferences.pet_guard and not fight.profile.pet.is_empty(): order = "Guard"
 	foe_name = "%s   Lv. %d" % [Data.PETS[fight.species].name, fight.enemy_level]
 	add_child(stage)
 	stage.build(fight, foe_name)
@@ -86,8 +90,8 @@ func _ready() -> void:
 func _build_vitals() -> void:
 	var f := S.plate(self, Rect2(7, 7, 224, 95), "azure")
 	round_text = S.label(f, Rect2(9, 2, 206, 22), "", 13, S.GOLD, true, true)
-	hp_top = S.bar(f, Rect2(34, 30, 112, 9), 0, 1, Color("#e4564d"))
-	mana_bar = S.bar(f, Rect2(34, 47, 112, 9), 0, 1, Color("#529dff"))
+	hp_top = Art.meter(f, Rect2(34, 30, 112, 9), "green")
+	mana_bar = Art.meter(f, Rect2(34, 47, 112, 9), "blue")
 	hp_text = S.label(f, Rect2(149, 24, 68, 19), "", 12, S.CREAM, true)
 	mp_text = S.label(f, Rect2(149, 41, 68, 19), "", 12, S.CREAM, true)
 	S.label(f, Rect2(7, 24, 24, 19), "HP", 11, S.CREAM, true)
@@ -117,7 +121,15 @@ func _build_dock() -> void:
 	add_child(bottom)
 	bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bottom.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	chat = S.dock(bottom, dispatch, true)
+	var shortcuts := Art.plate(bottom,Rect2(0,size.y-56,419,56))
+	shortcuts.set_anchors_preset(PRESET_BOTTOM_LEFT)
+	for i in SHORTCUTS.size():
+		var key: String = SHORTCUTS[i]
+		var label: String = ["Strike","Skill","Guard","Herb","Seal","Pet order","Flee","Chat"][i]
+		var b := Art.keycap(shortcuts,Rect2(3+i*52,2,49,27),"",label+" · F%d" % (5+i),dispatch.bind(key),"glass")
+		S.label(b,Rect2(1,1,23,25),"F%d" % (5+i),10,S.GOLD,true)
+		S.tex(b,Rect2(23,2,23,23),S.texture(key))
+	chat = Art.field(shortcuts,Rect2(4,31,410,22),"Local chat",120)
 	chat.text_submitted.connect(func(value: String):
 		if not value.strip_edges().is_empty():
 			add_log("%s · %s" % [fight.profile.hero_name, value.strip_edges()])
@@ -135,12 +147,26 @@ func _build_dock() -> void:
 	log_text.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	var band := S.plate(self, Rect2(1, size.y - 84, size.x - 2, 27), "inset")
 	band.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	info = S.label(band, Rect2(11, 1, band.size.x - 223, 25), "", 13)
+	info = S.label(band, Rect2(11, 1, band.size.x - 286, 25), "", 13)
 	info.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	info.clip_text = true
-	pet_info = S.label(band, Rect2(band.size.x - 209, 1, 197, 25), "", 13, S.GOLD)
+	pet_info = S.label(band, Rect2(band.size.x - 274, 1, 197, 25), "", 13, S.GOLD)
 	pet_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	pet_info.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	S.place(self,quick,Rect2(size.x-368,size.y-46,368,46))
+	quick.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	quick.build(fight.profile,true)
+	quick.chosen.connect(_shortcut)
+	quick.notice.connect(add_log)
+
+func _shortcut(key: String) -> void:
+	if not _accepts_input(): return
+	match key:
+		"Assist","Guard": _set_order(key)
+		"book": show_panel("pets")
+		"skill": select_action("skill")
+		"eat","wave","map","fox","hare","slime": add_log("Use that shortcut in the field.")
+		_: dispatch(key)
 
 func add_log(message: String) -> void:
 	history.append(message)
@@ -170,6 +196,9 @@ func _show_hint() -> void:
 	pet_info.text = "No companion" if fight.profile.pet.is_empty() else "%s   ·   %s" % [Data.PETS[fight.profile.pet].name, order]
 
 func _set_controls(active: bool) -> void:
+	quick.locked = not active
+	if not active: quick.close_picker()
+	for b in quick.slots + quick.tabs: b.disabled = not active
 	strip.modulate.a = 1.0 if active else 0.38
 	for b in commands:
 		b.disabled = not active
@@ -234,6 +263,7 @@ func _accepts_input() -> bool:
 func dispatch(key: String) -> void:
 	if not _accepts_input():
 		return
+	quick.close_picker()
 	match key:
 		"strike": select_action("attack")
 		"guard", "herb", "flee": select_action(key)
@@ -312,11 +342,14 @@ func _unhandled_key_input(e: InputEvent) -> void:
 		return
 	if get_viewport().gui_get_focus_owner() is LineEdit:
 		return
-	if e.keycode >= KEY_F5 and e.keycode <= KEY_F12:
+	if e.keycode >= KEY_1 and e.keycode <= KEY_8:
+		if _accepts_input(): quick.activate(e.keycode-KEY_1)
+	elif e.keycode >= KEY_F5 and e.keycode <= KEY_F12:
 		dispatch(SHORTCUTS[e.keycode - KEY_F5])
 	elif e.keycode == KEY_ESCAPE:
 		if _accepts_input():
-			if pending.is_empty():
+			if quick.close_picker(): pass
+			elif pending.is_empty():
 				close_panel()
 			else:
 				_cancel_target()

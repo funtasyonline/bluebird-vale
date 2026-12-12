@@ -15,7 +15,7 @@ const PETS = {
 	"hare":{"name":"Clover Hare", "element":"Wood", "power":5, "hp":32}
 }
 const START = Vector2(768, 540)
-const SAVE_VERSION = 2
+const SAVE_VERSION = 3
 const CHESTS = ["armory", "storeroom", "hatchery"]
 const GEAR = ["weapon", "armour", "ring"]
 const REWARDS = {"armory":["weapon"], "storeroom":["armour","ring"], "hatchery":["egg"]}
@@ -25,12 +25,17 @@ const WEAPONS = {
 	"Journeyman":["Trail Dagger", 1, 2]
 }
 const ATTRIBUTES = ["STR", "DEX", "INT", "CHA", "LUK", "CON"]
-const FIELDS = [
+const BASE_FIELDS = [
 	"hero_name", "race", "job", "dye", "bonus", "level", "xp", "hp", "mp", "herbs", "stones",
 	"egg", "roster", "pet", "spot", "area", "bag_slots", "nickname", "feminine", "look",
 	"suit_color", "hair_color", "skin_color", "quest", "claimed", "equipment", "egg_roll",
 	"hatched_species", "legacy"
 ]
+const FIELDS = BASE_FIELDS + ["growth","satiety","meals","minutes","preferences","bindings","friends","inbox","dolls"]
+const CHANNELS = ["Local","Whisper","Party","Guild"]
+const REQUESTS = ["Party","Trade","PvP"]
+const HERO_ACTIONS = ["skill","strike","guard","herb","stone","eat","wave","map","bag"]
+const PET_ACTIONS = ["Assist","Guard","book","slime","hare","fox"]
 const BAG_SIZE = 60
 static var save_root := "user://"
 
@@ -67,13 +72,90 @@ var skin_color := Color("#efbd95")
 var spot := START
 var slot := 0
 var local_profile := "Guest"
+# Level gains are independent of the three creation points and equipment.
+var growth := [0,0,0,0,0,0]
+var satiety := 100
+var meals := 3
+var minutes := 8*60
+var preferences := {
+	"Party":true,"Trade":true,"PvP":true,"mask":true,"names":true,"objective":true,
+	"Local chat":true,"Whisper chat":true,"Party chat":true,"Guild chat":true,"System chat":true,
+	"pet_bar":false,"pet_guard":false
+}
+var bindings := [["","","","","","","",""],["","","","","","","",""]]
+var friends := []
+var inbox := []
+var dolls := []
+
+func remaining_points() -> int:
+	var remaining := (level-1)*3
+	for n in growth: remaining -= n
+	return remaining
+
+func raise_attribute(index: int) -> bool:
+	if index not in range(6) or remaining_points()<=0: return _reject("No points available.")
+	var previous := _snapshot()
+	growth[index] += 1
+	if index==5: hp += 2
+	if index==2: mp += 1
+	return _commit(previous)
+
+func toggle_preference(key: String) -> bool:
+	if not preferences.has(key): return false
+	var previous := _snapshot()
+	preferences[key] = not preferences[key]
+	return _commit(previous)
+
+func assign_slot(bar: int,index: int,id: String,persist := true) -> bool:
+	if bar not in [0,1] or index not in range(8): return false
+	if id!="" and id not in (HERO_ACTIONS if bar==0 else PET_ACTIONS): return false
+	if id in PETS and id not in roster: return false
+	var previous := _snapshot()
+	bindings[bar][index] = id
+	return _commit(previous) if persist else true
+
+func advance_time(count: int) -> void:
+	if count <= 0: return
+	satiety = maxi(0,satiety-floori((minutes%30+count)/30.0))
+	minutes += count
+
+func eat() -> bool:
+	if satiety>=100: return _reject("Already full.")
+	if meals<=0: return _reject("Visit Ivo at the fountain for more food.")
+	var previous := _snapshot()
+	meals -= 1
+	satiety = mini(100,satiety+30)
+	return _commit(previous)
+
+func toggle_friend(index: int) -> bool:
+	if index==slot or index not in range(3): return false
+	var previous := _snapshot()
+	if index in friends: friends.erase(index)
+	else: friends.append(index)
+	return _commit(previous)
+
+func receive_letter(sender: String,message: String,kind: String) -> bool:
+	if kind in REQUESTS and not preferences[kind]:
+		return _reject("This traveler declines %s requests." % kind)
+	if inbox.size()>=50: return _reject("Mailbox full.")
+	var previous := _snapshot()
+	inbox.push_front({"sender":sender,"text":message.left(300),"kind":kind,"unread":true})
+	return _commit(previous)
+
+func open_letter(index: int, discard := false) -> bool:
+	if index not in range(inbox.size()): return false
+	var previous := _snapshot()
+	if discard: inbox.remove_at(index)
+	else: inbox[index].unread = false
+	return _commit(previous)
+
 
 func stats() -> Array:
 	var result: Array = {"Human":[7,7,7,7,7,7], "Elf":[5,8,9,6,8,6], "Dwarf":[9,5,5,8,6,9]}[race].duplicate()
 	var index: int = {"Soldier":0, "Diviner":2, "Journeyman":1}[job]
 	result[index] += 2
 	for i in range(bonus.size()):
-		result[i] += bonus[i]
+		result[i] += bonus[i] + growth[i]
 	if equipment.has("weapon"):
 		result[WEAPONS[job][1]] += WEAPONS[job][2]
 	if equipment.has("armour"):
@@ -89,6 +171,8 @@ func max_mp() -> int:
 	return 5 + int(stats()[2]) + (level - 1) * 2 + (6 if job == "Diviner" else 0)
 
 func rest() -> void:
+	satiety = 100
+	meals = maxi(meals,3)
 	hp = max_hp()
 	mp = max_mp()
 	herbs = maxi(herbs, 3)
@@ -202,6 +286,7 @@ func hatch() -> bool:
 	egg = false
 	bag_slots.erase("egg")
 	hatched_species = egg_roll
+	if hatched_species not in dolls: dolls.append(hatched_species)
 	recruit(hatched_species)
 	pet = hatched_species
 	if not legacy:
@@ -354,10 +439,10 @@ func _read_traveler(cfg: ConfigFile) -> bool:
 				return false
 		if data.call("area","village") not in ["basement","village"]:
 			return false
-	elif data.call("version",0) != SAVE_VERSION:
+	elif data.call("version",0) not in [2,SAVE_VERSION]:
 		return false
 	else:
-		for key in FIELDS:
+		for key in (BASE_FIELDS if data.call("version",0)==2 else FIELDS):
 			if not cfg.has_section_key("traveler", key):
 				return false
 	for key in FIELDS:
@@ -383,6 +468,7 @@ func _read_traveler(cfg: ConfigFile) -> bool:
 		if id not in GEAR or equipment[id] != id:
 			return false
 	level = clampi(int(data.call("level",1)),1,999)
+	if not _load_hud(cfg, data.call("version",0)==SAVE_VERSION): return false
 	xp = clampi(int(data.call("xp",0)),0,level*24-1)
 	hp = clampi(int(data.call("hp",max_hp())),1,max_hp())
 	mp = clampi(int(data.call("mp",max_mp())),0,max_mp())
@@ -430,6 +516,8 @@ func _read_traveler(cfg: ConfigFile) -> bool:
 	egg_roll = _roll() if unversioned and egg else data.call("egg_roll","")
 	if not _valid_quest():
 		return false
+	if data.call("version",0)!=SAVE_VERSION and not hatched_species.is_empty():
+		dolls.append(hatched_species)
 	if unversioned:
 		area = "town" if area == "basement" else "village"
 		spot = START if area == "town" else Vector2(680,864)
@@ -460,3 +548,31 @@ func _valid_quest() -> bool:
 		return roster.is_empty() and (quest == "active" or (quest == "new" and claimed.is_empty()))
 	return quest in ["ready","complete"]
 
+
+func _load_hud(cfg: ConfigFile,current: bool) -> bool:
+	var defaults = get_script().new()
+	for key in FIELDS:
+		if key in BASE_FIELDS: continue
+		var value = cfg.get_value("traveler",key) if current else defaults.get(key)
+		if key == "preferences":
+			preferences = defaults.preferences
+			for pref in value:
+				if not value[pref] is bool: return false
+				if preferences.has(pref): preferences[pref] = value[pref]
+		else: set(key,value)
+	if growth.size()!=6 or satiety<0 or satiety>100 or meals<0 or minutes<0: return false
+	for n in growth:
+		if not n is int or n<0 or n>2994: return false
+	if remaining_points()<0 or bindings.size()!=2: return false
+	for bar in 2:
+		if not bindings[bar] is Array or bindings[bar].size()!=8: return false
+		for id in bindings[bar]:
+			if id!="" and id not in (HERO_ACTIONS if bar==0 else PET_ACTIONS): return false
+	for i in friends:
+		if i not in range(3): return false
+	for species in dolls:
+		if species not in PETS: return false
+	for letter in inbox:
+		if not letter is Dictionary or not letter.get("sender") is String or not letter.get("text") is String: return false
+		if not letter.get("kind") is String or not letter.get("unread") is bool: return false
+	return true

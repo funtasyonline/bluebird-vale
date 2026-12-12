@@ -5,7 +5,7 @@ signal changed(message: String)
 const Data = preload("res://scripts/profile.gd")
 const S = preload("res://scripts/skin.gd")
 const Actor = preload("res://scripts/actor.gd")
-const TITLES = {"bag":"Inventory", "status":"Player Status", "work":"Work Skills",
+const TITLES = {"bag":"Inventory", "status":"Attributes", "work":"Work Skills",
 	"book":"Pet List", "collection":"Pet Collection"}
 const SPECIES = ["slime", "fox", "hare"]
 const WEAPON_ICONS = {
@@ -25,6 +25,7 @@ var bag_grid: Control
 var item_action: Button
 var page_buttons: Array[Button] = []
 var _gear_buttons := {}
+var increases: Array[Button] = []
 var _item_name: Label
 var _item_note: Label
 var _cell := 44
@@ -125,6 +126,8 @@ func _render(key: String) -> void:
 		for item in profile.bag_slots:
 			count += int(profile.quantity(item) > 0)
 		caption += "   ·   %d / %d" % [count, Data.BAG_SIZE]
+	elif key == "status":
+		f.size.y = 278
 	elif key == "book":
 		f.size.y = 246 if profile.roster.is_empty() else 63 + 61 * profile.roster.size()
 	f.position = f.position.clamp(Vector2.ZERO, size - f.size)
@@ -151,10 +154,25 @@ func _status(f: Panel) -> void:
 	S.label(above, Rect2(6,44,218,19), "HP   %d/%d     MP   %d/%d" % [profile.hp, profile.max_hp(), profile.mp, profile.max_mp()], 13, S.CREAM, true)
 	S.label(above, Rect2(6,64,218,19), "XP   %d / %d" % [profile.xp, profile.level * 24], 13, S.GOLD, true)
 	var attrs := profile.stats()
+	var points := profile.remaining_points()
+	S.label(f,Rect2(6,149,234,24),"%d points available" % points,13,S.GOLD,true,true)
+	increases.clear()
 	for i in range(6):
-		var row := S.plate(f, Rect2(8 + i % 2 * 116,152 + floori(i / 2.0) * 29,114,28), "slot")
-		S.label(row, Rect2(10,1,53,25), Data.ATTRIBUTES[i], 13, S.CREAM)
-		S.label(row, Rect2(62,1,43,25), str(attrs[i]), 14, S.GOLD, true, true)
+		var row := S.plate(f, Rect2(8 + i % 2 * 116,175 + floori(i / 2.0) * 31,114,30), "slot")
+		S.label(row, Rect2(6,1,38,27), Data.ATTRIBUTES[i], 12, S.CREAM)
+		S.label(row, Rect2(44,1,39,27), str(attrs[i]), 14, S.GOLD, true, true)
+		var b := S.button(row, Rect2(84,3,26,24), "+", _increase.bind(i),true)
+		b.tooltip_text = ["Strength · physical attack","Dexterity · defense and Feint","Intelligence · mana and Fire Bolt","Charisma · companion damage","Luck · battle rewards","Constitution · maximum HP"][i]
+		b.accessibility_name = "Raise "+Data.ATTRIBUTES[i]
+		b.disabled = points<=0
+		increases.append(b)
+
+func _increase(index: int) -> void:
+	if not profile.raise_attribute(index):
+		changed.emit(profile.error_message)
+		return
+	refresh()
+	changed.emit("%s +1   ·   %d points remaining" % [Data.ATTRIBUTES[index],profile.remaining_points()])
 
 func _empty(f: Panel, icon: String, headline: String, sub: String) -> void:
 	var p := S.plate(f, Rect2(8,57,230,181), "inset")

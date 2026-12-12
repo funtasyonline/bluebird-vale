@@ -28,6 +28,9 @@ var _hit := 0.0
 var _frame := -1
 var _heading := -1
 var _moving := false
+var _gesture := ""
+var _gesture_time := 0.0
+var _bubble: Label
 static var _outline: ShaderMaterial
 static var _shade: ShaderMaterial
 
@@ -166,13 +169,28 @@ func recoil() -> void:
 	_hit = -1.0
 	_pose()
 
+func perform(expression: String) -> void:
+	if is_instance_valid(_bubble): _bubble.queue_free()
+	if expression in ["Joy","Sad","Surprise","Heart"]:
+		var text: String = {"Joy":"^‿^","Sad":"T_T","Surprise":"!","Heart":"♥"}[expression]
+		_bubble = preload("res://scripts/skin.gd").label(self,Rect2(-34,-149,68,34),text,24,Color("#ff98ae") if expression=="Heart" else Color("#ffe578"),true)
+		_bubble.z_index = 6
+		var fx := _bubble.create_tween()
+		fx.tween_property(_bubble,"position:y",-158,0.28)
+		fx.tween_property(_bubble,"modulate:a",0.,.34).set_delay(.92)
+		fx.tween_callback(_bubble.queue_free)
+	else:
+		_gesture = expression
+		_gesture_time = 1.35
+
 func _process(delta: float) -> void:
 	if not figure or not is_visible_in_tree():
 		return
 	_age += delta
 	if walk:
 		_stride = fmod(_stride + delta * 15.5, TAU)
-	var changing := _hit != 0.0
+	var changing := _hit != 0.0 or _gesture_time>0.0
+	_gesture_time = maxf(0.,_gesture_time-delta)
 	_hit = move_toward(_hit, 0.0, delta / ACTION_SECONDS)
 	var frame := floori((_age + phase) * (24.0 if walk or changing else 12.0 if preview else 7.0))
 	if frame == _frame and facing == _heading and walk == _moving and not changing:
@@ -191,4 +209,16 @@ func _pose() -> void:
 	_moving = walk
 	figure.rotation.y = facing * PI / 4
 	figure.pose(_stride, walk, (_age + phase) * (1.35 if preview else 1.0), _hit)
+	if _gesture_time>0:
+		var t := 1.0-_gesture_time/1.35
+		var amount := sin(t*PI)
+		match _gesture:
+			"Spin": figure.rotation.y += TAU*t
+			"Bow": figure.chest.rotation.x += amount*.84
+			"Wave":
+				figure.arms[1].rotation.z += 1.62*amount
+				figure.elbows[1].rotation.z += (1.04+.57*sin(t*TAU*3))*amount
+			"Cheer":
+				for i in 2: figure.arms[i].rotation.z += (2*i-1)*2.38*amount
+				figure.body.position.y += absf(sin(t*TAU))*.18
 	portrait.render_target_update_mode = SubViewport.UPDATE_ONCE

@@ -17,7 +17,8 @@ var world: World
 var hud: Hud
 var modal: Control
 var arena: Arena
-var logs: Array[String] = []
+var logs: Array = []
+var _clock_elapsed := 0.0
 var last_saved_spot := Vector2.ZERO
 var cue := preload("res://scripts/battle_sound.gd").new()
 var _elapsed := 0.0
@@ -57,6 +58,7 @@ func enter_world(traveler: Data) -> void:
 		entry = null
 	profile = traveler
 	logs.clear()
+	_clock_elapsed = 0.0
 	_previous_mode=0
 	_build_area()
 	log_line("Welcome, %s.   %s." % [profile.hero_name,profile.objective()])
@@ -78,25 +80,37 @@ func _build_area() -> void:
 	hud.action.connect(dispatch)
 	hud.route.connect(_route)
 	hud.panels.changed.connect(_changed)
-	hud.chat.text_submitted.connect(_say)
+	hud.conversation.submitted.connect(_say)
+	world.show_tags(profile.preferences.names)
 	if _previous_mode==2: hud.set_map(2)
 	last_saved_spot=profile.spot
 	log_line(Areas.TITLES[profile.area])
 
-func _say(message: String) -> void:
-	if not message.strip_edges().is_empty():
-		log_line(profile.hero_name+" · "+message.strip_edges())
+func _say(channel: String,message: String,recipient: String) -> void:
+	var author := profile.hero_name
+	if channel=="Whisper":
+		var reason: String = hud.tools.post.send(recipient,message,"Whisper")
+		if reason!="":
+			log_line(reason)
+			return
+		author = "To "+recipient
+	elif channel in ["Party","Guild"]:
+		author += " (local preview)"
+	log_line(author+" · "+message,channel)
 	hud.chat.clear()
 	hud.chat.release_focus()
 
-func log_line(message: String) -> void:
-	if logs.is_empty() or logs[-1]!=message: logs.append(message)
-	while logs.size()>3: logs.pop_front()
-	if is_instance_valid(hud): hud.log_text.text="\n".join(logs)
+func log_line(message: String,channel := "System") -> void:
+	var line := [channel,message]
+	if logs.is_empty() or logs[-1]!=line: logs.append(line)
+	while logs.size()>80: logs.pop_front()
+	if is_instance_valid(hud): hud.conversation.render(logs)
 
 func _changed(message: String = "") -> void:
 	world.refresh()
+	world.show_tags(hud.visible and profile.preferences.names)
 	hud.refresh()
+	hud.conversation.render(logs)
 	if message.contains("hatched and is following"):
 		cue.cue("seal")
 	if message!="": log_line(message)
@@ -110,6 +124,16 @@ func save() -> bool:
 
 func _process(delta: float) -> void:
 	if not world or arena: return
+	_clock_elapsed += delta
+	if _clock_elapsed>=1.0:
+		var tick := floori(_clock_elapsed)
+		_clock_elapsed -= tick
+		var before := profile.satiety
+		profile.advance_time(tick)
+		if profile.satiety!=before:
+			hud.refresh()
+			if profile.satiety in [20,0]: log_line("Click the Food bar for a meal.")
+		if profile.minutes%60<tick: save()
 	_elapsed+=delta
 	if _elapsed>=0.24:
 		_elapsed=0
@@ -143,9 +167,9 @@ func interact(key: String) -> void:
 			elif key=="keeper":
 				profile.rest()
 				cue.cue("heal")
-				_changed("Ivo restored your HP, MP, herbs and seal stones.")
+				_changed("Ivo restored your HP, MP, meals, herbs and seal stones.")
 				hud.panels.refresh()
-				if save(): dialog(info.title,"You and your companion are ready for the road. I’ve topped up your herbs and stones, too.","Thanks",close_modal,"keeper")
+				if save(): dialog(info.title,"You and your companion are ready for the road. I’ve packed meals, herbs and stones, too.","Thanks",close_modal,"keeper")
 			else: dialog(info.title,Areas.TALK[key],"Continue",close_modal,key)
 
 func _travel(key: String) -> void:
@@ -240,6 +264,8 @@ func dialog(title: String, message: String, caption := "Continue", confirm: Call
 	world.camera.force_update_scroll()
 	world.freeze(true)
 	hud.chat.release_focus()
+	hud.tools.close()
+	hud.bar.close_picker()
 	hud.close_guide()
 	if hud.mode==1: hud.set_map(0)
 	modal=S.shade(ui,0.13,true)
@@ -279,7 +305,20 @@ func close_modal() -> void:
 
 func dispatch(key: String) -> void:
 	if modal or arena: return
+	if key.begins_with("show:"):
+		var expression := key.trim_prefix("show:")
+		world.hero.perform(expression)
+		log_line(profile.hero_name+"  ·  "+expression,"Local")
+		return
+	if key in ["friends","settings","motions","emotes","mail","album","mask","channel"]:
+		hud.show_tool(key)
+		return
+	hud.tools.close()
+	hud.bar.close_picker()
 	match key:
+		"eat":
+			if profile.eat(): _changed("Ate a meal. Satiety is now %d%%." % profile.satiety)
+			else: log_line(profile.error_message)
 		"map": hud.set_map((hud.mode+1)%3)
 		"quick_map": hud.set_map(0 if hud.mode==2 else 2)
 		"guide": hud.toggle_guide()
@@ -292,9 +331,15 @@ func dispatch(key: String) -> void:
 			hud.panels.toggle(key)
 		"egg","herb","stone": hud.panels.show_item(key)
 		"money": hud.panels.toggle("status")
-		"smile": log_line(profile.hero_name+" waves.")
+		"smile","wave": dispatch("show:Wave")
+		"strike","skill","guard": log_line("Use this command in a battle.")
+		"Assist","Guard":
+			if profile.pet=="": log_line("Hatch a companion first.")
+			elif profile.preferences.pet_guard!=(key=="Guard") and not profile.toggle_preference("pet_guard"): log_line(profile.error_message)
+			else: log_line("Pet order for the next battle · "+key)
+		"slime","fox","hare": hud.panels.choose_pet(key)
 		"chat": hud.chat.grab_focus()
-		"dove": dialog("Traveler","Return to the realm and choose a different traveler?","Save and switch travelers",to_entry)
+		"switch": dialog("Traveler","Return to the realm and choose a different traveler?","Save and switch travelers",to_entry)
 
 func start_battle(species: String) -> void:
 	if arena or profile.area!="village" or profile.quest!="complete" or species not in ["fox","hare"]: return
@@ -303,6 +348,8 @@ func start_battle(species: String) -> void:
 		dialog("Encounter postponed",profile.error_message)
 		return
 	hud.panels.close_all()
+	hud.tools.close()
+	hud.bar.close_picker()
 	hud.close_guide()
 	hud.chat.release_focus()
 	hud.hide()
@@ -322,20 +369,27 @@ func return_from_battle() -> void:
 	arena.queue_free()
 	arena=null
 	world.battle_view(false)
-	world.show_tags(true)
+	world.show_tags(profile.preferences.names)
 	hud.show()
+	hud.bar.bar = int(profile.preferences.pet_bar)
+	hud.bar.refresh()
 	_changed("%s joined the Pet Collection." % Data.PETS[fight.species].name if fight.outcome=="Sealed" else fight.outcome+" · Back in the village.")
 	save()
 
 func _unhandled_key_input(e: InputEvent) -> void:
 	if not (e is InputEventKey and e.pressed and not e.echo) or not world or arena: return
-	if get_viewport().gui_get_focus_owner() is LineEdit: return
+	var focus := get_viewport().gui_get_focus_owner()
+	if focus is LineEdit or focus is TextEdit: return
 	if e.keycode==KEY_ESCAPE:
 		if modal: close_modal()
+		elif hud.tools.close(): pass
+		elif hud.bar.close_picker(): pass
 		elif hud.close_guide(): pass
 		elif hud.mode==1: hud.set_map(0)
-		elif not hud.panels.close_top(): dispatch("dove")
+		elif not hud.panels.close_top(): dispatch("switch")
 	elif modal: return
+	elif e.keycode>=KEY_1 and e.keycode<=KEY_8: hud.bar.activate(e.keycode-KEY_1)
+	elif e.keycode==KEY_ENTER: hud.chat.grab_focus()
 	elif e.ctrl_pressed and CTRL_KEYS.has(e.keycode): dispatch(CTRL_KEYS[e.keycode])
 	elif e.keycode>=KEY_F5 and e.keycode<=KEY_F12:
 		dispatch("quick_map" if e.keycode==KEY_F7 else FIELD_KEYS[e.keycode-KEY_F5])
@@ -344,6 +398,6 @@ func _unhandled_key_input(e: InputEvent) -> void:
 	elif e.keycode==KEY_M: dispatch("quick_map")
 	elif e.keycode==KEY_F2:
 		hud.visible=not hud.visible
-		world.show_tags(hud.visible)
+		world.show_tags(hud.visible and profile.preferences.names)
 	else: return
 	get_viewport().set_input_as_handled()

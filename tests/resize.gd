@@ -33,6 +33,11 @@ func run() -> void:
 		check(game.hud.panels.bag_page==2,"Page after resize")
 		await click_control(game.hud.panels.page_buttons[0])
 		check(game.hud.panels.bag_page==0,"Return page after resize")
+		var bar = game.hud.bar
+		var chat = game.hud.conversation
+		check(chat.recipient.get_global_rect().end.x < bar.slots[0].get_global_rect().position.x,"Whisper field clears slot one")
+		check(bar.slots[7].get_global_rect().end.x<=s.x,"Last skill slot stays on screen")
+		check(game.hud.xp.get_global_rect().end.x < game.hud.requests.Party.get_global_rect().position.x-40,"XP clears pigeon mail")
 		check(absf(game.hud.quest.get_global_rect().get_center().x-s.x/2)<1.1,"Objective centered")
 	game.hud.panels.close_all()
 	await click_control(game.hud.quest)
@@ -46,4 +51,7 @@ func run() -> void:
 	await until_still()
 	await click_caption(game.modal,"Continue")
 	check(game.profile.bag_slots.has("weapon"),"Claim reward by clicking objective")
+	# Allow the chest reward sound to finish before tearing down the audio player.
+	while game.cue.playing: await process_frame
+	await process_frame
 	finish()

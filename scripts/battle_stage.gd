@@ -68,7 +68,7 @@ func build(fight: Combat, foe_name: String) -> void:
 		unit.setup(model, height, p.dye if key == "hero" else -1, p if key == "hero" else null)
 		unit.step_direction(Vector2(1, 0.65) if key == "enemy" else Vector2(-1, -0.65))
 		if key != "pet":
-			bars[key] = S.bar(unit, Rect2(-37, 18, 74, 6), 1, 1, Color("#ed4947"))
+			bars[key] = S.bar(unit, Rect2(-37, 18, 74, 6), 1, 1, Color("#ed4947" if key=="enemy" else "#26cc75"))
 	indicator = Polygon2D.new()
 	indicator.polygon = PackedVector2Array([Vector2(-8, -4), Vector2(0, -1), Vector2(8, -4), Vector2(0, 7)])
 	indicator.color = TARGET
