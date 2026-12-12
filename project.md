@@ -1,10 +1,17 @@
-# Bluebird Vale
+# FUNTASY ONLINE
 
-An offline, isometric pet RPG in Godot 4.8. Milestone one follows a new traveler from the Village Head’s desk through the Newbie Dungeon to their first capture on the outskirts of Bluebird Village.
+FUNTASY ONLINE is a 2.5D, class-based pet RPG in Godot 4.8. This offline prototype covers the first errand, from meeting Elder Nori in Town Center to capturing a wild pet east of Bluebird Village. Use the same GitHub checkout after the name change.
 
-[Watch the 95-second gameplay recording](docs/milestone/first-journey.mp4) · [Follow the full quest and battle in screenshots](docs/milestone/README.md) · [Art and audio sources](docs/milestone/assets.md)
+![The FUNTASY ONLINE starter hall, with the traveler facing Elder Nori](docs/funtasy/town.webp)
 
-![A traveler and Clover Hare on the village street](docs/milestone/1024x768/14-village-clean.png)
+## December 12, 2026 update
+
+- The [realm screen](docs/funtasy/title.webp) and Godot window use the new name. The [character creator](docs/funtasy/creator.webp) shows the live model, the class skill and the selected dye. Drag across the traveler or use the arrows to turn. Toggle **Walk** and **Stand** to check the gait. Returning travelers appear with their level, class and active pet.
+- Town Center has a jade registry desk, arched windows and warm herringbone paving. The [dungeon](docs/funtasy/dungeon.webp) uses slate, stone foundations and pools of lamplight. The blue and gold interface leaves the field visible around small parchment conversations.
+- A click ends on the selected ground point. The minimap traces the current path. Hold the left button over open ground to steer as the camera follows. The pet retraces turns at a fixed distance.
+- Hover over a wild pet to see its element, health and capture threshold. When eligible, click **Seal** below the pet or press **F9**, then [confirm the target](docs/funtasy/battle.webp). Cancel with **Esc** before confirming to keep the stone.
+
+[Earlier milestone recording](docs/milestone/first-journey.mp4) · [Earlier screenshots](docs/milestone/README.md) · [Earlier art and audio notes](docs/milestone/assets.md)
 
 ## Play
 
@@ -15,7 +22,7 @@ Select **SnowWhite**, use a local profile name and pick **Create** in an empty s
 ### First journey
 
 1. Choose Human, Elf or Dwarf and one of Soldier, Diviner or Journeyman. Customize the traveler, spend up to three bonus points and select **START**.
-2. In **Town Center**, click Elder Nori by the jade desk. Accept the errand. The red street rug stays locked while the east passage opens. Click the gold objective below the location title at any point to walk to the next interaction.
+2. In **Town Center**, click Elder Nori by the jade desk. Accept the errand. The red street rug stays locked while the east passage opens. Click the gold objective in the top strip at any point to walk to the next interaction.
 3. Take the wooden stairs inside the east passage to the **Newbie Dungeon**. From Mina, walk east for the Armory, south around the crates for the Storeroom, then east along the lower passage for the Hatchery. Click each chest to approach and open it. You can go upstairs at any stage.
 4. The Armory holds the apprenticeship’s starter weapon. The Storeroom grants Scout Armour and a Clover Ring together. The Hatchery requires both gear chests and grants one Beast Egg. Wearing the gear is optional.
 5. Open **Inventory** with **I**. Right-click the egg or select it and press **Hatch** either downstairs or in the hall. Your first companion will be a Dew Slime, Cinder Fox or Clover Hare. Each has an equal chance.
@@ -28,6 +35,7 @@ Select **SnowWhite**, use a local profile name and pick **Create** in an empty s
 | Field input | Action |
 | --- | --- |
 | Left-click ground or a character, chest or door | Walk, replace the current route, or approach and interact. Right-click also works on Ivo. |
+| Hold left mouse on open ground | Steer toward the pointer. Release to finish the current route. Starting on a character, door, chest or control keeps the normal click action. |
 | Gold objective | Walk to the next NPC, chest or exit, or select the egg in Inventory. |
 | Speech bubble in the top strip | Open the NPC Guide. Use Walk on this map to approach a resident. |
 | I or Ctrl+B | Inventory on the right. Left-click an item and another slot to move or swap. Use the Roman numerals to change page. Right-click to use or equip. Right-click equipped gear to remove it. |
@@ -58,7 +66,7 @@ The right strip includes separate Magical Skills, Class Skills, Item, Pet List a
 
 ## Saves and migration
 
-Saves live under Godot’s `user://` directory, normally `%APPDATA%\Godot\app_userdata\Bluebird Vale` on Windows. The filename combines a hash of the trimmed, lowercased local profile name with the traveler slot. The game saves on creation, after movement stops, on inventory and quest changes, on travel, before a battle and on return from its result. Closing during a battle leaves the pre-encounter checkpoint in place.
+New saves use Godot’s `user://` directory, normally `%APPDATA%\Godot\app_userdata\FUNTASY ONLINE` on Windows. When a slot is missing there, the game checks the sibling `Bluebird Vale` folder for that same slot and continues to read and write the original file. If both exist, the new folder wins. Keep the same local profile name to resume. The filename combines a hash of the trimmed, lowercased local profile name with the traveler slot. The game saves on creation, after movement stops, on inventory and quest changes, on travel, before a battle and on return from its result. Closing during a battle leaves the pre-encounter checkpoint in place.
 
 Version 2 stores the quest stage, three chest claims, rolled egg outcome, hatched species, roster, active pet, bag and equipment, attributes, appearance, supplies, area and location. The Hatchery records its choice before revealing it. Reloading cannot reroll the egg. Failed quest or inventory writes restore the previous in-memory state. Closing or switching travelers after a failed save leaves the current traveler available for a retry.
 
@@ -66,7 +74,7 @@ The first load of a recognized unversioned prototype save writes version 2 to th
 
 ## Development
 
-The project uses GDScript and GL Compatibility. The logical canvas is 800 × 600 with proportional expansion on wider screens. The camera follows the traveler at fixed scale. At 1024 × 768 a standing human measures about 101–106 pixels across the eight headings. Characters use separate orthographic 3D stages. The landscape combines textured floor polygons, depth-sorted cutouts and independent actors, shadows and effects.
+The project uses GDScript and GL Compatibility. The logical canvas is 800 × 600 with proportional expansion on wider screens. The camera follows the traveler at fixed scale. The field traveler is approximately 15% of the view height. Characters use separate orthographic 3D stages. The landscape combines textured floor polygons, depth-sorted cutouts and independent actors, shadows and effects.
 
 | Source | Responsibility |
 | --- | --- |
@@ -78,6 +86,8 @@ The project uses GDScript and GL Compatibility. The logical canvas is 800 × 600
 | [actor.gd](scripts/actor.gd), [figure.gd](scripts/figure.gd), [miniature.gd](scripts/miniature.gd) | Orthographic stages, articulated poses, equipment and materials |
 | [combat.gd](scripts/combat.gd), [arena.gd](scripts/arena.gd) | Combat rules, eligibility, event snapshots, deadline and submission |
 | [battle_stage.gd](scripts/battle_stage.gd), [battle_menu.gd](scripts/battle_menu.gd), [spell.gd](scripts/spell.gd), [battle_sound.gd](scripts/battle_sound.gd) | Command panels, formation, motion, impact cues and effects |
+
+The new title illustration, registry cutout, four-surface masonry atlas and four nine-slice UI frames are original generated assets in [assets/vale](assets/vale). The UI bindings atlas is lossless, with the two window styles above the two button styles. In the masonry atlas, each floor texture is above its matching wall. The [current screenshots](docs/funtasy) come from the Godot playtest. The previous milestone media retains its original branding.
 
 Networking and server authority are future work. Chat is local, stores are scenery and Work Skills has an empty state. The current pet pool has three species. The quest, movement, equipment, recruitment and battle rules run offline.
 
@@ -92,7 +102,7 @@ if ($LASTEXITCODE) { throw "Import failed" }
 & $godot --headless --fixed-fps 60 --script res://tests/playtest.gd
 if ($LASTEXITCODE) { throw "Playtest failed" }
 foreach ($size in '800x600','1024x768','1280x720','1920x1080') {
-    $shots = Join-Path $env:TEMP "bluebird-vale-shots\$size"
+    $shots = Join-Path $env:TEMP "funtasy-shots\$size"
     New-Item -ItemType Directory -Force -Path $shots | Out-Null
     $display = @('--resolution', $size)
     if ($size -eq '1920x1080') { $display += '--fullscreen' }
@@ -107,4 +117,4 @@ For a continuous recording, run the separate [journey driver](tests/journey.gd) 
 & $godot --fixed-fps 30 --write-movie ".godot/first-journey.avi" --script res://tests/journey.gd
 ```
 
-The milestone run passed 626 headless checks and 663 checks at each of the four sizes, including 37 screenshots per size. The movie driver passed 30 checks. The [live resize test](tests/resize.gd) passed 22 checks, including real button clicks from the realm through the first chest. Run it in a window with `--resolution 1024x768 --fixed-fps 60 --script res://tests/resize.gd`. [Profile](tests/profile_cases.gd), [navigation](tests/navigation_cases.gd) and [battle](tests/battle_cases.gd) cases run from the main [playtest](tests/playtest.gd).
+The current headless playtest covers 644 checks. Graphical runs add 37 screenshot checks. The [live resize test](tests/resize.gd) covers 22 checks, including real button clicks from the realm through the first chest. Run it in a window with `--resolution 1024x768 --fixed-fps 60 --script res://tests/resize.gd`. [Profile](tests/profile_cases.gd), [navigation](tests/navigation_cases.gd) and [battle](tests/battle_cases.gd) cases run from the main [playtest](tests/playtest.gd).

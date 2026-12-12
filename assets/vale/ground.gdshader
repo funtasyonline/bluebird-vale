@@ -1,6 +1,9 @@
 shader_type canvas_item;
 uniform sampler2D samples : source_color, filter_linear_mipmap;
+uniform sampler2D masonry : source_color, filter_linear_mipmap;
 uniform int area;
+uniform vec2 lanterns[6];
+uniform int lamp_count;
 varying vec2 at;
 void vertex(){at=VERTEX;}
 float sq(vec2 v){return dot(v,v);}
@@ -22,16 +25,46 @@ void fragment(){
 	float light=0.92+noise(p*0.008)*0.14;
 	vec3 col;
 	if(area<2){
-		vec3 stone=tex(vec2(0.,0.5),p/vec2(326,190))*vec3(1.06,1.07,1.12);
-		if(area==0){
-			float d=box(p,vec2(765,561),vec2(428,252));
-			col=tex(vec2(0.5),p/vec2(218,139))*vec3(0.79,0.99,1.15);
-			if(d>0.) col=stone;
-			if(abs(d+5.)<1.5||abs(d+12.)<0.8) col=vec3(0.79,0.64,0.34);
-			float rug=box(p,vec2(768,766),vec2(88,63));
-			if(rug<0.) col=tex(vec2(0.5),p/vec2(158,102)).grb*vec3(2.6,1.35,0.54)+vec3(0.22,0.08,0.01);
-			if(abs(rug+5.)<2.||abs(rug+10.)<0.75) col=vec3(0.89,0.68,0.36);
-		}else{col=stone;}
+		bool hall = area == 0;
+		// Mirror the interior of the material swatches to avoid bleeding the wall
+		// tiles into the floor at mip boundaries. Foreshorten along the depth axis.
+		vec2 scale = hall ? vec2(186., 116.) : vec2(249., 156.);
+		vec2 ground = p;
+		if (!hall) {
+			ground += vec2(noise(p*.011),noise(p*.014+80.)) * 15.;
+			ground.x += .37*p.y;
+		}
+		vec2 tile = abs(fract(ground / (2. * scale))*2. - 1.);
+		vec2 offset = hall ? vec2(0.) : vec2(0.5, 0.);
+		col = texture(masonry, offset + 0.006 + tile*0.488).rgb;
+		if (!hall) {
+			// Offset an additional patch near mirrored joins to break up repetition.
+			vec2 seam = smoothstep(vec2(.62),vec2(1.),abs(tile*2.-1.));
+			vec2 alt = abs(fract(ground/(2.*scale)+.25)*2.-1.);
+			col = mix(col,texture(masonry,offset+.006+alt*.488).rgb,max(seam.x,seam.y)*.78);
+		}
+		float wash = noise(p*0.004);
+		if (hall) {
+			col = mix(col, vec3(.91,.76,.52),.32) * vec3(.95,1.,1.05);
+			// Bands of warm light under the clerestory windows.
+			float panes = smoothstep(.30,.52,abs(fract((p.x - p.y*.46)/138.)-.5));
+			light *= .91 + .10*wash + .095*panes*(1.-smoothstep(280.,730.,p.y));
+			float rug = box(p,vec2(768,756),vec2(89,72));
+			if(rug < 0.) {
+				vec3 weave = tex(vec2(.5),p/vec2(146.,90.));
+				col = vec3(.34,.02,.04) + weave.gbr * vec3(1.32,.24,.60);
+				if(abs(rug+4.)<1.7 || abs(rug+10.)<.8) col=vec3(.95,.73,.37);
+			}
+		} else {
+			col = mix(col,vec3(.31,.30,.39),.24);
+			light *= .68 + .43*wash;
+		}
+		for (int i=0;i<lamp_count;i++) {
+			vec2 delta = (p-lanterns[i]) / vec2(162.,104.);
+			float glow = max(0.,1.-length(delta));
+			glow *= glow * (1. + .035*sin(TIME*4.+float(i)));
+			col += vec3(.64,.34,.11)*glow*(hall ? .34 : 1.);
+		}
 	}else{
 		float patch=noise(p*0.027);
 		float grit=noise(p*0.146);

@@ -31,6 +31,7 @@ func run(t) -> void:
 	t.check(a.time_left() == 25.0 and a.commands.size() == 8, "A full decision window and eight commands")
 	for button in a.commands:
 		t.check(button.focus_mode == Control.FOCUS_ALL and not button.accessibility_name.is_empty() and not button.tooltip_text.is_empty(), "Accessible battle command " + button.accessibility_name)
+	t.check(not a.stage.seal_button.visible, "Healthy enemy offers no quick seal")
 	await t.shot("18-battle")
 
 	await t.click_control(a.commands[4])
@@ -110,6 +111,11 @@ func run(t) -> void:
 	await t.until_acted()
 	t.check(c.allowed("seal") and a.mana_bar.value == mana - 3, "Impact updates vitals and brings the fox within seal range")
 
+	t.check(a.stage.seal_button.visible, "Offer a quick seal in capture range")
+	await t.click_control(a.stage.seal_button)
+	t.check(a.pending == "seal" and p.stones == stones, "Quick seal waits for explicit target confirmation")
+	await t.tap(KEY_ESCAPE)
+	t.check(a.pending.is_empty() and a.stage.seal_button.visible, "Cancel restores the available seal")
 	await t.tap(KEY_F10)
 	t.check(a.order == "Assist", "F10 toggles companion order")
 	await t.click_control(a.commands[4])

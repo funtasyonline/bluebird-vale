@@ -244,7 +244,7 @@ func dialog(title: String, message: String, caption := "Continue", confirm: Call
 	if hud.mode==1: hud.set_map(0)
 	modal=S.shade(ui,0.13,true)
 	modal.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var panel := S.plate(modal,Rect2((modal.size.x-488)/2,modal.size.y-251,488,171),"indigo")
+	var panel := S.plate(modal,Rect2((modal.size.x-488)/2,modal.size.y-251,488,171),"paper")
 	panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	S.titlebar(panel,title,close_modal)
 	var x := 18
@@ -253,11 +253,11 @@ func dialog(title: String, message: String, caption := "Continue", confirm: Call
 		var portrait:=Actor.new()
 		var n: Array=Areas.NPCS[npc]
 		panel.add_child(portrait)
-		portrait.position=Vector2(49,132)
+		portrait.position=Vector2(51,135)
 		portrait.persona=n[4]
 		portrait.preview=true
 		portrait.setup(n[5],90,n[6])
-	var body := S.label(panel,Rect2(x,29,471-x,93),"",14,S.CREAM)
+	var body := S.label(panel,Rect2(x,29,471-x,93),"",14,S.INK)
 	body.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	body.text=message
 	body.size=Vector2(471-x,93)

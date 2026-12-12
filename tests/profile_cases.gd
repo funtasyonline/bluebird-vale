@@ -14,7 +14,27 @@ func _resume(t, original: Data) -> Data:
 	t.check(p.load_profile(original.slot), "Load %s slot %d" % [original.local_profile, original.slot])
 	return p
 
+func _renamed_project(t) -> void:
+	var root := Data.save_root
+	var old_dir := root.path_join("Bluebird Vale")
+	var new_dir := root.path_join("FUNTASY ONLINE")
+	var old := _fresh("First traveler")
+	for folder in [old_dir,new_dir]:
+		DirAccess.make_dir_recursive_absolute(folder)
+	Data.save_root = old_dir
+	t.check(old.save_profile() == OK, "Create a pre-rename traveler")
+	var slot := old.file_path().get_file()
+	t.check(Data._slot_path(new_dir,slot) == old.file_path(), "Existing slot stays in its original folder")
+	t.check(Data._slot_path(new_dir,"empty.cfg") == new_dir.path_join("empty.cfg"), "A free slot uses the new name")
+	Data.save_root = new_dir
+	t.check(old.save_profile() == OK and Data._slot_path(new_dir,slot) == old.file_path(), "Current slot takes precedence if both exist")
+	Data.save_root = root
+	for folder in [old_dir,new_dir]:
+		DirAccess.remove_absolute(folder.path_join(slot))
+		DirAccess.remove_absolute(folder)
+
 func run(t) -> void:
+	_renamed_project(t)
 	_gate_and_isolation(t)
 	_failures(t)
 	for i in range(3):

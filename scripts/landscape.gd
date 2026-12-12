@@ -1,7 +1,7 @@
 extends Node2D
 const Areas = preload("res://scripts/areas.gd")
 const Prop = preload("res://scripts/props.gd")
-const WALL = preload("res://assets/vale/walls.png")
+const WALL = preload("res://assets/vale/stonework.webp")
 var area: Areas
 
 func _init(data: Areas):
@@ -14,6 +14,15 @@ func _init(data: Areas):
 	mat.shader = preload("res://assets/vale/ground.gdshader")
 	mat.set_shader_parameter("samples",preload("res://assets/vale/surfaces.png"))
 	mat.set_shader_parameter("area",["town","dungeon","village"].find(area.id))
+	if area.id != "village":
+		var lamps := PackedVector2Array()
+		for prop in area.scenery:
+			if prop.kind == "lamp" and lamps.size() < 6:
+				lamps.append(prop.pos)
+		mat.set_shader_parameter("lamp_count",lamps.size())
+		lamps.resize(6)
+		mat.set_shader_parameter("lanterns",lamps)
+		mat.set_shader_parameter("masonry",WALL)
 	terrain.material = mat
 	terrain.z_index = -1
 	add_child(terrain)
@@ -31,25 +40,54 @@ func _draw() -> void:
 		var a := outline[i]
 		var b := outline[(i+1)%outline.size()]
 		if b.x > a.x:
-			var offset := Vector2.UP*115
-			var r := maxf(0.24, a.distance_to(b)/367)
-			draw_polygon(PackedVector2Array([a+offset,b+offset,b,a]), PackedColorArray([Color("#eadce4")]),PackedVector2Array([Vector2.ZERO,Vector2(r,0),Vector2(r,1),Vector2(0,1)]),WALL)
-			for j in 6: draw_line(a+Vector2.DOWN*j*2,b+Vector2.DOWN*j*2,Color(0.1,0.03,0.12,0.16-j*0.025),4)
+			_wall(a, b)
 		else:
-			var sections := ceili(a.distance_to(b)/85)
-			for j in sections:
-				var p := a.lerp(b,float(j)/sections)
-				draw_texture_rect_region(WALL,Rect2(p-Vector2(7,0),Vector2(14,91)),Rect2(25,6,80,693),Color("#675467"))
-				draw_circle(p,11,Color("#392435"))
-				draw_circle(p,8,Color("#b88a68"))
-				draw_circle(p,5,Color("#694051"))
-			for line in [[6,19,"24182b"],[2,17,"482937"],[0,14,"885355"],[-2,9,"ae7764"],[-4,2,"ecc59a"]]:
-				var off := Vector2(0,line[0])
-				draw_line(a+off,b+off,Color(line[2]),line[1],true)
-	if area.id == "town":
-		for x in [692,844]:
-			draw_line(Vector2(x,714),Vector2(x,789),Color("#d1ad76"),2)
-			for y in range(720,785,10): draw_circle(Vector2(x,y),2,Color("#ffdd94"))
+			_cutaway(a, b)
+
+# The tile atlas has two wall elevations below the corresponding paving.
+# Map each section separately so diagonal walls follow the walkable floor.
+func _wall(a: Vector2, b: Vector2) -> void:
+	var hall := area.id == "town"
+	var left := 0.005 if hall else 0.505
+	var height := Vector2.UP * (151 if hall else 121)
+	var uv := PackedVector2Array([Vector2(left,.505),Vector2(left+.49,.505),Vector2(left+.49,.995),Vector2(left,.995)])
+	var sections := maxi(1, roundi(a.distance_to(b) / (204 if hall else 163)))
+	for j in sections:
+		var p := a.lerp(b,float(j)/sections)
+		var q := a.lerp(b,float(j+1)/sections)
+		draw_polygon(PackedVector2Array([p+height,q+height,q,p]),PackedColorArray([Color.WHITE]),uv,WALL)
+	for j in 12:
+		var off := Vector2.DOWN * j*2
+		draw_line(a+off,b+off,Color(.09,.03,.12,.30*(1.-j/12.)),2.3)
+
+func _cutaway(a: Vector2, b: Vector2) -> void:
+	# A shallow stone lip and a receding foundation instead of floating rails.
+	var hall := area.id == "town"
+	var outward := (b-a).normalized().orthogonal()
+	var drop := Vector2.DOWN * 67
+	var left := .006 if hall else .506
+	var top := .585 if hall else .512
+	var sections := maxi(1, roundi(a.distance_to(b)/116.0))
+	var uv := PackedVector2Array([Vector2(left,top),Vector2(left+.488,top),Vector2(left+.488,.987),Vector2(left,.987)])
+	var dark := Color("#978075") if hall else Color("#85879d")
+	var fade := PackedColorArray([dark,dark,Color("#100b19"),Color("#100b19")])
+	if a.x > b.x:
+		for j in sections:
+			var p := a.lerp(b,float(j)/sections)
+			var q := a.lerp(b,float(j+1)/sections)
+			draw_polygon(PackedVector2Array([p,q,q+drop,p+drop]),fade,uv,WALL)
+	var count := ceili(a.distance_to(b)/39)
+	for i in count:
+		var p := a.lerp(b,float(i)/count)
+		var q := a.lerp(b,float(i+1)/count)
+		var color := Color("#c19764") if hall else Color("#535167")
+		color = color.lightened(0.048 * ((i*17)%4))
+		draw_line(p,q,Color("#211924"),17,true)
+		draw_line(p,q,color.darkened(.43),15,true)
+		var bevel := outward*2
+		draw_line(p-bevel,q-bevel,color,11,true)
+		draw_line(p-bevel*3,q-bevel*3,color.lightened(.36),2,true)
+		draw_line(p-outward*7,p+outward*7,color.darkened(.58),1.8,true)
 
 func _meadow() -> void:
 	var rng := RandomNumberGenerator.new()

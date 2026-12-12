@@ -69,7 +69,7 @@ func _init(area: String):
 	for key in NPCS:
 		var n: Array = NPCS[key]
 		if n[2] == id:
-			_point(key,n[0] + " · " + n[1],n[3],Vector2(48,82),Vector2(-60,24) if key in ["head","guide","keeper","wayfinder","porter"] else Vector2(0,48),"npc")
+			_point(key,n[0] + " · " + n[1],n[3],Vector2(52,92),Vector2(-60,24) if key in ["head","guide","keeper","wayfinder","porter"] else Vector2(0,48),"npc")
 			_block(n[3],Vector2(34,24))
 
 func _point(key: String, title: String, pos: Vector2, size: Vector2, approach: Vector2, kind: String) -> void:
@@ -89,7 +89,7 @@ func _hall() -> void:
 	_point("stairs","Newbie Dungeon",Vector2(1356,396),Vector2(132,132),Vector2(-72,48),"door")
 	_point("street","Bluebird Village",Vector2(768,768),Vector2(166,98),Vector2(0,-72),"door")
 	_block(Vector2(1356,348),Vector2(116,108))
-	_add("desk",756,385,196,Vector2(194,70))
+	_add("desk",744,410,238,Vector2(221,78))
 	for x in [504,984]:
 		_add("table",x,612,110,Vector2(110,65))
 		_add("chair",x,525,47,Vector2(46,32))

@@ -74,7 +74,10 @@ func build(id: String, coat: Color, hair: Color, skin: Color, look: int, feminin
 	_outfit(coat, armour)
 	for side in [-1, 1]:
 		_arm(side, skin, coat, armour, job, equipment.has("ring"))
-	head = joint(chest, Vector3(0, 0.716, 0.035))
+	# A compact, broad silhouette keeps the face and feet readable at field scale.
+	body.scale *= Vector3(1.09, 0.958, 1.09)
+	head = joint(chest, Vector3(0, 0.723, 0.035))
+	head.scale = Vector3(1.19, 1.16, 1.19)
 	oval(head, 0, -0.029, -0.009, 0.239, 0.231, 0.208, skin)
 	_features(skin, hair, feminine)
 	_hair(hair, look, feminine)
@@ -95,7 +98,8 @@ func _leg(side: int) -> void:
 	oval(knee, side * 0.08, -0.145, 0.119, 0.065, 0.064, 0.05, BRASS)
 	var ankle := joint(knee, Vector3(0, -0.43, 0))
 	feet.append(ankle)
-	ankle.rotation.y = side * 0.11
+	ankle.rotation.y = side * 0.14
+	ankle.scale = Vector3(1.15, 1.06, 1.15)
 	oval(ankle, 0, -0.024, 0.078, 0.269, 0.235, 0.461, LEATHER)
 	oval(ankle, 0, -0.097, 0.078, 0.279, 0.089, 0.48, SOLE)
 	for n in range(2):
@@ -185,11 +189,13 @@ func _arm(side: int, skin: Color, coat: Color, armour: bool, job: String, ring: 
 		taper(arm, Vector3(0, -0.046, 0), Vector3(0.374, 0.053, 0.439), 0.48, 0.5, BRASS)
 		oval(arm, side * 0.174, 0.015, 0, 0.052, 0.064, 0.072, GOLD)
 	var elbow := joint(arm, Vector3(0, -0.31, 0))
+	elbow.scale = Vector3(1.13, 1, 1.13)
 	elbows.append(elbow)
 	oval(elbow, 0, -0.074, 0, 0.172, 0.343, 0.19, sleeve if long_skirt else skin)
 	taper(elbow, Vector3(0, -0.18, 0), Vector3(0.21, 0.185, 0.212), 0.51, 0.46, SILVER if armour else cuff)
 	taper(elbow, Vector3(0, -0.245, 0), Vector3(0.211, 0.043, 0.213), 0.5, 0.5, GOLD if armour else BRASS)
 	var hand := joint(elbow, Vector3(0, -0.34, 0))
+	hand.scale = Vector3(1.09, 1.08, 1.09)
 	oval(hand, 0, 0, 0, 0.171, 0.213, 0.19, skin)
 	oval(hand, -side * 0.038, 0.008, 0.073, 0.092, 0.104, 0.094, skin)
 	if side == 1 and ring:
@@ -303,6 +309,15 @@ func _hair(hair: Color, look: int, feminine: bool) -> void:
 			taper(head, Vector3(i * 0.083, 0.265 - i*i*0.006, -0.303 + i*i*0.016), Vector3(0.17, 0.246, 0.143), 0.51, 0.011, color.darkened(0.076), 7).rotation = Vector3(0.55, -i * 0.18, i * 0.23)
 
 func _headwear(coat: Color) -> void:
+	if role == "head":
+		# A small scholar's cap, with a brass band and a pair of lapis feathers.
+		var cap := joint(head, Vector3(0, 0.506, -0.047))
+		cap.rotation.z = -0.12
+		oval(cap, 0, 0.036, 0, 0.761, 0.305, 0.728, coat.darkened(0.18))
+		taper(cap, Vector3.ZERO, Vector3(0.694, 0.066, 0.677), 0.52, 0.50, BRASS)
+		for i in 2:
+			oval(cap, -0.302, 0.10 + i * 0.035, 0.129 - i * 0.064, 0.092, 0.266, 0.066, Color("#47c3ec") if i else Color("#2467b8")).rotation.z = 0.81 - i * 0.54
+		oval(cap, -0.26, 0.02, 0.222, 0.102, 0.108, 0.076, GOLD)
 	if role == "guide":
 		oval(head, 0, 0.505, -0.036, 0.858, 0.483, 0.86, coat)
 		taper(head, Vector3(0, 0.477, -0.047), Vector3(0.887, 0.129, 0.85), 0.461, 0.496, IVORY).rotation.x = 0.042

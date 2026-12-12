@@ -10,7 +10,7 @@ config_version=5
 
 [application]
 
-config/name="Bluebird Vale"
+config/name="FUNTASY ONLINE"
 config/description="A local 2.5D pet-battle playtest."
 run/main_scene="res://scenes/Main.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")

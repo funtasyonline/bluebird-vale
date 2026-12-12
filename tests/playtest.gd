@@ -238,6 +238,17 @@ func run() -> void:
 	check(game.entry.stage=="login","Realm leads to local sign-in")
 	press(game.entry,"Sign in")
 	press(game.entry,"Create")
+	var viewer = game.entry.preview
+	var facing: int = viewer.facing
+	game.entry._turn(-2)
+	check(viewer.facing == posmod(facing - 2,8),"Preview wraps around to the left")
+	var spin := InputEventMouseMotion.new()
+	spin.button_mask = MOUSE_BUTTON_MASK_LEFT
+	spin.relative = Vector2(56,0)
+	game.entry._spin(spin)
+	check(viewer.facing == facing,"Drag turns the preview in eighth turns")
+	await click_control(game.entry.walk_toggle)
+	check(viewer.walk,"Walk preview is animated")
 	game.entry.cycle("Race",1)
 	game.entry.cycle("Apprenticeship",1)
 	game.entry.cycle("Cloak dye",1)
@@ -248,6 +259,9 @@ func run() -> void:
 	game.entry.sliders[0].value=160
 	game.entry.sliders[1].value=85
 	game.entry.sliders[2].value=49
+	check(viewer.walk and viewer.facing == facing and game.entry.swatch.color.is_equal_approx(game.entry.draft.hair_color),"Dye and race edits preserve turn and gait")
+	await click_control(game.entry.walk_toggle)
+	check(not viewer.walk,"Stand returns to idle")
 	game.entry.spend(0,1)
 	game.entry.spend(2,1)
 	game.entry.spend(5,1)
@@ -274,6 +288,11 @@ func run() -> void:
 	await _settle()
 	await _match_view("01-town-center")
 	await _controls()
+	var floor_point := Vector2(711.25,565.75)
+	await floor_click(floor_point)
+	await until_still()
+	check(game.world.hero.position.is_equal_approx(floor_point), "Walk to the exact ground click between grid cells")
+	await _walk(Areas.HOME.town)
 	await _visit("street",true)
 	check(game.modal!=null and p.area=="town","Street locked before acceptance")
 	await shot("02-locked-street")

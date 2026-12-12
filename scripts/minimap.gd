@@ -9,14 +9,14 @@ var overview := false
 func _draw() -> void:
 	if not is_instance_valid(world): return
 	var area: Areas = world.area
-	draw_rect(Rect2(Vector2.ZERO,size),Color("#0d1a29"))
+	draw_rect(Rect2(Vector2.ZERO,size),Color("#0b1320"))
 	var bounds := Rect2(area.floor_outline[0],Vector2.ZERO)
 	for p in area.floor_outline: bounds = bounds.expand(p)
 	scale_factor = minf((size.x-16)/bounds.size.x,(size.y-16)/bounds.size.y)
 	origin = (size-bounds.size*scale_factor)*0.5-bounds.position*scale_factor
 	var poly := PackedVector2Array()
 	for point in area.floor_outline: poly.append(origin+point*scale_factor)
-	draw_colored_polygon(poly,Color({"village":"61835a","town":"33668b","dungeon":"886c70"}[area.id]))
+	draw_colored_polygon(poly,Color({"village":"61835a","town":"b88856","dungeon":"565479"}[area.id]))
 	draw_polyline(poly+PackedVector2Array([poly[0]]), Color("#d0c598"),1,true)
 	if area.id=="village":
 		draw_rect(Rect2(origin+Areas.MEADOW.position*scale_factor,Areas.MEADOW.size*scale_factor),Color("#b59052"))
@@ -45,6 +45,11 @@ func _draw() -> void:
 			draw_string_outline(get_theme_default_font(),offset,title,HORIZONTAL_ALIGNMENT_LEFT,-1,11,3,Color("#18202a"))
 			draw_string(get_theme_default_font(),offset,title,HORIZONTAL_ALIGNMENT_LEFT,-1,11,Color.WHITE)
 	var hero: Vector2 = origin + world.hero.position*scale_factor
+	if not world.path.is_empty():
+		var route := PackedVector2Array([hero])
+		for step in world.path: route.append(origin+step*scale_factor)
+		draw_polyline(route,Color("#affff1"),1.65,true)
+		draw_circle(route[-1],3.2,Color("#ffef97"))
 	var forward := Vector2.DOWN.rotated(-world.hero.facing*PI/4)
 	var side := forward.orthogonal()
 	draw_circle(hero,5,Color("#343249"))

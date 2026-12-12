@@ -76,6 +76,7 @@ func _ready() -> void:
 	target_button = stage.target_button
 	target_button.pressed.connect(commit_target)
 	stage.impact.connect(_on_impact)
+	stage.seal_requested.connect(dispatch.bind("stone"))
 	_build_vitals()
 	_build_commands()
 	_build_dock()
@@ -159,6 +160,7 @@ func _set_vitals(hp: int, max_hp: int, mp: int, max_mp: int, enemy_hp: int) -> v
 	mp_text.text = "%d / %d" % [mp, max_mp]
 
 func _show_hint() -> void:
+	stage.update_inspection(fight, pending.is_empty())
 	var subject := "%s    ·    %d / %d HP    ·    Seal at ≤ %d" % [foe_name, fight.enemy_hp, fight.enemy_max, fight.seal_limit()]
 	if pending.is_empty():
 		info.text = subject
@@ -362,17 +364,17 @@ func result() -> void:
 	var dim := S.shade(self, 0.24, true)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	# Keep both silhouettes visible behind the outcome, even at 800 × 600.
-	reward_panel = S.plate(dim, Rect2((size.x - 276) * 0.5, 102, 276, 168), "azure")
+	reward_panel = S.plate(dim, Rect2((size.x - 276) * 0.5, 81, 276, 168), "paper")
 	reward_panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	var cap := S.plate(reward_panel, Rect2(4, 4, 268, 34), "inset")
-	S.label(cap, Rect2(1, 0, 266, 34), fight.outcome, 18, S.GOLD, true, true)
+	var cap := S.plate(reward_panel, Rect2(7, 7, 262, 32), "azure")
+	S.label(cap, Rect2(1, 0, 260, 32), fight.outcome, 18, S.GOLD, true, true)
 	var msg := "Gained 12 XP."
 	match fight.outcome:
 		"Sealed": msg = "%s recorded.   +12 XP" % Data.PETS[fight.species].name
 		"Defeated": msg = "The Keeper will help you recover."
 		"Escaped": msg = "You escaped safely."
-	S.label(reward_panel, Rect2(9, 42, 258, 30), msg, 14, S.CREAM, true)
-	S.label(reward_panel, Rect2(9, 73, 258, 24), "Lv. %d    ·    %d / %d XP" % [p.level, p.xp, p.level * 24], 13, S.GOLD, true)
+	S.label(reward_panel, Rect2(9, 42, 258, 30), msg, 14, S.INK, true)
+	S.label(reward_panel, Rect2(9, 73, 258, 24), "Lv. %d    ·    %d / %d XP" % [p.level, p.xp, p.level * 24], 13, S.INK, true)
 	var back := S.button(reward_panel, Rect2(61, 115, 154, 33), "Return to field", finished.emit, true)
 	back.focus_mode = Control.FOCUS_ALL
 	back.grab_focus()

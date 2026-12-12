@@ -291,7 +291,19 @@ func reward() -> bool:
 
 func file_path() -> String:
 	var profile_key := local_profile.strip_edges().to_lower().sha256_text().left(24)
-	return save_root.path_join("%s_traveler_%d.cfg" % [profile_key,slot])
+	var filename := "%s_traveler_%d.cfg" % [profile_key,slot]
+	if save_root != "user://":
+		return save_root.path_join(filename)
+	return _slot_path(OS.get_user_data_dir(), filename)
+
+# Renaming the project moves user://. Resolve each slot independently, keeping
+# the original file in place, even if it's damaged or from a later version.
+static func _slot_path(directory: String, filename: String) -> String:
+	var current := directory.path_join(filename)
+	var previous := directory.get_base_dir().path_join("Bluebird Vale").path_join(filename)
+	if not FileAccess.file_exists(current) and FileAccess.file_exists(previous):
+		return previous
+	return current
 
 func save_profile() -> Error:
 	error_message = ""

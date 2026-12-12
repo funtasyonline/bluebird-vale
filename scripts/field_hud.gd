@@ -24,7 +24,7 @@ var title: Label
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var top := S.plate(self,Rect2(4,4,size.x-8,43),"azure")
+	var top := S.plate(self,Rect2(0,0,size.x,44),"azure")
 	top.set_anchors_preset(PRESET_TOP_WIDE)
 	var status := S.button(top,Rect2(5,4,44,35),"",action.emit.bind("status"))
 	status.tooltip_text = "Player Status  ·  Ctrl+Z"
@@ -35,9 +35,9 @@ func _ready() -> void:
 		gauges.append(S.bar(top,Rect2(80,y+2,106,10),1,1,[Color("#d6524a"),Color("#398cea"),Color("#42a489")][i]))
 		gauge_text.append(S.label(top,Rect2(80,y-2,106,16),"",10,S.CREAM,true))
 	var local := Time.get_datetime_dict_from_system()
-	S.tex(top,Rect2(196,6,30,30),S.texture("sun" if local.hour in range(6,19) else "moon"))
-	time_label = S.label(top,Rect2(230,3,48,37),"",13,S.GOLD,true)
-	var location := S.label(top,Rect2((top.size.x-235)/2,1,235,39),Areas.TITLES[world.area.id],18,S.CREAM,true,true)
+	S.tex(top,Rect2(195,7,29,29),S.texture("sun" if local.hour in range(6,19) else "moon"))
+	time_label = S.label(top,Rect2(225,4,46,35),"",13,S.GOLD,true)
+	var location := S.label(top,Rect2((top.size.x-232)/2,0,232,24),Areas.TITLES[world.area.id],16,S.CREAM,true,true)
 	location.set_anchors_preset(PRESET_CENTER_TOP)
 	for i in 6:
 		var key: String = ["guide","map","bag","book","collection","dove"][i]
@@ -45,8 +45,10 @@ func _ready() -> void:
 		var tip: String = ["NPC Guide","Area map  ·  Ctrl+N","Inventory  ·  I","Pet List  ·  P","Pet Collection","Switch traveler  ·  Esc"][i]
 		var b := S.icon(top,Rect2(top.size.x-228+37*i,5,33,33),icon,tip,action.emit.bind(key))
 		b.set_anchors_preset(PRESET_TOP_RIGHT)
-	quest = S.button(self,Rect2(size.x/2-165,51,330,27),"",action.emit.bind("objective"))
+	quest = S.button(self,Rect2(size.x/2-128,21,256,21),"",action.emit.bind("objective"))
 	quest.set_anchors_preset(PRESET_CENTER_TOP)
+	quest.add_theme_font_size_override("font_size",11)
+	quest.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
 	quest.tooltip_text = "Walk to your next objective"
 	quest.add_theme_color_override("font_color",S.GOLD)
 	chat = S.dock(self, action.emit)
@@ -89,9 +91,9 @@ func _create_map() -> void:
 	if is_instance_valid(map_panel):
 		map_panel.hide()
 		map_panel.queue_free()
-	var rect := Rect2(5,52,162,151) if mode!=1 else Rect2((size.x-624)/2,100,624,344)
+	var rect := Rect2(5,48,137,125) if mode!=1 else Rect2((size.x-624)/2,100,624,344)
 	map_panel = S.plate(self,rect,"azure")
-	S.titlebar(map_panel,"Area overview" if mode==1 else Areas.TITLES[world.area.id],set_map.bind(2))
+	S.titlebar(map_panel,"Area overview" if mode==1 else "Minimap",set_map.bind(2))
 	map_view = MapView.new()
 	map_view.world=world
 	map_view.overview=mode==1

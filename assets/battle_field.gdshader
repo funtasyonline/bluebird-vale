@@ -12,5 +12,8 @@ void fragment() {
 	scene += texture(field, SCREEN_UV + vec2(d.x, -d.y)).rgb * 0.15;
 	scene += texture(field, SCREEN_UV + vec2(-d.x, d.y)).rgb * 0.15;
 	float edge = smoothstep(0.24, 0.73, distance(UV, vec2(0.5)));
-	COLOR = vec4(mix(scene, vec3(0.08, 0.13, 0.24), 0.13 + 0.26 * edge), 1.0);
+	// Pool sunlight in the center while keeping the actual terrain visible.
+	float sun = 1.0-smoothstep(0.08,0.48,length((UV-vec2(.49,.48))*vec2(.83,1.)));
+	scene *= vec3(1.04,1.0,0.98) + vec3(.20,.12,.06)*sun;
+	COLOR = vec4(mix(scene, vec3(0.05, 0.09, 0.20), 0.10 + 0.48 * edge), 1.0);
 }

@@ -15,7 +15,11 @@ var area: Areas
 var nav := AStarGrid2D.new()
 var path := PackedVector2Array()
 var trail := PackedVector2Array()
-var last_trail := Vector2.ZERO
+const FOLLOW_GAP := 44.0
+var trail_length := 0.0
+var travel_time := 0.0
+var steering := false
+var hold_time := 0.0
 var marker := Vector2.ZERO
 var arrival := ""
 var blocked := false
@@ -58,7 +62,7 @@ func _ready() -> void:
 				if t.kind == "npc":
 					var n: Array = Areas.NPCS[key]
 					unit.persona = n[4]
-					unit.setup(n[5],69 if n[5]=="dwarf" else 77,n[6])
+					unit.setup(n[5],76 if n[5]=="dwarf" else 85,n[6])
 				else:
 					unit.setup(key,47)
 				unit.facing = 7 if unit.position.x>profile.spot.x else 1
@@ -69,15 +73,16 @@ func _ready() -> void:
 				if key in ["up","stairs"]:
 					var stair := Prop.new("stairs",t.pos,126)
 					depth.add_child(stair)
-		var above: int = {"npc":83,"wild":50,"chest":60,"door":55}[t.kind]
+		var above: int = {"npc":95,"wild":50,"chest":60,"door":55}[t.kind]
 		if key == "street": above = 44
 		var label := S.label(self,Rect2(t.pos-Vector2(127,above+16),Vector2(254,22)),"",12,S.CREAM,true,true)
 		label.z_index = 4
 		label.add_theme_constant_override("outline_size",4)
 		signs[key] = label
 	for unit in [hero,ally]: depth.add_child(unit)
-	hero.facing = 3 if profile.area == "town" else 2
-	var name_tag := S.label(hero, Rect2(-90,0,180,19),profile.hero_name,12,S.GOLD,true,true)
+	hero.facing = 1 if profile.area == "town" else 2
+	var name_tag := S.label(hero, Rect2(-90,-107,180,19),profile.hero_name,12,Color("#fff492"),true,true)
+	name_tag.add_theme_constant_override("outline_size",4)
 	name_tag.z_index = 4
 	signs["hero"] = name_tag
 	refresh()
@@ -92,7 +97,8 @@ func _ready() -> void:
 	roaming = randf_range(135,215)
 
 func refresh() -> void:
-	hero.setup(profile.race.to_lower(),68 if profile.race=="Dwarf" else 79,profile.dye,profile)
+	hero.setup(profile.race.to_lower(),78 if profile.race=="Dwarf" else 88,profile.dye,profile)
+	signs["hero"].position.y = -99 if profile.race=="Dwarf" else -108
 	ally.visible = not profile.pet.is_empty()
 	if ally.visible:
 		ally.setup(profile.pet,{"slime":28,"fox":37,"hare":39}[profile.pet])
@@ -137,8 +143,8 @@ func relocate(point: Vector2) -> void:
 	hero.position = start
 	profile.spot = start
 	ally.position = start+Vector2(-34,15) if walkable(start+Vector2(-34,15)) else start
-	last_trail = start
-	trail.clear()
+	trail_length = 0.0
+	trail = PackedVector2Array([start])
 	camera.position = start
 	camera.force_update_scroll()
 
@@ -228,6 +234,9 @@ func navigate(point: Vector2, intent := "") -> bool:
 	if not walkable(point):
 		invalid_ground.emit()
 		return false
+	if clear_segment(hero.position, point):
+		_follow_route(PackedVector2Array([point]), intent)
+		return true
 	var start := _near_cell(hero.position)
 	var dest := _near_cell(point)
 	if start.x<0 or dest.x<0: return false
@@ -243,11 +252,20 @@ func navigate(point: Vector2, intent := "") -> bool:
 		anchor = raw[next]
 		route.append(anchor)
 		i = next+1
+	# The clicked point and the last grid center are both valid. Finish on
+	# the actual click even when it was a fraction of a cell from a wall.
+	if route[-1] != point:
+		if not clear_segment(route[-1],point): return false
+		route.append(point)
+	_follow_route(route, intent)
+	return true
+
+func _follow_route(route: PackedVector2Array, intent: String) -> void:
+	if path.is_empty() or not steering: travel_time = 0.0
 	path = route
 	arrival = intent
 	marker = path[-1]
 	queue_redraw()
-	return true
 
 func approach(key: String) -> bool:
 	if not area.points.has(key): return false
@@ -262,6 +280,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if blocked or not visible or not (event is InputEventMouseButton and event.pressed): return
 	var point: Vector2 = get_global_transform_with_canvas().affine_inverse()*event.position
 	if event.button_index==MOUSE_BUTTON_LEFT or (event.button_index==MOUSE_BUTTON_RIGHT and _at(point)=="keeper"):
+		steering = event.button_index == MOUSE_BUTTON_LEFT and _at(point).is_empty() and walkable(point)
+		hold_time = 0.0
 		click_world(point)
 		get_viewport().set_input_as_handled()
 
@@ -273,6 +293,7 @@ func click_world(point: Vector2) -> void:
 func freeze(value: bool) -> void:
 	blocked = value
 	if value:
+		steering = false
 		_cursor = ""
 		Input.set_default_cursor_shape(Input.CURSOR_ARROW)
 		path.clear()
@@ -283,7 +304,17 @@ func freeze(value: bool) -> void:
 
 func _physics_process(delta: float) -> void:
 	if blocked: return
-	camera.position = camera.position.lerp(hero.position,clampf(delta*10,0,1))
+	if steering:
+		if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or get_viewport().gui_get_hovered_control():
+			steering = false
+		else:
+			hold_time += delta
+			if hold_time >= 0.27:
+				hold_time = 0.18
+				var ground := get_local_mouse_position()
+				if _at(ground).is_empty() and walkable(ground) and ground.distance_to(marker) > 9:
+					navigate(ground)
+	camera.position = camera.position.lerp(hero.position,1.0-exp(-delta*11))
 	hero.walk = not path.is_empty()
 	if not hero.walk:
 		ally.walk = false
@@ -295,19 +326,13 @@ func _physics_process(delta: float) -> void:
 		var diff := target-hero.position
 		var distance := (diff/Vector2(1,0.67)).length()
 		hero.position = target if distance<=step else hero.position+diff*step/distance
+		_record_step(hero.position)
 		step-=distance
 		if hero.position == target: path.remove_at(0)
 	hero.step_direction(hero.position-previous)
 	profile.spot = hero.position
-	if hero.position.distance_to(last_trail)>=5:
-		trail.append(last_trail)
-		last_trail = hero.position
-	if trail.size()>7:
-		var hop := trail[0]
-		trail.remove_at(0)
-		ally.step_direction(hop-ally.position)
-		ally.position = hop
-		ally.walk = true
+	travel_time += delta
+	queue_redraw()
 	if area.id=="village" and Areas.MEADOW.has_point(hero.position) and arrival.is_empty():
 		roaming -= hero.position.distance_to(previous)
 		if roaming<=0:
@@ -324,6 +349,24 @@ func _physics_process(delta: float) -> void:
 		if info.kind=="wild": _start(key)
 		else: interact.emit(key)
 
+# Follow actual foot positions, including corners. A fixed frame delay makes
+# pets jitter when moving diagonally or changing direction on a shallow slope.
+func _record_step(at: Vector2) -> void:
+	var length := trail[-1].distance_to(at)
+	if length < 0.0001: return
+	trail.append(at)
+	trail_length += length
+	if trail_length <= FOLLOW_GAP: return
+	while trail.size() > 1:
+		var span := trail[0].distance_to(trail[1])
+		if trail_length - span < FOLLOW_GAP: break
+		trail.remove_at(0)
+		trail_length -= span
+	var next := trail[0].move_toward(trail[1],trail_length-FOLLOW_GAP) if trail.size()>1 else trail[0]
+	ally.step_direction(next-ally.position)
+	ally.position = next
+	ally.walk = true
+
 func _start(species: String) -> void:
 	last_species = species
 	roaming = randf_range(164,258)
@@ -335,6 +378,7 @@ func _process(delta: float) -> void:
 	var over := _at(get_local_mouse_position()) if not get_viewport().gui_get_hovered_control() else ""
 	if _cursor != over:
 		_cursor = over
+		queue_redraw()
 		Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND if not over.is_empty() else Input.CURSOR_ARROW)
 	for prop in large:
 		var offset := prop.position-hero.position
@@ -357,7 +401,18 @@ func _draw() -> void:
 				draw_line(Vector2(x,762),Vector2(x,728),Color("#8b512f"),6)
 				draw_circle(Vector2(x,728),6,Color("#ffce72"))
 			draw_polyline(PackedVector2Array([Vector2(697,730),Vector2(768,745),Vector2(839,730)]),Color("#ffc778"),3.5,true)
+	if _cursor != "" and _names:
+		draw_set_transform(area.points[_cursor].pos,0,Vector2(1,0.42))
+		draw_arc(Vector2.ZERO,25,0,TAU,40,Color("#4a302c98"),4,true)
+		draw_arc(Vector2.ZERO,25,0,TAU,40,Color("#fff19d"),2,true)
+		draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
 	if path.is_empty(): return
-	draw_set_transform(marker,0,Vector2(1,0.48))
-	draw_arc(Vector2.ZERO,14,0,TAU,40,Color("#fff3ac"),2.3,true)
-	draw_circle(Vector2.ZERO,3,Color("#fff3ac"))
+	var glow := Color("#fff195") if arrival else Color("#a2fffb")
+	draw_set_transform(marker,0,Vector2(1,0.52))
+	var pulse := fmod(travel_time*1.85,1.0)
+	draw_arc(Vector2.ZERO,16,0,TAU,48,Color("#39202d9c"),4,true)
+	draw_arc(Vector2.ZERO,16,0,TAU,48,glow,2,true)
+	draw_arc(Vector2.ZERO,16+15*pulse,0,TAU,48,Color(glow,1.0-pulse),2,true)
+	for i in 4:
+		var outer := Vector2.from_angle(i*PI*.5+travel_time*1.8)
+		draw_colored_polygon(PackedVector2Array([outer*9,outer*3+outer.orthogonal()*2.5,Vector2.ZERO,outer*3-outer.orthogonal()*2.5]),glow)

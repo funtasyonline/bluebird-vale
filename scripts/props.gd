@@ -7,7 +7,7 @@ const RECT = {
 	"bush":["grove",0,457,414,320],"stones":["grove",420,459,420,302],"flowers":["grove",850,459,404,303],
 	"fence":["grove",0,905,432,265],"sign":["grove",480,811,290,379],"fountain":["grove",828,790,426,417],
 	"table":["civic",53,0,330,387],"chair":["civic",511,0,247,390],"plant":["civic",939,0,209,390],
-	"desk":["civic",9,535,449,270],"books":["civic",487,395,321,424],"lamp":["civic",950,394,182,426],
+	"desk":["registry",0,0,768,327],"books":["civic",487,395,321,424],"lamp":["civic",950,394,182,426],
 	"closed":["civic",60,930,304,267],"open":["civic",471,880,300,320],"stairs":["civic",860,820,375,430],
 	"fruit":["trade",0,69,605,566],"wares":["trade",609,70,645,565],
 	"bridge":["trade",5,728,686,440],"stores":["trade",694,700,541,481]
@@ -29,7 +29,7 @@ func set_kind(key: String) -> void:
 	kind = key
 	var r: Array = RECT[key]
 	if not sheets.has(r[0]):
-		sheets[r[0]] = load("res://assets/vale/%s.png" % r[0])
+		sheets[r[0]] = preload("res://assets/vale/registry.webp") if key == "desk" else load("res://assets/vale/%s.png" % r[0])
 	sprite.texture = sheets[r[0]]
 	sprite.region_enabled = true
 	sprite.region_rect = Rect2(r[1],r[2],r[3],r[4])

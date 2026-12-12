@@ -5,7 +5,7 @@ const Figure = preload("res://scripts/figure.gd")
 const SUITS = [Color("#31549d"), Color("#286653"), Color("#ad3942")]
 const HAIR = {"human": Color("#74381f"), "elf": Color("#d9a350"), "dwarf": Color("#9a492b")}
 const HEIGHTS = {"human": 2.37, "elf": 2.37, "dwarf": 2.09, "fox": 1.75, "hare": 1.93, "slime": 0.955}
-const FRUSTUM := 3.45
+const FRUSTUM := 3.68
 const ELEVATION := 0.42
 const FOCUS := 1.15
 const ACTION_SECONDS := 0.24
@@ -62,7 +62,7 @@ func _stage() -> void:
 			varying vec4 tint;
 			void vertex(){ tint = COLOR; }
 			void fragment() {
-				vec2 d = TEXTURE_PIXEL_SIZE * 1.5;
+				vec2 d = TEXTURE_PIXEL_SIZE * 1.15;
 				vec4 p = texture(TEXTURE, UV);
 				float rim = texture(TEXTURE, UV + vec2(d.x, 0.0)).a + texture(TEXTURE, UV - vec2(d.x, 0.0)).a
 					+ texture(TEXTURE, UV + vec2(0.0, d.y)).a + texture(TEXTURE, UV - vec2(0.0, d.y)).a;
@@ -75,7 +75,7 @@ func _stage() -> void:
 				vec2 d = TEXTURE_PIXEL_SIZE * vec2(2.4, 5.0);
 				float a = texture(TEXTURE,UV).a * 2.0 + texture(TEXTURE, UV+d).a + texture(TEXTURE, UV-d).a
 					+ texture(TEXTURE, UV+vec2(-d.x,d.y)).a + texture(TEXTURE,UV+vec2(d.x,-d.y)).a;
-				COLOR = vec4(0.067, 0.032, 0.075, a * 0.063);
+				COLOR = vec4(0.067, 0.032, 0.075, a * 0.081);
 			}
 		""")
 	shadow = Sprite2D.new()
