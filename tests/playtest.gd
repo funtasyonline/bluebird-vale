@@ -47,6 +47,17 @@ func until_acted() -> void:
 			return
 	check(false,"Combat resolved within 300 frames")
 
+func click_control(control: Control, button: MouseButton = MOUSE_BUTTON_LEFT) -> void:
+	var at := control.get_global_rect().get_center()
+	for down in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.position = at
+		event.global_position = at
+		event.button_index = button
+		event.pressed = down
+		root.push_input(event, true)
+	await process_frame
+
 func floor_click(point: Vector2) -> void:
 	# Deliver the click through Godot's viewport, including GUI hit testing.
 	var screen: Vector2 = game.world.get_global_transform_with_canvas() * point
@@ -106,13 +117,20 @@ func run() -> void:
 	root.add_child(game)
 	await process_frame
 	await shot("realm")
-	press(game.entry,"Snow White                                      Local playtest     ›")
+	press(game.entry,"SnowWhite")
 	check(game.entry.stage=="login","Realm leads to local sign-in")
-	press(game.entry,"Sign in locally  ›")
+	press(game.entry,"Sign in")
 	press(game.entry,"Create")
 	game.entry.cycle("Race",1)
 	game.entry.cycle("Apprenticeship",1)
 	game.entry.cycle("Cloak dye",1)
+	game.entry.cycle("Sex",1)
+	game.entry.cycle("Looks",1)
+	game.entry.nick.text="Finch"
+	game.entry.select_tint("Hair")
+	game.entry.sliders[0].value=160
+	game.entry.sliders[1].value=85
+	game.entry.sliders[2].value=49
 	game.entry.spend(0,1)
 	game.entry.spend(2,1)
 	game.entry.spend(5,1)
@@ -124,31 +142,51 @@ func run() -> void:
 	game.entry.name_edit.text = "Rowan"
 	game.entry.name_edit.text_changed.emit("Rowan")
 	await shot("creation")
-	press(game.entry,"Enter Bluebird Vale  ›")
+	press(game.entry,"START")
 	await process_frame
 	if not check(is_instance_valid(game.world),"Enter the field"):
 		finish()
 		return
 	var p: Data = game.profile
 	check(p.race=="Elf" and p.job=="Diviner" and p.dye==1,"Creator selections survive entry")
+	check(p.area=="basement" and p.feminine and p.nickname=="Finch" and p.hair_color.a==1,"Creator appearance and starting area")
+	game.toggle_map()
+	check(not game.map_panel.visible,"Minimap hides")
+	game.toggle_map()
 	game.open_menu("bag")
-	press(game.modal,"Hatch")
+	await shot("inventory")
+	game.bag_click(1,"herb")
+	game.change_page(1)
+	game.bag_click(17,"")
+	check(p.bag_slots.herb==17,"Move an item to a second inventory page")
+	game.change_page(0)
+	game.select_item("egg")
+	await click_control(game.bag_grid.get_child(0), MOUSE_BUTTON_RIGHT)
 	check(not p.egg and p.pet=="slime" and game.world.ally.visible,"Hatch and follow")
 	check(not p.hatch(),"Egg cannot hatch twice")
 	await shot("bag")
 	game.close_modal()
 	await process_frame
-	await floor_click(Vector2(475,582))
+	await shot("field")
+	await floor_click(Vector2(530,501))
 	await until_still()
-	check(p.spot.distance_to(Vector2(475,582)) <= 10,"Viewport click moves traveler")
-	check(not game.world.navigate(Vector2(385,210)),"Blocked building rejects movement")
+	check(p.spot.distance_to(Vector2(530,501)) <= 10,"Viewport click moves traveler")
+	check(not game.world.navigate(Vector2(200,55)),"Blocked building rejects movement")
 	# This route would cross the fountain if the pathfinder used a straight segment.
-	check(game.world.navigate(Vector2(690,480)),"Fountain detour exists")
+	check(game.world.navigate(Vector2(730,601)),"Store detour exists")
+	var previous:Vector2=game.world.hero.position
 	for point in game.world.path:
-		check(game.world.walkable(point),"Every waypoint is on walkable ground")
+		check(game.world.clear_segment(previous,point),"Every segment clears the supplies")
+		previous=point
 	await until_still()
 	check(game.world.ally.position.distance_to(game.world.hero.position)<70,"Follower stays close")
-	await shot("field")
+	await shot("walk-start")
+	game.world.navigate(Vector2(799,635))
+	for i in range(9):
+		await physics_frame
+		await physics_frame
+		if not shots.is_empty(): await shot("walk_%02d"%i)
+	await until_still()
 	game.world.click_world(Vector2(1032,535))
 	await until_still()
 	if not check(is_instance_valid(game.arena),"Wild pet interaction enters battle"):
@@ -158,21 +196,28 @@ func run() -> void:
 	game.arena.toggle_order()
 	check(game.arena.order=="Guard","Change companion order")
 	await shot("battle")
+	game.arena.dispatch("skill")
 	press(game.arena,"Fire Bolt")
+	check(game.arena.pending=="skill" and game.arena.fight.round_no==1,"Skill waits for a target")
+	await click_control(game.arena.target_button)
 	await until_acted()
-	press(game.arena,"Strike")
+	game.arena.dispatch("strike")
+	await click_control(game.arena.target_button)
 	await until_acted()
 	check(game.arena.fight.allowed("seal"),"Weakened target can be sealed")
+	game.arena.dispatch("skill")
 	press(game.arena,"Seal stone")
+	await click_control(game.arena.target_button)
 	await until_acted()
 	check(game.arena.fight.outcome=="Sealed" and p.stones==4 and p.roster.has("fox"),"Sealing consumes stone and collects pet")
-	press(game.arena,"Return to the field  ›")
+	press(game.arena,"Return to field")
 	game.open_menu("book")
 	game.choose_pet("fox")
 	game.close_modal()
 	check(p.pet=="fox","Equip captured companion")
 	var resumed := Data.new()
 	check(resumed.load_profile(0) and resumed.roster==p.roster and resumed.pet=="fox" and resumed.hp==p.hp and resumed.xp==p.xp and resumed.spot==p.spot,"Save and reload full traveler")
+	check(resumed.bag_slots.herb==17 and resumed.nickname=="Finch" and resumed.look==1 and resumed.feminine and resumed.hair_color==p.hair_color,"Inventory layout and appearance persist")
 	check(resumed.bonus == p.bonus,"Attribute allocation persists")
 	var another_profile := Data.new()
 	another_profile.local_profile = "Another profile"
@@ -183,12 +228,21 @@ func run() -> void:
 	check(is_instance_valid(game.arena),"Walking in the meadow triggers an encounter")
 	if is_instance_valid(game.arena):
 		game.arena.pace = 0.05
-		press(game.arena,"Flee")
+		game.arena.dispatch("flee")
 		await until_acted()
-		press(game.arena,"Return to the field  ›")
-	game.world.click_world(Vector2(583,518))
+		press(game.arena,"Return to field")
+	game.world.click_world(game.world.keeper_at-Vector2(0,30))
 	await until_still()
 	check(p.hp == p.max_hp() and p.mp==p.max_mp() and p.stones>=5,"Fountain restores and restocks")
+	game.world.click_world(game.world.door)
+	await until_still()
+	await process_frame
+	check(p.area=="village" and game.world.walkable(p.spot),"Door reaches Bluebird Village")
+	await shot("village")
+	game.world.click_world(game.world.door)
+	await until_still()
+	await process_frame
+	check(p.area=="basement" and game.world.walkable(p.spot),"Return downstairs")
 	game.to_entry()
 	game.entry.slots()
 	press(game.entry,"Continue")

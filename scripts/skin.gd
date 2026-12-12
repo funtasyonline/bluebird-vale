@@ -14,8 +14,8 @@ static func box(fill: Color, border: Color = BORDER, radius: int = 6, stroke: in
 	s.border_color = border
 	s.set_border_width_all(stroke)
 	s.set_corner_radius_all(radius)
-	s.content_margin_left = 7
-	s.content_margin_right = 7
+	s.content_margin_left = 0
+	s.content_margin_right = 0
 	return s
 
 static func place(parent: Node, node: Control, r: Rect2) -> void:
@@ -23,47 +23,62 @@ static func place(parent: Node, node: Control, r: Rect2) -> void:
 	node.position = r.position
 	node.size = r.size
 
-static func panel(parent: Node, r: Rect2, fill: Color = TEAL, border: Color = BORDER) -> Panel:
-	var p := Panel.new()
-	var style := box(fill,border)
-	style.shadow_color = Color(0.06,0.09,0.07,0.36)
-	style.shadow_size = 4
-	style.shadow_offset = Vector2(1,3)
-	p.add_theme_stylebox_override("panel",style)
-	place(parent,p,r)
-	return p
+const CELLS = ["dove", "map", "bag", "book", "sun", "moon", "strike", "guard", "skill", "egg", "herb", "stone", "chat", "smile", "money", "flee"]
+static var frames := {}
+
+static func frame(key: String) -> StyleBoxTexture:
+	if frames.has(key):
+		return frames[key]
+	var style := StyleBoxTexture.new()
+	style.texture = load("res://assets/frame_" + key + ".png")
+	for side in [SIDE_TOP, SIDE_BOTTOM, SIDE_LEFT, SIDE_RIGHT]:
+		style.set_texture_margin(side, 6)
+		style.set_content_margin(side, 0)
+	frames[key] = style
+	return style
+
+static func plate(parent: Node, r: Rect2, key: String) -> Panel:
+	var tile := Panel.new()
+	tile.add_theme_stylebox_override("panel", frame(key))
+	place(parent, tile, r)
+	return tile
+
+static func panel(parent: Node, r: Rect2, fill: Color = TEAL, _border: Color = BORDER) -> Panel:
+	return plate(parent, r, "inset" if fill == DEEP else "azure")
 
 static func label(parent: Node, r: Rect2, value: String, px: int = 16, color: Color = CREAM, center: bool = false, display: bool = false) -> Label:
 	var l := Label.new()
 	l.text = value
+	l.add_theme_constant_override("outline_size", 3 if display else 2)
+	l.add_theme_color_override("font_outline_color", Color("#322437"))
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	l.add_theme_font_size_override("font_size",px)
-	l.add_theme_color_override("font_color",color)
+	l.add_theme_font_size_override("font_size", px)
+	l.add_theme_color_override("font_color", color)
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	if center:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if display:
 		var face := SystemFont.new()
-		face.font_names = PackedStringArray(["Georgia","Liberation Serif","DejaVu Serif"])
+		face.font_names = PackedStringArray(["Georgia", "Liberation Serif", "DejaVu Serif"])
 		face.font_weight = 700
-		l.add_theme_font_override("font",face)
-	place(parent,l,r)
+		l.add_theme_font_override("font", face)
+	place(parent, l, r)
 	return l
 
 static func button(parent: Node, r: Rect2, title: String, callback: Callable, gold: bool = false) -> Button:
 	var b := Button.new()
 	b.text = title
-	b.add_theme_font_size_override("font_size",16)
-	b.add_theme_stylebox_override("normal",box(Color("#e5c17b") if gold else Color("#36595a")))
-	b.add_theme_stylebox_override("hover",box(Color("#f6d891") if gold else Color("#476d67"),GOLD))
-	b.add_theme_stylebox_override("pressed",box(Color("#cba35c") if gold else Color("#294c4e")))
-	b.add_theme_stylebox_override("disabled",box(Color("#3c4846"),Color("#738074")))
-	b.add_theme_color_override("font_disabled_color",Color("#aab4a9"))
-	for state in ["font_color","font_hover_color","font_pressed_color","font_focus_color"]:
-		b.add_theme_color_override(state,INK if gold else CREAM)
+	b.add_theme_font_size_override("font_size", 13)
+	b.add_theme_constant_override("outline_size", 3)
+	b.add_theme_color_override("font_outline_color", Color("#392536"))
+	for state in ["normal", "hover", "pressed", "disabled"]:
+		b.add_theme_stylebox_override(state, frame("inset" if state in ["pressed", "disabled"] else "amber" if gold or state == "hover" else "azure"))
+	b.add_theme_color_override("font_color", CREAM)
+	b.focus_mode = Control.FOCUS_NONE
+
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	b.pressed.connect(callback)
-	place(parent,b,r)
+	place(parent, b, r)
 	return b
 
 static func tex(parent: Node, r: Rect2, texture: Texture2D, fill: bool = false) -> TextureRect:
@@ -72,10 +87,17 @@ static func tex(parent: Node, r: Rect2, texture: Texture2D, fill: bool = false) 
 	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED if fill else TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	place(parent,t,r)
+	place(parent, t, r)
 	return t
 
 static func texture(key: String) -> Texture2D:
+	if key in CELLS:
+		var i := CELLS.find(key)
+		var t := AtlasTexture.new()
+		t.atlas = preload("res://assets/icons.webp")
+		t.region = Rect2((i % 4) * 64, floori(i / 4.0) * 64, 64, 64)
+		t.filter_clip = true
+		return t
 	return load("res://assets/%s.png" % key)
 
 static func bar(parent: Node, r: Rect2, current: int, cap: int, color: Color) -> ProgressBar:
@@ -83,22 +105,67 @@ static func bar(parent: Node, r: Rect2, current: int, cap: int, color: Color) ->
 	p.show_percentage = false
 	p.max_value = cap
 	p.value = current
-	p.add_theme_stylebox_override("background",box(Color("#14282b"),Color("#61736a"),3))
-	p.add_theme_stylebox_override("fill",box(color,color,3,0))
+	p.add_theme_stylebox_override("background", box(Color("#14282b"), Color("#d2b4a6"), 1))
+	p.add_theme_stylebox_override("fill", box(color, color, 0, 0))
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	place(parent,p,r)
+	place(parent, p, r)
 	return p
 
 static func shade(parent: Node, alpha: float, block: bool = false) -> ColorRect:
 	var dim := ColorRect.new()
-	dim.color = Color(0.055,0.10,0.12,alpha)
+	dim.color = Color(0.055, 0.10, 0.12, alpha)
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP if block else Control.MOUSE_FILTER_IGNORE
-	place(parent,dim,Rect2(0,0,1152,768))
+	place(parent, dim, Rect2(0, 0, 800, 600))
 	return dim
 
 static func dye_material(index: int) -> ShaderMaterial:
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://assets/dye.gdshader")
-	mat.set_shader_parameter("shift", [0.0, -0.27, 0.29][clampi(index,0,2)])
+	mat.set_shader_parameter("shift", [0.0, -0.27, 0.29][clampi(index, 0, 2)])
 	return mat
 
+
+static func edit_frame() -> StyleBoxTexture:
+	var bg: StyleBoxTexture = frame("inset").duplicate()
+	bg.content_margin_left = 8
+	bg.content_margin_right = 8
+	return bg
+
+static func icon(parent: Node, r: Rect2, key: String, tip: String, callback: Callable) -> Button:
+	var b := button(parent, r, "", callback, true)
+	tex(b, Rect2(Vector2(2, 2), r.size - Vector2(4, 4)), texture(key))
+	b.tooltip_text = tip
+	return b
+
+static func titlebar(parent: Control, title: String, close: Callable, drag: bool = true) -> void:
+	var top := plate(parent, Rect2(2, 2, parent.size.x - 4, 22), "azure")
+	label(top, Rect2(5, 0, top.size.x - 27, 22), title, 13, CREAM, true, true)
+	var x := button(top, Rect2(top.size.x - 19, 2, 17, 17), "×", close, true)
+	x.add_theme_stylebox_override("normal", frame("ruby"))
+	if drag:
+		top.mouse_default_cursor_shape = Control.CURSOR_MOVE
+		top.gui_input.connect(func(e):
+			if e is InputEventMouseMotion and e.button_mask & MOUSE_BUTTON_MASK_LEFT:
+				parent.position = (parent.position + e.relative).clamp(Vector2.ZERO, Vector2(800, 600) - parent.size)
+		)
+
+static func dock(parent: Node, dispatch: Callable, battle: bool = false) -> LineEdit:
+	var left := plate(parent, Rect2(0, 544, 412, 56), "azure")
+	var strip := plate(left, Rect2(5, 3, 402, 24), "amber")
+	var items := ["chat", "smile", "book", "dove", "bag", "map", "herb", "stone"]
+	for i in items.size():
+		icon(strip, Rect2(2 + i * 26, 0, 24, 23), items[i], items[i].capitalize(), dispatch.bind(items[i]))
+	var edit := LineEdit.new()
+	edit.placeholder_text = "Say..."
+	edit.add_theme_font_size_override("font_size", 12)
+	edit.add_theme_stylebox_override("normal", edit_frame())
+	place(left, edit, Rect2(6, 29, 399, 21))
+	var right := plate(parent, Rect2(409, 552, 391, 48), "azure")
+	var keys := ["strike", "skill", "guard", "herb", "stone", "book", "flee", "chat"] if battle else ["bag", "book", "map", "herb", "egg", "chat", "smile", "money"]
+	for i in keys.size():
+		var b := button(right, Rect2(6 + 44 * i, 5, 43, 38), "", dispatch.bind(keys[i]), true)
+		label(b, Rect2(4, 0, 34, 14), "F%d" % (5 + i), 10, GOLD)
+		tex(b, Rect2(15, 12, 21, 21), texture(keys[i]))
+		b.tooltip_text = keys[i].capitalize()
+	tex(right, Rect2(358, 11, 26, 26), texture("money"))
+	return edit

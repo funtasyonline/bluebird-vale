@@ -14,7 +14,7 @@ const PETS = {
 	"fox":{"name":"Cinder Fox", "element":"Fire", "power":6, "hp":34},
 	"hare":{"name":"Clover Hare", "element":"Wood", "power":5, "hp":32}
 }
-const START = Vector2(510, 640)
+const START = Vector2(554,424)
 static var save_root := "user://"
 
 var hero_name := "Robin"
@@ -31,6 +31,14 @@ var stones := 5
 var egg := true
 var roster: Array[String] = []
 var pet := ""
+var area := "basement"
+var bag_slots := {"egg":0,"herb":1,"stone":2}
+var nickname := ""
+var feminine := false
+var look := 0
+var suit_color := Color.TRANSPARENT
+var hair_color := Color.TRANSPARENT
+var skin_color := Color("#efbd95")
 var spot := START
 var slot := 0
 var local_profile := "Guest"
@@ -92,7 +100,7 @@ func file_path() -> String:
 
 func save_profile() -> Error:
 	var cfg := ConfigFile.new()
-	for key in ["hero_name","race","job","dye","bonus","level","xp","hp","mp","herbs","stones","egg","roster","pet","spot"]:
+	for key in ["hero_name","race","job","dye","bonus","level","xp","hp","mp","herbs","stones","egg","roster","pet","spot","area","bag_slots","nickname","feminine","look","suit_color","hair_color","skin_color"]:
 		cfg.set_value("traveler", key, get(key))
 	var path := file_path()
 	var err := cfg.save(path + ".tmp")
@@ -133,6 +141,22 @@ func load_profile(which: int) -> bool:
 	pet = str(data.call("pet",""))
 	if pet not in roster:
 		pet = "" if roster.is_empty() else roster[0]
+	area = str(data.call("area","village"))
+	if area not in ["basement","village"]: area="basement"
+	var saved_slots = data.call("bag_slots",{})
+	if saved_slots is Dictionary:
+		var mapped: Dictionary={}
+		for item in ["egg","herb","stone"]:
+			var dest:int=int(saved_slots.get(item,bag_slots[item]))
+			if dest<0 or dest>=60 or mapped.values().has(dest): break
+			mapped[item]=dest
+		if mapped.size()==3: bag_slots=mapped
+	nickname = str(data.call("nickname","")).left(16)
+	feminine = bool(data.call("feminine",false))
+	look = clampi(int(data.call("look",0)),0,1)
+	for key in ["suit_color","hair_color","skin_color"]:
+		var tint = data.call(key,get(key))
+		if tint is Color: set(key,tint)
 	var point = data.call("spot",START)
 	spot = point if point is Vector2 else START
 	return true
