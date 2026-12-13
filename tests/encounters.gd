@@ -99,23 +99,23 @@ func run() -> void:
 	await _visit("ranger")
 	check(game.modal!=null and not game.arena,"Direct trainer route is safe")
 	game.close_modal()
-	await _visit("fox")
-	if check(game.arena!=null,"Visible fox challenge"):
-		check(w.last_species=="fox","Explicit target takes priority over a random roll")
+	await _visit("wood_rat")
+	if check(game.arena!=null,"Visible wood_rat challenge"):
+		check(w.last_species=="wood_rat","Explicit target takes priority over a random roll")
 		game.arena.fight.outcome="Escaped"
 		await game.return_from_battle()
-	w.relocate(w.area.points.fox.pos-Vector2(140,0))
+	w.relocate(w.area.points.wood_rat.pos-Vector2(140,0))
 	await _settle()
-	var tag: Label = w.signs.fox
+	var tag: Label = w.signs.wood_rat
 	var caption := tag.get_rect().get_center()
 	w.show_tags(false)
 	check(w._at(caption).is_empty(),"Hidden nameplates do not intercept movement")
 	w.show_tags(true)
 	await floor_click(caption)
-	check(w.arrival=="fox","Click the visible nameplate")
+	check(w.arrival=="wood_rat","Click the visible nameplate")
 	await until_still()
 	await until_revealed()
-	check(game.arena!=null and w.last_species=="fox","Targeted nameplate starts the correct battle")
+	check(game.arena!=null and w.last_species=="wood_rat","Targeted nameplate starts the correct battle")
 	finish()
 
 func _pointer(at: Vector2) -> void:
@@ -144,6 +144,8 @@ func _verify_fight(label: String, start: Vector2, roll: float, approach := 0.0) 
 		if game.modal: game.close_modal()
 		return
 	check(game.world.blocked and game.world.path.is_empty(),label+" stops movement")
+	for enemy in game.arena.fight.enemies:
+		check(enemy.species in Data.PetStats.GION,label+" draws only Gion pets")
 	check(game.arena.time_left()>0,label+" starts the timer")
 	var traveled := start.distance_to(game.world.hero.position)
 	check(traveled>=roll-1 and traveled<=roll+approach+5,label+" respects the rolled distance")

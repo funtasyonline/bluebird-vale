@@ -41,7 +41,9 @@ func _init(traveler: Data, opponent: String, count := 1, allies: Array = [], ext
 		count = rng.randi_range(1+party.size(), 4+2*party.size())
 	for i in clampi(count,1,8):
 		var id := opponent
-		if i>0 and rng.randf()<.42: id = ["fox","hare","slime"][rng.randi_range(0,2)]
+		if i>0 and rng.randf()<.42:
+			var pool := Data.PetStats.GION if opponent in Data.PetStats.GION else Data.PetStats.LEGACY
+			id = pool[rng.randi_range(0,pool.size()-1)]
 		var scale := 1.0 if i==0 else rng.randf_range(.83,1.12)
 		var level := traveler.level + extra_levels
 		var cap := roundi((Data.PETS[id].hp + maxi(0,level-9)*5) * scale)
@@ -201,7 +203,7 @@ func support_bonus(owner: Data, role: String, foe: int) -> int:
 	var element: String = Data.PETS[id].element
 	var opposing: String = Data.PETS[enemies[foe].species].element
 	if role in ["arms","magic"]:
-		if Data.PetStats.ADVANTAGE[element] == opposing:
+		if owner.pet_stats(id).strong_against == opposing:
 			amount = roundi(amount * (1.0 + Data.PetStats.ELEMENT_BONUS / 100.0))
 	elif element == opposing:
 		amount = roundi(amount * 1.5)
@@ -364,6 +366,9 @@ func resolve(action: String, pet_action := "", target := 0, pet_target := 0) -> 
 				"Journeyman":
 					protection = 4
 					_traveler_hit(profile,"hero",target,7 + int(stats[1]/4.0) + profile.level,"Feint",true)
+	if action in ["skill","magic"] and not events.is_empty():
+		events[-1].basic_fx="ember" if events[-1].effect=="fire" else "nova" if action=="magic" else "slash"
+		if events[-1].effect=="fire": events[-1].element="Fire"
 	# The pet still earns credit if the traveler's order dealt the final hit.
 	if action != "timeout":
 		if companion != "" and companion not in participants: participants.append(companion)
@@ -390,7 +395,9 @@ func resolve(action: String, pet_action := "", target := 0, pet_target := 0) -> 
 func _pet_attack(owner: Data, actor: String, target: int, action: String) -> void:
 	var sheet: Dictionary = pet_sheets[owner.pet] if owner == profile else owner.pet_stats(owner.pet)
 	var power: int = sheet[action]
-	if action != "magic" and _dodged(actor,target): return
+	if action != "magic" and _dodged(actor,target):
+		if action=="skill": _pet_fx(owner.pet,false)
+		return
 	power = roundi(power*(1.0 + .01*(status(actor,"attack")+status(enemies[target].key,"sundered"))))
 	var verb: String = Data.PETS[owner.pet].name
 	if action != "attack":
@@ -402,6 +409,12 @@ func _pet_attack(owner: Data, actor: String, target: int, action: String) -> voi
 		power = roundi(power * 1.5)
 		verb += " (critical)"
 	hurt(actor,target,power,verb,false,"magic" if action=="magic" else "")
+	if action in ["skill","magic"]: _pet_fx(owner.pet,action=="magic")
+
+func _pet_fx(id: String, spell: bool) -> void:
+	events[-1].pet_move=id
+	events[-1].pet_magic=spell
+	events[-1].element=Data.PETS[id].element
 
 func _party_attacks() -> void:
 	for i in party.size():
@@ -515,6 +528,7 @@ func _counter(protection: int, intercept: int) -> void:
 				grant(key,"weakened",3,20)
 				cover += " Weakened for two turns."
 		note(e.key,key,"%s hit %s for %d."%[attack,recipient.hero_name,damage] + cover,"−%d"%damage,"magic" if spell else "")
+		if spell: _pet_fx(e.species,true)
 		if status(key,"thorns"): hurt(key,e.id,recipient.level+damage,"Flame Shield",false,"fire")
 		if profile.hp<=0:
 			outcome="Defeated"

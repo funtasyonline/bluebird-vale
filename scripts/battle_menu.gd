@@ -47,7 +47,7 @@ func show_list(key: String, fight: Combat, pet: String) -> void:
 		_traveler_list(key,fight)
 		_focus_first()
 		return
-	_open(TITLES[key],WIDTH,{"magic":150,"skills":150,"pets":208,"bag":206}[key])
+	_open(TITLES[key],WIDTH,{"magic":150,"skills":150,"pets":min(345,90+32*fight.profile.roster.size()),"bag":206}[key])
 	var p := fight.profile
 	match key:
 		"skills","magic":
@@ -68,16 +68,25 @@ func show_list(key: String, fight: Combat, pet: String) -> void:
 			if p.roster.is_empty():
 				hint(63,"You have no companions yet.",S.GOLD)
 			else:
+				var scroll := ScrollContainer.new()
+				S.place(self,scroll,Rect2(8,32,234,size.y-86))
+				scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+				scroll.follow_focus=true
+				var rows := VBoxContainer.new()
+				rows.add_theme_constant_override("separation",2)
+				scroll.add_child(rows)
 				for i in p.roster.size():
 					var id: String = p.roster[i]
 					var b := choice(Rect2(12,33+41*i,226,35),Data.PETS[id].name+("   ·   Active" if id==p.pet else "   ·   Call"),"call:"+id)
+					b.reparent(rows,false)
+					b.custom_minimum_size=Vector2(216,30)
 					var sheet: Dictionary = fight.pet_sheets[id]
 					b.tooltip_text = "Lv. %d   ·   %s   ·   %d HP   ·   %d MP\nAttack %d   ·   Guard %d   ·   Spell %d" % [
 						sheet.level,Data.PETS[id].element,fight.pet_health[id],fight.pet_mana[id],sheet.attack,sheet.guard,sheet.magic]
 					if id in p.pet_roles.values():
 						b.tooltip_text += "\nCalling ends the %s function." % p.pet_role(id).capitalize()
 					b.disabled=id==p.pet
-				hint(159,"Switching uses your action. Choose the new pet’s move next.",S.GOLD)
+				hint(int(size.y)-49,"Switching uses your action. Choose the new pet’s move next.",S.GOLD)
 	_focus_first()
 
 func _traveler_list(key: String, fight: Combat) -> void:

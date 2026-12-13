@@ -17,6 +17,7 @@ var profile: Data
 var selected_class := ""
 var selected_index := 0
 var confirming := false
+var pulse := false
 
 static func description(row: Dictionary, testing: bool) -> String:
 	if testing:
@@ -63,6 +64,7 @@ func setup(traveler: Data) -> void:
 func _preview(path: String, index := 0) -> void:
 	selected_class = path
 	selected_index = index
+	pulse=true
 	confirming = false
 	refresh()
 
@@ -211,8 +213,20 @@ func _skills(rows: Array) -> void:
 		S.label(b,Rect2(230,1,54,24),state,11,S.GOLD if learned else CAUTION,true)
 	_details(column,rows[selected_index])
 
+func _preview_passive(fx: Node2D) -> void:
+	await fx.play()
+	fx.queue_free()
+
 func _details(column: Panel, row: Dictionary) -> void:
 	var card := S.plate(column,Rect2(6,175,286,150),"glass")
+	if pulse and row.kind=="passive":
+		var fx:=preload("res://scripts/technique_fx.gd").new()
+		card.add_child(fx)
+		fx.scale=Vector2(.47,.47)
+		fx.position=Vector2(143,124)
+		fx.setup(row,Vector2.ZERO,[Vector2.ZERO])
+		_preview_passive(fx)
+	pulse=false
 	var icon := SkillIcons.place(card,Rect2(9,8,84,84),row.id)
 	var inset := 92 if icon else 0
 	var usage: String = {"battle":"Battle","field":"Field","both":"Field & battle","passive":"Passive"}[row.use]

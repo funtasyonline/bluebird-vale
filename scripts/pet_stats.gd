@@ -2,15 +2,38 @@ extends RefCounted
 ## Wild encounters keep their own tuning. Trained companions use the same
 ## attribute order as travelers. Only progress is stored in a save slot.
 const ATTRIBUTES = ["STR", "DEX", "INT", "CHA", "LUK", "CON"]
+const GION = ["wood_rat","metal_slug","water_spider","fire_beetle","earth_slime","light_bull","dark_sheep"]
+const LEGACY = ["slime","fox","hare"]
 const SPECIES = {
 	"slime":{"name":"Dew Slime", "element":"Water", "power":4, "hp":30,
 		"base":[5,5,10,7,6,9], "growth":"INT", "secondary":"CON", "moves":["Bounce","Tidal Bell"]},
 	"fox":{"name":"Cinder Fox", "element":"Fire", "power":6, "hp":34,
 		"base":[10,7,6,8,5,6], "growth":"STR", "secondary":"CHA", "moves":["Pounce","Ember Arc"]},
 	"hare":{"name":"Clover Hare", "element":"Wood", "power":5, "hp":32,
-		"base":[8,10,5,6,8,5], "growth":"DEX", "secondary":"LUK", "moves":["Double Kick","Briar Star"]}
+		"base":[8,10,5,6,8,5], "growth":"DEX", "secondary":"LUK", "moves":["Double Kick","Briar Star"]},
+	"wood_rat":{"name":"Wood Rat","element":"Wood","power":5,"hp":30,
+		"base":[7,10,6,5,7,7],"growth":"DEX","secondary":"LUK","moves":["Bramble Dash","Seed Volley"]},
+	"metal_slug":{"name":"Metal Slug","element":"Metal","power":4,"hp":35,
+		"base":[7,5,7,6,6,11],"growth":"CON","secondary":"STR","moves":["Alloy Rush","Silver Shards"]},
+	"water_spider":{"name":"Water Spider","element":"Water","power":5,"hp":29,
+		"base":[6,8,10,6,6,6],"growth":"INT","secondary":"DEX","moves":["Web Strike","Tide Snare"]},
+	"fire_beetle":{"name":"Fire Beetle","element":"Fire","power":6,"hp":31,
+		"base":[9,7,8,5,6,7],"growth":"STR","secondary":"INT","moves":["Horn Charge","Cinder Burst"]},
+	"earth_slime":{"name":"Earth Slime","element":"Earth","power":4,"hp":34,
+		"base":[6,6,9,5,6,10],"growth":"CON","secondary":"INT","moves":["Mud Bounce","Stone Spire"]},
+	"light_bull":{"name":"Light Bull","element":"Light","power":6,"hp":34,
+		"base":[10,5,6,7,5,9],"growth":"STR","secondary":"CON","moves":["Sun Stampede","Dawn Beam"]},
+	"dark_sheep":{"name":"Dark Sheep","element":"Dark","power":5,"hp":30,
+		"base":[6,6,9,9,6,6],"growth":"CHA","secondary":"INT","moves":["Night Ram","Dusk Veil"]},
 }
-const ADVANTAGE = {"Water":"Fire", "Fire":"Wood", "Wood":"Water"}
+const ADVANTAGE = {"Water":"Fire","Fire":"Metal","Metal":"Wood","Wood":"Earth","Earth":"Water","Light":"Dark","Dark":"Light"}
+const OLD_BONUS = {"fox":"Wood","hare":"Water","slime":"Fire"}
+
+static func collection(profile) -> Array:
+	var ids := GION.duplicate()
+	for id in LEGACY:
+		if id in profile.roster or id in profile.dolls: ids.append(id)
+	return ids
 const ELEMENT_BONUS := 25
 const BASE_MP := 9
 const MAX_LEVEL := 99
@@ -66,7 +89,7 @@ static func sheet(id: String, record: Dictionary, traveler_cha: int) -> Dictiona
 	var bond_bonus := floori((record.bond + 2 * attrs[3]) / 30.0)
 	var support := floori(traveler_cha / 8.0) + bond_bonus
 	var attack := 2 + floori(strength * .4) + support
-	# Mana grows in complete casts. All three can use three moves at level 1.
+	# Mana grows in complete casts. All species can use three moves at level 1.
 	var mana_gains: int = gains + intelligence - species.base[2]
 	return {
 		"level":record.level, "xp":record.xp, "next_xp":threshold(record.level),
@@ -75,5 +98,5 @@ static func sheet(id: String, record: Dictionary, traveler_cha: int) -> Dictiona
 		"attack":attack, "skill":attack + 2 + floori(dex / 3.0),
 		"magic":5 + floori(intelligence * .6) + support,
 		"guard":1 + floori(dex / 5.0), "crit":mini(25, attrs[4]),
-		"strong_against":ADVANTAGE[species.element], "moves":species.moves
+		"strong_against":OLD_BONUS.get(id,ADVANTAGE[species.element]), "moves":species.moves
 	}

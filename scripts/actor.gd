@@ -5,10 +5,10 @@ const Figure = preload("res://scripts/figure.gd")
 const WorkMotion = preload("res://scripts/work_motion.gd")
 const SUITS = [Color("#31549d"), Color("#286653"), Color("#ad3942")]
 const HAIR = {"human": Color("#74381f"), "elf": Color("#d9a350"), "dwarf": Color("#9a492b")}
-const HEIGHTS = {"human": 2.37, "elf": 2.37, "dwarf": 2.09, "fox": 1.75, "hare": 1.93, "slime": 0.955}
+const HEIGHTS = {"wood_rat":1.36,"metal_slug":1.13,"water_spider":1.1,"fire_beetle":1.36,"earth_slime":1.24,"light_bull":1.73,"dark_sheep":1.58,"human": 2.37, "elf": 2.37, "dwarf": 2.09, "fox": 1.75, "hare": 1.93, "slime": 0.955}
 # Match the Blender lineup. Ears and tails count towards the pet silhouette.
 # HEIGHTS controls portrait framing independently of physical scale.
-const METRES_PER_UNIT = {"human":.684, "elf":.684, "dwarf":.684, "fox":.485, "hare":.45, "slime":.62}
+const METRES_PER_UNIT = {"wood_rat":.57,"metal_slug":.62,"water_spider":.68,"fire_beetle":.6,"earth_slime":.59,"light_bull":.63,"dark_sheep":.6,"human":.684, "elf":.684, "dwarf":.684, "fox":.485, "hare":.45, "slime":.62}
 const PIXELS_PER_METRE := 44.0
 
 static func field_height(id: String) -> float:
@@ -25,6 +25,8 @@ var work_recipe := 0
 var work_time := 0.0
 var work_motion: WorkMotion
 var prayer_pose := 0.0
+var cast_weight := 0.
+var cast_melee := false
 var phase := 0.0
 var facing := 1
 var model := ""
@@ -129,14 +131,14 @@ func _resize_portrait() -> void:
 		return
 	var big := _height > 115 or get_viewport().get_window().size.y >= 1000
 	# A fox at full extension needs another tail's width at headings 2/6.
-	var width := 384 if work_skill != "" else 336 if model == "fox" else 256
+	var width := 384 if work_skill != "" else 336 if model == "fox" or model in Figure.LocalPets.IDS else 256
 	portrait.size = Vector2i(roundi(width * 1.5), 432) if big else Vector2i(width, 288)
 	var origin := Vector2(0.5, 0.5 + FOCUS * cos(ELEVATION) / FRUSTUM)
 	art.offset = -origin * Vector2(portrait.size)
 	var native: float = HEIGHTS.get(model, 2.30)
 	var k := _height * FRUSTUM / (portrait.size.y * native)
 	art.scale = Vector2.ONE * k
-	var footprint := 1.8 if model == "slime" else 1.24 if model in ["fox", "hare"] else 1.0
+	var footprint := 1.55 if model in Figure.LocalPets.IDS else 1.8 if model == "slime" else 1.24 if model in ["fox", "hare"] else 1.0
 	shadow.offset = -Vector2(0.375, 0.55) * Vector2(portrait.size)
 	shadow.scale = Vector2(0.9, 0.36) * (_height * footprint) / Vector2(portrait.size)
 	portrait.render_target_update_mode = SubViewport.UPDATE_ONCE
@@ -147,6 +149,9 @@ func _draw() -> void:
 	# Project the moving soles onto the same floor as the portrait camera.
 	# Each mark disappears when its paw or boot leaves the floor.
 	var pixels: float = _height / HEIGHTS.get(model, 2.30)
+	if model in Figure.LocalPets.IDS:
+		_contact_at(Vector3.ZERO, Vector2(1.2, .48), pixels)
+		return
 	if model == "slime":
 		_contact_at(figure.body.global_position, Vector2(1.35, 0.41), pixels)
 		return
@@ -213,6 +218,13 @@ func step_direction(motion: Vector2) -> void:
 func face(delta_x: float) -> void:
 	step_direction(Vector2(delta_x, absf(delta_x) * 0.35))
 
+func channel(melee: bool, seconds: float) -> void:
+	cast_melee=melee
+	var t:=create_tween()
+	t.tween_property(self,"cast_weight",1.,seconds*.8)
+	t.tween_property(self,"cast_weight",0.,seconds*.54)
+	t.tween_callback(_pose)
+
 func strike() -> void:
 	_hit = 1.0
 	_pose()
@@ -241,7 +253,7 @@ func _process(delta: float) -> void:
 	_age += delta
 	if walk:
 		_stride = fmod(_stride + delta * 15.5, TAU)
-	var changing := _hit != 0.0 or _gesture_time>0.0 or prayer_pose > 0.
+	var changing := _hit != 0.0 or _gesture_time>0.0 or prayer_pose > 0. or cast_weight>0.
 	_gesture_time = maxf(0.,_gesture_time-delta)
 	_hit = move_toward(_hit, 0.0, delta / ACTION_SECONDS)
 	var frame := floori((_age + phase) * (24.0 if walk or work_motion or changing else 12.0 if preview else 7.0))
@@ -265,6 +277,16 @@ func _pose() -> void:
 		work_motion.pose(work_time)
 	elif prayer_pose > 0.:
 		_pray(prayer_pose)
+	elif cast_weight>0. and figure.traveler:
+		var amount:=cast_weight
+		figure.chest.rotation.x-=.19*amount
+		figure.chest.rotation.y+=amount*(.65 if cast_melee else .14)
+		for i in 2:
+			var arm:=figure.arms[i]
+			var side:=i*2-1
+			arm.rotation.x-=amount*(1.58 if i==figure.carry_hand else .92)
+			arm.rotation.z+=amount*side*(.22 if cast_melee else .74)
+			figure.elbows[i].rotation.x-=amount*.45
 	elif _gesture_time>0:
 		var t := 1.0-_gesture_time/1.35
 		var amount := sin(t*PI)

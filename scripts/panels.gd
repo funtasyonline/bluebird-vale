@@ -11,7 +11,7 @@ const Art = preload("res://scripts/hud_art.gd")
 const Actor = preload("res://scripts/actor.gd")
 const TITLES = {"bag":"Inventory", "status":"Attributes", "work":"Class skills",
 	"book":"Pet List", "collection":"Pet Collection"}
-const SPECIES = ["slime", "fox", "hare"]
+const PET_ROWS := 3
 const PET_ROLE_ICONS = {"combat":"strike", "armor":"guard", "magic":"skill", "soul":"moon", "rest":"sun"}
 const PET_EFFECTS = [
 	"Strength increases physical attack.",
@@ -258,7 +258,7 @@ func _portrait(parent: Node, p: Vector2, species: String, known: bool) -> void:
 	parent.add_child(actor)
 	actor.position = p + (Vector2(5,0) if species == "fox" else Vector2.ZERO)
 	actor.preview = known
-	actor.setup(species, {"slime":31,"fox":36,"hare":44}[species])
+	actor.setup(species, {"slime":31,"fox":36,"hare":44,"water_spider":26,"fire_beetle":29,"metal_slug":30}.get(species,35))
 	if not known:
 		actor.modulate = Color("#050b1a")
 		actor.set_process(false)
@@ -273,16 +273,29 @@ func _pet_list(f: Panel, key: String) -> void:
 	if profile.roster.is_empty() and not collection:
 		_empty(f, "egg", "No companions yet", "Hatch a Beast Egg to meet one.")
 		return
-	var ids: Array = SPECIES if collection else profile.roster
+	var ids: Array = Data.PetStats.collection(profile) if collection else profile.roster
 	var step := 61 if profile.roster.is_empty() else 71
 	if inspected_pet in profile.roster:
 		_pet_sheet(f, key, Data.PETS[inspected_pet], profile.pet_stats(inspected_pet))
+	var rows: Control = f
+	var origin := Vector2(8,57)
+	if ids.size()>PET_ROWS:
+		var scroll := ScrollContainer.new()
+		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		scroll.follow_focus = true
+		S.place(f,scroll,Rect2(origin,Vector2(242,step*PET_ROWS)))
+		rows = Control.new()
+		rows.custom_minimum_size = Vector2(228,ids.size()*step)
+		scroll.add_child(rows)
+		origin = Vector2.ZERO
+		var start := clampi(ids.find(inspected_pet)-1,0,ids.size()-PET_ROWS)
+		scroll.set_deferred("scroll_vertical",start*step)
 	for i in range(ids.size()):
 		var id: String = ids[i]
 		var info: Dictionary = Data.PETS[id]
 		var known := id in profile.roster
 		var selected := known and inspected_pet == id
-		var row := S.plate(f, Rect2(8,57+i*step,230,step-3), "jade" if selected else "slot")
+		var row := S.plate(rows, Rect2(origin.x,origin.y+i*step,228,step-3), "jade" if selected else "slot")
 		_portrait(row, Vector2(27,45 if known else 50), id, known)
 		if collection:
 			S.label(row, Rect2(150,5,74,23), "#%02d" % (i+1), 13, S.GOLD, true, true)
@@ -296,7 +309,7 @@ func _pet_list(f: Panel, key: String) -> void:
 		var status := role.capitalize() + ("*" if reason != "" else "")
 		S.label(row, Rect2(2,46,55,20), status, 11, S.PALE if role=="rest" else S.GOLD, true)
 		if reason != "": row.tooltip_text = "Paused. " + reason
-		S.label(row, Rect2(60,4,90,21), info.name, 14, S.GOLD, false, true)
+		S.label(row, Rect2(60,4,90,21), info.name, 12 if info.name.length()>10 else 14, S.GOLD, false, true)
 		S.label(row, Rect2(60,25,90,18), "%s · Lv. %d" % [info.element,stats.level], 12, S.CREAM)
 		S.label(row, Rect2(60,44,90,18), "%s growth" % stats.growth, 12, S.PALE)
 		var b := S.button(row, Rect2(150,35,74,26), "Stats", _inspect_pet.bind(id,key))
@@ -305,8 +318,8 @@ func _pet_list(f: Panel, key: String) -> void:
 		if not collection:
 			var active := profile.pet == id
 			S.button(row, Rect2(150,6,74,26), "Following" if active else "Call", choose_pet.bind(id), true).disabled = active
-	if ids.size() < SPECIES.size():
-		var hint := S.plate(f, Rect2(8,57+ids.size()*step,230,(SPECIES.size()-ids.size())*step-3), "inset")
+	if ids.size() < PET_ROWS:
+		var hint := S.plate(f, Rect2(8,57+ids.size()*step,230,(PET_ROWS-ids.size())*step-3), "inset")
 		var y := (hint.size.y-42)*.5
 		S.tex(hint, Rect2(10,y,42,42), S.texture("stone"))
 		S.label(hint, Rect2(60,y,161,20), "Use a Seal Stone", 13, S.GOLD, false, true)

@@ -124,7 +124,7 @@ func run() -> void:
 	game.enter_world(p)
 	await process_frame
 	game.dispatch("album")
-	press(game.hud.tools.frame,"Dolls    1 / 3")
+	press(game.hud.tools.frame,"Dolls    1 / 8")
 	check(game.hud.tools.album_dolls,"Doll tab")
 	await shot("album")
 	game.hud.tools.close()

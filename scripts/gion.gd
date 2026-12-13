@@ -3,6 +3,12 @@ extends RefCounted
 ## Pin centers and ground-level approaches are deliberately independent.
 const UNIT := 64.0 / 4.8
 const TILE := Vector2(64,16)
+const Species = preload("res://scripts/pet_stats.gd")
+const HABITATS = {
+	"wood_rat":Vector2(102,418), "metal_slug":Vector2(383,53),
+	"water_spider":Vector2(320,399), "fire_beetle":Vector2(143,402),
+	"earth_slime":Vector2(62,341), "light_bull":Vector2(80,202), "dark_sheep":Vector2(266,61)
+}
 const HOME := Vector2(37,194) * TILE
 const FOUNTAIN := Vector2(240,239)
 const WORK_TITLES := {
@@ -195,8 +201,8 @@ static func build(a) -> void:
 		var edge := Geometry2D.intersect_polyline_with_polygon(PackedVector2Array([Vector2(water_bounds.position.x-UNIT,(y+.5)*UNIT),Vector2(water_bounds.end.x+UNIT,(y+.5)*UNIT)]),bank)
 		for span in edge:
 			a.blocks.append(Rect2(span[0].x,y*UNIT,span[-1].x-span[0].x,UNIT+.05).abs())
-	a._point("fox","Cinder Fox",Vector2(102,418)*UNIT,Vector2(56,45),Vector2(-48,0),"wild")
-	a._point("hare","Clover Hare",Vector2(143,402)*UNIT,Vector2(48,43),Vector2(-48,0),"wild")
+	for id in Species.GION:
+		a._point(id,Species.SPECIES[id].name,HABITATS[id]*UNIT,Vector2(64,52),Vector2(-52,0),"wild")
 	for key in WORK_SITES:
 		var at: Vector2 = WORK_SITES[key]*UNIT
 		# Leave space for both nameplates. The angler stands at the water's edge.

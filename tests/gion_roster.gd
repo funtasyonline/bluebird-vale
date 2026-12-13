@@ -1,0 +1,197 @@
+extends "res://tests/playtest.gd"
+const Actor=preload("res://scripts/actor.gd")
+const Work=preload("res://scripts/work_skills.gd")
+const FX=preload("res://scripts/technique_fx.gd")
+const Stage=preload("res://scripts/battle_stage.gd")
+const S=preload("res://scripts/skin.gd")
+const Book=preload("res://scripts/work_book.gd")
+const NAME_LIST=["Wood Rat","Metal Slug","Water Spider","Fire Beetle","Earth Slime","Light Bull","Dark Sheep"]
+
+func run() -> void:
+	test_dir=OS.get_temp_dir().path_join("gion-roster-"+str(Time.get_ticks_usec()))
+	DirAccess.make_dir_recursive_absolute(test_dir)
+	Data.save_root=test_dir
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--shots="): shots=arg.trim_prefix("--shots=")
+	var p:=Data.new()
+	p.quest="complete"
+	p.legacy=true
+	p.claimed.assign(Data.CHESTS)
+	p.area="gion"
+	p.spot=Areas.Gion.HOME
+	p.rest()
+	check(p.starter_pool.size()==7 and p.starter_pool==Data.PetStats.GION,"Exact starter roster")
+	var rolls:={}
+	seed(729)
+	for i in 300:
+		var id:=p._roll()
+		check(id in Data.PetStats.GION,"New egg pool")
+		rolls[id]=true
+	check(rolls.size()==7,"Every pet rolls")
+	for i in 7:
+		var id: String=Data.PetStats.GION[i]
+		check(Data.PETS[id].name==NAME_LIST[i],"Display name "+id)
+		var egg:=Data.new()
+		egg.local_profile=id
+		egg.starter_pool=[id]
+		egg.quest="active"
+		egg.area="dungeon"
+		egg.spot=Areas.HOME.dungeon
+		egg.rest()
+		for chest in Data.CHESTS: check(egg.claim(chest),"Receive "+chest)
+		var saved:=Data.new()
+		saved.local_profile=id
+		check(saved.load_profile(0) and saved.egg_roll==id,"Save rolled egg")
+		check(saved.hatch() and saved.pet==id and saved.pet_progress[id].bond==10,"Hatch "+id)
+		check(p.recruit(id) and p.choose_pet(id),"Follow "+id)
+		check(p.assign_slot(1,i,id),"Bind "+id)
+		for action in ["skill","magic"]:
+			p.rest()
+			var fight:=Combat.new(p,id,8)
+			check(fight.resolve("guard",action),"Use "+action)
+			check(fight.events.any(func(e): return e.get("pet_move")==id and e.actor=="pet" and e.pet_magic==(action=="magic")),"Companion FX")
+			for e in fight.enemies: check(e.species in p.starter_pool,"No legacy pack members")
+		p.rest()
+		var capture:=Combat.new(p,id)
+		capture.enemy_hp=1
+		check(capture.resolve("seal","guard") and id in capture.captures,"Seal "+id)
+	check(p.save_profile()==OK,"Save all seven")
+	var resumed:=Data.new()
+	check(resumed.load_profile(0) and resumed.roster==p.roster and resumed.bindings==p.bindings,"Resume all seven")
+	var area:=Areas.new("gion")
+	for id in Work.NAMES:
+		p.spot=area.points[Work.station(id)].landing
+		check(not p.complete_work(area,id,0),"Working needs a lesson for "+id)
+		p.spot=area.points[Work.teacher(id)].landing
+		check(p.study(area,id) and Work.level(p,id)==1,"Learn "+id)
+		check(not p.study(area,id),"No duplicate learning")
+		for i in Work.RECIPES[id].size(): check(Work.available(p,id,i)==(Work.RECIPES[id][i][1]<=1),"Filter "+id)
+		p.work_xp[id]=Work.MAX_XP
+		check(Work.available(p,id,Work.RECIPES[id].size()-1),"Unlock final recipe "+id)
+	await _roster_ui(p)
+	await _visuals(p)
+	await _catalog_fx()
+	await _timeline(p)
+	finish()
+
+func _roster_ui(p: Data) -> void:
+	p.work_xp={}
+	p.spot=Areas.Gion.HOME
+	game=preload("res://scenes/Main.tscn").instantiate()
+	root.add_child(game)
+	await process_frame
+	game.enter_world(p)
+	await _settle()
+	game.dispatch("book")
+	await _settle()
+	await shot("companions-book")
+	game.hud.panels.close_all()
+	game.dispatch("album")
+	for i in 3:
+		check(game.hud.tools.album_page==i,"Album page "+str(i+1))
+		await shot("cards-"+str(i))
+		if i<2: press(game.hud.tools.frame,"Next >")
+	game.hud.tools.close()
+	game.encounter_size=7
+	await game.start_battle("fire_beetle")
+	var a=game.arena
+	a.show_panel("pets")
+	check(a.command_menu.choices.size()==7,"Switch menu reaches all seven")
+	await shot("companions-swap")
+	a.close_panel()
+	a.fight.outcome="Escaped"
+	await game.return_from_battle()
+	game.free()
+	game=null
+	await process_frame
+
+func _visuals(p: Data) -> void:
+	var canvas:=Control.new()
+	root.add_child(canvas)
+	canvas.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	await process_frame
+	var center:=canvas.size/2.
+	var rect:=ColorRect.new()
+	rect.color=Color("#122239")
+	S.place(canvas,rect,Rect2(Vector2.ZERO,canvas.size))
+	S.label(canvas,Rect2(center.x-340,center.y-262,680,34),"FUNTASY  ONLINE    /    GION",16,S.GOLD,true,true)
+	S.label(canvas,Rect2(center.x-340,center.y-227,680,43),"Starter companions",30,S.CREAM,true,true)
+	var models: Array[Actor]=[]
+	for i in 7:
+		var id: String=Data.PetStats.GION[i]
+		var info: Dictionary=Data.PETS[id]
+		var x: float=(i-1.5)*186. if i<4 else (i-5)*186.
+		var at:=center+Vector2(x,-55 if i<4 else 158)
+		var pet:=Actor.new()
+		canvas.add_child(pet)
+		pet.position=at-Vector2(0,14 if i in [2,3] else 0)
+		pet.facing=1 if x<0 else 7
+		pet.preview=true
+		pet.setup(id,80 if i in [2,3] else 95 if i!=5 else 109)
+		models.append(pet)
+		S.label(canvas,Rect2(at+Vector2(-90,18),Vector2(180,25)),info.name,17,S.CREAM,true,true)
+		S.label(canvas,Rect2(at+Vector2(-90,43),Vector2(180,21)),info.moves[1],12,FX.Colors[info.element],true)
+	for j in 4: await process_frame
+	await shot("gion-companions")
+	for pet in models:
+		pet.walk=true
+		pet.facing=3
+		pet.strike()
+	await process_frame
+	await shot("gion-motion")
+	canvas.free()
+	var book:=Book.new()
+	root.add_child(book)
+	p.work_xp={"fishing":0}
+	book.setup(p,Areas.new("gion"),"fishing",5)
+	check(book.index==0 and not book.results.has(["fishing",1]),"Invalid preferred recipe hidden")
+	p.work_xp.fishing=(Work.RECIPES.fishing[1][1]-1)*Work.XP_PER_LEVEL
+	book._select("fishing")
+	check(book.results.has(["fishing",1]),"Show at exact unlock level")
+	book.free()
+
+func _catalog_fx() -> void:
+	var total:=0
+	for row in Data.Skills.all().values():
+		var style:=FX.style(row)
+		if not check(style!="","Mapped "+row.id): continue
+		var fx:=FX.new()
+		root.add_child(fx)
+		var ids: Array[int]=[]
+		fx.hit.connect(func(index: int): ids.append(index))
+		fx.setup(row,Vector2(600,250),[Vector2(160,200),Vector2(300,260)])
+		for t in [.16,.37,.55,.71]:
+			fx.seek(t)
+			if DisplayServer.get_name()!="headless": await process_frame
+		fx.seek(fx.duration)
+		fx.seek(fx.duration)
+		check(ids==[0,1],"One ordered impact per target "+row.id)
+		fx.free()
+		total+=1
+	print("Visual coverage ",total," / ",Data.Skills.all().size())
+
+func _timeline(p: Data) -> void:
+	p.rest()
+	p.choose_pet("water_spider")
+	var arena:=Control.new()
+	root.add_child(arena)
+	arena.size=Vector2(800,600)
+	var stage:=Stage.new()
+	arena.add_child(stage)
+	var fight:=Combat.new(p,"dark_sheep",4)
+	stage.build(fight)
+	var impacts: Array=[]
+	stage.impact.connect(func(e): impacts.append(e))
+	for id in ["quadruple_combo","primal","vampirism","holy_glow","super_burst"]:
+		fight.events.clear()
+		var row:=Data.Skills.get_skill(id)
+		for enemy in fight.enemies: enemy.hp=2000
+		Combat.Techniques.cast(fight,row,0 if row.target!="ally" else -2)
+		for e in fight.events:
+			e.skill_id=id
+			e.element=row.element
+		check(not fight.events.is_empty(),"Events "+id)
+		impacts.clear()
+		await stage.play_events(fight.events,.08)
+		check(impacts==fight.events and stage.actors.hero.position==stage.home.hero,"Synchronized "+id)
+	arena.free()

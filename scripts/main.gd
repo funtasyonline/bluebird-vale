@@ -10,6 +10,7 @@ const Combat = preload("res://scripts/combat.gd")
 const Actor = preload("res://scripts/actor.gd")
 const PrayerCast = preload("res://scripts/prayer_cast.gd")
 const Work = preload("res://scripts/work_skills.gd")
+const Technique = preload("res://scripts/technique_fx.gd")
 const WorkBook = preload("res://scripts/work_book.gd")
 const WorkSession = preload("res://scripts/work_session.gd")
 const FIELD_KEYS = ["bag","book","map","herb","egg","chat","smile","money"]
@@ -235,7 +236,8 @@ func _walk_to_work(skill: String, index: int) -> void:
 	if work_session or arena or profile.area!="gion": return
 	close_modal()
 	hud.panels.close_all()
-	if not world.approach(Work.station(skill),_work_book.bind(skill,index)):
+	var site := Work.station(skill) if index>=0 and skill in profile.work_xp else Work.teacher(skill)
+	if not world.approach(site,_work_book.bind(skill,index)):
 		log_line("That work site is unreachable.")
 
 func _start_work(skill: String, index: int) -> void:
@@ -284,8 +286,9 @@ func interact(key: String) -> void:
 				dialog(info.title,"This trail leaves Gion. The next region is not open in this build.")
 			else:
 				dialog(info.title,Areas.Gion.NOTES[info.number-1])
-			if key in Work.SHOPS and modal:
-				S.button(modal.get_child(0),Rect2(20,127,221,31),"Work Skills",_work_book.bind(Work.SHOPS[key][0]))
+			var lessons := Work.lessons(key)
+			if not lessons.is_empty() and modal:
+				S.button(modal.get_child(0),Rect2(20,127,221,31),"Work Skills",_work_book.bind(lessons[0]))
 		"door":
 			if key=="bluebird":
 				dialog("Teleporter","The gates to Rainbow City and the Garden of Dreams are closed. The local route to Bluebird Village is open.","Visit Bluebird",_take_portal)
@@ -380,13 +383,26 @@ func _cast_field(id: String, destination := "") -> void:
 			_previous_mode = hud.mode
 			_build_area()
 		"dark_ritual":
+			_field_animation(row)
 			world.freeze(true)
-			await battle_fade.play(_show_battle.bind(["fox","hare"].pick_random(),5))
+			var pool := Data.PetStats.GION if profile.area=="gion" else ["fox","hare"]
+			await battle_fade.play(_show_battle.bind(pool.pick_random(),5),.66)
 			arena.start_turn()
 			return
 		_: cue.cue("heal")
+	if row.effect!="prayer": _field_animation(row)
 	_changed("%s  ·  %d HP  ·  %d MP" % [row.name,profile.hp,profile.mp])
 	hud.panels.refresh()
+
+func _field_animation(row: Dictionary) -> void:
+	var actor:=world.hero
+	var fx:=Technique.new()
+	actor.add_child(fx)
+	fx.z_index=3
+	fx.setup(row,Vector2(0,-actor._height*.64),[Vector2(0,-actor._height*.46)])
+	actor.channel(false,Technique.CHARGE)
+	await fx.play()
+	fx.queue_free()
 
 func _travel(key: String) -> void:
 	if work_session: return
@@ -543,6 +559,9 @@ func dispatch(key: String) -> void:
 	if arena:
 		arena.dispatch(key)
 		return
+	if key in Data.PETS:
+		if not work_session: hud.panels.choose_pet(key)
+		return
 	if work_session and (key in ["work_skills","switch","objective"] or key.begins_with("show:")):
 		log_line("Press Stop to finish working first.")
 		return
@@ -581,13 +600,12 @@ func dispatch(key: String) -> void:
 		"strike","skill","guard": log_line("Use this command in a battle.")
 		"Assist","Guard","pet_skill","pet_spell":
 			log_line("Use this during your pet’s action in battle.")
-		"slime","fox","hare": hud.panels.choose_pet(key)
 		"chat": hud.chat.grab_focus()
 		"switch": dialog("Traveler","Return to the realm and choose a different traveler?","Save and switch travelers",to_entry)
 
 func start_battle(species: String) -> void:
 	if arena or battle_fade.visible or work_session: return
-	if profile.area not in ["gion","village"] or profile.quest!="complete" or species not in ["fox","hare"]: return
+	if profile.area not in ["gion","village"] or profile.quest!="complete" or species not in Data.PETS: return
 	world.freeze(true)
 	if not save():
 		dialog("Encounter postponed",profile.error_message)

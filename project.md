@@ -8,11 +8,31 @@ FUNTASY ONLINE is a 2.5D, class-based pet RPG in Godot 4.8. This offline prototy
 
 Merge completed FUNTASY ONLINE updates into `main` after testing. Verify that `main` includes the changes and share the [latest project ZIP](https://github.com/funtasyonline/bluebird-vale/archive/refs/heads/main.zip).
 
+## Gion companions and abilities
+
+[See the seven miniature models](docs/funtasy/Gion-companions.png). The species list in [pet_stats.gd](scripts/pet_stats.gd) drives egg rolls, new preview companions and skill testing. New eggs roll once with a 1 in 7 chance per species. An egg already recorded in a save keeps its result. Earlier companions keep their stats, progress and collection entries.
+
+| Pet | Look for it in Gion | Skill | Spell | Growth |
+| --- | --- | --- | --- | --- |
+| Wood Rat | Southwest | Bramble Dash | Seed Volley | DEX, LUK |
+| Metal Slug | Northeast | Alloy Rush | Silver Shards | CON, STR |
+| Water Spider | Southeast, south of the pond | Web Strike | Tide Snare | INT, DEX |
+| Fire Beetle | Southern meadow | Horn Charge | Cinder Burst | STR, INT |
+| Earth Slime | West, below the crossroads | Mud Bounce | Stone Spire | CON, INT |
+| Light Bull | West, above the crossroads | Sun Stampede | Dawn Beam | STR, CON |
+| Dark Sheep | North | Night Ram | Dusk Veil | CHA, INT |
+
+[Habitat coordinates](scripts/gion.gd) use the same map units as the landmarks. The wild grass and battle groups also draw from the Gion roster. [Gion pet models](scripts/gion_pet.gd) share their rigs between the field, battle and collection views.
+
+[Technique animations](scripts/technique_fx.gd) group active abilities by effect, including elemental casts, close attacks, healing, wards, status effects and travel. The catalog has 160 active entries and 20 passives. Passives stay automatic and show a preview when selected in the book. Fireball, Blizzard and Prayer keep their dedicated sequences. The [battle stage](scripts/battle_stage.gd) times each result to its impact, including repeated hits and multiple targets. Visual variation never consumes a combat roll.
+
+When adding a technique, assign its effect to an animation family and run [the roster and animation checks](tests/gion_roster.gd). The suite also covers egg persistence, the seven habitats, all 30 teachers' lessons and recipe visibility.
+
 ## Gion starter map
 
 ![The Gion field in Godot](docs/funtasy/Gion-street.webp)
 
-- **Start directly** with Play Gion.cmd or F6 on scenes/Gion.tscn. Rowan starts with a Dew Slime and uses the gion_preview subfolder of the project save directory. The preview resumes separately from normal slots. Saving and switching travelers restores access to the regular slots. Use F5 for the complete character and quest flow.
+- **Start directly** with Play Gion.cmd or F6 on scenes/Gion.tscn. A new Rowan starts with a random Gion companion and uses the gion_preview subfolder of the project save directory. The preview resumes separately from normal slots. Saving and switching travelers restores access to the regular slots. Use F5 for the complete character and quest flow.
 - **Navigate** with the existing field controls. Ctrl+N opens the [numbered overview](docs/funtasy/Gion-guide.webp). Click a pin or its entry in the legend. Use the NPC Guide for the nine residents. The gold objective points to the trainer or the next errand contact. F2 hides the HUD.
 - **Test the field** at the healer (12), in the southwest meadow and on the grassy outskirts in every direction. Press **Ctrl+N** and click gold grass to walk there, or select an orange pet marker for a direct challenge. Cows and sheep are scenery. Defeat returns the traveler to the Town Center steps.
 - **Try the errands** by speaking to Stein, Angie or Katz. Deliver the message to Kirk, trade fruit with Mark or take rice to Lars. Return to the giver. These three optional routes pay 500 XP and 10 reputation, 300 XP and 10 reputation, or 500 XP and 100 coins respectively. The original XP amounts advance several levels in this prototype. Mika reports balances. Spend coins on Trader techniques or herbs at Sora’s stall in Bluebird Village. Each step and reward saves atomically in an optional Gion section. Older saves start with empty errands.
@@ -20,7 +40,11 @@ Merge completed FUNTASY ONLINE updates into `main` after testing. Verify that `m
 
 ### Work Skills
 
-Open **W** to search 1,178 items across 30 skills. The [Fairyland work tables](https://wmomusic.org/fl1/fl1global/Work_Skill_Pages/workskills.php) informed the skill list, item levels and ingredients. The [catalog](scripts/work_recipes.gd) resolves spelling variants and ambiguous item names so recipes link to their ingredients. It counts the repeated Yellow Tiger Whip once. All trades are available from level 1 in Gion, with local stations for trades whose guilds are outside this prototype. Guild ranks, tool wear and training fees are outside this version.
+Press **W** and choose **Teachers** to walk to the building for a trade. Choose the trade on arrival and click **Learn**. Each lesson is free and starts at trade level 1. Existing trades with saved XP stay learned, including those with zero XP. The book, search results and recipe links unlock as each trade levels up. Character level does not unlock trade recipes.
+
+The six gathering lessons take place in town. Learn Hunting at the Butcher (3), Farming at the Farmhouse (4), Harvesting at the Healer (12), Woodcutting at the Carpenter (14), Mining at the Blacksmith (16) and Fishing at the Fish Market (18). Practice at the outdoor sites below. The other 24 trades are taught and practiced at the same workshop.
+
+The catalog contains 1,178 items across 30 skills. The [Fairyland work tables](https://wmomusic.org/fl1/fl1global/Work_Skill_Pages/workskills.php) informed the skill list, item levels and ingredients. The [catalog](scripts/work_recipes.gd) resolves spelling variants and ambiguous item names so recipes link to their ingredients. It counts the repeated Yellow Tiger Whip once. Guild ranks, tool wear and training fees are outside this version.
 
 Use **Walk to site** from inside Gion or choose a symbol on the [overview](docs/funtasy/work-map.png). Arrival opens the recipe. Press **Start** to work in place. Select **Here** to see the trades at a shared workshop.
 
@@ -112,7 +136,7 @@ On smaller displays the menu explains when available space limits a choice. The 
 - **Top left** shows green HP, blue MP and yellow Food. Click Food to eat one meal for up to 30 satiety. Travelers start with three meals. Resting with Ivo restores the gauges and restocks meals. Satiety falls by one every 30 game minutes. There is no penalty at zero in this build.
 - **Level** pulses while points remain. Each level after the first grants three points, separate from the three creation points. Click the level or Attributes, then a **+** beside STR, DEX, INT, CHA, LUK or CON. Hover over a plus for its effect. Each click saves immediately.
 - **Top center** shows the date and clock above EXP. In the field one real second advances one game minute. Each season lasts 30 days. The sun appears at 06:00 and the moon at 18:00. The clock pauses in battle, in Display settings and while signed out.
-- **Top right** holds pigeon mail, party, trade, PvP and the collection book. Left-click an invitation icon to write a request. Right-click it to reject incoming requests of that kind by default. A red X marks each blocked type. Right-click again to allow it. Hatching unlocks a card and doll, sealing unlocks a card and victory unlocks a doll. There are three species in each set.
+- **Top right** holds pigeon mail, party, trade, PvP and the collection book. Left-click an invitation icon to write a request. Right-click it to reject incoming requests of that kind by default. A red X marks each blocked type. Right-click again to allow it. Hatching unlocks a card and doll, sealing unlocks a card and victory unlocks a doll. Each set starts with seven Gion species and displays older discoveries on additional pages.
 - **Minimap** shows the area, current coordinates, facing, route and objective. Select Map to enlarge it and click a pin to walk there.
 - **Chat** sits above the ten shortcuts. The sliders button opens the background mask and separate filters for Local, Whisper, Party, Guild and System messages. Use the channel selector beside it. For a whisper, type the name in the lower field and press Enter, then type the message above.
 - **Bottom left** opens Attributes, Class skills, Pets, Friends, Inventory, Map, Emotes, Motions, Settings and Work Skills in that order. Settings includes Display, nameplates, the objective shortcut, NPC guide, chat options and traveler switching.
@@ -148,7 +172,7 @@ Select **SnowWhite**, use a local profile name and pick **Create** in an empty s
 2. In **Town Center**, click Elder Nori by the jade desk. Accept the errand. The red street rug stays locked while the east passage opens. Click the gold objective in the top strip at any point to walk to the next interaction.
 3. Take the wooden stairs inside the east passage to the **Newbie Dungeon**. From Mina, walk east for the Armory, south around the crates for the Storeroom, then east along the lower passage for the Hatchery. Click each chest to approach and open it. You can go upstairs at any stage.
 4. The Armory supplies the class weapon and matching off-hand where available. The Storeroom contains class-specific headgear, chest protection, gloves and boots, plus a shared necklace and ring. [Compare the starter outfits](docs/cast/rowan/classes.png). Soldiers wear a crested helm and plate with a sword and shield. Diviners wear a pointed hat and Starlight Robes with a staff and spellbook. Journeymen wear a feathered cap and leather jerkin with a dagger and an empty off-hand slot. The Hatchery requires both gear chests and grants one Beast Egg. Wearing gear is optional.
-5. Open **Inventory** with **I**. Right-click the egg or select it and press **Hatch** either downstairs or in the hall. Your first companion will be a Dew Slime, Cinder Fox or Clover Hare. Each has an equal chance.
+5. Open **Inventory** with **I**. Right-click the egg or select it and press **Hatch** either downstairs or in the hall. Each of the seven Gion species has an equal chance to hatch.
 6. Return to Elder Nori and choose **Report success**. This conversation opens the street. Walk across the red rug into **Gion**. Re-enter the Town Center at pin 10.
 7. Follow the cobbles east to the fountain and healer, then take the south road to the pasture west of the gate.
 8. Click a wild pet or walk through the gold-flowered grass. For a first capture, strike or cast until the target has half HP or less. Use **F7** to hold your pet back. On the next round press **F9**, click the weakened target and choose **Defend** for the pet. Clear the remaining enemies. After returning to the field, open **P** and **Call** the new companion.
@@ -165,7 +189,7 @@ Select **SnowWhite**, use a local profile name and pick **Create** in an empty s
 | 1 through 8 | Activate the selected traveler or pet bar. |
 | I or Ctrl+B | Inventory on the right. Left-click an item and another slot to move or swap. Use the Roman numerals to change page. Right-click to use or equip. Right-click equipped gear to remove it. |
 | Ctrl+Z, Ctrl+X, Ctrl+C or P | Switch the left window between Player Status, Class skills and Pet List. The Collection tab shows numbered species discoveries. |
-| W | Browse Work Skills, search recipes and walk to work sites in Gion. Press Stop to move again. |
+| W | Find teachers, search unlocked recipes and walk to work sites in Gion. Press Stop to move again. |
 | M, Ctrl+N | M toggles map visibility. Ctrl+N cycles compact, overview and hidden. Select a pin in overview to walk there. Gold rings indicate objectives. Red doors are locked. |
 | Esc | Close the current dialog or panel, then open the traveler switcher. |
 | Alt+Enter | Toggle fullscreen and restore the previous window. |
@@ -188,7 +212,7 @@ Press **P** and select **Stats** for an owned pet. Inspecting another companion 
 
 **Bond** measures intimacy. A hatchling begins at 10 and a capture begins at 0. Clearing a pack grants each participating Combat pet and active support pet the traveler’s combat XP and 3 Bond per win. Each earns one share even if called several times. Bond caps at 100. The next level costs 24 × the pet’s level, up to level 99. Capturing a known species keeps its progress. An unequipped weapon or armor pauses its assigned pet’s bonus until the gear is worn again.
 
-The [stat sheet](docs/funtasy/pet-stats.png) highlights each species’ strongest growth. Dew Slime favors INT and CON, Cinder Fox favors STR and CHA, and Clover Hare favors DEX and LUK. Each level adds two points to the first attribute and one to the second. Other attributes gain a point every two levels.
+The [stat sheet](docs/funtasy/pet-stats.png) highlights each species’ strongest growth. See [Gion companions](#gion-companions-and-abilities) for each pair of growth attributes. Each level adds two points to the first attribute and one to the second. Other attributes gain a point every two levels.
 
 | Attribute | What it changes |
 | --- | --- |
@@ -199,7 +223,7 @@ The [stat sheet](docs/funtasy/pet-stats.png) highlights each species’ stronges
 | LUK | Critical hit chance up to 25%. Critical hits deal 50% more damage. |
 | CON | HP and Armor |
 
-Water beats Fire, Fire beats Wood, and Wood beats Water. Favorable matchups add 25% to pet spells and to the elemental portion of Arms and Magic. Hover over an enemy to preview its next move. Wild creatures alternate physical hits and spells, staggered across the pack. The [battle display](docs/funtasy/pet-magic.png) shows support effects and Soul’s remaining rounds.
+Water beats Fire, Fire beats Metal, Metal beats Wood, Wood beats Earth and Earth beats Water. Light and Dark each have an advantage against the other. Older companions keep their previous bonuses. Favorable matchups add 25% to pet spells and to the elemental portion of Arms and Magic. Hover over an enemy to preview its next move. Wild creatures alternate physical hits and spells, staggered across the pack. The [battle display](docs/funtasy/pet-magic.png) shows support effects and Soul’s remaining rounds.
 
 ### Battles
 
@@ -263,7 +287,7 @@ The Blender scale study uses a 1.78 m human in boots and 44 world units per metr
 
 The [16-icon toolbar](assets/vale/toolbar.webp), title illustration, registry cutout, four-surface masonry atlas and four nine-slice UI frames are original generated assets in [assets/vale](assets/vale). The UI bindings atlas is lossless, with the two window styles above the two button styles. In the masonry atlas, each floor texture is above its matching wall. The [current screenshots](docs/funtasy) come from the Godot playtest. The previous milestone media retains its original branding.
 
-Networking and server authority are future work. Chat and party play are local. The current pet pool has three species. The quest, movement, equipment, recruitment and battle rules run offline.
+Networking and server authority are future work. Chat and party play are local. Gion has seven starter species. The quest, movement, equipment, recruitment and battle rules run offline.
 
 ## Verification
 
@@ -281,6 +305,8 @@ if ($LASTEXITCODE) { throw "Resize test failed" }
 if ($LASTEXITCODE) { throw "Playtest failed" }
 & $godot --headless --fixed-fps 60 --script res://tests/hud.gd
 if ($LASTEXITCODE) { throw "HUD test failed" }
+& $godot --headless --fixed-fps 60 --script res://tests/gion_roster.gd
+if ($LASTEXITCODE) { throw "Gion companion and animation test failed" }
 & $godot --headless --fixed-fps 60 --script res://tests/work_skills.gd
 if ($LASTEXITCODE) { throw "Work Skills test failed" }
 & $godot --headless --script res://tests/pet_rules.gd

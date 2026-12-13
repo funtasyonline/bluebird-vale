@@ -23,7 +23,8 @@ func run() -> void:
 	var w=game.world
 	check(is_equal_approx(w.hero._height,w.units.host._height),"Guide and human traveler share the same field scale")
 	check(w.units.katz._height < w.hero._height,"Dwarf stands shorter than a human")
-	for species in ["fox","hare"]:
+	for species in Data.PetStats.GION:
+		check(w.area.wild_at(w.area.points[species].pos),"Wild habitat "+species)
 		check(is_equal_approx(w.units[species]._height,w.Actor.field_height(species)),"Consistent wild scale for "+species)
 	check(is_equal_approx(w.ally._height,w.Actor.field_height("slime")),"Companion uses its species scale")
 	var first_position: Vector2=w.ally.position
@@ -127,7 +128,7 @@ func run() -> void:
 		Data.Errands.advance(game,source,2)
 		check(p.xp==before,"Reward paid once")
 	check(_resume().reputation==20 and _resume().gion_coins==100 and p.level==10 and p.xp==220,"All rewards persist")
-	await _visit("fox")
+	await _visit("wood_rat")
 	if check(game.arena!=null,"Gion wild encounter"):
 		game.arena.fight.outcome="Defeated"
 		await game.return_from_battle()

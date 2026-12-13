@@ -1,6 +1,8 @@
 extends "res://scripts/miniature.gd"
 ## Model space faces +Z. Every hierarchy starts at ground level, with
 ## separate pivots for the head, hands, knees and carried equipment.
+const LocalPets = preload("res://scripts/gion_pet.gd")
+var local_pet: LocalPets
 const ROWAN = preload("res://assets/cast/rowan.glb")
 const PETS = {
 	"fox": preload("res://assets/cast/fox.glb"),
@@ -45,6 +47,14 @@ var long_skirt := false
 func build(id: String, coat: Color, hair: Color, skin: Color, look: int, feminine: bool, persona: String, job: String, equipment: Dictionary) -> void:
 	kind = id
 	role = persona
+	if kind in LocalPets.IDS:
+		local_pet=LocalPets.new()
+		add_child(local_pet)
+		local_pet.build(kind)
+		body=local_pet.body
+		head=local_pet.head
+		eyes=local_pet.eyes
+		return
 	if kind in PETS:
 		_pet()
 		return
@@ -391,6 +401,9 @@ func _pet() -> void:
 		legs.append(body.get_node("Leg%d" % i))
 
 func pose(stride: float, walking: bool, time: float, hit: float) -> void:
+	if local_pet:
+		local_pet.pose(stride,walking,time,hit)
+		return
 	var blink := fmod(time + 0.47, 4.17)
 	eyes.scale.y = 0.106 if blink < 0.122 else 1.0
 	if kind == "slime":

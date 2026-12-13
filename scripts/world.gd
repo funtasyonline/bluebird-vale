@@ -471,7 +471,10 @@ func _physics_process(delta: float) -> void:
 			walked *= 2.0 if profile.encounter_charm == "magnet" else 0.5
 		roaming -= walked
 		if roaming<=0:
-			_start("hare" if last_species=="fox" else "fox")
+			if area.id=="gion":
+				_start(Data.PetStats.GION.pick_random())
+			else:
+				_start("hare" if last_species=="fox" else "fox")
 			return
 	if path.is_empty():
 		var key := arrival

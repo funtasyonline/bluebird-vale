@@ -1,5 +1,5 @@
 extends Panel
-## Browse anywhere, walk to a station from inside Gion, then confirm there.
+## The book lists learned trades only. Local instructors offer lessons separately.
 signal closed
 signal walk(skill: String, index: int)
 signal start(skill: String, index: int)
@@ -20,6 +20,8 @@ var skill: String
 var index: int
 var group: String
 var nearby := []
+var lessons := []
+var directory := false
 var results := []
 var history := []
 var item_icon: Callable
@@ -31,24 +33,98 @@ func setup(traveler, field, preferred := "", recipe := 0) -> void:
 	area = field
 	add_theme_stylebox_override("panel",S.frame("azure"))
 	S.titlebar(self,"Work Skills",closed.emit,false)
-	search = Art.field(self,Rect2(472,32,254,28),"Search all items…",48)
+	search = Art.field(self,Rect2(462,32,150,28),"Search unlocked items",48)
 	search.clear_button_enabled = true
-	search.accessibility_name = "Search all work items"
+	search.accessibility_name = "Search unlocked work items"
 	search.text_changed.connect(_search)
 	search.text_submitted.connect(func(_query): search.release_focus())
 	S.place(self,body,Rect2(Vector2.ZERO,WINDOW))
 	body.mouse_filter = MOUSE_FILTER_IGNORE
 	for id in Work.RECIPES:
-		if Work.at_station(profile,area,id): nearby.append(id)
-	if preferred.is_empty(): preferred = "farming" if nearby.is_empty() else nearby[0]
-	_select(preferred,recipe,preferred in nearby and nearby.size()>1)
+		if Work.can_study(profile,area,id): lessons.append(id)
+		if Work.at_station(profile,area,id) and id in profile.work_xp: nearby.append(id)
+	if preferred.is_empty():
+		if not lessons.is_empty(): preferred=lessons[0]
+		elif not nearby.is_empty(): preferred=nearby[0]
+		elif not profile.work_xp.is_empty(): preferred=profile.work_xp.keys()[0]
+		else:
+			_directory()
+			return
+	_select(preferred,recipe,preferred in lessons)
+
+func _known(category: String) -> Array:
+	if category=="Here": return lessons
+	return Work.GROUPS[category].filter(func(id): return id in profile.work_xp)
+
+func _directory() -> void:
+	directory=true
+	results.clear()
+	search.text=""
+	_render()
+
+func _training_list() -> void:
+	var frame:=S.plate(body,Rect2(10,68,716,344),"inset")
+	S.label(frame,Rect2(14,6,680,25),"Gion teachers",16,S.GOLD,false,true)
+	S.label(frame,Rect2(14,31,690,22),"Select a building to walk there. Choose a lesson when you arrive.",13,S.CREAM)
+	var buildings := []
+	for id in Work.NAMES:
+		var key := Work.teacher(id)
+		if key not in buildings: buildings.append(key)
+	buildings.sort()
+	var i:=0
+	for building in buildings:
+		var trades:=Work.lessons(building)
+		var names := PackedStringArray()
+		var next: String=trades[0]
+		for id in trades:
+			names.append(Work.NAMES[id])
+			if next in profile.work_xp and id not in profile.work_xp: next=id
+		var n:int=building.right(2).to_int()
+		var title: String=Gion.PINS[n-1][2]
+		var b:=S.button(frame,Rect2(12+(i%3)*232,62+floori(i/3.)*57,226,51),"",_visit_teacher.bind(next))
+		b.disabled=profile.area!="gion"
+		b.accessibility_name=title
+		b.tooltip_text=", ".join(names)
+		S.label(b,Rect2(5,2,216,23),"#%d   %s"%[n,title],14,S.GOLD,true)
+		_line(b,Rect2(10,24,207,21),", ".join(names),S.PALE)
+		i+=1
+	if profile.area!="gion": S.label(frame,Rect2(15,296,420,33),"Visit Gion to learn work skills.",13,LOW)
+	S.button(frame,Rect2(533,297,166,33),"Work pouch",pouch.emit)
+
+func _visit_teacher(id: String) -> void:
+	if id in lessons: _select(id,0,true)
+	else: walk.emit(id,-1)
+
+func _learn() -> void:
+	if profile.study(area,skill):
+		nearby.clear()
+		for id in Work.NAMES:
+			if id in profile.work_xp and Work.at_station(profile,area,id): nearby.append(id)
+		_select(skill,0,true)
+	else:
+		S.label(body,Rect2(228,257,482,40),profile.error_message,12,LOW,true)
+
+func _lesson() -> void:
+	var f:=S.plate(body,Rect2(214,68,512,344),"inset")
+	var number:=Work.teacher(skill).right(2).to_int()
+	var local:=Work.can_study(profile,area,skill)
+	S.label(f,Rect2(6,34,500,32),Gion.PINS[number-1][2],16,S.GOLD,true,true)
+	S.label(f,Rect2(6,82,500,32),Work.NAMES[skill],21,S.CREAM,true,true)
+	S.label(f,Rect2(6,129,500,27),"Learn here for free. Practice at "+_place(skill)+".",13,MINT,true)
+	if local:
+		S.button(f,Rect2(134,226,244,38),"Learn "+Work.NAMES[skill],_learn,true)
+	else:
+		S.button(f,Rect2(134,226,244,38),"Walk to teacher",walk.emit.bind(skill,-1),true).disabled=profile.area!="gion"
+	if not history.is_empty(): S.button(f,Rect2(191,277,130,28),"< Back",_back)
 
 func _select(id: String, recipe := 0, local := false) -> void:
+	directory=false
 	skill = id
-	index = recipe
+	index = recipe if Work.available(profile,id,recipe) else 0
 	search.text = ""
 	results.clear()
-	for i in Work.RECIPES[skill].size(): results.append([skill,i])
+	for i in Work.RECIPES[skill].size():
+		if Work.available(profile,skill,i): results.append([skill,i])
 	for category in Work.GROUPS:
 		if skill in Work.GROUPS[category]: group = category
 	if local: group = "Here"
@@ -62,7 +138,7 @@ func _search(query: String) -> void:
 	results.clear()
 	for id in Work.RECIPES:
 		for i in Work.RECIPES[id].size():
-			if Work.RECIPES[id][i][0].containsn(query): results.append([id,i])
+			if Work.available(profile,id,i) and Work.RECIPES[id][i][0].containsn(query): results.append([id,i])
 	if results.is_empty(): _render()
 	else: _choose(0)
 
@@ -77,7 +153,11 @@ func _choose(at: int) -> void:
 func _ingredient(item: String) -> void:
 	history.append([skill,index])
 	var origin := Work.find_item(item)
-	_select(origin[0],origin[1])
+	if origin.is_empty(): return
+	if origin[0] in profile.work_xp and not Work.available(profile,origin[0],origin[1]):
+		history.pop_back()
+		return
+	_select(origin[0],origin[1],origin[0] in lessons)
 
 func _back() -> void:
 	var previous: Array = history.pop_back()
@@ -90,7 +170,7 @@ func _render() -> void:
 	var x := 10
 	for category in Work.GROUPS.keys() + ["Here"]:
 		var local: bool = category == "Here"
-		var ids: Array = nearby if local else Work.GROUPS[category]
+		var ids := _known(category)
 		var width := 68 if local else 94
 		var callback := _select.bind(ids[0] if not ids.is_empty() else skill,0,local)
 		var tab := S.button(body,Rect2(x,32,width-3,28),category,callback,category==group)
@@ -98,7 +178,17 @@ func _render() -> void:
 		tab.disabled = ids.is_empty()
 		if local: tab.tooltip_text = "Skills available at your current location"
 		x += width
+	search.visible=not directory and skill in profile.work_xp
+	if not search.visible:
+		S.label(body,Rect2(479,33,124,26),"Work skills",13,S.PALE)
+	S.button(body,Rect2(618,32,108,28),"Teachers",_directory,directory)
+	if directory:
+		_training_list()
+		return
 	_trades()
+	if skill not in profile.work_xp:
+		_lesson()
+		return
 	if results.is_empty():
 		var empty := S.plate(body,Rect2(214,68,512,344),"inset")
 		S.label(empty,Rect2(6,135,500,28),"No matching items",16,S.GOLD,true,true)
@@ -112,7 +202,7 @@ func _trades() -> void:
 	S.label(list,Rect2(12,2,127,25),"Skill",14,S.GOLD,false,true)
 	S.label(list,Rect2(154,2,35,25),"Lv.",12,S.PALE,true)
 	var y := 28
-	var ids: Array = nearby if group=="Here" else Work.GROUPS[group]
+	var ids := _known(group)
 	for id in ids:
 		var b := S.button(list,Rect2(5,y,187,26),"",_select.bind(id,0,group=="Here"))
 		b.add_theme_stylebox_override("normal",S.frame("jade" if id==skill else "slot"))
@@ -123,9 +213,9 @@ func _trades() -> void:
 			b.draw.connect(Site.badge.bind(b,Vector2(15,13),id,.41))
 			offset = 31
 		_line(b,Rect2(offset,0,154-offset,26),Work.NAMES[id],S.CREAM if id==skill else S.PALE)
-		S.label(b,Rect2(151,0,29,26),str(Work.level(profile,id)),12,S.GOLD,true)
+		S.label(b,Rect2(151,0,29,26),str(Work.level(profile,id)) if id in profile.work_xp else "+",12,S.GOLD,true)
 		y += 28
-	if y < 258:
+	if y < 258 and skill in profile.work_xp:
 		var caption := "Select a material to find\nwhere to make or gather it."
 		if skill in Work.GROUPS.Gathering: caption = "Choose an item, then walk\nto its work site in Gion."
 		var cycle := "Every %d sec   ·   +%d XP" % [Work.SECONDS,Work.gain(skill)]
@@ -149,13 +239,12 @@ func _products() -> void:
 	for i in range(page*PAGE,mini(results.size(),(page+1)*PAGE)):
 		var pair: Array = results[i]
 		var row: Array = Work.RECIPES[pair[0]][pair[1]]
-		var locked: bool = row[1] > Work.level(profile,pair[0])
 		var b := S.button(list,Rect2(5,30+(i%PAGE)*31,241,29),"",_choose.bind(i))
 		b.add_theme_stylebox_override("normal",S.frame("jade" if i==current else "slot"))
 		b.accessibility_name = row[0]
 		b.tooltip_text = "%s\n%s  ·  Lv. %d" % [row[0],Work.NAMES[pair[0]],row[1]]
-		S.label(b,Rect2(2,0,51,29),"Lv. %d"%row[1],11,LOW if locked else MINT,true)
-		_line(b,Rect2(56,0,180,29),row[0],S.PALE if locked else S.CREAM)
+		S.label(b,Rect2(2,0,51,29),"Lv. %d"%row[1],11,MINT,true)
+		_line(b,Rect2(56,0,180,29),row[0],S.CREAM)
 
 func _line(parent: Control, rect: Rect2, caption: String, color: Color) -> void:
 	var line := S.label(parent,rect,"",12,color)
@@ -206,11 +295,15 @@ func _details() -> void:
 			var need: int = row[2][input]
 			var b := S.button(item,Rect2(6,y,228,24),"",_ingredient.bind(input))
 			b.accessibility_name = "Find " + input
+			var source := Work.find_item(input)
+			var blocked: bool = not source.is_empty() and source[0] in profile.work_xp and not Work.available(profile,source[0],source[1])
+			b.disabled=blocked
 			b.tooltip_text = "Find %s  ·  %s" % [input,Work.source(input)]
+			if blocked: b.tooltip_text = "Improve "+Work.source(input)+" to unlock this material."
 			_line(b,Rect2(5,0,144,24),input,S.CREAM)
 			S.label(b,Rect2(148,0,78,24),"%d / %d" % [have,need],11,LOW if have<need else MINT,true)
 			y += 26
-	var here := skill in nearby
+	var here := Work.at_station(profile,area,skill)
 	var reason := Work.work_error(profile,area,skill,index)
 	var label := "Gion  ·  " + _place(skill)
 	S.label(panel,Rect2(5,222,244,20),label,14,S.GOLD,true,true)

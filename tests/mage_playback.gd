@@ -19,6 +19,8 @@ var casts := 0
 var releases := 0
 var hits := 0
 var fire_projectiles := 0
+const TechniqueFX=preload("res://scripts/technique_fx.gd")
+var inferno_hits: Array[int] = []
 var generic_during_cast := false
 var displayed_mp := 0
 var seats: Array[int] = []
@@ -30,6 +32,8 @@ func _watch_child(child: Node) -> void:
 		live_cast = child
 		live_cast.released.connect(_released)
 		live_cast.hit.connect(_hit)
+	elif child is TechniqueFX and child.effect_id=="inferno":
+		child.hit.connect(func(index: int): inferno_hits.append(index))
 	elif child is Spell:
 		if is_instance_valid(live_cast) and not live_cast.is_queued_for_deletion(): generic_during_cast = true
 		if child.effect=="fire": fire_projectiles += 1
@@ -149,12 +153,12 @@ func run() -> void:
 	await _cast("fireball",[2,0,1])
 	arena.pace = .05
 	await _cast("blizzard",[4,3,5])
-	# An ordinary Fire spell still uses one generic projectile per living foe.
+	# Inferno has its own timeline with an eruption on each remaining target.
 	fire_projectiles = 0
 	casts = 0
 	arena.select_action("cast:inferno")
 	arena.commit_target(0)
 	arena.select_action("guard")
 	await until_acted()
-	check(casts==0 and fire_projectiles==2,"Inferno keeps its original per-target animation")
+	check(casts==0 and fire_projectiles==0 and inferno_hits==[0,1],"Inferno animates two targets without a duplicate generic cast")
 	finish()

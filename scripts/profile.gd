@@ -78,7 +78,7 @@ const FIELDS = V5_FIELDS + CLASS_FIELDS
 const CHANNELS = ["Local","Whisper","Party","Guild"]
 const REQUESTS = ["Party","Trade","PvP"]
 const HERO_ACTIONS = ["skill","strike","guard","herb","stone","eat","wave","map","bag"]
-const PET_ACTIONS = ["Assist","Guard","pet_skill","pet_spell","book","slime","hare","fox"]
+const PET_ACTIONS = ["Assist","Guard","pet_skill","pet_spell","book"] + PetStats.LEGACY + PetStats.GION
 const BAG_SIZE = 60
 static var save_root := "user://"
 
@@ -116,7 +116,7 @@ var quest := "new"
 var claimed: Array[String] = []
 var egg_roll := ""
 var hatched_species := ""
-var starter_pool: Array = ["slime", "fox", "hare"]
+var starter_pool: Array = PetStats.GION.duplicate()
 var legacy := false
 var error_message := ""
 var nickname := ""
@@ -236,6 +236,14 @@ func trade_herb(buying: bool) -> bool:
 	var previous := _snapshot()
 	herbs += 1 if buying else -1
 	gion_coins += -price if buying else price
+	return _commit(previous)
+
+# Presence in work_xp is the unlock. Existing progress is already learned.
+func study(area_data, skill: String) -> bool:
+	if not Work.can_study(self,area_data,skill): return _reject("Visit the teacher in Gion.")
+	if skill in work_xp: return _reject("Already learned.")
+	var previous := _snapshot()
+	work_xp[skill]=0
 	return _commit(previous)
 
 # Check the station and ingredients again at completion. Nothing is reserved
@@ -493,7 +501,7 @@ func prepare_skill_test() -> void:
 		if chest not in claimed: pending_gear.append_array(rewards_for(chest))
 	claimed.assign(CHESTS)
 	if hatched_species.is_empty():
-		if egg_roll.is_empty(): egg_roll = "slime"
+		if egg_roll.is_empty(): egg_roll = _roll()
 		_hatch_starter()
 	_deliver_pending_gear()
 	quest = "complete"

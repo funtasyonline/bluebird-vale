@@ -22,6 +22,7 @@ var address: LineEdit
 var body: TextEdit
 var page := 0
 var album_dolls := false
+var album_page := 0
 
 func setup(owner_hud) -> void:
 	hud = owner_hud
@@ -120,26 +121,36 @@ func _expression(key: String) -> void:
 
 func _album() -> void:
 	var found := profile.dolls if album_dolls else Array(profile.roster)
+	var ids := Data.PetStats.collection(profile)
+	var pages := ceili(ids.size()/3.0)
+	album_page = clampi(album_page,0,pages-1)
 	for i in 2:
 		var count := profile.roster.size() if i==0 else profile.dolls.size()
-		var caption := "%s    %d / 3" % ["Cards" if i==0 else "Dolls",count]
+		var caption := "%s    %d / %d" % ["Cards" if i==0 else "Dolls",count,ids.size()]
 		S.button(frame,Rect2(15+169*i,34,165,28),caption,_album_tab.bind(i==1),album_dolls==(i==1))
-	for i in 3:
-		var id: String = ["slime","fox","hare"][i]
+	for i in mini(3,ids.size()-3*album_page):
+		var id: String = ids[3*album_page+i]
 		var known := id in found
 		var tile := S.plate(frame,Rect2(15+i*113,73,108,151),"paper" if known else "azure")
 		var model := Actor.new()
 		tile.add_child(model)
 		model.preview = true
 		model.position = Vector2(54,99)
-		model.setup(id,50 if id=="slime" else 64)
+		model.setup(id,{"water_spider":46,"fire_beetle":51,"metal_slug":55,"slime":50}.get(id,64))
 		if not known: model.modulate = Color("#132642")
 		var color := S.INK if known else S.CREAM
-		S.label(tile,Rect2(0,8,108,17),"#%02d" % (i+1),11,color,true)
+		S.label(tile,Rect2(0,8,108,17),"#%02d" % (3*album_page+i+1),11,color,true)
 		S.label(tile,Rect2(1,103,106,18),Data.PETS[id].name if known else "Unknown",13,color,true,true)
 		S.label(tile,Rect2(0,121,108,18),("Doll" if album_dolls else Data.PETS[id].element) if known else "Locked",11,color,true)
 	_line(230,"Hatch or defeat a species to collect its doll." if album_dolls else "Hatch or seal a species to collect its card.")
 	S.button(frame,Rect2(91,256,182,26),"View pet collection",_act.bind("collection"))
+
+	S.button(frame,Rect2(15,256,66,26),"< Prev",_turn_album.bind(-1)).disabled = album_page==0
+	S.button(frame,Rect2(283,256,66,26),"Next >",_turn_album.bind(1)).disabled = album_page==pages-1
+
+func _turn_album(delta: int) -> void:
+	album_page+=delta
+	open("album")
 
 func _album_tab(dolls: bool) -> void:
 	album_dolls = dolls

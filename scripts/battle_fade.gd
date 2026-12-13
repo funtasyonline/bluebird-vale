@@ -17,9 +17,9 @@ func _input(_event: InputEvent) -> void:
 	# Also swallow shortcuts and Enter on the focused return button.
 	if visible: get_viewport().set_input_as_handled()
 
-func play(change_view: Callable) -> void:
+func play(change_view: Callable, windup := 0.) -> void:
 	show()
-	await _fade_to(1.0,FADE_OUT)
+	await _fade_to(1.0,FADE_OUT,windup)
 	change_view.call()
 	# Start a fresh tween so a slow frame cannot skip past the blackout.
 	await _fade_to(0.0,FADE_IN,HOLD)

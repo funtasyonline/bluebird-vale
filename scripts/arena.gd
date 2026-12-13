@@ -188,6 +188,9 @@ func _shortcut(key: String) -> void:
 	if quick.bar!=int(companion!=""):
 		message.emit("Choose the current actor’s action first.")
 		return
+	if key in Data.PETS:
+		message.emit("Use that shortcut in the field.")
+		return
 	if key.begins_with("cast:"):
 		select_action(key)
 		return
@@ -197,7 +200,7 @@ func _shortcut(key: String) -> void:
 		"pet_skill": select_action("skill")
 		"pet_spell": select_action("magic")
 		"skill": select_action("skill")
-		"eat","wave","map","fox","hare","slime": message.emit("Use that shortcut in the field.")
+		"eat","wave","map": message.emit("Use that shortcut in the field.")
 		_: dispatch(key)
 
 func _on_cast_changed(id: String) -> void:

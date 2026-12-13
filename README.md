@@ -8,6 +8,14 @@ A playable, offline Godot 4.8 prototype. Create a traveler, take Elder Nori’s 
 
 **Find a battle** by pressing **Ctrl+N** in Gion and clicking a gold patch on the outskirts. Walk through the yellow flowers until a battle starts. The minimap says **Wild grass** inside encounter territory. Streets, shops and the town center are safe. To challenge a specific pet, click an orange dot on the map or the pet’s name in the field.
 
+## Gion companions
+
+New eggs have an equal chance to hatch a Wood Rat, Metal Slug, Water Spider, Fire Beetle, Earth Slime, Light Bull or Dark Sheep. You can also find all seven in Gion. Existing pets and eggs with a saved result stay with their travelers.
+
+![Seven Gion companions and their elemental spells](docs/funtasy/Gion-companions.png)
+
+The skill book covers all 23 classes. Cast an active technique in the field or in battle to see it in motion. Select a passive in the book to preview its effect. [See the project notes](project.md#gion-companions-and-abilities) for the starter moves and habitats.
+
 ## Play
 
 [Download the project](https://github.com/funtasyonline/bluebird-vale/archive/refs/heads/main.zip) and extract it. With Godot 4.8 installed, run [Play.cmd](Play.cmd) on Windows or import [project.godot](project.godot) and press **F5**. Choose **SnowWhite**, enter a local profile name and pick an empty character slot. Existing travelers can resume under the same profile.
@@ -18,9 +26,9 @@ Left-click to move or interact. Click the objective at the top of the screen for
 
 ## Gather and craft in Gion
 
-Press **W** or click the hammer beside the whisper box. Choose **Fishing → Fish → Walk to site**. At Lily Pond, click **Start**. Each four-second cycle adds a fish to your pouch. The **Working** title stays above your traveler until you press **Stop** to move again.
+Press **W** or click the hammer beside the whisper box. In **Teachers**, choose **#18 Fish Market**. On arrival, select **Fishing** and click **Learn Fishing**. The lesson is free. The book only lists recipes your learned trades can make at their current levels. Choose **Fishing → Fish → Walk to site**. At Lily Pond, click **Start**. Each four-second cycle adds a fish to your pouch. The **Working** title stays above your traveler until you press **Stop** to move again.
 
-Try **Processing → Cooking → Fish Fillet** next. Walk to the Deli, then start cooking. Open **I → Work** to eat a fillet, equip crafted gear or sell goods. Click any ingredient in a recipe to find its source. The [work map](docs/funtasy/work-map.png) shows all six gathering sites.
+Learn **Cooking** at **#11 Deli**. Try **Processing → Cooking → Fish Fillet** next. Walk to the Deli, then start cooking. Open **I → Work** to eat a fillet, equip crafted gear or sell goods. Click any ingredient in a recipe to find its source. The [work map](docs/funtasy/work-map.png) shows all six gathering sites.
 
 [Watch all 30 trades in action](docs/funtasy/work-animations.mp4). Each site provides the tool shown in the recipe. Pick apples with scissors or till rice with a hoe. Your usual gear reappears when work pauses or you press **Stop**.
 

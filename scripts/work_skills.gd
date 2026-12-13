@@ -39,6 +39,11 @@ const TOOLS = {
 }
 const FIELD_CROPS = ["Rice","Cotton","Wheat","Flax","Sorghum","Bamboo Shoot"]
 # Trades with no dedicated guild in town share a related local workshop.
+# Gatherers study at a building, then practice at the outdoor site.
+const TEACHERS = {
+	"farming":"gion_04","fishing":"gion_18","harvesting":"gion_12",
+	"hunting":"gion_03","mining":"gion_16","woodcutting":"gion_14"
+}
 const SHOPS = {
 	"gion_05":["weaving","fightinggloves","glovemaking","hatmaking","robemaking"],
 	"gion_08":["brewing"],
@@ -90,6 +95,23 @@ static func station(skill: String) -> String:
 		if skill in SHOPS[key]: return key
 	return skill
 
+static func teacher(skill: String) -> String:
+	return TEACHERS.get(skill,station(skill))
+
+static func lessons(building: String) -> Array:
+	var trades := []
+	for id in NAMES:
+		if teacher(id)==building: trades.append(id)
+	return trades
+
+static func can_study(profile, area, skill: String) -> bool:
+	if profile.area!="gion" or area.id!="gion" or skill not in RECIPES: return false
+	var point: Dictionary=area.points.get(teacher(skill),{})
+	return point.get("kind")=="site" and profile.spot.distance_to(point.landing)<=RANGE
+
+static func available(profile, skill: String, index: int) -> bool:
+	return skill in profile.work_xp and skill in RECIPES and index>=0 and index<RECIPES[skill].size() and RECIPES[skill][index][1]<=level(profile,skill)
+
 static func at_station(profile, area, skill: String) -> bool:
 	if profile.area != "gion" or area.id != "gion" or skill not in RECIPES: return false
 	var key := station(skill)
@@ -99,6 +121,7 @@ static func at_station(profile, area, skill: String) -> bool:
 	return profile.spot.distance_to(point.landing) <= RANGE
 
 static func level(profile, skill: String) -> int:
+	if skill not in profile.work_xp: return 0
 	return 1 + floori(profile.work_xp.get(skill,0) / float(XP_PER_LEVEL))
 
 static func gain(skill: String) -> int:
@@ -107,6 +130,7 @@ static func gain(skill: String) -> int:
 static func work_error(profile, area, skill: String, index: int) -> String:
 	if skill not in RECIPES or index < 0 or index >= RECIPES[skill].size():
 		return "Choose a recipe."
+	if skill not in profile.work_xp: return "Learn this trade in Gion first."
 	if not at_station(profile,area,skill): return "Go to the work site in Gion."
 	var row: Array = RECIPES[skill][index]
 	if level(profile,skill) < row[1]: return "Requires level %d." % row[1]

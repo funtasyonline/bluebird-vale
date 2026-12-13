@@ -24,7 +24,7 @@ func _ready() -> void:
 	p.claimed.assign(Data.CHESTS)
 	p.area="gion"
 	p.spot=Areas.Gion.HOME
-	p.recruit("slime")
+	p.recruit(Data.PetStats.GION.pick_random())
 	p.rest()
 	enter_world(p)
 

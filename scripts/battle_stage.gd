@@ -10,6 +10,7 @@ const Actor = preload("res://scripts/actor.gd")
 const Combat = preload("res://scripts/combat.gd")
 const Data = preload("res://scripts/profile.gd")
 const Spell = preload("res://scripts/spell.gd")
+const Technique = preload("res://scripts/technique_fx.gd")
 const MageCast = preload("res://scripts/mage_cast.gd")
 const Sound = preload("res://scripts/battle_sound.gd")
 const DESIGN_SIZE := Vector2(800,600)
@@ -275,8 +276,14 @@ func play_events(events: Array[Dictionary], pace: float) -> void:
 		var event := events[index]
 		var id: String = event.get("skill_id","")
 		index += 1
-		if not MageCast.supports(id):
-			await play_event(event,pace)
+		if id.is_empty():
+			if event.has("pet_move") or event.has("basic_fx"):
+				var style: String=event.get("basic_fx","")
+				if event.has("pet_move"):
+					style=Technique.PET_STYLES[event.pet_move][int(event.pet_magic)]
+				await _technique([event],{"effect":event.get("pet_move",style),"visual":style,"element":event.get("element","")},pace)
+			else:
+				await play_event(event,pace)
 			continue
 		# A single spell supplies one snapshot per foe. Never merge later
 		# actions, including another caster using the same school of magic.
@@ -286,7 +293,49 @@ func play_events(events: Array[Dictionary], pace: float) -> void:
 			if next.get("skill_id","")!=id or next.actor!=event.actor: break
 			hits.append(next)
 			index += 1
-		await _play_cast(hits,pace)
+		if MageCast.supports(id):
+			await _play_cast(hits,pace)
+		else:
+			await _technique(hits,Data.Skills.get_skill(id),pace)
+
+func _technique(hits: Array[Dictionary],row: Dictionary,pace: float) -> void:
+	var actor: Actor=actors[hits[0].actor]
+	var facing:=actor.facing
+	var source:=actor.position
+	var points: Array[Vector2]=[]
+	var fx:=Technique.new()
+	for event in hits:
+		var target: Actor=actors[event.target]
+		points.append(target.position+Vector2.UP*target._height*.49)
+		fx.heals.append(event.effect=="heal")
+	fx.setup(row,source+Vector2.UP*actor._height*.58,points)
+	var first: Actor=actors[hits[0].target]
+	var lunge:=first!=actor and fx.family in ["slash","beast","shock","web"]
+	if actor!=first: actor.step_direction(first.position-source)
+	actor.channel(lunge,Technique.CHARGE*pace)
+	if lunge:
+		var toward:=source.direction_to(first.position)
+		var distance:=minf(94.,source.distance_to(first.position)*.46)
+		var step:=create_tween().set_trans(Tween.TRANS_QUAD)
+		step.tween_property(actor,"position",source-toward*8.,.13*pace)
+		step.tween_property(actor,"position",source+toward*distance,.24*pace)
+		step.tween_property(actor,"position",source,.32*pace).set_ease(Tween.EASE_OUT)
+		fx.source+=toward*distance*.63
+	fx.released.connect(actor.strike,CONNECT_ONE_SHOT)
+	fx.hit.connect(func(i: int):
+		var e:=hits[i]
+		if i>0 and lunge: actor.strike()
+		if e.actor!=e.target and e.effect not in ["heal","guard","miss"]:
+			sound.cue("hit" if lunge else "fire")
+		_show_impact(e,pace,true)
+	)
+	add_child(fx)
+	if row.has("id"): cast_changed.emit(row.id)
+	await fx.play(pace)
+	fx.queue_free()
+	actor.facing=facing
+	actor.position=source
+	if row.has("id"): cast_changed.emit("")
 
 func _play_cast(hits: Array[Dictionary], pace: float) -> void:
 	var id: String = hits[0].skill_id
@@ -349,7 +398,7 @@ func _show_impact(event: Dictionary, pace: float, cast_fx := false) -> void:
 	var fallen: bool = event.vitals.get(event.target,1)<=0
 	if event.effect in ["heal","guard","miss"]:
 		sound.cue(event.effect)
-		if event.effect!="miss": burst(target.position,"swirl",pace,element)
+		if event.effect!="miss" and not cast_fx: burst(target.position,"swirl",pace,element)
 	elif event.actor!=event.target:
 		if event.effect=="seal":
 			sound.cue("seal")

@@ -8,7 +8,7 @@ const SkillBook = preload("res://scripts/skill_book.gd")
 const SkillIcons = preload("res://scripts/skill_icons.gd")
 const SkillDrag = preload("res://scripts/skill_drag.gd")
 const NAMES = {"pet_skill":"Pet skill","pet_spell":"Pet spell","Assist":"Attack","Guard":"Defend","stone":"Seal","herb":"Field herb","bag":"Inventory","book":"Pet list"}
-const ICONS = {"pet_skill":"skills","pet_spell":"magic","wave":"motions","Assist":"strike","Guard":"guard","slime":"egg","hare":"book","fox":"book"}
+const ICONS = {"pet_skill":"skills","pet_spell":"magic","wave":"motions","Assist":"strike","Guard":"guard"}
 var profile: Data
 var bar := 0
 var slots: Array[Button] = []
@@ -87,7 +87,7 @@ func refresh() -> void:
 				if initials.length()==1: initials = row.name.left(3)
 				S.label(b,Rect2(0,22,42,15),initials.left(4),10,S.GOLD,true)
 		elif id!="":
-			S.tex(b,Rect2(6,3,31,31),Art.texture(ICONS.get(id,id)))
+			S.tex(b,Rect2(6,3,31,31),Art.texture("book" if id in Data.PETS else ICONS.get(id,id)))
 		var number := S.label(b,Rect2(4,1,13,13),str(i+1),10,Color("#f7e2ae") if id else Color("#b2c2d3"))
 		if icon: number.add_theme_constant_override("outline_size",3)
 		var side := "Pet" if bar else "Traveler"

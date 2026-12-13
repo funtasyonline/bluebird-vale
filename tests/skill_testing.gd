@@ -100,7 +100,7 @@ func _check_creation() -> void:
 	await process_frame
 	var p: Data = game.profile
 	check(p.testing_skills() and p.slot == 2 and p.quest == "complete","Create a new test-only traveler")
-	check(p.pet == "slime" and p.can_recruit() and p.knows("fireball") and p.knows("haymaker"),"New traveler has a starter and multiple skill trees")
+	check(p.pet in Data.PetStats.GION and p.can_recruit() and p.knows("fireball") and p.knows("haymaker"),"New traveler has a starter and multiple skill trees")
 	await _return_to_title()
 	var test_copy := Data.new(true)
 	check(test_copy.load_profile(2) and test_copy.pet == p.pet and test_copy.area == "gion","New traveler test save is valid")
