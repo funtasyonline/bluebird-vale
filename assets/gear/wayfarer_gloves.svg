@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<defs>
+<linearGradient id="gold" x2=".55" y2="1"><stop stop-color="#fff3a6"/><stop offset=".52" stop-color="#ffc152"/><stop offset="1" stop-color="#a44d20"/></linearGradient>
+<linearGradient id="hide" x2=".55" y2="1"><stop stop-color="#e79b53"/><stop offset=".52" stop-color="#a54f29"/><stop offset="1" stop-color="#552334"/></linearGradient>
+<linearGradient id="walnut" x2=".55" y2="1"><stop stop-color="#ad6645"/><stop offset=".52" stop-color="#663422"/><stop offset="1" stop-color="#38212c"/></linearGradient>
+</defs>
+<g stroke="#36243d" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round">
+<path d="M19 43L8 31 4 21Q4 17 9 17L16 24 10 12Q10 7 16 8L24 21 19 7Q21 2 26 4L33 19 31 8Q34 3 38 7L45 24 50 18Q57 14 59 21L53 30Q52 39 44 45Z" fill="url(#hide)"/>
+<path d="M8 21L11 25M15 12L20 21M24 8L28 17M35 10L38 18M51 23L54 20" stroke="#fbb575" stroke-width="2"/>
+<path d="M21 30L25 34M29 26L33 31M37 23L40 28" stroke="#783821" stroke-width="2"/>
+<path d="M12 37L46 28 56 51 19 60Z" fill="url(#walnut)"/>
+<path d="M12 34L46 25 49 31 14 40ZM17 55L55 46 57 52 19 61Z" fill="url(#hide)" stroke-width="2"/>
+<path d="M20 36L34 32M25 57L42 53" stroke="#ed9653" stroke-width="1.8"/>
+<circle cx="34" cy="43" r="9.5" fill="url(#gold)" stroke-width="2.3"/>
+<circle cx="34" cy="43" r="5" fill="url(#walnut)" stroke-width="1.7"/>
+<circle cx="47" cy="40" r="2.7" fill="url(#gold)" stroke-width="1.4"/>
+</g>
+</svg>

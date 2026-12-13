@@ -75,7 +75,6 @@ func _top() -> void:
 	crop.add_child(portrait)
 	portrait.preview = true
 	portrait.facing = 0
-	portrait.position = Vector2(24,80)
 	ribbon = S.plate(level_button,Rect2(0,33,51,18),"key")
 	ribbon.mouse_filter = MOUSE_FILTER_IGNORE
 	title = S.label(ribbon,Rect2(0,0,51,18),"",11,S.GOLD,true,true)
@@ -159,7 +158,10 @@ func _map_width() -> float:
 
 func refresh() -> void:
 	var p = world.profile
-	portrait.setup(p.race.to_lower(),78,p.dye,p)
+	# Only the first 31 pixels of the crop are above the level ribbon.
+	var framed_height := 56 if p.equipment.has("head") else 64
+	portrait.position = Vector2(24,framed_height)
+	portrait.setup(p.race.to_lower(),framed_height,p.dye,p)
 	var available: int = p.remaining_points()
 	title.text = ("+%d" % available) if available else ("Lv %d" % p.level)
 	ribbon.add_theme_stylebox_override("panel",S.frame("amber" if available else "key"))

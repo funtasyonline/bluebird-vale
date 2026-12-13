@@ -40,10 +40,23 @@ func _palette(figure: Figure, original := false) -> Dictionary:
 	return result
 
 func _poses(model: Figure) -> void:
+	var label := model.model_id if model.traveler else model.kind
+	if model.painted_face:
+		_check(model.head.is_ancestor_of(model.eyes) and model.painted_face.get_shader_parameter("atlas") is Texture2D,
+			label + " has the painted portrait at the blink pivot")
+	elif model.traveler:
+		var parts := model.eyes.find_children("*", "MeshInstance3D", true, false)
+		_check(model.head.is_ancestor_of(model.eyes) and parts.any(
+			func(part): return part.is_visible_in_tree() and part.mesh is ArrayMesh
+		), label + " has modeled eyes attached to the blink pivot")
 	model.pose(0.0, false, 3.72, 0.0)
-	_check(model.eyes.scale.y < 0.2, model.kind + " blinks")
+	_check(model.eyes.scale.y < 0.2, label + " blinks")
+	if model.painted_face:
+		_check(model.painted_face.get_shader_parameter("blink"),label + " closes the painted eyes")
 	model.pose(PI * 0.5, true, 0.3, 1.0)
-	_check(model.eyes.scale.y > 0.9 and model.body.position.z > 0, model.kind + " moves on impact")
+	if model.painted_face:
+		_check(not model.painted_face.get_shader_parameter("blink"),label + " opens the painted eyes")
+	_check(model.eyes.scale.y > 0.9 and model.body.position.z > 0, label + " opens eyes and moves on impact")
 	if model.local_pet:
 		var creature := model.local_pet
 		if creature.legs.is_empty():
@@ -53,9 +66,50 @@ func _poses(model: Figure) -> void:
 	elif model.kind == "slime":
 		_check(model.body.position.y > 0 and model.body.scale.y < 1, "Slime bounces and squashes")
 	else:
-		_check(absf(model.legs[0].rotation.x) > 0.2 and absf(model.legs[-1].rotation.x) > 0.2, model.kind + " moves its legs")
+		_check(absf(model.legs[0].rotation.x) > 0.2 and absf(model.legs[-1].rotation.x) > 0.2, label + " moves its legs")
 	model.pose(0, false, 0.0, -1.0)
-	_check(model.body.position.z < 0, model.kind + " recoils")
+	_check(model.body.position.z < 0, label + " recoils")
+
+# A visible sandal parent can still have hidden artwork. Compare the actual
+# foot meshes before and after changing only the chest slot.
+func _footwear(foot: Node3D) -> Array:
+	var pieces := []
+	for part: MeshInstance3D in foot.find_children("*", "MeshInstance3D", true, false):
+		if part.is_visible_in_tree():
+			pieces.append([part.mesh.resource_name, part.get_aabb(), part.transform])
+	return pieces
+
+func _fitting(plain: Actor, equipped: Actor, p: Data) -> void:
+	var kind := p.race.to_lower()
+	var height := Actor.field_height(kind)
+	for job in Data.JOBS:
+		p.job = job
+		p.equipment = {}
+		plain.setup(kind, height, p.dye, p)
+		var base := plain.figure
+		p.equipment = {"chest": p.starter_equipment().chest}
+		equipped.setup(kind, height, p.dye, p)
+		var dressed := equipped.figure
+		var label := "%s with %s chest gear" % [base.model_id, job]
+		_check(base.is_ancestor_of(base.body), base.model_id + " keeps its body on the active rig")
+		_check(dressed.model_id == base.model_id, label + " keeps the selected model")
+		if dressed.model_id == "Rowan":
+			_check(dressed.painted_face != null and dressed.painted_face != base.painted_face,
+				label + " keeps a separate facial material")
+			_check(dressed.painted_face.get_shader_parameter("hair") == p.hair_color and
+				dressed.painted_face.get_shader_parameter("skin") == p.skin_color, label + " keeps both dyes")
+		elif job == Data.JOBS[0]:
+			var palette := _palette(dressed)
+			_check(palette.get("Hair") == p.hair_color, label + " keeps the selected hair dye")
+			_check(palette.get("Skin") == p.skin_color, label + " keeps the selected skin tone")
+			_check(palette.has_all(["HairLight","HairShade","HairDeep","SkinBlush","SkinLip"]),
+				label + " retains the modeled facial and hair swatches")
+		for side in 2:
+			var shoes := _footwear(base.feet[side])
+			_check(dressed.arms[side].scale.is_equal_approx(base.arms[side].scale), label + " keeps arm proportions")
+			_check(is_equal_approx(dressed.legs[side].position.x, base.legs[side].position.x), label + " keeps leg spacing")
+			_check(not shoes.is_empty() and _footwear(dressed.feet[side]) == shoes, label + " keeps footwear")
+		_poses(dressed)
 
 func _grip(rig: Figure, side: String, tool: String) -> void:
 	var index := 0 if side == "L" else 1
@@ -196,15 +250,16 @@ func _run() -> void:
 	p.dye = 0
 	dressed.setup("human", Actor.field_height("human"), p.dye, p)
 	_check(_palette(dressed.figure).get("Trim") == Actor.SUITS[0], "Sapphire dye preset on Rowan")
-	for variant in [
-		["human", 1, false, ""], ["human", 0, true, ""], ["human", 0, false, "head"],
-		["elf", 0, false, ""], ["dwarf", 0, false, ""]
-	]:
-		p.look = variant[1]
-		p.feminine = variant[2]
-		dressed.persona = variant[3]
-		dressed.setup(variant[0], Actor.field_height(variant[0]), p.dye, p)
-		_check(dressed.figure.body.get_parent() == dressed.figure, "Preserve alternate model " + str(variant))
+	for race in Data.RACES:
+		p.race = race
+		for feminine in [false, true]:
+			p.feminine = feminine
+			for look in p.look_count():
+				p.look = look
+				_fitting(plain, dressed, p)
+	dressed.persona = "head"
+	dressed.setup("human", Actor.field_height("human"), p.dye, Data.new())
+	_check(not dressed.figure.traveler and dressed.figure.body.get_parent() == dressed.figure, "Preserve the Village Head rig")
 	plain.free()
 	dressed.free()
 	await process_frame

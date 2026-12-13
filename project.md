@@ -15,7 +15,7 @@ Use **Play.cmd** or **F5** for the complete sequence. **Play Gion.cmd** and F6 o
 1. Choose one of the three layouts on the login screen. They share the same account, saves and game rules. The choice lasts for this session. [Compare the rendered screens](docs/funtasy/arrival/compare.webp).
 2. Enter a local account name and a game-only password. The first login sets a password for that name on this computer. Existing players should use their previous local profile name, including Guest if they used that default. The password field clears on submission.
 3. Select **SnowWhite**. It is the only local server. **Test all skills** selects the separate testing slots. Turn it off for normal progression. With no characters, the game opens creation directly. Damaged saves still appear as unavailable.
-4. Use the race arrows, **Male** or **Female**, and model **1** or **2**. Turn the character or preview a walk while choosing colors, class and starting attributes. **Start** saves the traveler. **Exit** returns to the slots. [View the creator](docs/funtasy/arrival/creator.webp).
+4. Choose a race, sex and model. Human males have a third model, **Rowan**. Turn the character or preview a walk while choosing colors, class and starting attributes. **Start** saves the traveler. **Exit** returns to the slots. [View the creator](docs/funtasy/arrival/creator.webp).
 5. **Save and switch traveler** returns to the server screen under the same account. Choose **Sign out** to change accounts.
 
 | Layout | Login | Character selection |
@@ -26,13 +26,13 @@ Use **Play.cmd** or **F5** for the complete sequence. **Play Gion.cmd** and F6 o
 
 The [account gate](scripts/local_account.gd) runs in a thread. A local account file stores a random 16-byte salt and a 32-byte PBKDF2-HMAC-SHA256 verifier with 600,000 rounds. Character saves keep their original profile keys. This offline prototype has no online authentication service, email recovery or server authority. Local files are editable by anyone with filesystem access. Keep using a separate game-only password.
 
-[Review all twelve playable models](docs/funtasy/arrival/lineup.webp). The [model definitions](scripts/traveler_models.gd) use the shared articulated skeleton, with different heads, hair, proportions and starter clothing based on the supplied references. Equipped items use the existing attachment points. The original ZIPs are outside the project. The login uses the supplied transparent logo files and a separate landscape adapted from the supplied banner.
+[Compare the original twelve models](docs/cast/rowan/travelers-front.png), [their class gear](docs/cast/rowan/travelers-geared.png) and [Rowan’s wardrobe](docs/cast/rowan/rowan-kits.png). The [model definitions](scripts/traveler_models.gd) mount the [Blender sculpts](docs/cast/rowan/README.md#playable-travelers) on a shared articulated body. All thirteen looks share a linen shirt, trousers, sandals and equipment sockets. Existing saves keep their appearance. At **Gion’s Tailor (5)**, Human males can switch between Tobi, Kale and Rowan. Diviners of every race can claim the [Wayfarer kit](docs/cast/rowan/README.md#rowan-and-the-wayfarer-kit) with four free bag slots.
 
-| Race | Male 1 | Male 2 | Female 1 | Female 2 |
-| --- | --- | --- | --- | --- |
-| Human | Tobi | Kale | Rose | Faith |
-| Elf | Tarano | Elias | Lucee | Hazel |
-| Dwarf | Kilroy | Teddy | Faye | Ariel |
+| Race | Male 1 | Male 2 | Male 3 | Female 1 | Female 2 |
+| --- | --- | --- | --- | --- | --- |
+| Human | Tobi | Kale | Rowan | Rose | Faith |
+| Elf | Tarano | Elias | — | Lucee | Hazel |
+| Dwarf | Kilroy | Teddy | — | Faye | Ariel |
 
 ## Gion companions and abilities
 

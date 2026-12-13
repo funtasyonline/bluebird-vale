@@ -36,6 +36,7 @@ const REWARDS = {
 	"hatchery":["egg"]
 }
 const WEAPONS = {"Soldier":"oak_sword", "Diviner":"willow_staff", "Journeyman":"trail_dagger"}
+const WAYFARER = ["wayfarer_tunic","wayfarer_gloves","wayfarer_boots","wayfarer_staff"]
 const CLASS_OUTFITS = {
 	"weapon":WEAPONS,
 	"hat":{"Soldier":"scout_helm","Diviner":"starlight_hat","Journeyman":"scout_hat"},
@@ -61,6 +62,10 @@ const GEAR_ITEMS = {
 	"soldier_boots":{"slot":"feet", "job":"Soldier", "visual":"soldier_boots", "name":"Scout Sabatons", "note":"Articulated steel boots"},
 	"diviner_gloves":{"slot":"hands", "job":"Diviner", "visual":"diviner_gloves", "name":"Starlight Gloves", "note":"Ivory with indigo cuffs"},
 	"diviner_boots":{"slot":"feet", "job":"Diviner", "visual":"diviner_boots", "name":"Starlight Boots", "note":"Gold stars on violet boots"},
+	"wayfarer_tunic":{"slot":"chest", "job":"Diviner", "visual":"wayfarer_tunic", "name":"Wayfarer Tunic", "attribute":5, "bonus":2, "note":"+2 CON (+4 max HP)"},
+	"wayfarer_gloves":{"slot":"hands", "job":"Diviner", "visual":"wayfarer_gloves", "name":"Wayfarer Gloves", "note":"Brown leather gloves"},
+	"wayfarer_boots":{"slot":"feet", "job":"Diviner", "visual":"wayfarer_boots", "name":"Wayfarer Boots", "note":"Cuffed leather boots"},
+	"wayfarer_staff":{"slot":"weapon", "job":"Diviner", "visual":"wayfarer_staff", "weapon_type":"staff", "name":"Wayfarer Staff", "attribute":2, "bonus":2},
 	"trail_gloves":{"slot":"hands", "job":"Journeyman", "visual":"trail_gloves", "name":"Trail Gloves", "note":"Supple chestnut leather"},
 	"trail_boots":{"slot":"feet", "job":"Journeyman", "visual":"trail_boots", "name":"Trail Boots", "note":"Leather with folded cuffs"}
 }
@@ -523,6 +528,38 @@ func _deliver_pending_gear() -> void:
 		if index < 0: return
 		bag_slots[pending_gear.pop_front()] = index
 
+func can_use_rowan() -> bool:
+	return race == "Human" and not feminine
+
+func look_count() -> int:
+	return 3 if can_use_rowan() else 2
+
+func change_look(choice: int) -> bool:
+	if area != "gion" or quest != "complete": return _reject("Visit the Tailor in Gion.")
+	if choice not in range(look_count()): return _reject("That look is unavailable.")
+	var previous := _snapshot()
+	look = choice
+	return _commit(previous)
+
+func has_wayfarer_kit() -> bool:
+	# These pieces stay with the traveler, whether in the bag or equipped.
+	for id in WAYFARER:
+		if quantity(id) > 0: return true
+	return false
+
+func claim_wayfarer() -> bool:
+	if job != "Diviner": return _reject("The Wayfarer kit is for Diviners.")
+	if area != "gion" or quest != "complete": return _reject("Visit the Tailor in Gion.")
+	if has_wayfarer_kit(): return _reject("You already have the Wayfarer kit.")
+	var layout := bag_slots.duplicate()
+	for id in WAYFARER:
+		var index := _empty_slot(layout)
+		if index < 0: return _reject("Free four inventory slots for the Wayfarer kit.")
+		layout[id] = index
+	var previous := _snapshot()
+	bag_slots = layout
+	return _commit(previous)
+
 func _roll() -> String:
 	if starter_pool.is_empty():
 		return ""
@@ -981,7 +1018,7 @@ func _read_traveler(cfg: ConfigFile) -> bool:
 		return false
 	nickname = str(data.call("nickname","")).left(16)
 	feminine = bool(data.call("feminine",false))
-	look = clampi(int(data.call("look",0)),0,1)
+	look = clampi(int(data.call("look",0)),0,look_count()-1)
 	for key in ["suit_color","hair_color","skin_color"]:
 		var tint = data.call(key,get(key))
 		if tint is Color: set(key,tint)

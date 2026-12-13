@@ -81,7 +81,9 @@ static func equipment_error(p, id: String) -> String:
 		"blade_skill","lightning_blade","slashing_blade","blade_wave","air_blade","phoenix", \
 		"sword_skill","flying_sword","windy_sword","quaker","air_sword","draco", \
 		"whip_skill","god_of_beast_impact","abacus","magic_wand":
-			if p.gear_visual(weapon,p.job) != p.gear_visual("weapon",p.job): return "Equip your %s." % p.item_name("weapon")
+			# An alternate staff can have its own mesh and still use Magic Wand.
+			var kind: String = p.gear_item(weapon,p.job).get("weapon_type",p.gear_visual(weapon,p.job))
+			if kind != p.gear_visual("weapon",p.job): return "Equip your %s." % p.item_name("weapon")
 			# Several trades share a model. Keep crafted blades, swords and
 			# axes distinct while the starter adapts to the chosen branch.
 			var recipe: Array = p.Work.find_item(weapon)

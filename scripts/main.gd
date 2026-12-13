@@ -288,6 +288,8 @@ func interact(key: String) -> void:
 				if save(): dialog(info.title,"Health, mana and food restored. Your travel supplies have been replenished.","Thanks",close_modal)
 			elif info.number>19:
 				dialog(info.title,"This trail leaves Gion. The next region is not open in this build.")
+			elif key == "gion_05" and (profile.job == "Diviner" or profile.can_use_rowan()):
+				_tailor(info.title)
 			else:
 				dialog(info.title,Areas.Gion.NOTES[info.number-1])
 			var lessons := Work.lessons(key)
@@ -312,6 +314,49 @@ func interact(key: String) -> void:
 				hud.panels.refresh()
 				if save(): dialog(info.title,"You and your companion are ready for the road. I’ve packed meals, herbs and stones, too.","Thanks",close_modal,"keeper")
 			else: dialog(info.title,Areas.TALK[key],"Continue",close_modal,key)
+
+func _tailor(title: String) -> void:
+	var diviner := profile.job == "Diviner"
+	var styles := profile.can_use_rowan()
+	var owned := profile.has_wayfarer_kit()
+	var offer := "Choose your look. You can switch back here at any time."
+	if diviner:
+		offer = "Mix your Wayfarer kit with your Starlight gear." if owned else "Take a tunic, gloves, boots and staff. Swap each separately."
+		if styles: offer += "\nChoose a look or switch back here at any time."
+	dialog(title,offer)
+	var card := modal.get_child(0)
+	card.get_node("Dialogue").size.y = 60
+	if diviner:
+		var caption := "View Wayfarer kit" if owned else "Claim Wayfarer kit"
+		S.button(card,Rect2(20,92,221 if styles else 448,30),caption,_wayfarer_kit,true)
+	if not styles: return
+	var left := 259 if diviner else 20
+	var width := (468-left) / float(profile.look_count())
+	for i in profile.look_count():
+		var style: String = Actor.Figure.Models.variant(profile.race.to_lower(),profile.feminine,i)[0]
+		var button := S.button(card,Rect2(left+i*width,92,width-2,30),style,_tailor_look.bind(i))
+		button.disabled = i == profile.look
+
+func _tailor_look(choice: int) -> void:
+	if not profile.change_look(choice):
+		dialog("Tailor",profile.error_message)
+		return
+	close_modal()
+	_changed()
+	hud.panels.refresh()
+	interact("gion_05")
+
+func _wayfarer_kit() -> void:
+	if not profile.has_wayfarer_kit():
+		if not profile.claim_wayfarer():
+			dialog("Tailor",profile.error_message)
+			return
+		log_line("Received the Wayfarer tunic, gloves, boots and staff.")
+	close_modal()
+	hud.show()
+	world.show_tags(profile.preferences.names)
+	hud.panels.refresh()
+	hud.panels.show_item("wayfarer_tunic")
 
 func _take_portal() -> void:
 	close_modal()

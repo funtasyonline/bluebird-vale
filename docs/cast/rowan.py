@@ -3,7 +3,8 @@ def gem(parent, center, r):
     x,y,z = center
     ell(parent,'Jade',center,(r,r,r),n=36,m=24)
 
-def face(head):
+def face(head, *, elf=False, feminine=False, iris_colors=('225065','55a2a6'),
+         brow_lift=0., smile_scale=1., fullness=1.):
     # Sculpt the bridge, tip and cheek pads directly into the facial surface.
     profile=[
         (-.065,.055,.052,.132),(-.055,.146,.151,.115),(-.024,.233,.232,.083),
@@ -15,7 +16,7 @@ def face(head):
     def relief(x,y):
         bridge=.011*exp(-((y-.159)/.064)**2-(x/.039)**2)
         tip=.025*exp(-((y-.111)/.028)**2-(x/.041)**2)
-        cheeks=.022*exp(-((y-.098)/.059)**2-((abs(x)-.162)/.088)**2)
+        cheeks=.022*fullness*exp(-((y-.098)/.059)**2-((abs(x)-.162)/.088)**2)
         socket=-.011*exp(-((y-.197)/.066)**2-((abs(x)-.139)/.073)**2)
         lip=.004*exp(-((y-.043)/.019)**2-(x/.076)**2)
         return tip+bridge+cheeks+socket+lip
@@ -37,9 +38,19 @@ def face(head):
     surface(head,'Skin',rings)
     eyes=joint(head,'Eyes',(0,.186,.312))
     for s in (-1,1):
-        ell(head,'Skin',(s*.348,.153,.02),(.096,.102,.084),(-.13,.5*s,-.21*s),n=20,m=14)
-        ell(head,'SkinBlush',(s*.386,.155,.065),(.06,.071,.036),(-.15,.56*s,-.19*s))
-        sweep(head,'Skin',[(s*.355,.112,.096,0),(s*.388,.119,.098,.017),(s*.404,.144,.09,.012),(s*.384,.173,.104,0)],n=12)
+        if elf:
+            # A swept helix with a recessed, warmer inner surface.
+            ear=[(.304,.118,.019,.046),(.371,.154,.013,.085),
+                 (.444,.218,-.005,.060),(.527,.289,-.044,.027),(.578,.341,-.078,0)]
+            sweep(head,'Skin',[(s*x,y,z,r) for x,y,z,r in ear],n=18,flat=.64)
+            sweep(head,'SkinBlush',[(s*.353,.133,.061,0),(s*.395,.175,.059,.047),
+                 (s*.471,.235,.014,.029),(s*.545,.303,-.041,0)],n=14,flat=.36)
+            sweep(head,'Skin',[(s*.361,.101,.077,0),(s*.414,.146,.055,.015),
+                 (s*.438,.197,.042,.012),(s*.506,.266,.001,0)],n=10)
+        else:
+            ell(head,'Skin',(s*.348,.153,.02),(.096,.102,.084),(-.13,.5*s,-.21*s),n=20,m=14)
+            ell(head,'SkinBlush',(s*.386,.155,.065),(.06,.071,.036),(-.15,.56*s,-.19*s))
+            sweep(head,'Skin',[(s*.355,.112,.096,0),(s*.388,.119,.098,.017),(s*.404,.144,.09,.012),(s*.384,.173,.104,0)],n=12)
         # Continuous almond rim and a shallow curved lens nested in the cheek.
         def lens(u,v,d):
             x=s*.149+u
@@ -62,8 +73,8 @@ def face(head):
             poly(eyes,pigment,verts,faces)
         iris('fff8e3',.073,.08,0,0,.004,.16)
         iris('14202c',.046,.074,-s*.008,.005,.007)
-        iris('225065',.040,.064,-s*.008,-.004,.010)
-        iris('55a2a6',.031,.025,-s*.008,-.041,.013)
+        iris(iris_colors[0],.040,.064,-s*.008,-.004,.010)
+        iris(iris_colors[1],.031,.025,-s*.008,-.041,.013)
         iris('10141c',.032,.054,-s*.008,.012,.016)
         iris('Glint',.016,.018,-.014,.032,.024)
         iris('c2f5ed',.006,.007,.014,-.034,.021)
@@ -78,29 +89,29 @@ def face(head):
                 weight=1+.30*s*cos(t) if half==1 else 1.
                 lid.append((*lens(u,v,delta),width*weight*(sin(t)**.55+.12)))
             sweep(eyes,pigment,lid,n=8,steps=1)
-        brow=[(.068,.285,0),(.108,.295,.011),(.151,.306,.012),(.20,.308,.008),(.227,.298,0)]
-        sweep(head,'HairDeep',[(s*x,y,front(x,y)+.009,w) for x,y,w in brow],n=10,flat=.71)
+        if feminine:
+            sweep(eyes,'301619',[(*lens(s*u,v,d),w) for u,v,d,w in [
+                  (.048,.052,.014,.005),(.063,.041,.016,.014),
+                  (.078,.037,.013,.008),(.091,.05,.009,0)]],n=9)
+        brow=[(.068,.285+brow_lift,0),(.108,.295+.7*brow_lift,.011),
+              (.151,.306+.35*brow_lift,.012),(.20,.308,.008),(.227,.298,0)]
+        sweep(head,'HairDeep',[(s*x,y,front(x,y)+.009,w*(.8 if feminine else 1)) for x,y,w in brow],n=10,flat=.71)
     smile=[(-.063,.056,0),(-.045,.048,.005),(-.012,.042,.005),
            (.021,.043,.005),(.047,.051,.0055),(.063,.062,0)]
+    smile=[(x*smile_scale,y,w) for x,y,w in smile]
     sweep(head,'713029',[(x,y,front(x,y)+.003,w) for x,y,w in smile],n=10)
     sweep(head,'SkinLip',[(x,y-.009,front(x,y-.009)+.001,w*.89) for x,y,w in smile],n=8)
     for s in (-1,1):
         ell(head,'SkinLid',(.014*s,.1,front(.014,.1)),(.004,.0018,.0015),n=8,m=5)
 
-def hair(head):
-    # A cap, nape locks, sideburns, and swept forelocks with curved copper ridges.
-    loft(head,'HairShade',[(.001,.217,.165,0,-.127),(.089,.331,.265,0,-.119),
-                           (.258,.371,.316,0,-.084),(.414,.383,.358,0,-.04),
-                           (.547,.353,.344,0,-.032),(.651,.253,.273,.021,-.033),
-                           (.706,.084,.104,.047,-.039),(.724,0,0,.051,-.036)],24)
+def lock_brush(head, steps=5, sides=24):
     highlights={}
     def lock(path, shade='Hair', axis=(0,0,1), flat=.56):
         # Build a rounded, twisting section. Two unequal crests split the
         # light across the lock rather than drawing a stripe on top of it.
-        points=spline(path,5)
+        points=spline(path,steps)
         rows=[]
         first=len(pieces[head][0])
-        sides=24
         phase=path[0][0]*14+path[1][2]*19
         old=None
         for i,p in enumerate(points):
@@ -135,6 +146,15 @@ def hair(head):
                     fine=exp(-((f-f0+.061)/.10)**2-((h-.28)/.185)**2)
                     highlights[first+i*sides+j]=min(1.,1.22*broad+.96*fine)
         surface(head,shade,rows)
+    return lock,highlights
+
+def hair(head):
+    # A cap, nape locks, sideburns, and swept forelocks with curved copper ridges.
+    loft(head,'HairShade',[(.001,.217,.165,0,-.127),(.089,.331,.265,0,-.119),
+                           (.258,.371,.316,0,-.084),(.414,.383,.358,0,-.04),
+                           (.547,.353,.344,0,-.032),(.651,.253,.273,.021,-.033),
+                           (.706,.084,.104,.047,-.039),(.724,0,0,.051,-.036)],24)
+    lock,highlights=lock_brush(head)
     for s in [-1,1]:
         for i in range(4):
             a=.36+i*.353

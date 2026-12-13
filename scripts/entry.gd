@@ -526,9 +526,10 @@ func create_traveler() -> void:
 		S.label(row, Rect2(5, 1, 65, 33), ["RACE", "SEX", "MODEL", "CLASS", "DYE"][i], 13, S.INK, true, true)
 		if i in [1,2]:
 			model_keys[key] = []
-			for choice in 2:
-				var label: String = (["Male","Female"] if i==1 else ["1","2"])[choice]
-				var b := S.button(row,Rect2(74+choice*75,3,72,28),label,_set_variant.bind(key,choice))
+			var labels := ["Male","Female"] if i==1 else ["1","2","3"]
+			for choice in labels.size():
+				var label: String = labels[choice]
+				var b := S.button(row,Rect2(74,3,47,28),label,_set_variant.bind(key,choice))
 				b.accessibility_name = "Model " + label if i==2 else label
 				model_keys[key].append(b)
 			continue
@@ -634,7 +635,7 @@ func cycle(key: String, direction: int) -> void:
 			draft.dye = posmod(draft.dye + direction, 3)
 			draft.suit_color = Color.TRANSPARENT
 		"Sex": draft.feminine = not draft.feminine
-		"Looks": draft.look = 1 - draft.look
+		"Looks": draft.look = posmod(draft.look + direction,draft.look_count())
 	update_preview()
 
 func spend(index: int, amount: int) -> void:
@@ -649,14 +650,21 @@ func _show_model() -> void:
 	option_labels["Trim dye"].text = "Custom" if draft.suit_color.a else Data.DYES[draft.dye]
 
 func update_preview() -> void:
+	draft.look = clampi(draft.look,0,draft.look_count()-1)
 	_show_model()
 	select_tint(tint_key)
 	option_labels["Race"].text = draft.race
 	option_labels["Apprenticeship"].text = draft.job
 	for key in model_keys:
 		var active: int = draft.look if key=="Looks" else int(draft.feminine)
-		for j in 2:
-			model_keys[key][j].add_theme_stylebox_override("normal",S.frame("amber" if j==active else "key"))
+		var count: int = draft.look_count() if key=="Looks" else 2
+		var spacing := 150.0 / count
+		for j in model_keys[key].size():
+			var button: Button = model_keys[key][j]
+			button.visible = j < count
+			button.position.x = 74 + j * spacing
+			button.size.x = spacing - 3
+			button.add_theme_stylebox_override("normal",S.frame("amber" if j==active else "key"))
 	var values := draft.stats()
 	var remaining := 3 - int(draft.bonus.reduce(func(a, b): return a + b, 0))
 	points_left.text = "%d points left" % remaining

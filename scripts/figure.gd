@@ -357,27 +357,33 @@ func _traveler(coat: Color, hair: Color, skin: Color, look: int, feminine: bool,
 	var dyes := {}
 	# Juniper and the default complexion and hair retain the GLB's full palette.
 	if not coat.is_equal_approx(Color("#286653")): dyes["Trim"] = coat
-	if not hair.is_equal_approx(Color("#74381f")): dyes["Hair"] = hair
+	var look_data := Models.variant(kind,feminine,look)
+	model_id = look_data[0]
+	if not hair.is_equal_approx(Color(look_data[1])): dyes["Hair"] = hair
 	if not skin.is_equal_approx(Color("#efbd95")): dyes["Skin"] = skin
-	body = _model(ROWAN, dyes)
+	var rig := ROWAN.instantiate() as Node3D
+	body = rig.get_node("Body")
 	chest = body.get_node("Chest")
 	head = chest.get_node("Head")
-	if is_rowan:
-		eyes = head.get_node("Eyes")
-	else:
-		# Keep the chosen face and hair. Scale the whole outfitted rig together
-		# so every race uses the same garment, wrist and ankle coordinates.
-		var wrapper := body.get_parent()
-		body.reparent(self, false)
-		wrapper.free()
-		if kind == "dwarf": body.scale = Vector3(1.15, .87, 1.06)
-		elif kind == "elf": body.scale.x = .95
-		body.scale *= Vector3(.98,1.02,.98)
-		for child in head.get_children(): child.free()
-		head.scale = Vector3(1.02,1.03,1.02)
-		oval(head,0,-.029,-.009,.239,.231,.208,skin)
-		_features(skin,hair,feminine)
-	model_id = Models.variant(kind,feminine,look)[0]
+	var portrait: PackedScene = look_data[2]
+	if portrait:
+		# Mount the sculpt at the authored neck, before tinting or fitting hats.
+		var socket := head.transform
+		head.free()
+		var source := portrait.instantiate()
+		head = source.get_node("Head")
+		source.remove_child(head)
+		# Free the import wrapper first to release ownership of the subtree.
+		source.free()
+		chest.add_child(head)
+		head.transform = socket
+		Models.fit(body,head,kind,feminine)
+		if not equipment.has("chest"):
+			dyes["Linen"] = Color(look_data[3])
+			dyes["Cream"] = Color(look_data[3]).lerp(Color("#8b5a32"),.29)
+	eyes = head.get_node("Eyes")
+	_paint_model(rig,dyes)
+	add_child(rig)
 	for side in ["L", "R"]:
 		var leg := body.get_node("Leg" + side)
 		var knee := leg.get_node("Knee" + side)
@@ -388,7 +394,6 @@ func _traveler(coat: Color, hair: Color, skin: Color, look: int, feminine: bool,
 		arms.append(arm)
 		elbows.append(arm.get_node("Elbow" + side))
 	Gear.apply(self,equipment,job,dyes)
-	Models.new().build(self,model_id,hair,skin,coat,equipment)
 
 func _pet() -> void:
 	body = _model(PETS[kind])
@@ -409,6 +414,8 @@ func pose(stride: float, walking: bool, time: float, hit: float) -> void:
 		return
 	var blink := fmod(time + 0.47, 4.17)
 	eyes.scale.y = 0.106 if blink < 0.122 else 1.0
+	if painted_face:
+		painted_face.set_shader_parameter("blink",blink < 0.122)
 	if kind == "slime":
 		var bounce := maxf(0, sin(stride)) if walking else pow(maxf(0, sin(time * 2.18)), 4.0) * 0.32
 		var squash := maxf(0, -sin(stride)) if walking else sin(time * 3.3) * 0.31
@@ -467,7 +474,7 @@ func _traveler_pose(stride: float, walking: bool, time: float, hit: float) -> vo
 	head.rotation.y = -twist if walking else 0.167 * sin(time * 1.21)
 	head.rotation.x = -0.235 + breath * 0.025
 	head.rotation.z = 0
-	if is_rowan:
+	if traveler:
 		chest.rotation.y -= .005
 		head.rotation.y += .134
 		head.rotation.x = -.15 + breath * .025

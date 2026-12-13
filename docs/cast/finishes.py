@@ -24,7 +24,7 @@ def finish_key(kind, key):
     if kind in ('fox','hare') and key in ('fff0d3','e86805','dc9b63','422018','542b20','46211b','381918','efb377','e86706','ffc19a'): return 'Fur'
     return None
 
-def glaze(kind,highlights):
+def glaze(kind,highlights,hair_warmth=1.):
     for key,mat in palette.items():
         style=finish_key(kind,key)
         if not style: continue
@@ -60,7 +60,9 @@ def glaze(kind,highlights):
                     f=min(1.,max(0.,y*1.35+.05))
                     mark=highlights.get(i,0.) if obj.parent==pivots.get('Head') else 0.
                     # RGB is the studio tint. Inverse alpha carries the brushwork to Godot.
-                    washes[i]=(.57+.43*f+.71*mark,.45+.55*f+.85*mark,.44+.56*f+.47*mark,1.-mark)
+                    # Fair and silver hair needs a cooler reflected light at the nape.
+                    shade=(1.-f)*hair_warmth
+                    washes[i]=(.57+.43*f+.71*mark,1.-.55*shade+.85*mark,1.-.56*shade+.47*mark,1.-mark)
                 elif style=='Slime':
                     k=min(1.,y/.61)
                     washes[i]=(.68+.32*k,.55+.45*k,.64+.36*k,1.)

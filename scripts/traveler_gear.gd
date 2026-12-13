@@ -14,6 +14,7 @@ const BASE := {
 	"feet": ["CalfL","CalfR","SandalL","SandalR"],
 }
 const PALMS := {
+	"wayfarer_gloves":Color("#944c27"),
 	"soldier_gloves":Color("#283552"),
 	"diviner_gloves":Color("#fae7c5"),
 	"trail_gloves":Color("#ab6233"),
@@ -22,6 +23,17 @@ const PALMS := {
 # Keys are catalog visuals. Values map a pivot name to a preloaded PackedScene.
 # Attach a held item to GripL or GripR, with its handle centered along local Y.
 const ATTACHMENTS := {
+	"wayfarer_tunic": {
+		"Chest": preload("res://assets/gear/models/wayfarer_tunic.glb"),
+		"ArmL": preload("res://assets/gear/models/wayfarer_sleeve.glb"),
+		"ArmR": preload("res://assets/gear/models/wayfarer_sleeve.glb"),
+	},
+	"wayfarer_gloves": {"Elbow": preload("res://assets/gear/models/wayfarer_gloves.glb")},
+	"wayfarer_boots": {
+		"Knee": preload("res://assets/gear/models/wayfarer_cuff.glb"),
+		"Foot": preload("res://assets/gear/models/wayfarer_boot.glb"),
+	},
+	"wayfarer_staff": {"GripR": preload("res://assets/gear/models/wayfarer_staff.glb")},
 	"hat": {"Head": preload("res://assets/gear/models/hat.glb")},
 	"helm": {"Head": preload("res://assets/gear/models/helm.glb")},
 	"diadem": {"Head": preload("res://assets/gear/models/diadem.glb")},
@@ -125,12 +137,11 @@ static func _mount(figure, visual: String, pivot: String, scene: PackedScene, dy
 	elif pivot == "Waist":
 		anchor = "Chest"
 		figure.robe_hem = part.find_child("Skirt_Art",true,false)
+	elif visual == "wayfarer_tunic" and pivot == "Chest":
+		figure.robe_hem = part.find_child("Skirt_Art",true,false)
 	elif visual == "necklace":
 		# The pendant rests against the outer surface of each garment.
-		part.position.z = {"armour":.071,"robe":.062,"jerkin":.072}.get(worn.get("chest",""),0.0)
-	elif pivot == "Head" and not figure.is_rowan:
-		part.scale = Vector3(.88,.91,.89)
-		part.position.y = -.047
+		part.position.z = {"armour":.071,"robe":.062,"jerkin":.072,"wayfarer_tunic":.061}.get(worn.get("chest",""),0.0)
 	elif visual == "hat":
 		part.scale = Vector3(1.028,1.014,1.028)
 		part.position.y = .016

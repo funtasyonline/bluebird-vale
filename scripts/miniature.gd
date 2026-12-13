@@ -11,6 +11,7 @@ static var _round_mesh: SphereMesh
 static var _tapers := {}
 static var _originals := {}
 var _palette := {}
+var painted_face: ShaderMaterial
 
 func joint(parent: Node3D, at: Vector3) -> Node3D:
 	var pivot := Node3D.new()
@@ -49,6 +50,19 @@ static func _shade(original: Color, base: Color, dye: Color) -> Color:
 func _finish(source: BaseMaterial3D, bases: Dictionary, dyes: Dictionary) -> ShaderMaterial:
 	if _palette.has(source):
 		return _palette[source]
+	if source.resource_name in ["WayfarerFace","WayfarerPaint"]:
+		var paint := ShaderMaterial.new()
+		paint.shader = preload("res://assets/cast/wayfarer.gdshader")
+		paint.set_shader_parameter("atlas",preload("res://assets/cast/travelers/wayfarer.webp"))
+		if source.resource_name == "WayfarerFace":
+			painted_face = paint
+			paint.set_shader_parameter("portrait",true)
+			paint.set_shader_parameter("skin",dyes.get("Skin",Color("#efbd95")))
+			if dyes.has("Hair"):
+				paint.set_shader_parameter("dye_locks",true)
+				paint.set_shader_parameter("hair",dyes.Hair)
+		_palette[source] = paint
+		return paint
 	for group: String in bases:
 		if source.resource_name.begins_with(group):
 			var color := _shade(source.albedo_color, bases[group], dyes[group])
@@ -73,6 +87,9 @@ func _paint_model(model: Node3D, dyes: Dictionary) -> void:
 				var source := piece.mesh.surface_get_material(index) as BaseMaterial3D
 				if source.resource_name in dyes:
 					bases[source.resource_name] = source.albedo_color
+				elif source.resource_name == "WayfarerFace" and dyes.has("Hair"):
+					# The nape lining has a shade swatch, but the base is painted.
+					bases.Hair = Color("#823c20")
 
 	# Override each surface on the instance to preserve the shared mesh
 	# and the colors of other travelers using the same scene.

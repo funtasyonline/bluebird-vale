@@ -4,7 +4,7 @@
 
 **Start with [Play.cmd](Play.cmd) or F5 in Godot 4.8.** Enter a local account name and a game-only password. The first login sets the password on this computer. To find previous characters, use the same local profile name as before. Choose **SnowWhite** on the server screen. An empty account goes straight to creation.
 
-Use **Layout 1, 2 or 3** on the login screen to try [Open valley](docs/funtasy/arrival/layout-1.webp), [Three travelers](docs/funtasy/arrival/layout-2.webp) or [Portrait roster](docs/funtasy/arrival/layout-3.webp). [Compare all three](docs/funtasy/arrival/compare.webp) or [see all 12 models](docs/funtasy/arrival/lineup.webp).
+Use **Layout 1, 2 or 3** on the login screen to try [Open valley](docs/funtasy/arrival/layout-1.webp), [Three travelers](docs/funtasy/arrival/layout-2.webp) or [Portrait roster](docs/funtasy/arrival/layout-3.webp). [Compare all three](docs/funtasy/arrival/compare.webp), [see the original 12 models](docs/cast/rowan/travelers-front.png) or [try Rowan and the Wayfarer kit](docs/cast/rowan/README.md#rowan-and-the-wayfarer-kit).
 
 **Jump straight into Gion** with [Play Gion.cmd](Play%20Gion.cmd) on Windows or open [Gion.tscn](scenes/Gion.tscn) in Godot 4.8 and press **F6**. This uses an isolated preview traveler. Press **Ctrl+N** to walk to a numbered pin or choose a destination from the map legend. [View all 25 landmarks](docs/funtasy/Gion-map.webp).
 
