@@ -166,6 +166,16 @@ On Windows, double-click [Play.cmd](Play.cmd). It imports the assets and launche
 
 Select **SnowWhite**, use a local profile name and pick **Create** in an empty slot. The profile name selects local files and has no network login. Each profile holds three independent travelers. Use a new traveler to play the first errand. Existing prototype travelers keep their village access.
 
+### Delete a character
+
+From the field, use **Settings → Save and switch traveler**. On the realm screen, turn **Test all skills** off to manage regular characters, or leave it on to manage test copies. Choose **SnowWhite** and sign in to the same local profile.
+
+1. Click **Delete** next to **Continue** on the character's card.
+2. Check the name, level, class, save mode and slot. **Cancel** has focus by default. Press **Esc** to go back.
+3. Click **Delete character** to permanently remove that character, including pets, items and progress. The empty slot immediately offers **Create**.
+
+If a regular traveler appears in test mode before you have made a test copy, the button reads **Clear**. **Clear test slot** frees that slot for a new test character and keeps the regular save. The direct Gion preview uses a separate folder.
+
 ### First journey
 
 1. Choose Human, Elf or Dwarf and one of Soldier, Diviner or Journeyman. Customize the traveler, spend up to three bonus points and select **START**.
@@ -247,6 +257,8 @@ Capturing removes only the selected enemy and spends one stone. A pet whose targ
 
 ## Saves and migration
 
+[Character selection](scripts/entry.gd) offers deletion only for readable saves. The [profile code](scripts/profile.gd) checks the source path and SHA-256 digest again before removing a file. If it changed, the screen reloads the slots. Deletion never removes another mode's save. When automatic import would refill a cleared slot, a zero-byte `.empty` file blocks that fallback until the slot is reused. The [character slot tests](tests/character_slots.gd) use a temporary folder and exercise deletion, cancellation, save isolation, changed files, damaged saves and slot reuse.
+
 Version 7 enforces class requirements for equipment and weapons. Existing starter headgear, chest pieces, gloves and boots take on the appearance of the traveler's starting class. A previously equipped weapon from another class returns to the bag, waiting for room if necessary. Previously shared crafted gear that no longer fits the class returns to the Work pouch. No replacement is automatically equipped.
 
 Version 6 saves the chosen specialization, advanced promotion, class quests, capture count, travel marks, encounter charms and Prayer progress. Older travelers keep their starting class and can choose any eligible path with **Ctrl+X**. Named skill shortcuts share the existing traveler bar.
@@ -301,6 +313,8 @@ if ($LASTEXITCODE) { throw "Import failed" }
 if ($LASTEXITCODE) { throw "Display test failed" }
 & $godot --headless --fixed-fps 60 --script res://tests/resize.gd
 if ($LASTEXITCODE) { throw "Resize test failed" }
+& $godot --headless --fixed-fps 60 --script res://tests/character_slots.gd
+if ($LASTEXITCODE) { throw "Character slot test failed" }
 & $godot --headless --fixed-fps 60 --script res://tests/playtest.gd
 if ($LASTEXITCODE) { throw "Playtest failed" }
 & $godot --headless --fixed-fps 60 --script res://tests/hud.gd

@@ -128,6 +128,10 @@ var skin_color := Color("#efbd95")
 var spot := START
 var slot := 0
 var local_profile := "Guest"
+# Only readable characters displayed on the selection screen can be removed.
+var _selected_path := ""
+var _selected_hash := ""
+var test_preview := false
 # Level gains are independent of the three creation points and equipment.
 var growth := [0,0,0,0,0,0]
 var satiety := 100
@@ -712,20 +716,24 @@ func reward(amount := 12) -> bool:
 func file_path() -> String:
 	return _profile_path(testing_skills())
 
-func _profile_path(test_copy: bool) -> String:
+func _profile_path(test_copy: bool, current_only := false) -> String:
 	var profile_key := local_profile.strip_edges().to_lower().sha256_text().left(24)
 	var filename := "%s_traveler_%d.cfg" % [profile_key,slot]
 	if test_copy: filename = "skill_test_" + filename
 	if save_root != "user://":
 		return save_root.path_join(filename)
+	if current_only: return OS.get_user_data_dir().path_join(filename)
 	return _slot_path(OS.get_user_data_dir(), filename)
 
 # Renaming the project moves user://. Resolve each slot independently, keeping
 # the original file in place, even if it's damaged or from a later version.
+static func _previous_path(directory: String, filename: String) -> String:
+	return directory.get_base_dir().path_join("Bluebird Vale").path_join(filename)
+
 static func _slot_path(directory: String, filename: String) -> String:
 	var current := directory.path_join(filename)
-	var previous := directory.get_base_dir().path_join("Bluebird Vale").path_join(filename)
-	if not FileAccess.file_exists(current) and FileAccess.file_exists(previous):
+	var previous := _previous_path(directory, filename)
+	if not FileAccess.file_exists(current) and not FileAccess.file_exists(current + ".empty") and FileAccess.file_exists(previous):
 		return previous
 	return current
 
@@ -754,17 +762,54 @@ func save_profile() -> Error:
 		err = DirAccess.rename_absolute(tmp, path)
 	if err != OK:
 		error_message = "Could not write the save file. Check the save folder."
+	elif FileAccess.file_exists(path + ".empty"):
+		DirAccess.remove_absolute(path + ".empty")
 	return err
+
+# An empty test slot may initially show a regular character. An explicitly
+# cleared slot stays empty, even when there is an older save to fall back to.
+func _source_path() -> String:
+	var path := file_path()
+	if testing_skills() and not FileAccess.file_exists(path) and not FileAccess.file_exists(path + ".empty"):
+		return _profile_path(false)
+	return path
+
+func load_slot(which: int) -> bool:
+	if not load_profile(which): return false
+	_selected_path = _source_path()
+	_selected_hash = FileAccess.get_sha256(_selected_path)
+	test_preview = testing_skills() and _selected_path != file_path()
+	return true
+
+func delete_character() -> bool:
+	var path := file_path()
+	if slot < 0 or slot >= 3 or _selected_hash.is_empty() or _source_path() != _selected_path \
+			or FileAccess.get_sha256(_selected_path) != _selected_hash:
+		return _reject("This slot changed. Check the character and try again.")
+	# Suppress automatic imports without touching the other mode or a second
+	# copy in the pre-rename folder. A new save replaces this empty state.
+	var current := _profile_path(testing_skills(), true)
+	var old := _previous_path(OS.get_user_data_dir(), path.get_file())
+	var duplicate := save_root == "user://" and path != old and FileAccess.file_exists(old)
+	var needs_marker := duplicate or (testing_skills() and FileAccess.file_exists(_profile_path(false)))
+	if needs_marker:
+		var marker := FileAccess.open(current + ".empty", FileAccess.WRITE)
+		if not marker: return _reject("Could not clear this slot. Check the save folder.")
+		marker.close()
+	# A preview is sourced from the regular slot. Never remove its file.
+	if not test_preview and DirAccess.remove_absolute(path) != OK:
+		if needs_marker: DirAccess.remove_absolute(current + ".empty")
+		return _reject("Could not delete this character. Check the save folder.")
+	_selected_hash = ""
+	return true
 
 func load_profile(which: int) -> bool:
 	slot = which
 	error_message = ""
+	_selected_hash = ""
+	test_preview = false
 	var cfg := ConfigFile.new()
-	# Start from the ordinary traveler once. A damaged test copy must still
-	# surface an error instead of being silently replaced by the original.
-	var path := file_path()
-	if testing_skills() and not FileAccess.file_exists(path):
-		path = _profile_path(false)
+	var path := _source_path()
 	var status := cfg.load(path)
 	if status == ERR_FILE_NOT_FOUND and not FileAccess.file_exists(path):
 		return false

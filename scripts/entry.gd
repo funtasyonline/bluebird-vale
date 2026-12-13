@@ -201,7 +201,22 @@ func accept_profile() -> void:
 	local_profile = chosen
 	slots()
 
-func slots() -> void:
+func _slot_model(column: Control, at: Vector2, t: Data, direction: int) -> void:
+	var doll := Actor.new()
+	column.add_child(doll)
+	doll.position = at - Vector2(0 if t.pet.is_empty() else 16, 0)
+	doll.preview = true
+	doll.facing = direction
+	doll.setup(t.race.to_lower(), 166 if t.race != "Dwarf" else 146, t.dye, t)
+	if not t.pet.is_empty():
+		var companion := Actor.new()
+		column.add_child(companion)
+		companion.position = at + Vector2(60, 1)
+		companion.preview = true
+		companion.facing = 7
+		companion.setup(t.pet, 53)
+
+func slots(notice := "") -> void:
 	clean()
 	stage = "slots"
 	backdrop(false)
@@ -211,7 +226,7 @@ func slots() -> void:
 	for i in range(3):
 		var t := Data.new(test_all_skills)
 		t.local_profile = local_profile
-		var exists := t.load_profile(i)
+		var exists := t.load_slot(i)
 		if not exists and not t.error_message.is_empty():
 			blocked_slots.append(i)
 		pages.append(t if exists else null)
@@ -220,38 +235,81 @@ func slots() -> void:
 		var base := S.plate(column, Rect2(x - 102, 389, 204, 92), "indigo")
 		var details := "Slot %d" % (i + 1)
 		if exists:
-			var doll := Actor.new()
-			column.add_child(doll)
-			doll.position = Vector2(x if t.pet.is_empty() else x - 16, 379)
-			doll.preview = true
-			doll.facing = [1,0,7][i]
-			doll.setup(t.race.to_lower(), 166 if t.race != "Dwarf" else 146, t.dye, t)
-			details = "Lv %d   ·   %s" % [t.level, t.current_class()]
+			_slot_model(column, Vector2(x, 379), t, [1,0,7][i])
+			details = "Lv %d  ·  %s" % [t.level, t.current_class()]
 			if t.current_class() == t.job:
-				details = "Lv %d   ·   %s   ·   %s" % [t.level, t.race, t.job]
-			if not t.pet.is_empty():
-				var companion := Actor.new()
-				column.add_child(companion)
-				companion.position = Vector2(x + 60, 380)
-				companion.preview = true
-				companion.facing = 7
-				companion.setup(t.pet, 53)
+				details = "Lv %d  ·  %s  ·  %s" % [t.level, t.race, t.job]
 		var title := t.hero_name if exists else "Empty"
-		var button := S.button(base, Rect2(36, 51, 132, 31), "Continue" if exists else "Create", choose_slot.bind(i), true)
+		var rect := Rect2(10, 51, 103, 31) if exists else Rect2(36, 51, 132, 31)
+		var button := S.button(base, rect, "Continue" if exists else "Create", choose_slot.bind(i), true)
+		if exists:
+			var action := "Clear" if t.test_preview else "Delete"
+			var remove := S.button(base, Rect2(121, 51, 73, 31), action, _ask_delete.bind(i))
+			remove.add_theme_stylebox_override("normal", S.frame("ruby"))
+			remove.accessibility_name = "%s %s in slot %d" % [action, title, i + 1]
+			remove.tooltip_text = "Free this test slot and keep the regular character." if t.test_preview else (
+					"Delete this test copy only." if test_all_skills else "Delete this regular character.")
 		if i in blocked_slots:
 			title = "Unreadable save"
 			button.text = "Unavailable"
 			button.disabled = true
 			base.tooltip_text = t.error_message
-		S.label(base, Rect2(9, 6, 186, 23), title, 16, S.CREAM, true, true).clip_text = true
+		var name_label := S.label(base, Rect2(9, 6, 186, 23), "", 16, S.CREAM, true, true)
+		name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		name_label.text = title
+		if exists: button.tooltip_text = "Continue as " + title
 		S.label(base, Rect2(7, 28, 190, 20), details, 12, S.GOLD, true).clip_text = true
 		slot_buttons.append(button)
-	if not blocked_slots.is_empty():
-		S.label(page, Rect2(90, 484, 620, 32), "Unavailable travelers are protected. Their save files have been kept.", 14, S.CREAM, true, true)
-	S.button(page, Rect2(337, 520, 126, 36), "Back", sign_in)
+	if notice.is_empty() and not blocked_slots.is_empty():
+		notice = "Unreadable saves are protected."
+	if not notice.is_empty():
+		var strip := S.plate(page, Rect2(122, 488, 556, 29), "indigo")
+		S.label(strip, Rect2(5, 0, 546, 29), notice, 14, S.CREAM, true)
+	S.button(page, Rect2(337, 524, 126, 36), "Back", sign_in)
+
+func _ask_delete(index: int) -> void:
+	if stage != "slots" or pages[index] == null: return
+	var t: Data = pages[index]
+	clean()
+	stage = "delete"
+	backdrop(false)
+	plaque("Clear test slot?" if t.test_preview else "Delete character?")
+	_slot_model(page, Vector2(400, 311), t, 0)
+	var card := S.plate(page, Rect2(163, 324, 474, 220), "indigo")
+	var mode := "Test" if test_all_skills else "Regular"
+	var info := "%s slot %d   ·   Lv %d   ·   %s" % [mode, index + 1, t.level, t.current_class()]
+	S.label(card, Rect2(12, 12, 450, 36), t.hero_name, 23, S.CREAM, true, true).clip_text = true
+	S.label(card, Rect2(12, 48, 450, 23), info, 15, S.GOLD, true)
+	var message := "Permanently delete this character, including all pets, items and progress? This cannot be undone."
+	if t.test_preview:
+		message = "Free this test slot for a new character? Your regular character and progress will stay saved."
+	elif test_all_skills:
+		message = "Permanently delete this test character and all test progress? Regular saves will stay unchanged."
+	var text := S.label(card, Rect2(27, 75, 420, 72), "", 16, S.CREAM, true)
+	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	text.text = message
+	var cancel := S.button(card, Rect2(60, 162, 145, 38), "Cancel", slots, true)
+	var confirm := S.button(card, Rect2(219, 162, 195, 38), "Clear test slot" if t.test_preview else "Delete character", _delete_slot.bind(index))
+	confirm.add_theme_stylebox_override("normal", S.frame("ruby"))
+	cancel.focus_mode = Control.FOCUS_ALL
+	confirm.focus_mode = Control.FOCUS_ALL
+	cancel.grab_focus()
+
+func _unhandled_input(event: InputEvent) -> void:
+	if stage == "delete" and event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		slots()
+
+func _delete_slot(index: int) -> void:
+	if stage != "delete": return
+	var t: Data = pages[index]
+	if not t.delete_character():
+		slots(t.error_message)
+		return
+	slots("Slot %d is ready for a new character." % (index + 1))
 
 func choose_slot(index: int) -> void:
-	if index in blocked_slots:
+	if stage != "slots" or index in blocked_slots:
 		return
 	selected = index
 	if pages[index] != null:

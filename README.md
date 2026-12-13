@@ -20,6 +20,8 @@ The skill book covers all 23 classes. Cast an active technique in the field or i
 
 [Download the project](https://github.com/funtasyonline/bluebird-vale/archive/refs/heads/main.zip) and extract it. With Godot 4.8 installed, run [Play.cmd](Play.cmd) on Windows or import [project.godot](project.godot) and press **F5**. Choose **SnowWhite**, enter a local profile name and pick an empty character slot. Existing travelers can resume under the same profile.
 
+**[Delete a character](project.md#delete-a-character)** from character selection with **Delete → Delete character**. Turn **Test all skills** off first to manage regular characters. In test mode, **Delete** removes a test copy and **Clear** frees a preview slot while preserving the regular character.
+
 **Test all skills** starts **On** at the realm screen. This mode uses separate saves. New test travelers start in Gion with a pet and access to all 23 classes. Open **Ctrl+X** and select **Diviner → Mage** to try Fireball and Blizzard. Switch testing **Off** before choosing SnowWhite to play the regular tutorial and resume normal saves. [See how test saves work](docs/classes.md#testing-all-skills).
 
 Left-click to move or interact. Click the objective at the top of the screen for directions. **I** opens the inventory, **P** opens the pet list and **F2** hides the interface.
