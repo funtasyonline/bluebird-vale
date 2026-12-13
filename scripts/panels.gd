@@ -47,6 +47,14 @@ const GEAR_ICONS = {
 	"book":preload("res://assets/gear/book.svg")
 }
 const PAGE_SIZE = 15
+# Row-major 64 px cells, shared with the battle and work pouch views.
+const LOOT_ATLAS = preload("res://assets/gear/loot.svg")
+const LOOT_ICONS := [
+	"Apple","Copper Ore","Silk Cocoon","Coal","Crystal Ore","Cow Skin",
+	"Sheep Wool","Ginger","Meat","Peach","orchard_ring","lucky_ring",
+	"ore_ring","tide_charm","moon_charm","ember_ring","sun_pendant",
+]
+static var _loot_icons := {}
 const POUCH_PAGE := 4
 const WorkPouch = preload("res://scripts/work_pouch.gd")
 const BAG_ROW_HEIGHT = 44
@@ -225,21 +233,25 @@ func _render(key: String) -> void:
 		"book", "collection": _pet_list(f, key)
 
 func _status(f: Panel) -> void:
-	var above := S.plate(f, Rect2(8,57,230,91), "inset")
+	var above := S.plate(f, Rect2(8,56,230,84), "inset")
 	S.label(above, Rect2(4,2,222,21), "%s   Lv. %d" % [profile.hero_name, profile.level], 15, S.GOLD, true, true).clip_text = true
 	S.label(above, Rect2(4,23,222,20), profile.race + "  •  " + profile.current_class(), 13, S.CREAM, true)
-	S.label(above, Rect2(6,44,218,19), "HP   %d/%d     MP   %d/%d" % [profile.hp, profile.max_hp(), profile.mp, profile.max_mp()], 13, S.CREAM, true)
-	S.label(above, Rect2(6,64,218,19), "XP   %d / %d" % [profile.xp, profile.level * 24], 13, S.GOLD, true)
+	S.label(above, Rect2(6,42,218,19), "HP   %d/%d     MP   %d/%d" % [profile.hp, profile.max_hp(), profile.mp, profile.max_mp()], 13, S.CREAM, true)
+	S.label(above, Rect2(6,61,218,19), "XP   %d / %d" % [profile.xp, profile.level * 24], 13, S.GOLD, true)
 	var attrs := profile.stats()
-	var points := profile.remaining_points()
-	S.label(f,Rect2(6,149,234,24),"%d points available" % points,13,S.GOLD,true,true)
+	var points := profile.unspent_points()
+	var balance := "1 point to assign" if points == 1 else "%d points to assign" % points
+	S.label(f,Rect2(6,141,234,21),balance,13,S.GOLD,true,true)
+	S.label(f,Rect2(8,252,230,20),"Per level   ·   3 random + 3 to assign",12,S.PALE,true)
 	increases.clear()
 	for i in range(6):
-		var row := S.plate(f, Rect2(8 + i % 2 * 116,175 + floori(i / 2.0) * 31,114,30), "slot")
+		var row := S.plate(f, Rect2(8 + i % 2 * 116,163 + floori(i / 2.0) * 30,114,29), "slot")
 		S.label(row, Rect2(6,1,38,27), Data.ATTRIBUTES[i], 12, S.CREAM)
 		S.label(row, Rect2(44,1,39,27), str(attrs[i]), 14, S.GOLD, true, true)
 		var b := S.button(row, Rect2(84,3,26,24), "+", _increase.bind(i),true)
-		b.tooltip_text = ["Strength · physical attack","Dexterity · defense and Feint","Intelligence · mana and Fire Bolt","Charisma · companion damage","Luck · run chance and rewards","Constitution · maximum HP"][i]
+		var description: String = ["Strength · physical attack","Dexterity · defense and Feint","Intelligence · mana and Fire Bolt","Charisma · companion damage","Luck · run chance and rewards","Constitution · maximum HP"][i]
+		row.tooltip_text = "%s\nLevel gains   +%d random   +%d assigned" % [description,profile.random_growth[i],profile.growth[i]]
+		b.tooltip_text = row.tooltip_text
 		b.accessibility_name = "Raise "+Data.ATTRIBUTES[i]
 		b.disabled = points<=0
 		increases.append(b)
@@ -249,7 +261,7 @@ func _increase(index: int) -> void:
 		changed.emit(profile.error_message)
 		return
 	refresh()
-	changed.emit("%s +1   ·   %d points remaining" % [Data.ATTRIBUTES[index],profile.remaining_points()])
+	changed.emit("%s +1   ·   %d points remaining" % [Data.ATTRIBUTES[index],profile.unspent_points()])
 
 func _empty(f: Panel, icon: String, headline: String, sub: String) -> void:
 	var p := S.plate(f, Rect2(8,57,230,181), "inset")
@@ -325,9 +337,10 @@ func _pet_list(f: Panel, key: String) -> void:
 	if ids.size() < PET_ROWS:
 		var hint := S.plate(f, Rect2(8,57+ids.size()*step,230,(PET_ROWS-ids.size())*step-3), "inset")
 		var y := (hint.size.y-42)*.5
-		S.tex(hint, Rect2(10,y,42,42), S.texture("stone"))
-		S.label(hint, Rect2(60,y,161,20), "Use a Seal Stone", 13, S.GOLD, false, true)
-		S.label(hint, Rect2(60,y+20,161,20), "On a foe at half HP or less", 12, S.CREAM)
+		var capture := profile.can_capture()
+		S.tex(hint, Rect2(10,y,42,42), S.texture("stone" if capture else "book"))
+		S.label(hint, Rect2(60,y,161,20), "Use a Seal Stone" if capture else "Train your pet", 13, S.GOLD, false, true)
+		S.label(hint, Rect2(60,y+20,161,20), "Check the capture limit" if capture else "Win battles to gain Bond", 12, S.CREAM)
 
 func _pet_meter(sheet: Panel, x: int, title: String, value: int, cap: int, color: String) -> ProgressBar:
 	var meter := Art.meter(sheet, Rect2(x,29,121,17), color)
@@ -458,6 +471,15 @@ func choose_pet(id: String) -> void:
 	changed.emit("%s is following you." % Data.PETS[id].name)
 
 func item_icon(id: String) -> Texture2D:
+	var cell := LOOT_ICONS.find(id)
+	if cell >= 0:
+		if not _loot_icons.has(id):
+			var icon := AtlasTexture.new()
+			icon.atlas = LOOT_ATLAS
+			icon.region = Rect2((cell%6)*64,floori(cell/6.0)*64,64,64)
+			icon.filter_clip = true
+			_loot_icons[id] = icon
+		return _loot_icons[id]
 	# A restricted item still needs its own icon in the inventory.
 	var visual: String = Data.gear_item(id,profile.job).get("visual","")
 	if visual in GEAR_ICONS: return GEAR_ICONS[visual]
@@ -537,6 +559,8 @@ func _equipment_grid(sheet: Panel, step: float) -> void:
 
 func _bind_use(b: Button, id: String) -> void:
 	b.tooltip_text = profile.item_name(id) + "\n" + profile.item_note(id)
+	if id in Data.Loot.GEAR:
+		b.tooltip_text += "\n" + Data.Loot.GEAR[id].rarity + "  ·  " + Data.Loot.sources(id)
 	b.gui_input.connect(func(e):
 		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_RIGHT:
 			b.accept_event()
@@ -563,6 +587,15 @@ func change_page(which: int) -> void:
 		page_buttons[i].disabled = i == which
 	_refresh_grid()
 
+func _slot_frame(id: String, selected: bool) -> StyleBoxFlat:
+	if selected: return S.frame("amber")
+	if id not in Data.Loot.GEAR: return S.frame("slot")
+	# Style boxes from the skin cache are shared by every panel.
+	var frame: StyleBoxFlat = S.frame("slot").duplicate()
+	frame.border_color = Data.Loot.color(Data.Loot.GEAR[id].rarity)
+	frame.bg_color = frame.bg_color.lerp(frame.border_color,.12)
+	return frame
+
 func _refresh_grid() -> void:
 	_clear(bag_grid)
 	for i in range(PAGE_SIZE):
@@ -574,7 +607,7 @@ func _refresh_grid() -> void:
 		var bounds := Rect2(i % 5 * _cell, floori(i / 5.0) * BAG_ROW_HEIGHT, _cell - 1, BAG_ROW_HEIGHT - 1)
 		var b := S.button(bag_grid, bounds, "", bag_click.bind(index, id))
 		b.accessibility_name = profile.item_name(id) if id != "" else "Empty slot %d" % (index + 1)
-		b.add_theme_stylebox_override("normal", S.frame("amber" if id != "" and id == item_key else "slot"))
+		b.add_theme_stylebox_override("normal", _slot_frame(id, id != "" and id == item_key))
 		if id.is_empty():
 			if bag_held.is_empty():
 				b.add_theme_stylebox_override("hover", S.frame("slot"))
@@ -614,8 +647,9 @@ func select_item(id: String) -> void:
 	if profile.is_equipped(id):
 		bag_held = ""
 	for gear in _gear_buttons:
-		_gear_buttons[gear].add_theme_stylebox_override("normal", S.frame("amber" if gear == id else "slot"))
+		_gear_buttons[gear].add_theme_stylebox_override("normal", _slot_frame(gear, gear == id))
 	_refresh_grid()
+	_item_name.add_theme_color_override("font_color",S.GOLD)
 	if id.is_empty():
 		_item_name.text = "Select an item"
 		_item_note.text = "Click to move  •  Right-click to use"
@@ -623,6 +657,10 @@ func select_item(id: String) -> void:
 		return
 	_item_name.text = profile.item_name(id)
 	var note := profile.item_note(id)
+	if id in Data.Loot.GEAR:
+		var rarity: String = Data.Loot.GEAR[id].rarity
+		_item_name.add_theme_color_override("font_color",Data.Loot.color(rarity))
+		note = rarity + "  ·  " + note
 	if bag_held == id:
 		note += "  •  Pick a slot"
 	_item_note.text = note
@@ -650,6 +688,10 @@ func select_item(id: String) -> void:
 	elif id == "herb":
 		item_action.text = "Use"
 		item_action.disabled = profile.hp >= profile.max_hp()
+	elif id == "stone" and not profile.can_capture():
+		item_action.text = "Restricted"
+		item_action.tooltip_text = "Requires Beastmaster"
+		item_action.disabled = true
 	else:
 		item_action.text = "In battle"
 		item_action.disabled = true

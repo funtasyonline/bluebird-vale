@@ -19,6 +19,9 @@ func run() -> void:
 	p.claimed.assign(Data.CHESTS)
 	p.area="gion"
 	p.spot=Areas.Gion.HOME
+	p.job="Journeyman"
+	p.level=10
+	check(p.promote("Beastmaster") and p.knows("ensnare"),"Promote the collector before wild captures")
 	p.rest()
 	check(p.starter_pool.size()==7 and p.starter_pool==Data.PetStats.GION,"Exact starter roster")
 	var rolls:={}

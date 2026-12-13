@@ -14,7 +14,7 @@ const TRIALS = {
 	"axe_flash":"axe_rain", "haymaker":"axe_flash", "air_blade":"blade_wave",
 	"phoenix":"air_blade", "air_sword":"quaker", "draco":"air_sword",
 	"merge":"synchron", "unleash":"merge", "qi_fist":"fist_wave", "morale":"fury",
-	"holy_star":"holy_ghost", "angels_call":"bless", "weakness":"poison_cloud",
+	"holy_star":"holy_ghost", "angels_call":"bless", "weakness":"poison_cloud", "chaos_gate":"nightmare",
 	"ares":"metal_crush", "ice_worm":"ice_spike", "hephaestus":"blood_boil",
 	"atlas":"rock_spike", "force_of_nature":"pontifex_giant_mallet"
 }
@@ -54,7 +54,8 @@ static func skill_lock(p, id: String) -> String:
 		return "Requires Whip rank %d." % row.whip_rank
 	if row.requires != "" and not p.knows(row.requires):
 		return "Learn %s first." % Skills.get_skill(row.requires).name
-	if p.sealed_count < row.captures: return "Seal %d pets (%d so far)." % [row.captures,p.sealed_count]
+	# Keep Chaos Gate for dark casters who earned it under the old seal rule.
+	if row.captures > 0 and p.sealed_count >= row.captures: return ""
 	if id in TRIALS and id not in p.trials:
 		return "Win using %s." % Skills.get_skill(TRIALS[id]).name
 	return ""
@@ -64,7 +65,8 @@ static func complete_trials(p, moves: Array) -> Array[String]:
 	for id in TRIALS:
 		if id in p.trials or TRIALS[id] not in moves: continue
 		var row := Skills.get_skill(id)
-		if p.current_class() == row.job and p.level >= row.rank:
+		if row.captures > 0 and p.sealed_count >= row.captures: continue
+		if row.job in [p.specialization,p.current_class()] and p.level >= row.rank:
 			p.trials.append(id)
 			learned.append(row.name)
 	return learned

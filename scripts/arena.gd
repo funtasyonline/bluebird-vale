@@ -27,7 +27,10 @@ var quick := QuickBar.new()
 var actors: Dictionary
 var target_button: Button
 var commands: Array[Button] = []
-var reward_panel: Panel
+const Rewards = preload("res://scripts/battle_rewards.gd")
+var reward_panel: Rewards
+var save_rewards: Callable
+var spend_on_return := false
 var chat: LineEdit
 var round_text: Label
 var time_label: Label
@@ -130,6 +133,9 @@ func _build_commands() -> void:
 	for i in COMMANDS.size():
 		var data: Array = COMMANDS[i]
 		var b := Art.keycap(strip,Rect2(4,4+i*42,40,40),data[1],data[2],dispatch.bind(data[0]),"gold")
+		if i == 4 and not fight.profile.can_capture():
+			b.tooltip_text = "Item  ·  Herb F8"
+			b.accessibility_name = b.tooltip_text
 		var inset := ColorRect.new()
 		inset.color=Color("#08132a")
 		inset.mouse_filter=MOUSE_FILTER_IGNORE
@@ -152,6 +158,8 @@ func _hint(index: int) -> void:
 		prompt.text="Traveler only   ·   Esc to go back"
 	elif index==6:
 		prompt.text="Run   ·   %d%% escape chance"%fight.escape_chance()
+	elif index==4 and not fight.profile.can_capture():
+		prompt.text="Item   ·   Use a field herb"
 	else:
 		prompt.text=["Attack   ·   Choose a target","Defend   ·   Skip your attack","Spell   ·   Use magic","Skill   ·   Use a technique","Item   ·   Heal or capture","Pet   ·   Switch companion"][index]
 
@@ -260,8 +268,9 @@ func _inspect(id: int) -> void:
 	inspect.visible=id>=0
 	if id<0: return
 	var e := fight.enemies[id]
-	var hint := "Capture at %d HP or less"%fight.seal_limit(id)
-	if e.hp<=fight.seal_limit(id):
+	var can_seal := fight.profile.can_capture()
+	var hint := "Capture at %d HP or less"%fight.seal_limit(id) if can_seal else ""
+	if can_seal and e.hp<=fight.seal_limit(id):
 		hint=fight.unavailable("seal",id)
 		if hint=="": hint="Ready to capture   ·   Item → Seal stone"
 	if companion!="" and pending=="magic":
@@ -283,9 +292,11 @@ func _inspect(id: int) -> void:
 		var role := "magic" if pending=="magic" or (pending=="skill" and fight.profile.job=="Diviner") else "arms"
 		var amount := fight.support_bonus(fight.profile,role,id)
 		if amount > 0:
-			hint = "%s adds %d damage   ·   Seal at %d HP" % [role.capitalize(),amount,fight.seal_limit(id)]
+			hint = "%s adds %d damage" % [role.capitalize(),amount]
+			if can_seal: hint += "   ·   Seal at %d HP" % fight.seal_limit(id)
 	var move := "Spell" if fight.wild_casts(id) else "Attack"
-	if pending=="" and e.hp>fight.seal_limit(id): hint += "   ·   " + move
+	if hint.is_empty(): hint = "Next move   ·   " + move
+	elif pending=="" and e.hp>fight.seal_limit(id): hint += "   ·   " + move
 	details.text="%s   ·   %s   ·   %d / %d HP\n%s" % [fight.name_of(id),Data.PETS[e.species].element,e.hp,e.maximum,hint]
 
 func _cursor(sword: bool) -> void:
@@ -593,26 +604,21 @@ func _play_turn() -> void:
 	else: result()
 
 func result() -> void:
-	var p := fight.profile
-	turn_name.text=fight.outcome
-	prompt.text="Round %02d"%_round
+	if reward_panel or busy or fight.outcome.is_empty(): return
+	turn_name.text = fight.outcome
+	prompt.text = "Round %02d" % _round
+	turn_name.get_parent().hide()
+	inspect.hide()
 	hud.tools.close()
-	var dim := S.shade(self,.24,true)
+	chat.release_focus()
+	var dim := S.shade(self,.41,true)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var extra := fight.pet_rewards.size() * 21
-	reward_panel=S.plate(dim,Rect2((size.x-296)*.5,86,296,169+extra),"paper")
-	reward_panel.set_anchors_preset(PRESET_CENTER_TOP)
-	var cap := S.plate(reward_panel,Rect2(7,7,282,32),"azure")
-	S.label(cap,Rect2(0,0,282,32),fight.outcome,18,S.GOLD,true,true)
-	var msg := "Gained %d XP."%fight.xp_awarded
-	match fight.outcome:
-		"Sealed": msg = "%d captured   ·   +%d XP"%[fight.captures.size(),fight.xp_awarded]
-		"Defeated": msg = "The Keeper will help you recover."
-		"Escaped": msg = "You escaped safely."
-	S.label(reward_panel,Rect2(9,42,278,30),msg,14,S.INK,true)
-	S.label(reward_panel,Rect2(9,73,278,24),"Lv. %d    ·    %d / %d XP"%[p.level,p.xp,p.level*24],13,S.INK,true)
-	for i in fight.pet_rewards.size():
-		S.label(reward_panel,Rect2(6,98+21*i,284,21),fight.pet_rewards[i],12,S.INK,true,true)
-	var back := S.button(reward_panel,Rect2(71,115+extra,154,33),"Return to field",finished.emit,true)
-	back.focus_mode=Control.FOCUS_ALL
-	back.grab_focus()
+	reward_panel = Rewards.new()
+	dim.add_child(reward_panel)
+	# Defeat is saved on the field after recovery and relocation.
+	var commit := Callable() if fight.outcome=="Defeated" else save_rewards
+	reward_panel.setup(fight,hud.panels.item_icon,commit,_leave_result)
+
+func _leave_result(spend: bool) -> void:
+	spend_on_return = spend
+	finished.emit()

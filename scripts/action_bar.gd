@@ -7,6 +7,7 @@ const Art = preload("res://scripts/hud_art.gd")
 const SkillBook = preload("res://scripts/skill_book.gd")
 const SkillIcons = preload("res://scripts/skill_icons.gd")
 const SkillDrag = preload("res://scripts/skill_drag.gd")
+const SEAL_LOCKED := "Only Beastmasters and Beastlords can capture pets."
 const NAMES = {"pet_skill":"Pet skill","pet_spell":"Pet spell","Assist":"Attack","Guard":"Defend","stone":"Seal","herb":"Field herb","bag":"Inventory","book":"Pet list"}
 const ICONS = {"pet_skill":"skills","pet_spell":"magic","wave":"motions","Assist":"strike","Guard":"guard"}
 var profile: Data
@@ -74,8 +75,9 @@ func refresh() -> void:
 			b.remove_child(child)
 			child.queue_free()
 		var id: String = profile.bindings[bar][i]
-		# A saved field spell keeps its position and remains replaceable.
-		b.modulate = Color(.72,.75,.82,.58) if _field_only(id) else Color.WHITE
+		# Existing shortcuts keep their positions and remain replaceable.
+		var blocked := id=="stone" and not profile.can_capture()
+		b.modulate = Color(.72,.75,.82,.58) if blocked or _field_only(id) else Color.WHITE
 		var icon: TextureRect
 		if id.begins_with("cast:"):
 			var row := Data.Skills.get_skill(id.substr(5))
@@ -94,6 +96,7 @@ func refresh() -> void:
 		var description := _name(id) if id else "Empty · Click to assign"
 		b.accessibility_name = "%s %d · %s" % [side,i+1,description]
 		b.accessibility_description = _details(id) if id.begins_with("cast:") else ""
+		if blocked: b.accessibility_description = SEAL_LOCKED
 		b.tooltip_text = b.accessibility_name + ("\n"+b.accessibility_description if b.accessibility_description else "") + ("\nRight-click to reassign or clear." if id else "")
 
 func _details(id: String) -> String:
@@ -132,6 +135,9 @@ func switch(index: int) -> void:
 func activate(index: int) -> void:
 	if locked: return
 	var command: String = profile.bindings[bar][index]
+	if command=="stone" and not profile.can_capture():
+		notice.emit(SEAL_LOCKED)
+		return
 	if _field_only(command):
 		notice.emit("%s is only available outside battle." % Data.Skills.get_skill(command.substr(5)).name)
 		return
@@ -158,6 +164,7 @@ func configure(index: int) -> void:
 	move_to_front()
 	editing = index
 	var commands := Data.HERO_ACTIONS.duplicate() if bar==0 else ["Assist","Guard","pet_skill","pet_spell","book"] + Array(profile.roster)
+	if not profile.can_capture(): commands.erase("stone")
 	if bar == 0 and (profile.testing_skills() or not (battle and profile.job == "Diviner" and profile.specialization == "")):
 		commands.append("Class skills")
 	var height := 63 + 27 * ceili(commands.size()/2.0)

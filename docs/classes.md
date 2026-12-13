@@ -27,6 +27,12 @@ Open **Ctrl+X** in the field. Select a class on the left to see its skills on th
 | Diviner | Mage | Archmage | Choose an element and aim at a foe, a row or the entire pack. |
 | Diviner | Priest | Pontifex | Protect the party, dispel effects on either side and regenerate HP. |
 
+### Wild capture
+
+Only a Journeyman who has promoted to **Beastmaster** can use a Seal Stone. **Beastlords** keep that ability. Browsing Beastlore in **Test all skills** does not promote a traveler. Every class can hatch the starter egg and keep, call and train companions.
+
+Ensnare raises the capture limit to 60% HP. Entrap and Tame can raise it further. Hover to check the current limit, press **F9**, choose the weakened target and have your companion defend. Finish the encounter to earn credit for Taro’s optional **A Second Companion** quest.
+
 ## Using a technique
 
 [Watch Fireball and Blizzard in battle](funtasy/mage-spells.mp4) or see the [Mage icons and spell costs](mage-spells.md).
@@ -42,7 +48,7 @@ See the [skill and spell icon style guide](skill-icons.md) for artwork reference
 
 ## Rank and quest rules
 
-This offline build uses traveler level for skill rank, including Whip. Each entry also requires its listed class. A rank 53 Archmage spell therefore requires the level 60 promotion. For a skill marked **Quest**, check its lock text in the book. Chaos Gate requires ten successful seals. Duplicate species count. Other quest techniques use a local challenge where you must win a fight using the indicated move after reaching the required class and rank. For example, a Schemer of Darkness learns Weakness by winning with Poison Cloud at level 65 or higher.
+This offline build uses traveler level for skill rank, including Whip. Each entry also requires its listed class. A rank 53 Archmage spell therefore requires the level 60 promotion. For a skill marked **Quest**, check its lock text in the book. Win a battle using **Nightmare** as a level 15 or higher Acolyte of Dark or Schemer of Darkness to unlock **Chaos Gate**. Travelers who earned it under the previous ten-seal rule keep it. For other quest techniques, win a fight using the indicated move after reaching the required class and rank. For example, a Schemer of Darkness learns Weakness by winning with Poison Cloud at level 65 or higher.
 
 The [Soldier](https://wmomusic.org/fl1/fl1global/Skill_Pages/skills-soldier.php), [Journeyman](https://wmomusic.org/fl1/fl1global/Skill_Pages/skills-journeyman.php) and [Diviner](https://wmomusic.org/fl1/fl1global/Skill_Pages/skills-diviner.php) tables supply 178 class entries, including separate versions of shared spells. The local C# spell handlers and teacher tables also supply Priest Town Portal and Pontifex Flame Blast. Guide ranks and costs take precedence when the sources differ. The [catalog](../scripts/class_skills.gd) distinguishes the two Burning Blade entries by class and cost.
 

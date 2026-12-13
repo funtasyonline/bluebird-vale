@@ -142,7 +142,8 @@ func _album() -> void:
 		S.label(tile,Rect2(0,8,108,17),"#%02d" % (3*album_page+i+1),11,color,true)
 		S.label(tile,Rect2(1,103,106,18),Data.PETS[id].name if known else "Unknown",13,color,true,true)
 		S.label(tile,Rect2(0,121,108,18),("Doll" if album_dolls else Data.PETS[id].element) if known else "Locked",11,color,true)
-	_line(230,"Hatch or defeat a species to collect its doll." if album_dolls else "Hatch or seal a species to collect its card.")
+	var cards := "Hatch or seal a species to collect its card." if profile.can_capture() else "Hatch a companion to collect its card."
+	_line(230,"Hatch or defeat a species to collect its doll." if album_dolls else cards)
 	S.button(frame,Rect2(91,256,182,26),"View pet collection",_act.bind("collection"))
 
 	S.button(frame,Rect2(15,256,66,26),"< Prev",_turn_album.bind(-1)).disabled = album_page==0

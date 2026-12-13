@@ -12,6 +12,12 @@ A playable, offline Godot 4.8 prototype. Create a traveler, take Elder Nori’s 
 
 **Find a battle** by pressing **Ctrl+N** in Gion and clicking a gold patch on the outskirts. Walk through the yellow flowers until a battle starts. The minimap says **Wild grass** inside encounter territory. Streets, shops and the town center are safe. To challenge a specific pet, click an orange dot on the map or the pet’s name in the field.
 
+## Milestone 2 quests and loot
+
+Press **J** or click the book beside the objective to open the [Quest Journal](docs/funtasy/milestone2/journal.png). After Elder Nori opens Gion, choose **Available → Trouble in the Orchard → Find Mika**. Accept the quest, follow the objective to the Wood Rats, then report back to Mika. Taro offers companion training and Lio needs silk for fishing nets.
+
+After the last action, [Battle rewards](docs/funtasy/milestone2/rewards.png) shows XP, coins, loot, quest progress and companion gains. Materials go to the Work pouch. Open [Inventory](docs/funtasy/milestone2/loot.png) to equip rings and necklaces. [See the quests and drop rules](project.md#milestone-2-quests-and-loot).
+
 ## Gion companions
 
 New eggs have an equal chance to hatch a Wood Rat, Metal Slug, Water Spider, Fire Beetle, Earth Slime, Light Bull or Dark Sheep. You can also find all seven in Gion. Existing pets and eggs with a saved result stay with their travelers.
@@ -76,13 +82,15 @@ Choose **Compact**, **Balanced** or **Large** for the interface. Field zoom adju
 
 Hover over an enemy to highlight its ring. **Click once for your traveler and again for your Combat pet.** The two attacks can hit different targets. If all pets are resting or supporting you, your first action commits immediately. The gold marker shows whose action you are choosing. Press **Esc** to undo an order before the round starts.
 
-To capture a creature, weaken it to half HP, choose **Item → Seal stone**, select the target and choose **Defend** for your companion. **F10** lets you call a different pet.
+Only **Beastmasters** and their **Beastlord** promotion can [capture wild pets](docs/funtasy/milestone2/beastmaster.png). Turn **Test all skills** off and promote a level 10 Journeyman with **Ctrl+X**. Hover over the creature, weaken it to the capture limit, choose **Item → Seal stone** or **F9**, select the target and choose **Defend** for your companion. Every class can hatch, train and call companions. **F10** lets you change pets in battle.
 
 For a party, create another traveler under your local profile. Open **Join party** in the field and choose **Add to party**. Your ally and their active pet join the next fight automatically.
 
 ## Try the new controls
 
-Clear two creatures to reach level 2. Click the glowing level button to spend **three points**. Click an empty slot to assign an action, use **1–8** to trigger it and right-click to reassign it. The two portraits above the bar switch between your traveler and pet.
+Every level after the first gives **+1 to three different random attributes** and **three points to assign**. Choose **Spend attribute points** after battle, click your level or press **F12** in the field. You can put all three points in one stat or save them for later.
+
+Click an empty slot to assign an action, use **1–8** to trigger it and right-click to reassign it. The two portraits above the bar switch between your traveler and pet.
 
 Create two characters on one local profile to try pigeon mail. Right-click the party, trade or PvP icon to decline that kind of invitation. Online services are still in development.
 
@@ -96,4 +104,4 @@ Create two characters on one local profile to try pigeon mail. Right-click the p
 | **Newbie Dungeon** | **Pet battle** |
 | ![Recover the gear chests](docs/funtasy/dungeon.webp) | ![Confirm a weakened fox as the target](docs/funtasy/battle.webp) |
 | **Attribute points** | **Cards and dolls** |
-| ![Allocate three points after leveling up](docs/funtasy/level-up.webp) | ![Browse the doll album](docs/funtasy/album.webp) |
+| ![Allocate three points after leveling up](docs/funtasy/milestone2/attributes.png) | ![Browse the doll album](docs/funtasy/album.webp) |

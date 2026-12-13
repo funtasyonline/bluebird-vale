@@ -47,8 +47,8 @@ func show_list(key: String, fight: Combat, pet: String) -> void:
 		_traveler_list(key,fight)
 		_focus_first()
 		return
-	_open(TITLES[key],WIDTH,{"magic":150,"skills":150,"pets":min(345,90+32*fight.profile.roster.size()),"bag":206}[key])
 	var p := fight.profile
+	_open(TITLES[key],WIDTH,{"magic":150,"skills":150,"pets":min(345,90+32*p.roster.size()),"bag":206 if p.can_capture() else 139}[key])
 	match key:
 		"skills","magic":
 			var spell := key=="magic"
@@ -62,8 +62,9 @@ func show_list(key: String, fight: Combat, pet: String) -> void:
 			hint(110,"%s   ·   %d / %d MP" % [Data.PETS[pet].name,fight.pet_mana[pet],sheet.max_mp],S.GOLD)
 		"bag":
 			row(32,"herb","Field herb","× %d"%p.herbs,"Restore up to 18 HP.",fight.unavailable("herb"))
-			row(99,"seal","Seal stone","× %d"%p.stones,"Hover over an enemy to check its capture limit.",fight.unavailable("seal"))
-			hint(164,"Usable items from your inventory",S.GOLD)
+			if p.can_capture():
+				row(99,"seal","Seal stone","× %d"%p.stones,"Hover over an enemy to check its capture limit.",fight.unavailable("seal"))
+			hint(int(size.y)-42,"Usable items from your inventory",S.GOLD)
 		"pets":
 			if p.roster.is_empty():
 				hint(63,"You have no companions yet.",S.GOLD)

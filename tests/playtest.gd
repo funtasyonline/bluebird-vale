@@ -456,6 +456,7 @@ func run() -> void:
 		return
 	await _match_view("14-village")
 	await _village(p)
+	if errors == 0: await _beastmaster_capture()
 	finish()
 
 func _village(p: Data) -> void:
@@ -487,11 +488,8 @@ func _village(p: Data) -> void:
 	await _visit("fox",true)
 	if not check(is_instance_valid(game.arena),"Visible encounter"): return
 	await BattleCases.new().run(self)
-	await tap(KEY_P)
-	game.hud.panels.choose_pet("fox")
-	check(p.pet=="fox" and _resume().pet=="fox","New active follower persists")
+	check(p.pet=="hare" and _resume().pet=="hare","Diviner retains the hatched companion")
 	game.dispatch("collection")
-	await shot("28-collection")
 	game.world.roaming=12
 	check(game.world.navigate(Vector2(3504,1080)),"Walk in meadow")
 	await until_still()
@@ -534,8 +532,40 @@ func _village(p: Data) -> void:
 	game.to_entry()
 	game.entry.slots()
 	press(game.entry,"Continue")
-	check(game.profile.hero_name=="Rowan" and game.profile.pet=="fox" and game.profile.quest=="complete","Resume from traveler picker")
+	check(game.profile.hero_name=="Rowan" and game.profile.pet=="hare" and game.profile.quest=="complete","Resume from traveler picker")
 	await process_frame
+
+func _beastmaster_capture() -> void:
+	# Use a separate traveler so the Diviner's class, loadout and pet remain intact.
+	var p := Data.new()
+	p.slot = 1
+	p.hero_name = "Briar"
+	p.job = "Journeyman"
+	p.starter_pool = ["hare"]
+	check(p.accept_quest(),"Start the future Beastmaster's tutorial")
+	p.area = "dungeon"
+	for id in Data.CHESTS: check(p.claim(id),"Claim "+id)
+	check(p.hatch(),"Journeyman can hatch a starter")
+	p.area = "town"
+	check(p.report(),"Complete the first quest before promotion")
+	p.area = "village"
+	p.spot = Vector2(3396,924)
+	p.reward(1080)
+	var trial := Combat.new(p,"fox")
+	trial.enemy_hp = 1
+	check(not trial.resolve("seal","guard") and p.stones==5 and trial.round_no==1,"A level ten apprentice cannot seal")
+	if not check(p.promote("Beastmaster"),"Specialize in Beastlore"): return
+	game.enter_world(p)
+	await process_frame
+	game.encounter_size = 1
+	await game.start_battle("fox")
+	await BattleCases.new().capture(self)
+	await tap(KEY_P)
+	game.hud.panels.choose_pet("fox")
+	var loaded := Data.new()
+	check(p.pet=="fox" and loaded.load_profile(1) and loaded.pet=="fox" and loaded.sealed_count==1,"New active follower persists")
+	game.dispatch("collection")
+	await shot("28-collection")
 
 func finish() -> void:
 	if is_instance_valid(game):

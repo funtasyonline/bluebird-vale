@@ -13,6 +13,7 @@ const Work = preload("res://scripts/work_skills.gd")
 const Technique = preload("res://scripts/technique_fx.gd")
 const WorkBook = preload("res://scripts/work_book.gd")
 const WorkSession = preload("res://scripts/work_session.gd")
+const Journal = preload("res://scripts/quest_journal.gd")
 const FIELD_KEYS = ["bag","book","map","herb","egg","chat","smile","money"]
 const CTRL_KEYS = {KEY_Z:"status",KEY_X:"work",KEY_C:"book",KEY_B:"bag",KEY_N:"map"}
 var ui := CanvasLayer.new()
@@ -203,6 +204,7 @@ func _process(delta: float) -> void:
 
 func _notification(what: int) -> void:
 	if what != NOTIFICATION_WM_CLOSE_REQUEST: return
+	if arena and arena.reward_panel and not arena.reward_panel.ensure_saved(): return
 	if profile and not arena and not save():
 		dialog("Progress is unsaved",profile.error_message,"Try again",_retry_close)
 		return
@@ -271,7 +273,7 @@ func _stop_work() -> void:
 	work_session.queue_free()
 	work_session = null
 	world.set_working("")
-	hud.quest.visible = profile.preferences.objective
+	hud.refresh()
 
 func interact(key: String) -> void:
 	if arena or modal or work_session or not world.area.points.has(key): return
@@ -302,6 +304,7 @@ func interact(key: String) -> void:
 		"chest": _chest(key)
 		"npc":
 			world.units[key].step_direction(world.hero.position-info.pos)
+			if profile.area=="gion" and Data.Quests.talk(self,key): return
 			if profile.area=="gion" and Data.Errands.talk(self,key): return
 			if key=="host":
 				dialog(info.title,Areas.TALK[key]+"  •  %d coins, %d reputation."%[profile.gion_coins,profile.reputation],"Continue",close_modal,key)
@@ -314,6 +317,36 @@ func interact(key: String) -> void:
 				hud.panels.refresh()
 				if save(): dialog(info.title,"You and your companion are ready for the road. I’ve packed meals, herbs and stones, too.","Thanks",close_modal,"keeper")
 			else: dialog(info.title,Areas.TALK[key],"Continue",close_modal,key)
+
+func add_local_advice(key: String) -> void:
+	# The original directions and reputation balance are still available
+	# while the NPC also has an open quest.
+	var message: String = Areas.TALK[key]
+	if key=="host": message += "  •  %d coins, %d reputation." % [profile.gion_coins,profile.reputation]
+	S.button(modal.get_child(0),Rect2(18,127,111,31),"Local advice",
+		dialog.bind(Areas.NPCS[key][0],message,"Continue",close_modal,key))
+
+func _journal() -> void:
+	hud.panels.close_all()
+	_open_modal()
+	var journal := Journal.new()
+	modal.add_child(journal)
+	journal.setup(Data.Quests.entries(profile),_follow_quest,close_modal)
+
+func _follow_quest(id: String) -> void:
+	if not Data.Quests.track(profile,id):
+		dialog("Cannot track quest",profile.error_message)
+		return
+	close_modal()
+	hud.show()
+	_changed()
+	dispatch("objective")
+
+func notify_level(before: int) -> void:
+	var levels := profile.level-before
+	log_line("Level %d  ·  +%d random attributes  ·  %d points to spend in Attributes (F12)." % [
+		profile.level,levels * Data.RANDOM_POINTS_PER_LEVEL,levels * Data.FREE_POINTS_PER_LEVEL])
+	hud.panels.refresh()
 
 func _tailor(title: String) -> void:
 	var diviner := profile.job == "Diviner"
@@ -611,7 +644,7 @@ func dispatch(key: String) -> void:
 	if key in Data.PETS:
 		if not work_session: hud.panels.choose_pet(key)
 		return
-	if work_session and (key in ["work_skills","switch","objective"] or key.begins_with("show:")):
+	if work_session and (key in ["work_skills","switch","objective","journal"] or key.begins_with("show:")):
 		log_line("Press Stop to finish working first.")
 		return
 	if key.begins_with("cast:"):
@@ -636,6 +669,7 @@ func dispatch(key: String) -> void:
 		"map": hud.set_map((hud.mode+1)%3)
 		"quick_map": hud.set_map(0 if hud.mode==2 else 2)
 		"guide": hud.toggle_guide()
+		"journal": _journal()
 		"objective":
 			var next := Areas.objective(profile)
 			if next.is_empty(): hud.panels.show_item("egg")
@@ -677,6 +711,7 @@ func _show_battle(species: String, extra_levels := 0) -> void:
 	world.battle_view(true)
 	arena=Arena.new()
 	arena.hud=hud
+	arena.save_rewards = save
 	arena.message.connect(log_line)
 	arena.fight=Combat.new(profile,species,encounter_size,hud.tools.party_members(),extra_levels)
 	ui.add_child(arena)
@@ -689,6 +724,7 @@ func return_from_battle() -> void:
 
 func _show_field() -> void:
 	var fight := arena.fight
+	var spend := arena.spend_on_return
 	if fight.outcome=="Defeated":
 		profile.rest()
 		world.relocate(Areas.HOME[profile.area])
@@ -703,7 +739,10 @@ func _show_field() -> void:
 	hud.bar.refresh()
 	_changed(fight.outcome+" · Back in the village.")
 	for id in fight.captures: log_line("%s joined the Pet Collection." % Data.PETS[id].name)
+	for line in fight.quest_updates: log_line(line)
+	if fight.free_awarded: notify_level(fight.start_level)
 	save()
+	if spend: dispatch("status")
 
 func _unhandled_key_input(e: InputEvent) -> void:
 	if not (e is InputEventKey and e.pressed and not e.echo) or not world or arena or display.is_open(): return
@@ -718,6 +757,7 @@ func _unhandled_key_input(e: InputEvent) -> void:
 		elif not hud.panels.close_top(): dispatch("switch")
 	elif modal:
 		if e.keycode==KEY_W and modal.get_child(0) is WorkBook: close_modal()
+		elif e.keycode==KEY_J and modal.get_child(0) is Journal: close_modal()
 		else: return
 	elif e.keycode>=KEY_1 and e.keycode<=KEY_8: hud.bar.activate(e.keycode-KEY_1)
 	elif e.keycode==KEY_ENTER: hud.chat.grab_focus()
@@ -725,6 +765,7 @@ func _unhandled_key_input(e: InputEvent) -> void:
 	elif e.keycode>=KEY_F5 and e.keycode<=KEY_F12:
 		dispatch("quick_map" if e.keycode==KEY_F7 else FIELD_KEYS[e.keycode-KEY_F5])
 	elif e.keycode==KEY_I: dispatch("bag")
+	elif e.keycode==KEY_J and not e.ctrl_pressed: dispatch("journal")
 	elif e.keycode==KEY_W and not e.ctrl_pressed: dispatch("work_skills")
 	elif e.keycode==KEY_P: dispatch("book")
 	elif e.keycode==KEY_M: dispatch("quick_map")

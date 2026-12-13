@@ -121,6 +121,9 @@ func _top() -> void:
 	quest.add_theme_font_size_override("font_size",12)
 	quest.add_theme_color_override("font_color",Color("#ffdc94"))
 	quest.tooltip_text = "Walk to the current objective"
+	var journal := Art.keycap(self,Rect2(size.x*.5+160,66,28,28),"album","Quest journal  ·  J",action.emit.bind("journal"))
+	journal.name = "Journal"
+	journal.set_anchors_preset(PRESET_CENTER_TOP)
 
 func _request_input(event: InputEvent,key: String) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_RIGHT:
@@ -162,7 +165,7 @@ func refresh() -> void:
 	var framed_height := 56 if p.equipment.has("head") else 64
 	portrait.position = Vector2(24,framed_height)
 	portrait.setup(p.race.to_lower(),framed_height,p.dye,p)
-	var available: int = p.remaining_points()
+	var available: int = p.unspent_points()
 	title.text = ("+%d" % available) if available else ("Lv %d" % p.level)
 	ribbon.add_theme_stylebox_override("panel",S.frame("amber" if available else "key"))
 	title.add_theme_color_override("font_color",Color.WHITE if available else S.GOLD)
@@ -174,7 +177,7 @@ func refresh() -> void:
 	skills.tooltip_text = "Class change available · Ctrl+X" if can_advance else conversation.TIPS[shortcut]
 	skills.accessibility_name = skills.tooltip_text
 	skills.add_theme_stylebox_override("normal",Art.face("gold" if can_advance else "pearl"))
-	level_button.tooltip_text = "%s · %s · Lv %d\nAttributes · %d points available\n%s" % [p.hero_name,p.current_class(),p.level,available,skills.tooltip_text]
+	level_button.tooltip_text = "%s · %s · Lv %d\nAttributes · %d points available\nEach level raises three random attributes and grants three points to spend.\n%s" % [p.hero_name,p.current_class(),p.level,available,skills.tooltip_text]
 	if available>0 and not glow:
 		level_button.add_theme_stylebox_override("normal",Art.face("gold"))
 		glow = level_button.create_tween().set_loops()

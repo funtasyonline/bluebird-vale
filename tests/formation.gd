@@ -20,6 +20,13 @@ func traveler(index: int,pet: String) -> Data:
 	check(p.save_profile()==OK,"Create temporary ally")
 	return p
 
+func beastmaster() -> Data:
+	var p := traveler(2,"slime")
+	p.level = 10
+	check(p.promote("Beastmaster") and p.knows("ensnare"),"Promote the Journeyman before wild captures")
+	p.rest()
+	return p
+
 func point(at: Vector2,press_mouse := false) -> void:
 	var motion:=InputEventMouseMotion.new()
 	motion.position=at
@@ -68,8 +75,9 @@ func rules_for_packs(p: Data) -> void:
 	check(not c.resolve("attack","attack",1,0),"Cannot hit a captured foe")
 	c.enemies[0].hp=1
 	c.enemies[2].hp=1
-	check(c.resolve("attack","attack",0,0) and c.outcome=="Sealed" and c.xp_awarded==36,"Retarget after a kill and reward the cleared group")
-	check(not c.resolve("attack","attack") and c.xp_awarded==36,"No duplicate rewards")
+	c.rng.seed=17
+	check(c.resolve("attack","attack",0,0) and c.outcome=="Sealed" and c.xp_awarded==180,"Retarget after a kill and reward the cleared level ten group")
+	check(not c.resolve("attack","attack") and c.xp_awarded==180,"No duplicate rewards")
 	c=Combat.new(p,"fox")
 	var low := c.escape_chance()
 	p.growth[4]=3
@@ -91,7 +99,7 @@ func rules_for_packs(p: Data) -> void:
 	check(duplicate.resolve("seal","guard") and duplicate.pet_mana[p.pet]==3,"Capturing a known species never refills its MP")
 
 func capture_in_pack() -> void:
-	var p:=traveler(0,"slime")
+	var p:=beastmaster()
 	game.enter_world(p)
 	await process_frame
 	game.encounter_size=3
@@ -151,7 +159,7 @@ func run() -> void:
 	DirAccess.make_dir_recursive_absolute(test_dir)
 	Data.save_root=test_dir
 	if DisplayServer.get_name()=="headless": root.size=Vector2i(800,600)
-	rules_for_packs(traveler(0,"slime"))
+	rules_for_packs(beastmaster())
 	var p:=traveler(0,"fox")
 	p.recruit("slime")
 	p.save_profile()

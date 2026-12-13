@@ -1,12 +1,16 @@
 extends RefCounted
 
 const Errands = preload("res://scripts/gion_errands.gd")
+const Quests = preload("res://scripts/quests.gd")
 const Skills = preload("res://scripts/class_skills.gd")
 const Profession = preload("res://scripts/profession.gd")
 const Work = preload("res://scripts/work_skills.gd")
+const Loot = preload("res://scripts/loot.gd")
 var work_items := {}
 var work_xp := {}
 var errands := {}
+var contracts := {}
+var tracked_quest := ""
 var gion_coins := 0
 var reputation := 0
 
@@ -70,6 +74,8 @@ const GEAR_ITEMS = {
 	"trail_boots":{"slot":"feet", "job":"Journeyman", "visual":"trail_boots", "name":"Trail Boots", "note":"Leather with folded cuffs"}
 }
 const ATTRIBUTES = PetStats.ATTRIBUTES
+const RANDOM_POINTS_PER_LEVEL := 3
+const FREE_POINTS_PER_LEVEL := 3
 const BASE_FIELDS = [
 	"hero_name", "race", "job", "dye", "bonus", "level", "xp", "hp", "mp", "herbs", "stones",
 	"egg", "roster", "pet", "spot", "area", "bag_slots", "nickname", "feminine", "look",
@@ -100,7 +106,19 @@ var charm_until := 0
 var prayer_ticks := 0
 var dye := 0
 var bonus: Array[int] = [0,0,0,0,0,0]
-var level := 1
+var _level := 1
+var level: int:
+	get: return _level
+	set(value):
+		# Authoring tools can create a pre-leveled traveler directly. Give
+		# them the same growth before calculating HP, MP or spell costs.
+		var previous := _level
+		_level = clampi(value,1,999)
+		if _level == previous: return
+		if _level < previous:
+			random_growth = [0,0,0,0,0,0]
+			previous = 1
+		_backfill_growth(previous)
 var xp := 0
 var hp := 40
 var mp := 16
@@ -115,7 +133,7 @@ var pet := ""
 var area := "town"
 var bag_slots := {"herb":0, "stone":1}
 var equipment := {}
-# Old saves may lack space for the additional rewards of an opened chest.
+# Old chest rewards and unique monster drops wait here if the bag is full.
 var pending_gear := []
 var quest := "new"
 var claimed: Array[String] = []
@@ -137,8 +155,9 @@ var local_profile := "Guest"
 var _selected_path := ""
 var _selected_hash := ""
 var test_preview := false
-# Level gains are independent of the three creation points and equipment.
+# Keep player allocations, rolled gains and character creation bonuses separate.
 var growth := [0,0,0,0,0,0]
+var random_growth := [0,0,0,0,0,0]
 var satiety := 100
 var meals := 3
 var minutes := 8*60
@@ -294,10 +313,13 @@ func sell_work_item(item: String, count: int) -> bool:
 	gion_coins += Work.price(item) * count
 	return _commit(previous)
 
-func remaining_points() -> int:
-	var remaining := (level-1)*3
+func unspent_points() -> int:
+	var remaining := (level-1)*FREE_POINTS_PER_LEVEL
 	for n in growth: remaining -= n
 	return remaining
+
+func remaining_points() -> int:
+	return unspent_points()
 
 func raise_attribute(index: int) -> bool:
 	if index not in range(6) or remaining_points()<=0: return _reject("No points available.")
@@ -374,7 +396,7 @@ func stats() -> Array:
 	var index: int = {"Soldier":0, "Diviner":2, "Journeyman":1}[job]
 	result[index] += 2
 	for i in range(bonus.size()):
-		result[i] += bonus[i] + growth[i]
+		result[i] += bonus[i] + growth[i] + random_growth[i]
 	for id in equipment.values():
 		var item := gear_item(id,job)
 		if item.has("attribute") and item.get("job",job) == job:
@@ -402,9 +424,8 @@ func objective() -> String:
 	if quest == "ready":
 		return "Report to the Village Head" if area == "town" else "Go upstairs to report to the Village Head"
 	if quest == "complete":
-		if area=="gion":
-			var contact := Errands.target(self)
-			if contact!="": return "Find "+contact.capitalize()
+		var goal := Quests.objective(self)
+		if goal != "": return goal
 		return {"town":"Step outside into Gion", "dungeon":"Climb back to Town Center",
 			"gion":"Explore Gion", "village":"Explore Bluebird Village"}[area]
 	if egg:
@@ -419,6 +440,7 @@ func objective() -> String:
 static func gear_item(id: String, profession: String) -> Dictionary:
 	if id in CLASS_OUTFITS: id = CLASS_OUTFITS[id].get(profession,"")
 	if id in GEAR_ITEMS: return GEAR_ITEMS[id]
+	if id in Loot.GEAR: return Loot.GEAR[id]
 	return Work.gear(id,GEAR_ITEMS,CLASS_OUTFITS,profession)
 
 static func gear_visual(id: String, profession: String) -> String:
@@ -470,17 +492,20 @@ func item_note(id: String) -> String:
 	match id:
 		"egg": return "Hatch a companion"
 		"herb": return "Restores 18 HP"
-		"stone": return "Target at ≤ 50% HP"
+		"stone": return "Check the target’s capture limit" if can_capture() else "Requires Beastmaster"
 	return Work.effect(id).get("note","")
 
 # Apply small changes as a unit. No caller needs to undo an individual part
 # of a multi-item reward, an equipment change or a failed hatch.
 func _snapshot() -> Dictionary:
 	var state := {"errands":errands,"gion_coins":gion_coins,"reputation":reputation}
+	state.contracts = contracts
+	state.tracked_quest = tracked_quest
 	state.work_items = work_items
 	state.work_xp = work_xp
 	for key in FIELDS:
 		state[key] = get(key)
+	state.random_growth = random_growth
 	return state.duplicate(true)
 
 func _reject(reason: String) -> bool:
@@ -713,6 +738,10 @@ func field_herb() -> bool:
 func can_recruit() -> bool:
 	return legacy or not hatched_species.is_empty()
 
+func can_capture() -> bool:
+	# Beastlords retain Beastlore. The all-skills preview alone grants no pets.
+	return job == "Journeyman" and specialization == "Beastmaster" and level >= 10
+
 func recruit(species: String) -> bool:
 	if not can_recruit() or not PETS.has(species):
 		return false
@@ -738,14 +767,32 @@ func use_herb() -> int:
 	hp = mini(max_hp(), hp + 18)
 	return hp - before
 
+# A partial shuffle draws distinct attributes without touching combat or loot RNG.
+func _roll_growth(steps: int, rng: RandomNumberGenerator) -> void:
+	var pool := range(ATTRIBUTES.size())
+	for step in steps:
+		for i in RANDOM_POINTS_PER_LEVEL:
+			var pick := rng.randi_range(i,pool.size()-1)
+			var stat: int = pool[pick]
+			pool[pick] = pool[i]
+			pool[i] = stat
+			random_growth[stat] += 1
+
+func _backfill_growth(previous := 1) -> void:
+	# Slot previews must agree before the first save persists the rolls.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([local_profile.strip_edges().to_lower(),slot,hero_name,race,job])
+	_roll_growth(level-previous,rng)
+
 func reward(amount := 12) -> bool:
 	var start := level
 	xp += amount
 	while level<999 and xp>=level*24:
 		xp -= level*24
-		level+=1
+		_level+=1
 	if level==999: xp=mini(xp,level*24-1)
 	if level==start: return false
+	_roll_growth(level-start,RandomNumberGenerator.new())
 	hp = max_hp()
 	mp = max_mp()
 	return true
@@ -784,10 +831,13 @@ func save_profile() -> Error:
 	var cfg := ConfigFile.new()
 	cfg.set_value("traveler", "version", SAVE_VERSION)
 	cfg.set_value("gion","tasks",errands)
+	cfg.set_value("journal","contracts",contracts)
+	cfg.set_value("journal","tracked",tracked_quest)
 	cfg.set_value("gion","coins",gion_coins)
 	cfg.set_value("gion","reputation",reputation)
 	cfg.set_value("work","items",work_items)
 	cfg.set_value("work","xp",work_xp)
+	cfg.set_value("traveler","random_growth",random_growth)
 	for key in FIELDS:
 		cfg.set_value("traveler", key, get(key))
 	var path := file_path()
@@ -915,6 +965,8 @@ func _read_pending_gear(cfg: ConfigFile, version: int) -> bool:
 			eligible.append(id)
 			if version < 5 and not legacy and quantity(id) == 0 and id not in pending_gear:
 				pending_gear.append(id)
+	if version >= 7 and quest == "complete":
+		eligible.append_array(Loot.GEAR.keys())
 	for id in pending_gear:
 		if id not in eligible or quantity(id) > 0: return false
 		eligible.erase(id)
@@ -977,12 +1029,13 @@ func _read_traveler(cfg: ConfigFile) -> bool:
 			bonus[i] = clampi(int(saved_bonus[i]),0,pool)
 			pool -= bonus[i]
 	if not _read_equipment(data.call("equipment", {}),version): return false
-	level = clampi(int(data.call("level",1)),1,999)
+	_level = clampi(int(data.call("level",1)),1,999)
 	var defaults = get_script().new()
 	for key in CLASS_FIELDS:
 		set(key,data.call(key,null) if version >= 6 else defaults.get(key))
 	if not Profession.valid(self): return false
 	if not _load_hud(cfg, version >= 3): return false
+	if not _read_random_growth(cfg): return false
 	xp = clampi(int(data.call("xp",0)),0,level*24-1)
 	hp = clampi(int(data.call("hp",max_hp())),1,max_hp())
 	mp = clampi(int(data.call("mp",max_mp())),0,max_mp())
@@ -1025,6 +1078,12 @@ func _read_traveler(cfg: ConfigFile) -> bool:
 	spot = data.call("spot",START)
 	legacy = unversioned or data.call("legacy",false)
 	quest = data.call("quest","complete")
+	var jobs = cfg.get_value("journal","contracts",{})
+	var tracked = cfg.get_value("journal","tracked","")
+	if not jobs is Dictionary or not tracked is String: return false
+	contracts = jobs
+	tracked_quest = tracked
+	if not Quests.valid(self): return false
 	claimed.clear()
 	for id in data.call("claimed",CHESTS):
 		if id not in CHESTS or id in claimed:
@@ -1086,6 +1145,21 @@ func _valid_quest() -> bool:
 		return roster.is_empty() and (quest == "active" or (quest == "new" and claimed.is_empty()))
 	return quest in ["ready","complete"]
 
+
+func _read_random_growth(cfg: ConfigFile) -> bool:
+	if not cfg.has_section_key("traveler","random_growth"):
+		random_growth = [0,0,0,0,0,0]
+		_backfill_growth()
+		return true
+	var gains = cfg.get_value("traveler","random_growth")
+	if not gains is Array or gains.size() != ATTRIBUTES.size(): return false
+	var total := 0
+	for n in gains:
+		if not n is int or n < 0 or n > level-1: return false
+		total += n
+	if total != (level-1)*RANDOM_POINTS_PER_LEVEL: return false
+	random_growth = gains
+	return true
 
 func _load_hud(cfg: ConfigFile,current: bool) -> bool:
 	var defaults = get_script().new()

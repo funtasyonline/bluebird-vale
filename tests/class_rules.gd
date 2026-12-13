@@ -195,6 +195,9 @@ func _diviner() -> void:
 func _trials() -> void:
 	var p := player("Diviner","Mage")
 	var c := Combat.new(p,"hare")
+	# Even high INT growth should leave a second turn for the trial.
+	c.enemies[0].maximum = 10000
+	c.enemy_hp = 10000
 	check(not c.allowed("cast:ares"),"Quest spell starts locked")
 	check(c.resolve("cast:metal_crush") and not p.knows("ares"),"A cast alone is insufficient")
 	c.enemy_hp = 1
@@ -204,10 +207,15 @@ func _trials() -> void:
 	check(c.resolve("cast:ares") and c.outcome=="Victory","Use earned knockout spell")
 	p = player("Diviner","Acolyte of Dark")
 	p.sealed_count = 9
-	check(not p.knows("chaos_gate"),"Nine seals are insufficient")
+	check(not p.knows("chaos_gate"),"A dark caster can still learn Chaos Gate through a trial")
 	c = Combat.new(p,"hare")
+	c.rng.seed = 17
 	c.enemy_hp = 1
-	check(c.resolve("seal") and p.knows("chaos_gate"),"Tenth capture earns Chaos Gate")
+	check(not c.resolve("seal") and p.sealed_count == 9,"A dark caster cannot make a tenth capture")
+	check(c.resolve("cast:nightmare") and c.resolve("attack") and p.knows("chaos_gate"),"Win with Nightmare to earn Chaos Gate")
+	p.trials.clear()
+	p.sealed_count = 10
+	check(p.knows("chaos_gate"),"Retain the old Chaos Gate unlock")
 	for row in Data.Skills.all().values():
 		if row.quest and row.captures == 0:
 			check(row.id in Data.Profession.TRIALS and Data.Profession.TRIALS[row.id] in Data.Skills.all(),"Reachable class trial "+row.id)

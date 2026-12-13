@@ -18,11 +18,6 @@ func run(t) -> void:
 	var stones := p.stones
 	var mana := p.mp
 	var herbs := p.herbs
-	var boundary := Combat.new(p,"fox")
-	boundary.enemy_hp=boundary.seal_limit()+1
-	t.check(not boundary.allowed("seal"),"Seal unavailable one HP over halfway")
-	boundary.enemy_hp-=1
-	t.check(boundary.allowed("seal"),"Exactly half HP is sealable")
 	a.use_clock(func(): return seconds)
 	a.pace=.1 if t.shots.is_empty() else .5
 	t.check(c.species=="fox" and a.actors.pet.model=="hare","Formation uses the current enemy and actual hatch")
@@ -32,7 +27,7 @@ func run(t) -> void:
 	t.check(a.target_button.visible and a.pending.is_empty(),"Direct attack is available on entry")
 	await t.shot("18-battle")
 	await t.click_control(a.commands[4])
-	t.check(a.panel_key=="bag" and a.command_menu.choices[1].disabled,"Early stone unavailable")
+	t.check(a.panel_key=="bag" and a.command_menu.choices.size()==1,"Diviner battle inventory hides Seal")
 	await t.shot("19-items-before-damage")
 	seconds+=3.
 	await t.click_control(a.commands[3])
@@ -106,7 +101,48 @@ func run(t) -> void:
 	await _shot_in_motion(t,"23-fire-bolt",6)
 	t.check(a.actors.hero.position==start,"Fire Bolt is cast from the formation ring")
 	await t.until_acted()
-	t.check(c.allowed("seal") and a.mana_bar.value==mana-3,"Impact updates mana and puts fox in range")
+	t.check(c.enemy_hp<=c.seal_limit() and a.mana_bar.value==mana-3,"Impact updates mana and weakens the fox")
+	t.check(not c.allowed("seal") and not c.resolve("seal","guard"),"A weakened foe is still off limits to a Diviner")
+	await t.tap(KEY_F9)
+	t.check(a.pending.is_empty() and p.stones==stones and c.captures.is_empty(),"F9 respects class without spending a seal stone")
+	await t.click_control(a.commands[4])
+	t.check(a.command_menu.choices.size()==1,"No capture item appears after a Diviner weakens an enemy")
+	await t.tap(KEY_ESCAPE)
+	await t.tap(KEY_F6)
+	t.press(a.command_menu,"Fire Bolt")
+	await t.click_control(a.target_button)
+	await t.tap(KEY_F7)
+	await t.until_acted()
+	t.check(c.outcome=="Victory" and p.xp==xp+12 and p.stones==stones and p.roster==["hare"],"Diviner wins without a capture")
+	await t.shot("24-diviner-victory")
+	t.press(a,"Return to field")
+	await t.until_revealed()
+
+func capture(t) -> void:
+	var a: Arena = t.game.arena
+	var c := a.fight
+	var p := c.profile
+	var xp := p.xp
+	var stones := p.stones
+	t.check(p.can_capture() and p.knows("ensnare"),"A promoted Beastmaster knows Ensnare")
+	var boundary := Combat.new(p,"fox")
+	t.check(boundary.seal_limit()>floori(boundary.enemy_max*.5),"Ensnare raises the ordinary half-HP threshold")
+	boundary.enemy_hp=boundary.seal_limit()+1
+	t.check(not boundary.allowed("seal"),"One HP above the limit cannot be sealed")
+	boundary.enemy_hp-=1
+	t.check(boundary.allowed("seal"),"Seal allowed exactly at the Beastmaster limit")
+	a.use_clock(func(): return seconds)
+	a.pace=.1 if t.shots.is_empty() else .5
+	await t.click_control(a.commands[4])
+	t.check(a.panel_key=="bag" and a.command_menu.choices[1].disabled,"Beastmaster cannot seal a healthy fox")
+	await t.tap(KEY_ESCAPE)
+	c.rng.seed=17
+	await t.tap(KEY_F6)
+	t.press(a.command_menu,"Feint")
+	await t.click_control(a.target_button)
+	await t.tap(KEY_F7)
+	await t.until_acted()
+	t.check(c.allowed("seal"),"Feint brings the fox into capture range")
 	await t.tap(KEY_F9)
 	t.check(a.pending=="seal" and p.stones==stones,"Seal waits for confirmation")
 	await t.tap(KEY_ESCAPE)
@@ -122,7 +158,7 @@ func run(t) -> void:
 	t.check(a.pending=="seal" and a.time_left()==2. and a.time_label.text.contains("2"),"Target pending during time warning")
 	await t.shot("25-seal-target")
 	var before_timeout := [p.mp,p.herbs,p.stones,c.enemy_hp]
-	turn=c.round_no
+	var turn := c.round_no
 	var hp:=p.hp
 	await t.click_control(a.target_button)
 	t.check(a.companion!="" and p.stones==stones,"Capture waits for a pet action too")
@@ -142,11 +178,11 @@ func run(t) -> void:
 	await t.tap(KEY_F7)
 	await _shot_in_motion(t,"26-seal-swirl",19)
 	await t.until_acted()
-	t.check(c.outcome=="Sealed" and "fox" in p.roster and p.stones==stones-1 and p.xp==xp+12,"Capture records fox and rewards")
+	t.check(c.outcome=="Sealed" and "fox" in p.roster and p.stones==stones-1 and p.xp==xp+60,"Level ten capture records fox and rewards")
 	seconds+=100.
 	a.tick_clock()
 	a.dispatch("guard")
-	t.check(a.time_left()==0 and c.outcome=="Sealed" and p.xp==xp+12,"Results lock input and rewards")
+	t.check(a.time_left()==0 and c.outcome=="Sealed" and p.xp==xp+60,"Results lock input and rewards")
 	await t.shot("27-captured")
 	t.press(a,"Return to field")
 	await t.until_revealed()

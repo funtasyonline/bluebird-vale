@@ -59,10 +59,42 @@ When adding a technique, assign its effect to an animation family and run [the r
 ![The Gion field in Godot](docs/funtasy/Gion-street.webp)
 
 - **Start directly** with Play Gion.cmd or F6 on scenes/Gion.tscn. A new Rowan starts with a random Gion companion and uses the gion_preview subfolder of the project save directory. The preview resumes separately from normal slots. Saving and switching travelers restores access to the regular slots. Use F5 for the complete character and quest flow.
-- **Navigate** with the existing field controls. Ctrl+N opens the [numbered overview](docs/funtasy/Gion-guide.webp). Click a pin or its entry in the legend. Use the NPC Guide for the nine residents. The gold objective points to the trainer or the next errand contact. F2 hides the HUD.
+- **Navigate** with the existing field controls. Ctrl+N opens the [numbered overview](docs/funtasy/Gion-guide.webp). Click a pin or its entry in the legend. Use the NPC Guide for the nine residents. The gold objective points to the tracked quest or suggests a first stop. F2 hides the HUD.
 - **Test the field** at the healer (12), in the southwest meadow and on the grassy outskirts in every direction. Press **Ctrl+N** and click gold grass to walk there, or select an orange pet marker for a direct challenge. Cows and sheep are scenery. Defeat returns the traveler to the Town Center steps.
 - **Try the errands** by speaking to Stein, Angie or Katz. Deliver the message to Kirk, trade fruit with Mark or take rice to Lars. Return to the giver. These three optional routes pay 500 XP and 10 reputation, 300 XP and 10 reputation, or 500 XP and 100 coins respectively. The original XP amounts advance several levels in this prototype. Mika reports balances. Spend coins on Trader techniques or herbs at Sora’s stall in Bluebird Village. Each step and reward saves atomically in an optional Gion section. Older saves start with empty errands.
-- **Scope** includes the outdoor map, the existing Town Center and dungeon, a working healer, outdoor gathering and shop workshops. The five regional exits are marked but closed. The teleporter (23) currently links to Bluebird Village for regression testing. Use its hall to return to Town Center. Additional quests, interiors, player trading and regional maps remain unbuilt.
+- **Scope** includes the outdoor map, the existing Town Center and dungeon, a working healer, outdoor gathering and shop workshops. The five regional exits are marked but closed. The teleporter (23) currently links to Bluebird Village for regression testing. Use its hall to return to Town Center. Additional interiors, player trading and regional maps remain unbuilt.
+
+### Milestone 2 quests and loot
+
+Open the [Quest Journal](docs/funtasy/milestone2/journal.png) with **J** or the book beside the gold objective. It covers Elder Nori’s introduction, the errands above and the quests below. **Available** shows unlocked offers. Visit the giver to accept, follow **Track & walk**, then return for the reward. Progress counts for all active quests. Use **Local advice** for the original directions and Mika’s account balance.
+
+| Giver | Quest | Goal | Reward |
+| --- | --- | --- | --- |
+| Mika | Trouble in the Orchard | Defeat 2 Wood Rats | 36 XP, 45 coins, Orchard Ring |
+| Mika | Sparks in the Meadow | After the orchard, defeat 3 Fire Beetles | 54 XP, 60 coins, Clover Loop |
+| Lio | Thread for the Nets | Deliver 2 Silk Cocoons | 32 XP, 35 coins, Tide Charm |
+| Taro | Better Together | Clear a Gion encounter with a participating pet | 24 XP, 25 coins, 3 herbs |
+| Taro | A Second Companion | After training, seal a wild pet and finish the battle as a Beastmaster or Beastlord | 24 XP, 25 coins, 3 Seal Stones |
+| Mika | A Lantern for Home | After Sparks, Nets and Better Together, deliver 2 Coal | 72 XP, 100 coins, Moon Charm |
+
+Bring materials already in the Work pouch or follow the journal to their source. Delivery removes only the requested quantity at hand-in. The [quest definitions](scripts/quests.gd) specify prerequisites, objectives and payouts. The capture quest is optional for the entire story.
+
+[Battle rewards](docs/funtasy/milestone2/rewards.png) opens after the final action. Each defeated enemy in a cleared pack grants a material and rolls separately for an accessory. Sealed enemies grant XP and coins. Sealed or fleeing enemies give no drops or hunt credit. Escape and defeat give no battle payout. The game saves victories while the panel is open. **Retry save** keeps the same payout if writing fails.
+
+| Species | Material | Accessory | Chance |
+| --- | --- | --- | --- |
+| Wood Rat | Apple | Orchard Ring | 15% |
+| Metal Slug | Copper Ore | Quartz Band | 7% |
+| Water Spider | Silk Cocoon | Tide Charm | 7% |
+| Fire Beetle | Coal | Ember Signet | 3% |
+| Earth Slime | Crystal Ore | Quartz Band | 7% |
+| Light Bull | Cow Skin | Sun Pendant | 1% |
+| Dark Sheep | Sheep Wool | Moon Charm | 7% |
+| Dew Slime | Ginger | Tide Charm | 7% |
+| Cinder Fox | Meat | Ember Signet | 3% |
+| Clover Hare | Peach | Clover Loop | 15% |
+
+The [loot table](scripts/loot.gd) also defines bonuses and prices. Any class can wear these rings and necklaces. A first copy waits for inventory space if the bag is full. Extra copies convert to 12 coins for Uncommon, 30 for Rare, 75 for Epic or 180 for Legendary. Excess materials sell at their Work price. The coin total includes these sales.
 
 ### Work Skills
 
@@ -122,7 +154,7 @@ The [field controller](scripts/world.gd) rolls 135–215 world units for the fir
 
 Random encounters and clicks on wild creatures trigger a short fade through black. The first turn’s timer starts once the arena is fully visible. Choose **Return to field** on the results screen to fade back. Both directions use the same [fade timings](scripts/battle_fade.gd).
 
-Hover over a wild creature or its ring to check HP, element and capture threshold. Click it to queue a basic attack. With a companion out, click a second target or the same one for its basic attack. The **gold arrow** follows the actor awaiting input. A **blue ring** marks the traveler’s queued target and the **gold enemy ring** marks the current selection. The portrait, action counter and shortcut bar change for the pet’s turn. Without a pet the first action commits immediately.
+Hover over a wild creature or its ring to check HP and element. Beastmasters and Beastlords also see the capture threshold. Click it to queue a basic attack. With a companion out, click a second target or the same one for its basic attack. The **gold arrow** follows the actor awaiting input. A **blue ring** marks the traveler’s queued target and the **gold enemy ring** marks the current selection. The portrait, action counter and shortcut bar change for the pet’s turn. Without a pet the first action commits immediately.
 
 | [Local party](docs/funtasy/party.webp) | [Choosing the pet’s target](docs/funtasy/pet-turn.webp) |
 | --- | --- |
@@ -160,7 +192,7 @@ On smaller displays the menu explains when available space limits a choice. The 
 ### Reading the HUD
 
 - **Top left** shows green HP, blue MP and yellow Food. Click Food to eat one meal for up to 30 satiety. Travelers start with three meals. Resting with Ivo restores the gauges and restocks meals. Satiety falls by one every 30 game minutes. There is no penalty at zero in this build.
-- **Level** pulses while points remain. Each level after the first grants three points, separate from the three creation points. Click the level or Attributes, then a **+** beside STR, DEX, INT, CHA, LUK or CON. Hover over a plus for its effect. Each click saves immediately.
+- **Level** pulses while points remain. Each level after the first adds +1 to three distinct random attributes and three points to [assign freely](docs/funtasy/milestone2/attributes.png). Put them in one stat, split them or save them for later. Creation bonuses stay separate. Click the level or Attributes, then a **+** beside STR, DEX, INT, CHA, LUK or CON. Hover over a plus for its effect. Each click saves immediately.
 - **Top center** shows the date and clock above EXP. In the field one real second advances one game minute. Each season lasts 30 days. The sun appears at 06:00 and the moon at 18:00. The clock pauses in battle, in Display settings and while signed out.
 - **Top right** holds pigeon mail, party, trade, PvP and the collection book. Left-click an invitation icon to write a request. Right-click it to reject incoming requests of that kind by default. A red X marks each blocked type. Right-click again to allow it. Hatching unlocks a card and doll, sealing unlocks a card and victory unlocks a doll. Each set starts with seven Gion species and displays older discoveries on additional pages.
 - **Minimap** shows the area, current coordinates, facing, route and objective. Select Map to enlarge it and click a pin to walk there.
@@ -182,7 +214,7 @@ Mail, whispers, friends and invitations use the other two save slots on the same
 - The [login screen](docs/funtasy/arrival/login-1.webp) and Godot window use the new name. The [character creator](docs/funtasy/arrival/creator.webp) shows the live model, the class skill and the selected dye. Drag across the traveler or use the arrows to turn. Toggle **Walk** and **Stand** to check the gait. Returning travelers appear with their level, class and active pet.
 - Town Center has a jade registry desk, arched windows and warm herringbone paving. The [dungeon](docs/funtasy/dungeon.webp) uses slate, stone foundations and pools of lamplight. The blue and gold interface leaves the field visible around small parchment conversations.
 - A click ends on the selected ground point. The minimap traces the current path. Hold the left button over open ground to steer as the camera follows. The pet retraces turns at a fixed distance.
-- Hover over a wild pet to see its element, health and capture threshold. Use **Item → Seal stone** or **F9** and [confirm the target](docs/funtasy/battle.webp). Press **Esc** to cancel targeting or undo the traveler’s queued action.
+- As a Beastmaster or Beastlord, hover over a wild pet to see its element, health and capture threshold. Use **Item → Seal stone** or **F9** and [confirm the target](docs/funtasy/battle.webp). Press **Esc** to cancel targeting or undo the traveler’s queued action.
 
 [Earlier milestone recording](docs/milestone/first-journey.mp4) · [Earlier screenshots](docs/milestone/README.md) · [Earlier art and audio notes](docs/milestone/assets.md)
 
@@ -211,7 +243,8 @@ If a regular traveler appears in test mode before you have made a test copy, the
 5. Open **Inventory** with **I**. Right-click the egg or select it and press **Hatch** either downstairs or in the hall. Each of the seven Gion species has an equal chance to hatch.
 6. Return to Elder Nori and choose **Report success**. This conversation opens the street. Walk across the red rug into **Gion**. Re-enter the Town Center at pin 10.
 7. Follow the cobbles east to the fountain and healer, then take the south road to the pasture west of the gate.
-8. Click a wild pet or walk through the gold-flowered grass. For a first capture, strike or cast until the target has half HP or less. Use **F7** to hold your pet back. On the next round press **F9**, click the weakened target and choose **Defend** for the pet. Clear the remaining enemies. After returning to the field, open **P** and **Call** the new companion.
+8. Click a wild pet or walk through the gold-flowered grass. Clear a pack, review your rewards, then press **J** in the field to follow a quest.
+9. For [wild capture](docs/funtasy/milestone2/beastmaster.png), turn **Test all skills** off before server selection. Promote a level 10 Journeyman to Beastmaster with **Ctrl+X**. Weaken a target to the HP limit shown on hover. Press **F9**, click the target and choose **Defend** for your companion. Finish the battle, then open **P** to call the new companion. Beastlords retain wild capture.
 
 ## Controls
 
@@ -221,6 +254,7 @@ If a regular traveler appears in test mode before you have made a test copy, the
 | Hold left mouse on open ground | Steer toward the pointer. Release to finish the current route. Starting on a character, door, chest or control keeps the normal click action. |
 | Gold objective | Walk to the next NPC, chest or exit, or select the egg in Inventory. |
 | Settings → NPC guide | Use Walk on this map to approach a resident. |
+| J | Open or close the Quest Journal. |
 | Level or Ctrl+Z | Open attributes to spend saved points. |
 | 1 through 8 | Activate the selected traveler or pet bar. |
 | I or Ctrl+B | Inventory on the right. Left-click an item and another slot to move or swap. Use the Roman numerals to change page. Right-click to use or equip. Right-click equipped gear to remove it. |
@@ -271,7 +305,7 @@ One 25-second clock covers both actions. It sits above the traveler’s green HP
 | Defend · F7 | Skip the current actor’s attack and reduce incoming damage. Use twice to hold back both actors. |
 | Spell | Diviners choose from Fire Bolt and learned battle spells. Other travelers can borrow an elemental spell through Magic. A Combat pet can cast its own spell on its turn. |
 | Skill | Choose a learned technique. F6 opens Skill for Soldiers, Journeymen and pets, or Spell for Diviners. |
-| Item | Use a field herb for up to 18 HP with F8, or select a seal stone with F9 and click a creature within the capture limit shown on hover. |
+| Item | Use a field herb for up to 18 HP with F8. Beastmasters and Beastlords can use F9 to select a seal stone and click a creature within the capture limit shown on hover. |
 | Pet · F10 | Use the traveler’s action to call a different collected pet, then choose that pet’s move. Calling ends its support function once confirmed. Switching back preserves its remaining battle HP and MP. |
 | Run · F11 | Queue an escape attempt, then choose the pet’s action if present. Success ends the fight immediately. Failure spends the traveler’s action and the pet and remaining units act normally. |
 
@@ -284,6 +318,8 @@ Capturing removes only the selected enemy and spends one stone. A pet whose targ
 ## Saves and migration
 
 [Character selection](scripts/entry.gd) offers deletion only for readable saves. The [profile code](scripts/profile.gd) checks the source path and SHA-256 digest again before removing a file. If it changed, the screen reloads the slots. Deletion never removes another mode's save. When automatic import would refill a cleared slot, a zero-byte `.empty` file blocks that fallback until the slot is reused. The [character slot tests](tests/character_slots.gd) use a temporary folder and exercise deletion, cancellation, save isolation, changed files, damaged saves and slot reuse.
+
+The journal and random level gains are optional fields in version 7. Older saves keep previous errands, pets and allocated points. Missing random bonuses are calculated once per earned level using a stable seed for that traveler. Reloading before the first save gives the same results. Subsequent saves store the actual totals and tracked quest.
 
 Version 7 enforces class requirements for equipment and weapons. Existing starter headgear, chest pieces, gloves and boots take on the appearance of the traveler's starting class. A previously equipped weapon from another class returns to the bag, waiting for room if necessary. Previously shared crafted gear that no longer fits the class returns to the Work pouch. No replacement is automatically equipped.
 
@@ -345,6 +381,10 @@ if ($LASTEXITCODE) { throw "Login flow test failed" }
 if ($LASTEXITCODE) { throw "Character slot test failed" }
 & $godot --headless --fixed-fps 60 --script res://tests/playtest.gd
 if ($LASTEXITCODE) { throw "Playtest failed" }
+foreach ($test in 'milestone2','loot','level_growth','class_rules') {
+    & $godot --headless --fixed-fps 60 --script "res://tests/$test.gd"
+    if ($LASTEXITCODE) { throw "$test failed" }
+}
 & $godot --headless --fixed-fps 60 --script res://tests/hud.gd
 if ($LASTEXITCODE) { throw "HUD test failed" }
 & $godot --headless --fixed-fps 60 --script res://tests/gion_roster.gd

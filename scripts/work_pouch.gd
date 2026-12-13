@@ -92,8 +92,12 @@ func refresh() -> void:
 		row.add_theme_stylebox_override("normal",S.frame("jade" if item==selected else "slot"))
 		row.accessibility_name = "%s × %d" % [item,count]
 		row.tooltip_text = row.accessibility_name + "\n" + Work.source(item)
+		var sources := Data.Loot.sources(item)
+		if not sources.is_empty(): row.tooltip_text += "\nCommon  ·  " + sources
 		var skill: String = Work.find_item(item)[0]
-		if skill in Work.GROUPS.Gathering:
+		if not sources.is_empty() and _gear_icon.is_valid():
+			S.tex(row,Rect2(5,2,20,20),_gear_icon.call(item))
+		elif skill in Work.GROUPS.Gathering:
 			row.draw.connect(Site.badge.bind(row,Vector2(15,12),skill,.39))
 		else:
 			var icon := Art.texture("work")
@@ -103,7 +107,7 @@ func refresh() -> void:
 			elif skill == "apothecary": icon = S.texture("herb")
 			S.tex(row,Rect2(5,2,20,20),icon)
 		var number_width := 59 if count > 999 else 38
-		_line(row,Rect2(30,0,w-41-number_width,24),item,S.CREAM)
+		_line(row,Rect2(30,0,w-41-number_width,24),item,S.CREAM if sources.is_empty() else Data.Loot.color("Common"))
 		_line(row,Rect2(w-8-number_width,0,number_width,24),"× %d" % count,S.GOLD).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	var back := S.button(body,Rect2(0,240,38,24),"‹",_page.bind(page-1))
 	back.accessibility_name = "Previous work items"
@@ -145,6 +149,7 @@ func _details(card: Panel) -> void:
 	var effect := Work.effect(selected)
 	var usable := gear or not effect.is_empty()
 	var note := Work.source(selected)
+	if not Data.Loot.sources(selected).is_empty(): note = "Common · " + note
 	var color := S.PALE
 	if usable:
 		var width := (w-24)/3.0

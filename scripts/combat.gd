@@ -19,6 +19,14 @@ var outcome := ""
 var events: Array[Dictionary] = []
 var rng := RandomNumberGenerator.new()
 var xp_awarded := 0
+var coins_awarded := 0
+var start_level: int
+var player_xp := 0
+var growth_awarded := {}
+var free_awarded := 0
+var drops: Array[Dictionary] = []
+var discoveries: Array[String] = []
+var quest_updates: Array[String] = []
 var last_roll := 0
 var observed := false
 var statuses := {}
@@ -33,6 +41,7 @@ var enemy_hp: int:
 
 func _init(traveler: Data, opponent: String, count := 1, allies: Array = [], extra_levels := 0):
 	profile = traveler
+	start_level = traveler.level
 	for other in allies.slice(0,2):
 		party.append(other)
 	for id in traveler.roster: _prepare_pet(id)
@@ -235,6 +244,7 @@ func unavailable(action: String, target := -1) -> String:
 			if profile.herbs<=0: return "No field herbs left."
 			if profile.hp>=profile.max_hp(): return "Your HP is already full."
 		"seal":
+			if not profile.can_capture(): return "Only Beastmasters and Beastlords can capture pets."
 			if not profile.can_recruit(): return "Hatch your Beast Egg first."
 			if profile.stones<=0: return "No seal stones left."
 			for e in enemies:
@@ -536,13 +546,18 @@ func _counter(protection: int, intercept: int) -> void:
 			return
 
 func _reward() -> void:
+	if not outcome.is_empty(): return
 	outcome = "Victory" if captures.is_empty() else "Sealed"
-	var before := profile.level
+	var before_coins := profile.gion_coins
+	var before_growth := profile.random_growth.duplicate()
+	var before_points := profile.unspent_points()
+	var counts := Data.Quests.battle_counts(profile)
 	var coins := 0
 	for e in enemies:
 		if e.fled: continue
 		if not e.sealed and e.species not in profile.dolls:
 			profile.dolls.append(e.species)
+			discoveries.append(Data.PETS[e.species].name)
 			note("hero","hero",Data.PETS[e.species].name+" doll added to your album.")
 		xp_awarded += 12 if e.level < 10 else e.level*6
 		coins += e.level*12
@@ -550,17 +565,30 @@ func _reward() -> void:
 		note("hero","hero","The pack fled. No rewards.")
 		return
 	for title in Data.Profession.complete_trials(profile,moves_used):
+		quest_updates.append("Learned "+title)
 		note("hero","hero","Class quest complete · Learned " + title)
 	var team: Array = [profile]+party
 	if team.any(func(p): return p.knows("fortuna")): coins = roundi(coins*1.5)
 	profile.gion_coins += coins
+	var previous_xp := profile.xp
 	profile.reward(xp_awarded)
-	if profile.stats()[4]>=8 or (team.any(func(p): return p.knows("looting")) and rng.randf()<.5):
-		profile.herbs+=1
+	# At the level cap the traveler can absorb less XP than a training pet.
+	player_xp = profile.xp - previous_xp
+	for lv in range(start_level,profile.level): player_xp += lv*24
+	free_awarded = profile.unspent_points() - before_points
+	for i in Data.ATTRIBUTES.size():
+		var increase: int = profile.random_growth[i] - before_growth[i]
+		if increase: growth_awarded[Data.ATTRIBUTES[i]] = increase
+	drops = Data.Loot.award(profile,enemies,rng)
+	if not drops.is_empty() and (profile.stats()[4]>=8 or (team.any(func(p): return p.knows("looting")) and rng.randf()<.5)):
+		drops.append(Data.Loot.grant(profile,"herb"))
 		note("hero","hero","Found a field herb in the clover.")
-	note("hero","hero","Gained %d XP and %d coins."%[xp_awarded,coins] + (" Level %d reached!"%profile.level if profile.level>before else ""))
+	coins_awarded = profile.gion_coins - before_coins
+	quest_updates.append_array(Data.Quests.cleared(profile,enemies,counts,participants))
+	note("hero","hero","Gained %d XP and %d coins."%[player_xp,coins_awarded] + (" Level %d reached!"%profile.level if profile.level>start_level else ""))
 	for required in profile.class_options().values():
-		if before < required and profile.level >= required:
+		if start_level < required and profile.level >= required:
+			quest_updates.append("Class advancement available  ·  Ctrl+X")
 			note("hero","hero","Class advancement ready · Press Ctrl+X in the field.")
 			break
 	for id in participants:
@@ -568,7 +596,9 @@ func _reward() -> void:
 		var leveled := profile.reward_pet(id,xp_awarded)
 		var trained: Dictionary = profile.pet_progress[id]
 		var line: String = Data.PETS[id].name
-		if old.level < Data.PetStats.MAX_LEVEL: line += "  +%d XP" % xp_awarded
+		var trained_xp: int = trained.xp - old.xp
+		for rank in range(old.level,trained.level): trained_xp += Data.PetStats.threshold(rank)
+		if trained_xp > 0: line += "  +%d XP" % trained_xp
 		if leveled: line += "  Lv. %d" % trained.level
 		if trained.bond > old.bond: line += "  +%d Bond" % (trained.bond - old.bond)
 		if trained != old:

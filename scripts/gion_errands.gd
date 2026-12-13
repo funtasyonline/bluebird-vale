@@ -21,13 +21,6 @@ const JOBS := {
 		"report":"I'm glad he had a hot meal. Here is your payment."
 	}
 }
-static func target(p) -> String:
-	for source in JOBS:
-		match p.errands.get(source,0):
-			1: return JOBS[source].to
-			2: return source
-	return ""
-
 static func talk(game,key: String) -> bool:
 	var p=game.profile
 	for source in JOBS:
@@ -57,7 +50,10 @@ static func advance(game,source: String,stage: int) -> void:
 	if p.area!="gion" or p.errands.get(source,0)!=stage: return
 	var job: Dictionary=JOBS[source]
 	var previous: Dictionary=p._snapshot()
+	var before: int = p.level
 	p.errands[source]=stage+1
+	if stage < 2: p.tracked_quest = source
+	elif p.tracked_quest == source: p.tracked_quest = ""
 	var line: String=job.name+"  ·  "
 	if stage==2:
 		p.reward(job.xp)
@@ -71,3 +67,4 @@ static func advance(game,source: String,stage: int) -> void:
 		return
 	game.close_modal()
 	game._changed(line)
+	if p.level > before: game.notify_level(before)

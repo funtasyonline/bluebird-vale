@@ -137,7 +137,7 @@ func _goods(p: Data) -> void:
 	check(p.work_items["Newbie Sword"]==1 and "weapon" in p.bag_slots,"Swap one copy from pouch into occupied slot")
 	var saved := _resume()
 	check(saved.equipment.get("weapon")=="Newbie Sword" and saved.work_items==p.work_items,"Save crafted gear alongside spare copy")
-	check(saved.equipment_error("sword_skill")=="" and saved.stats()[0]==13,"Crafted gear counts for skills and stats")
+	check(saved.equipment_error("sword_skill")=="" and saved.stats()[0]==13+saved.random_growth[0],"Crafted gear counts for skills and stats")
 	await click_control(panels.page_buttons[0])
 	await click_control(panels._gear_buttons["Newbie Sword"],MOUSE_BUTTON_RIGHT)
 	check(p.work_items["Newbie Sword"]==2 and not p.is_equipped("Newbie Sword") and panels.pouch!=null,"Unequip returns to the pouch")

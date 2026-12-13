@@ -1,18 +1,26 @@
 extends SceneTree
 ## godot --headless --script res://tests/pet_rules.gd
-## In-memory travelers only. No save slots or scenes are needed.
+## Temporary saves for class promotions only. No live slots are used.
 const Data = preload("res://scripts/profile.gd")
 const Combat = preload("res://scripts/combat.gd")
 var checks := 0
 var failures := 0
 
 func _initialize() -> void:
+	var folder := OS.get_temp_dir().path_join("vale-pet-rules-%d-%d" % [OS.get_process_id(),Time.get_ticks_usec()])
+	if DirAccess.make_dir_absolute(folder) != OK:
+		quit(1)
+		return
+	Data.save_root = folder
 	_growth()
 	_strikes()
 	_defense()
+	_capture_classes()
 	_pack()
 	_no_rewards()
 	_guests()
+	for file in DirAccess.get_files_at(folder): DirAccess.remove_absolute(folder.path_join(file))
+	DirAccess.remove_absolute(folder)
 	print("Pet rules: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
@@ -26,6 +34,16 @@ func _owner(id := "") -> Data:
 	var p := Data.new()
 	p.legacy = true
 	if id != "": p.recruit(id)
+	p.rest()
+	return p
+
+func _beastmaster(id := "") -> Data:
+	var p := _owner(id)
+	p.job = "Journeyman"
+	p.level = 10
+	p.quest = "complete"
+	p.claimed.assign(Data.CHESTS)
+	_check(p.promote("Beastmaster") and p.knows("ensnare"),"Promote a Journeyman with Beastlore")
 	p.rest()
 	return p
 
@@ -104,10 +122,31 @@ func _defense() -> void:
 	_check(c.resolve("attack","guard") and c.pet_health.hare == 1, "Guard protects the last HP")
 	_check(c.resolve("attack","guard") and c.pet_health.hare == 1, "A tired pet can hold its attack")
 
+func _capture_classes() -> void:
+	var trader := _owner()
+	trader.job = "Journeyman"
+	trader.level = 10
+	_check(trader.promote("Trader"),"Choose a different Journeyman path")
+	var preview := Data.new(true)
+	preview.legacy = true
+	_check(preview.knows("ensnare"),"Skill preview can inspect Ensnare")
+	for owner in [trader,preview]:
+		var denied := Combat.new(owner,"fox")
+		denied.enemy_hp = 1
+		_check(not denied.allowed("seal") and not denied.resolve("seal") and owner.stones==5
+			and owner.roster.is_empty() and denied.round_no==1,"The class lock applies even at one HP and in skill preview")
+	var beastlord := _beastmaster()
+	beastlord.level = 60
+	_check(beastlord.promote("Beastlord") and beastlord.knows("ensnare"),"Advanced class retains Ensnare")
+	var allowed := Combat.new(beastlord,"fox")
+	allowed.enemy_hp = allowed.seal_limit()
+	_check(allowed.resolve("seal") and beastlord.pet=="fox" and beastlord.stones==4,"Advanced class can seal at the threshold")
+
 func _pack() -> void:
-	var p := _owner("slime")
+	var p := _beastmaster("slime")
 	p.recruit("hare")
 	var c := Combat.new(p,"fox",3)
+	c.rng.seed = 17
 	c.enemies[1].species = "slime"
 	c.enemy_hp = 1
 	c.enemies[1].hp = 1
@@ -120,13 +159,14 @@ func _pack() -> void:
 	c.enemies[2].hp = 1
 	_check(c.resolve("call:slime","attack",0,2) and c.outcome == "Sealed", "Return to first pet to clear pack")
 	for id in ["slime","fox"]:
-		_check(p.pet_progress[id] == {"level":2,"xp":12,"bond":3}, id + " earns one share for participating")
+		_check(p.pet_progress[id] == {"level":4,"xp":36,"bond":3}, id + " earns one share for participating")
 	_check(p.pet_progress.hare.xp == 0 and p.pet_progress.hare.bond == 0, "Bench pet earns nothing")
-	_check(not c.resolve("attack","attack") and p.pet_progress.slime.xp == 12, "Finished combat cannot pay again")
+	_check(not c.resolve("attack","attack") and p.pet_progress.slime.xp == 36, "Finished combat cannot pay again")
 	var fresh := Combat.new(p,"fox")
-	_check(fresh.pet_mana.slime == 12 and fresh.pet_health.slime == p.pet_stats("slime").max_hp, "New fight refills upgraded pools")
+	fresh.rng.seed = 17
+	_check(fresh.pet_mana.slime == 18 and fresh.pet_health.slime == p.pet_stats("slime").max_hp, "New fight refills upgraded pools")
 	fresh.enemy_hp = 1
-	_check(fresh.resolve("attack","magic") and p.pet_progress.slime.xp == 24 and fresh.pet_mana.slime == 12, "Traveler finishing blow credits pet without charging unused spell")
+	_check(fresh.resolve("attack","magic") and p.pet_progress.slime.level == 5 and p.pet_progress.slime.xp == 0 and fresh.pet_mana.slime == 18, "Traveler finishing blow credits pet without charging unused spell")
 
 func _no_rewards() -> void:
 	var p := _owner("fox")
@@ -139,7 +179,7 @@ func _no_rewards() -> void:
 	p.hp = 1
 	c = Combat.new(p,"hare")
 	_check(c.resolve("guard","guard") and c.outcome == "Defeated" and p.pet_progress.fox == Data.PetStats.starter(false), "Defeat leaves progress unchanged")
-	c = Combat.new(_owner(),"fox")
+	c = Combat.new(_beastmaster(),"fox")
 	c.enemy_hp = 1
 	_check(c.resolve("seal") and c.pet_rewards.is_empty() and c.profile.pet_progress.fox.xp == 0, "Solo capture gives no unearned XP")
 

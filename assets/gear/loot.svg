@@ -1,0 +1,149 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="384" height="192" viewBox="0 0 384 192">
+<!-- 64 px inventory cells. Order matches LOOT_ICONS in panels.gd. -->
+<defs>
+<linearGradient id="gold" x2=".45" y2="1"><stop stop-color="#fffab4"/><stop offset=".46" stop-color="#ffc344"/><stop offset="1" stop-color="#b05920"/></linearGradient>
+<linearGradient id="green" x2=".45" y2="1"><stop stop-color="#f0ff81"/><stop offset=".46" stop-color="#93d344"/><stop offset="1" stop-color="#1e8238"/></linearGradient>
+<linearGradient id="silver" x2=".45" y2="1"><stop stop-color="#f7fbff"/><stop offset=".46" stop-color="#acceee"/><stop offset="1" stop-color="#43678f"/></linearGradient>
+<linearGradient id="berry" x2=".45" y2="1"><stop stop-color="#ffb07e"/><stop offset=".46" stop-color="#f24237"/><stop offset="1" stop-color="#940f3d"/></linearGradient>
+<linearGradient id="bronze" x2=".45" y2="1"><stop stop-color="#ffdc94"/><stop offset=".46" stop-color="#e88d47"/><stop offset="1" stop-color="#863824"/></linearGradient>
+<linearGradient id="milk" x2=".45" y2="1"><stop stop-color="#fffff8"/><stop offset=".46" stop-color="#f8e2b0"/><stop offset="1" stop-color="#c48658"/></linearGradient>
+<linearGradient id="mist" x2=".45" y2="1"><stop stop-color="#bccfea"/><stop offset=".46" stop-color="#485578"/><stop offset="1" stop-color="#1a1933"/></linearGradient>
+<linearGradient id="violet" x2=".45" y2="1"><stop stop-color="#fff2fc"/><stop offset=".46" stop-color="#bb96ff"/><stop offset="1" stop-color="#423695"/></linearGradient>
+<linearGradient id="sea" x2=".45" y2="1"><stop stop-color="#9affed"/><stop offset=".46" stop-color="#0fc4d0"/><stop offset="1" stop-color="#04609f"/></linearGradient>
+<linearGradient id="leaf" x2=".45" y2="1"><stop stop-color="#d5ff89"/><stop offset=".46" stop-color="#42cf62"/><stop offset="1" stop-color="#15657b"/></linearGradient>
+<linearGradient id="sun" x2=".45" y2="1"><stop stop-color="#ffffe6"/><stop offset=".46" stop-color="#ffd53c"/><stop offset="1" stop-color="#c95e0e"/></linearGradient>
+<linearGradient id="fire" x2=".45" y2="1"><stop stop-color="#ffdd6d"/><stop offset=".46" stop-color="#ff5426"/><stop offset="1" stop-color="#8f1448"/></linearGradient>
+</defs>
+<g stroke="#3b2230" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+<!-- Apple -->
+<g transform="translate(0 0)">
+<path d="M31 19C13 10 4 26 10 41Q18 62 31 55Q48 62 55 38C61 22 46 12 31 19Z" fill="url(#berry)"/>
+<path d="M32 22Q35 14 27 7" fill="none" stroke="#673223" stroke-width="5"/>
+<path d="M33 17Q38 2 55 6Q50 20 33 17Z" fill="url(#green)"/>
+<path d="M17 32Q17 26 23 24" fill="none" stroke="#fff9cb" stroke-width="3"/>
+</g>
+<!-- Copper Ore -->
+<g transform="translate(64 0)">
+<path d="M6 42L14 21L30 19L38 9L50 15L58 43L45 55L17 52Z" fill="url(#bronze)"/>
+<path d="M24 32L35 21L47 31L43 47L25 50Z" fill="url(#gold)" stroke="#7e442e" stroke-width="2"/>
+<path d="M14 21L24 32M47 31L54 28M6 42L25 50M35 21L38 9" fill="none" stroke="#f5b664" stroke-width="2"/>
+<path d="M12 35L17 25L24 24M29 31L35 26" fill="none" stroke="#fff9cb" stroke-width="3"/>
+</g>
+<!-- Silk Cocoon -->
+<g transform="translate(128 0)">
+<path d="M17 55Q2 36 8 19Q28 23 34 45Q44 28 59 30Q56 54 27 57Z" fill="url(#green)"/>
+<path d="M17 47Q10 39 21 26Q28 1 46 8Q62 16 43 33Q39 52 27 52Z" fill="url(#milk)"/>
+<path d="M17 34Q24 49 39 43M23 20Q30 37 46 30M38 8Q37 21 25 27M18 40Q38 38 44 19" fill="none" stroke="#d3a474" stroke-width="2"/>
+<path d="M26 24Q30 13 38 12" fill="none" stroke="#fff9cb" stroke-width="3"/>
+</g>
+<!-- Coal -->
+<g transform="translate(192 0)">
+<path d="M6 38L13 26L28 17L37 8L52 15L56 35L50 49L37 56L14 50Z" fill="url(#mist)" stroke="#070d19" stroke-width="3"/>
+<path d="M18 37L29 28L40 30L44 43L32 49L19 46Z" fill="url(#mist)" stroke="#141633" stroke-width="2"/>
+<path d="M10 34L22 22L29 25M38 13L47 17M23 37L31 32L38 33M50 41L53 33" fill="none" stroke="#b9c9e7" stroke-width="3"/>
+</g>
+<!-- Crystal Ore -->
+<g transform="translate(256 0)">
+<path d="M15 49L6 30L13 21L25 26L27 10L40 4L45 17L41 29L56 22L57 39L39 55L21 56Z" fill="url(#violet)"/>
+<path d="M14 24L25 45L28 11L36 21L41 8M36 21L30 50L41 29M54 29L36 47" fill="none" stroke="#f0d9ff" stroke-width="2"/>
+<path d="M31 12L37 9M12 30L17 39" fill="none" stroke="#fff9cb" stroke-width="3"/>
+</g>
+<!-- Cow Skin -->
+<g transform="translate(320 0)">
+<path d="M10 14L20 6Q31 16 44 6L55 14Q43 30 56 48L45 56Q32 45 19 56L8 48Q22 31 10 14Z" fill="url(#bronze)"/>
+<path d="M18 15Q28 17 35 25Q30 38 18 35L21 25Z M44 35Q31 37 34 46L46 49Z" fill="url(#milk)" stroke="#925437" stroke-width="2"/>
+<path d="M15 15L19 12M51 15L46 11M14 47L19 50M50 47L45 50" fill="none" stroke="#ffe2a7" stroke-width="2"/>
+</g>
+<!-- Sheep Wool -->
+<g transform="translate(0 64)">
+<path d="M16 47Q4 45 8 32Q3 19 17 16Q22 5 34 11Q48 6 50 22Q61 27 54 36Q60 49 45 51Q25 61 16 47Z" fill="url(#milk)"/>
+<path d="M10 32Q20 24 24 32T36 35M19 18Q33 14 32 25M31 25Q49 13 49 26M20 44Q25 37 32 44Q39 51 47 42" fill="none" stroke="#c58869" stroke-width="2.5"/>
+<path d="M21 15Q23 12 28 13M15 29L19 29" fill="none" stroke="#fff9cb" stroke-width="3"/>
+</g>
+<!-- Ginger -->
+<g transform="translate(64 64)">
+<path d="M9 44Q6 33 21 32L18 21Q13 15 22 11Q31 9 30 24L38 21Q42 7 52 11Q62 20 46 29L48 39L55 44Q55 57 43 52L35 39Q30 42 29 50Q17 60 16 49Z" fill="url(#gold)"/>
+<path d="M20 30L28 28M35 25L41 30M34 41L40 36M14 38L21 41M40 17L49 20" fill="none" stroke="#b86c38" stroke-width="3"/>
+<path d="M22 19L23 15M12 41L15 38M44 16L48 14" fill="none" stroke="#fff9cb" stroke-width="3"/>
+</g>
+<!-- Meat -->
+<g transform="translate(128 64)">
+<path d="M11 49Q1 31 23 17Q48 -1 56 22Q65 47 39 52Q20 59 11 49Z" fill="url(#milk)"/>
+<path d="M14 40Q11 26 35 15Q56 10 52 31Q49 46 26 48Q15 50 14 40Z" fill="url(#berry)" stroke="#9b392a" stroke-width="2"/>
+<circle cx="39" cy="26" r="6" fill="url(#milk)" stroke="#8d3c27" stroke-width="2"/>
+<circle cx="36" cy="23" r="2.8" fill="#fff" stroke="none"/>
+<path d="M19 35Q21 30 28 27" fill="none" stroke="#fff9cb" stroke-width="3"/>
+</g>
+<!-- Peach -->
+<g transform="translate(192 64)">
+<path d="M13 34Q2 13 12 5Q32 12 30 29Q44 6 59 14Q50 36 34 35Z" fill="url(#green)"/>
+<path d="M28 17Q50 10 54 31Q56 48 31 57Q8 52 8 34Q9 17 28 17Z" fill="url(#gold)"/>
+<path d="M29 18Q50 17 50 32Q48 45 32 53Q43 35 29 18Z" fill="url(#berry)" stroke="none" stroke-width="3"/>
+<path d="M15 32Q15 24 22 24" fill="none" stroke="#fff9cb" stroke-width="3"/>
+</g>
+<!-- Orchard Ring -->
+<g transform="translate(256 64)">
+<ellipse cx="32" cy="37" rx="21" ry="19" stroke-width="12" fill="none"/>
+<ellipse cx="32" cy="37" rx="21" ry="19" stroke="url(#gold)" stroke-width="7" fill="none"/>
+<path d="M10 15L25 19L33 7L40 19L54 15L50 27L33 35L15 27Z" fill="url(#gold)"/>
+<path d="M21 25Q20 9 41 5Q46 24 29 29Z" fill="url(#leaf)" stroke="#83411e" stroke-width="2"/>
+<path d="M26 23L36 12" fill="none" stroke="#fff9cb" stroke-width="3"/>
+<path d="M14 34Q14 41 19 46" fill="none" stroke="#fff9cb" stroke-width="3"/>
+</g>
+<!-- Clover Loop -->
+<g transform="translate(320 64)">
+<ellipse cx="32" cy="37" rx="21" ry="19" stroke-width="12" fill="none"/>
+<ellipse cx="32" cy="37" rx="21" ry="19" stroke="url(#silver)" stroke-width="7" fill="none"/>
+<path d="M10 15L25 19L33 7L40 19L54 15L50 27L33 35L15 27Z" fill="url(#silver)"/>
+<path d="M32 12C20 0 12 15 21 20C10 31 26 38 32 28C43 39 54 25 43 20C51 10 36 2 32 12Z" fill="url(#green)" stroke="#2d7526" stroke-width="2"/>
+<circle cx="32" cy="20" r="5" fill="url(#sun)" stroke="#8d3c27" stroke-width="2"/>
+<circle cx="29" cy="17" r="2.8" fill="#fff" stroke="none"/>
+<path d="M14 34Q14 41 19 46" fill="none" stroke="#fff9cb" stroke-width="3"/>
+</g>
+<!-- Quartz Band -->
+<g transform="translate(0 128)">
+<ellipse cx="32" cy="37" rx="21" ry="19" stroke-width="12" fill="none"/>
+<ellipse cx="32" cy="37" rx="21" ry="19" stroke="url(#silver)" stroke-width="7" fill="none"/>
+<path d="M10 15L25 19L33 7L40 19L54 15L50 27L33 35L15 27Z" fill="url(#silver)"/>
+<path d="M17 16L24 6H40L47 16L32 30Z" fill="url(#violet)" stroke="#49405c" stroke-width="2"/>
+<path d="M21 16H44M27 9L25 16L32 27L39 16L37 9" fill="none" stroke="#fff" stroke-width="2"/>
+<path d="M14 34Q14 41 19 46" fill="none" stroke="#fff9cb" stroke-width="3"/>
+</g>
+<!-- Tide Charm -->
+<g transform="translate(64 128)">
+<path d="M8 9Q10 30 32 35Q53 30 56 9" fill="none" stroke="#321b32" stroke-width="10"/>
+<path d="M8 9Q10 30 32 35Q53 30 56 9" fill="none" stroke="url(#silver)" stroke-width="5"/>
+<path d="M9 10L10 14M55 10L54 14M13 20L16 23M51 20L48 23" fill="none" stroke="#fff8c5" stroke-width="2.5"/>
+<path d="M32 19Q14 33 18 46Q22 56 32 57Q47 57 47 43Q47 30 32 19Z" fill="url(#silver)"/>
+<circle cx="32" cy="40" r="10" fill="url(#sea)" stroke="#8d3c27" stroke-width="2"/>
+<circle cx="29" cy="37" r="2.8" fill="#fff" stroke="none"/>
+</g>
+<!-- Moon Charm -->
+<g transform="translate(128 128)">
+<path d="M8 9Q10 30 32 35Q53 30 56 9" fill="none" stroke="#321b32" stroke-width="10"/>
+<path d="M8 9Q10 30 32 35Q53 30 56 9" fill="none" stroke="url(#gold)" stroke-width="5"/>
+<path d="M9 10L10 14M55 10L54 14M13 20L16 23M51 20L48 23" fill="none" stroke="#fff8c5" stroke-width="2.5"/>
+<path d="M34 18Q12 19 14 40Q16 59 35 56Q46 54 51 45Q34 47 31 35Q28 24 34 18Z" fill="url(#gold)"/>
+<circle cx="32" cy="40" r="10" fill="url(#violet)" stroke="#8d3c27" stroke-width="2"/>
+<circle cx="29" cy="37" r="2.8" fill="#fff" stroke="none"/>
+</g>
+<!-- Ember Signet -->
+<g transform="translate(192 128)">
+<ellipse cx="32" cy="37" rx="21" ry="19" stroke-width="12" fill="none"/>
+<ellipse cx="32" cy="37" rx="21" ry="19" stroke="url(#gold)" stroke-width="7" fill="none"/>
+<path d="M10 15L25 19L33 7L40 19L54 15L50 27L33 35L15 27Z" fill="url(#gold)"/>
+<path d="M34 6Q35 13 40 15L44 10Q51 27 33 32Q15 31 20 13L25 20Q25 12 34 6Z" fill="url(#fire)" stroke="#71302a" stroke-width="2"/>
+<path d="M32 17Q21 30 33 29Q43 27 32 17Z" fill="url(#sun)" stroke="none" stroke-width="3"/>
+<path d="M14 34Q14 41 19 46" fill="none" stroke="#fff9cb" stroke-width="3"/>
+</g>
+<!-- Sun Pendant -->
+<g transform="translate(256 128)">
+<path d="M8 9Q10 30 32 35Q53 30 56 9" fill="none" stroke="#321b32" stroke-width="10"/>
+<path d="M8 9Q10 30 32 35Q53 30 56 9" fill="none" stroke="url(#gold)" stroke-width="5"/>
+<path d="M9 10L10 14M55 10L54 14M13 20L16 23M51 20L48 23" fill="none" stroke="#fff8c5" stroke-width="2.5"/>
+<path d="M32 15L38 28L50 21L46 33L58 37L45 43L49 55L36 50L32 60L27 50L15 55L18 43L6 37L18 33L14 21L26 28Z" fill="url(#gold)"/>
+<circle cx="32" cy="40" r="10" fill="url(#sun)" stroke="#8d3c27" stroke-width="2"/>
+<circle cx="29" cy="37" r="2.8" fill="#fff" stroke="none"/>
+</g>
+</g>
+</svg>

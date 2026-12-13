@@ -38,7 +38,7 @@ const LINKS = {
 const TALK = {
 	"host":"Welcome to Gion! Follow the road east to the fountain and healer. The pasture is northwest. Taro trains pets in the tall grass southwest of town.",
 	"angler":"You can see the fish market from here. They hang lanterns over the water for the last boats home.",
-	"ranger":"Walk through golden grass outside town to find wild pets. Roads and shops are safe. Weaken a pet to half HP, use a seal stone and choose Defend for your companion.",
+	"ranger":"Walk through golden grass outside town to find wild pets. Roads and shops are safe. Only Beastmasters and Beastlords can capture wild pets with Seal Stones.",
 	"clerk":"New arrivals sign the ledger with Elder Nori. Look for the gold diamond beside the reception desk.",
 	"porter":"The stairwell is through the east passage. The red carpet leads outside once the elder has your report.",
 	"guide":"East for the armory, then south past the crates. The last chest opens when you have both sets of gear. These stairs are always open.",
@@ -46,7 +46,7 @@ const TALK = {
 	"wayfinder":"The fountain marks the crossroads. North for the market, south for the inn, east over the bridge for wild pets.",
 	"gardener":"That green roof belongs to Town Center. Cross its threshold to visit Elder Nori again.",
 	"market":"I fire these pots in the workshop east of here. The back lane loops around to the inn.",
-	"trainer":"Find the golden flowers across the bridge. Weaken a foe to half HP, then choose Item and Seal stone. Pick Defend for your pet to keep it from striking."
+	"trainer":"Look for golden flowers across the bridge. Beastmasters and Beastlords can check a wild pet’s capture limit in battle before using a Seal Stone."
 }
 
 var id: String
@@ -65,9 +65,9 @@ static func can_travel(p, via: String) -> bool:
 
 static func objective(p) -> String:
 	if p.quest == "complete":
-		if p.area=="gion":
-			var target: String=p.Errands.target(p)
-			return "ranger" if target=="" else target
+		var next: String = p.Quests.target(p)
+		if next != "": return next
+		if p.area=="gion": return "ranger"
 		return "street" if p.area == "town" else "up" if p.area == "dungeon" else "trainer"
 	if p.area == "town":
 		if p.quest in ["ready","new"]: return "head"

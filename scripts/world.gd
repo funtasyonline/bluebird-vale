@@ -161,7 +161,7 @@ func refresh() -> void:
 		if t.kind == "chest" and key in profile.claimed:
 			caption = "Opened"
 			col = Color("#c6d2da")
-		if key in Data.Errands.JOBS and profile.errands.get(key,0)==0:
+		if (key in Data.Errands.JOBS and profile.errands.get(key,0)==0) or Data.Quests.has_offer(profile,key):
 			caption="!  "+caption
 			col=Color("#ffdc82")
 		if key == target:
