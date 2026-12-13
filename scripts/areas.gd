@@ -38,7 +38,7 @@ const LINKS = {
 const TALK = {
 	"host":"Welcome to Gion! Follow the road east to the fountain and healer. The pasture is northwest. Taro trains pets in the tall grass southwest of town.",
 	"angler":"You can see the fish market from here. They hang lanterns over the water for the last boats home.",
-	"ranger":"Wild pets hide in the southwest grass. Reduce one to half HP, then use a seal stone. Choose Defend for your companion.",
+	"ranger":"Walk through golden grass outside town to find wild pets. Roads and shops are safe. Weaken a pet to half HP, use a seal stone and choose Defend for your companion.",
 	"clerk":"New arrivals sign the ledger with Elder Nori. Look for the gold diamond beside the reception desk.",
 	"porter":"The stairwell is through the east passage. The red carpet leads outside once the elder has your report.",
 	"guide":"East for the armory, then south past the crates. The last chest opens when you have both sets of gear. These stairs are always open.",
@@ -90,6 +90,11 @@ func _init(area: String):
 		if n[2] == id:
 			_point(key,n[0] + " · " + n[1],n[3],Vector2(48,74 if n[5]=="dwarf" else 84),Vector2(-60,24) if key in ["head","guide","keeper","wayfinder","porter"] else Vector2(0,48),"npc")
 			_block(n[3],Vector2(34,24))
+	if id == "gion": Gion.prepare_wilds(points)
+
+func wild_at(position: Vector2) -> bool:
+	if id == "gion": return Gion.wild_at(position)
+	return id == "village" and MEADOW.has_point(position)
 
 func _point(key: String, title: String, pos: Vector2, size: Vector2, approach: Vector2, kind: String) -> void:
 	points[key] = {"pos":pos,"title":title,"hit":Rect2(pos-Vector2(size.x/2,size.y-6),size),"landing":pos+approach,"kind":kind}

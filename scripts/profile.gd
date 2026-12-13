@@ -1,6 +1,11 @@
 extends RefCounted
 
 const Errands = preload("res://scripts/gion_errands.gd")
+const Skills = preload("res://scripts/class_skills.gd")
+const Profession = preload("res://scripts/profession.gd")
+const Work = preload("res://scripts/work_skills.gd")
+var work_items := {}
+var work_xp := {}
 var errands := {}
 var gion_coins := 0
 var reputation := 0
@@ -10,33 +15,66 @@ const RACES = ["Human", "Elf", "Dwarf"]
 const DYES = ["Sapphire", "Juniper", "Cranberry"]
 const SKILL = {"Soldier":"Impact", "Diviner":"Fire Bolt", "Journeyman":"Feint"}
 const DESCRIPTIONS = {
-	"Soldier":"A shield-bearing apprentice. Impact strikes and softens the next enemy blow.",
-	"Diviner":"A spellcasting apprentice. Fire Bolt delivers the strongest single hit.",
-	"Journeyman":"A nimble apprentice. Feint distracts the enemy and leaves at least 1 HP."
+	"Soldier":"Strike with Impact or Double Combo. At level 10, specialize in axes, blades or swords.",
+	"Diviner":"Cast Fire Bolt and pray to restore MP. At level 10, choose light, darkness, Mage or Priest.",
+	"Journeyman":"Feint leaves at least 1 HP. At level 10, choose Beastmaster, Martial Artist or Trader."
 }
-const PETS = {
-	"slime":{"name":"Dew Slime", "element":"Water", "power":4, "hp":30},
-	"fox":{"name":"Cinder Fox", "element":"Fire", "power":6, "hp":34},
-	"hare":{"name":"Clover Hare", "element":"Wood", "power":5, "hp":32}
-}
+const PetStats = preload("res://scripts/pet_stats.gd")
+const PETS = PetStats.SPECIES
+const PET_ROLES = PetStats.ROLES
 const START = Vector2(768, 540)
-const SAVE_VERSION = 3
+const SAVE_VERSION = 7
 const CHESTS = ["armory", "storeroom", "hatchery"]
-const GEAR = ["weapon", "armour", "ring"]
-const REWARDS = {"armory":["weapon"], "storeroom":["armour","ring"], "hatchery":["egg"]}
-const WEAPONS = {
-	"Soldier":["Oak Sword", 0, 3],
-	"Diviner":["Willow Staff", 2, 2],
-	"Journeyman":["Trail Dagger", 1, 2]
+# Slots are stable save keys. Different item IDs can share a slot or a visual.
+# Resolve starter gear by the base job so promotions and older saves keep the same pieces.
+const GEAR = ["head", "necklace", "hands", "chest", "weapon", "offhand", "ring", "feet"]
+const RETIRED_GEAR = ["cape", "cloak"]
+const OFFHANDS = {"Soldier":"shield", "Diviner":"book"}
+const REWARDS = {
+	"armory":["weapon"],
+	"storeroom":["armour","ring","boots","gloves","hat","necklace"],
+	"hatchery":["egg"]
 }
-const ATTRIBUTES = ["STR", "DEX", "INT", "CHA", "LUK", "CON"]
+const WEAPONS = {"Soldier":"oak_sword", "Diviner":"willow_staff", "Journeyman":"trail_dagger"}
+const CLASS_OUTFITS = {
+	"weapon":WEAPONS,
+	"hat":{"Soldier":"scout_helm","Diviner":"starlight_hat","Journeyman":"scout_hat"},
+	"gloves":{"Soldier":"soldier_gloves","Diviner":"diviner_gloves","Journeyman":"trail_gloves"},
+	"boots":{"Soldier":"soldier_boots","Diviner":"diviner_boots","Journeyman":"trail_boots"},
+	"armour":{"Soldier":"scout_armour","Diviner":"starlight_robes","Journeyman":"trail_jerkin"}
+}
+const GEAR_ITEMS = {
+	"oak_sword":{"slot":"weapon", "job":"Soldier", "visual":"sword", "name":"Oak Sword", "attribute":0, "bonus":3},
+	"willow_staff":{"slot":"weapon", "job":"Diviner", "visual":"staff", "name":"Willow Staff", "attribute":2, "bonus":2},
+	"trail_dagger":{"slot":"weapon", "job":"Journeyman", "visual":"dagger", "name":"Trail Dagger", "attribute":1, "bonus":2},
+	"scout_helm":{"slot":"head", "job":"Soldier", "visual":"helm", "name":"Scout Helm", "note":"Plumed steel helm"},
+	"starlight_hat":{"slot":"head", "job":"Diviner", "visual":"diadem", "name":"Starlight Hat", "note":"Star-embroidered hat"},
+	"scout_hat":{"slot":"head", "job":"Journeyman", "visual":"hat", "name":"Scout Hat", "note":"Feathered travel hat"},
+	"scout_armour":{"slot":"chest", "job":"Soldier", "visual":"armour", "name":"Scout Armour", "attribute":5, "bonus":2, "note":"+2 CON (+4 max HP)"},
+	"starlight_robes":{"slot":"chest", "job":"Diviner", "visual":"robe", "name":"Starlight Robes", "attribute":5, "bonus":2, "note":"+2 CON (+4 max HP)"},
+	"trail_jerkin":{"slot":"chest", "job":"Journeyman", "visual":"jerkin", "name":"Trail Jerkin", "attribute":5, "bonus":2, "note":"+2 CON (+4 max HP)"},
+	"necklace":{"slot":"necklace", "visual":"necklace", "name":"Jade Pendant", "note":"Polished jade"},
+	"shield":{"slot":"offhand", "visual":"shield", "name":"Scout Shield", "job":"Soldier", "note":"Soldier offhand"},
+	"book":{"slot":"offhand", "visual":"book", "name":"Spellbook", "job":"Diviner", "note":"Diviner offhand"},
+	"ring":{"slot":"ring", "visual":"ring", "name":"Clover Ring", "attribute":4, "bonus":1},
+	"soldier_gloves":{"slot":"hands", "job":"Soldier", "visual":"soldier_gloves", "name":"Scout Gauntlets", "note":"Gold-edged steel plates"},
+	"soldier_boots":{"slot":"feet", "job":"Soldier", "visual":"soldier_boots", "name":"Scout Sabatons", "note":"Articulated steel boots"},
+	"diviner_gloves":{"slot":"hands", "job":"Diviner", "visual":"diviner_gloves", "name":"Starlight Gloves", "note":"Ivory with indigo cuffs"},
+	"diviner_boots":{"slot":"feet", "job":"Diviner", "visual":"diviner_boots", "name":"Starlight Boots", "note":"Gold stars on violet boots"},
+	"trail_gloves":{"slot":"hands", "job":"Journeyman", "visual":"trail_gloves", "name":"Trail Gloves", "note":"Supple chestnut leather"},
+	"trail_boots":{"slot":"feet", "job":"Journeyman", "visual":"trail_boots", "name":"Trail Boots", "note":"Leather with folded cuffs"}
+}
+const ATTRIBUTES = PetStats.ATTRIBUTES
 const BASE_FIELDS = [
 	"hero_name", "race", "job", "dye", "bonus", "level", "xp", "hp", "mp", "herbs", "stones",
 	"egg", "roster", "pet", "spot", "area", "bag_slots", "nickname", "feminine", "look",
 	"suit_color", "hair_color", "skin_color", "quest", "claimed", "equipment", "egg_roll",
 	"hatched_species", "legacy"
 ]
-const FIELDS = BASE_FIELDS + ["growth","satiety","meals","minutes","preferences","bindings","friends","inbox","dolls"]
+const V3_FIELDS = BASE_FIELDS + ["growth","satiety","meals","minutes","preferences","bindings","friends","inbox","dolls"]
+const V5_FIELDS = V3_FIELDS + ["pet_progress","pet_roles","pending_gear"]
+const CLASS_FIELDS = ["specialization","advanced","trials","sealed_count","waypoints","encounter_charm","charm_until","prayer_ticks"]
+const FIELDS = V5_FIELDS + CLASS_FIELDS
 const CHANNELS = ["Local","Whisper","Party","Guild"]
 const REQUESTS = ["Party","Trade","PvP"]
 const HERO_ACTIONS = ["skill","strike","guard","herb","stone","eat","wave","map","bag"]
@@ -47,6 +85,14 @@ static var save_root := "user://"
 var hero_name := "Robin"
 var race := "Human"
 var job := "Soldier"
+var specialization := ""
+var advanced := false
+var trials := []
+var sealed_count := 0
+var waypoints := {}
+var encounter_charm := ""
+var charm_until := 0
+var prayer_ticks := 0
 var dye := 0
 var bonus: Array[int] = [0,0,0,0,0,0]
 var level := 1
@@ -57,10 +103,15 @@ var herbs := 3
 var stones := 5
 var egg := false
 var roster: Array[String] = []
+var pet_progress := {}
+# Support slots only. The combat slot is 'pet', and an unassigned pet rests.
+var pet_roles := {}
 var pet := ""
 var area := "town"
 var bag_slots := {"herb":0, "stone":1}
 var equipment := {}
+# Old saves may lack space for the additional rewards of an opened chest.
+var pending_gear := []
 var quest := "new"
 var claimed: Array[String] = []
 var egg_roll := ""
@@ -91,6 +142,140 @@ var bindings := [["","","","","","","",""],["","","","","","","",""]]
 var friends := []
 var inbox := []
 var dolls := []
+# Fixed for the lifetime of the traveler, including saves after a realm switch.
+var _skill_test: bool
+
+func _init(test_all_skills := false) -> void:
+	_skill_test = test_all_skills
+
+func testing_skills() -> bool:
+	return _skill_test
+
+func current_class() -> String:
+	if advanced: return Skills.PATHS[job][specialization]
+	return job if specialization.is_empty() else specialization
+
+func class_options() -> Dictionary:
+	if advanced: return {}
+	var options := {}
+	if specialization.is_empty():
+		for path in Skills.PATHS[job]: options[path] = 10
+	else:
+		options[Skills.PATHS[job][specialization]] = 60
+	return options
+
+func promote(path: String) -> bool:
+	var options := class_options()
+	if path not in options: return _reject("That class is outside your path.")
+	if level < options[path]: return _reject("Requires level %d." % options[path])
+	var previous := _snapshot()
+	if specialization.is_empty():
+		specialization = path
+		# Some pre-tutorial travelers never received an Armory chest.
+		if legacy:
+			for id in rewards_for("armory"):
+				if quantity(id) == 0 and id not in pending_gear: pending_gear.append(id)
+	else:
+		advanced = true
+	return _commit(previous)
+
+func skill_book() -> Array[Dictionary]:
+	var entries: Array[Dictionary] = []
+	if testing_skills():
+		entries.assign(Skills.all().values())
+		return entries
+	var paths: Dictionary = Skills.PATHS[job]
+	var classes := [job]
+	if specialization == "":
+		classes.append_array(paths.keys())
+		classes.append_array(paths.values())
+	else:
+		classes.append_array([specialization,paths[specialization]])
+	for row in Skills.all().values():
+		if row.job in classes: entries.append(row)
+	return entries
+
+func skill_lock(id: String) -> String:
+	return Profession.skill_lock(self,id)
+
+func knows(id: String) -> bool:
+	return skill_lock(id).is_empty()
+
+func equipment_error(id: String) -> String:
+	return Profession.equipment_error(self,id)
+
+func field_error(id: String) -> String:
+	return Profession.field_error(self,id)
+
+func prayer_cost() -> int:
+	if testing_skills(): return 0
+	return maxi(1, floori(stats()[2] / 4.0))
+
+func cast_field(id: String, destination := "") -> bool:
+	var reason := field_error(id)
+	if reason != "": return _reject(reason)
+	var previous := _snapshot()
+	if not Profession.apply_field(self,Skills.get_skill(id),destination): return _reject("Choose an available destination.")
+	return _commit(previous)
+
+func mark_waypoint(index: int) -> bool:
+	if index not in range(3) or quest != "complete" or not knows("rainbow_bridge"):
+		return _reject("Cannot mark this location.")
+	var previous := _snapshot()
+	waypoints[str(index)] = {"area":area,"spot":spot}
+	return _commit(previous)
+
+func herb_price(buying: bool) -> int:
+	if buying: return 16 if knows("bargaining") else 20
+	return 12 if knows("bargaining") else 10
+
+func trade_herb(buying: bool) -> bool:
+	var price := herb_price(buying)
+	if buying and gion_coins < price: return _reject("Not enough coins.")
+	if not buying and herbs <= 3: return _reject("Keep the three herbs supplied by the healer.")
+	var previous := _snapshot()
+	herbs += 1 if buying else -1
+	gion_coins += -price if buying else price
+	return _commit(previous)
+
+# Check the station and ingredients again at completion. Nothing is reserved
+# up front, so stopping partway through a cycle never costs materials.
+func complete_work(area_data, skill: String, index: int) -> bool:
+	var reason := Work.work_error(self,area_data,skill,index)
+	if not reason.is_empty(): return _reject(reason)
+	var previous := _snapshot()
+	var row: Array = Work.RECIPES[skill][index]
+	for input in row[2]:
+		_take_work_item(input,row[2][input])
+	work_items[row[0]] = work_items.get(row[0],0) + 1
+	work_xp[skill] = mini(Work.MAX_XP,work_xp.get(skill,0) + Work.gain(skill))
+	return _commit(previous)
+
+func _take_work_item(item: String, count := 1) -> void:
+	work_items[item] -= count
+	if work_items[item] == 0: work_items.erase(item)
+
+func consume_work_item(item: String) -> bool:
+	var effect := Work.effect(item)
+	if effect.is_empty() or work_items.get(item,0) < 1: return _reject("That item is unavailable.")
+	var health := mini(max_hp(),hp+effect.get("hp",0))
+	var mana := mini(max_mp(),mp+effect.get("mp",0))
+	var food := mini(100,satiety+effect.get("food",0))
+	if health==hp and mana==mp and food==satiety: return _reject("Nothing to restore.")
+	var previous := _snapshot()
+	_take_work_item(item)
+	hp = health
+	mp = mana
+	satiety = food
+	return _commit(previous)
+
+func sell_work_item(item: String, count: int) -> bool:
+	if count < 1 or work_items.get(item,0) < count or Work.find_item(item).is_empty():
+		return _reject("Check the quantity in your work pouch.")
+	var previous := _snapshot()
+	_take_work_item(item,count)
+	gion_coins += Work.price(item) * count
+	return _commit(previous)
 
 func remaining_points() -> int:
 	var remaining := (level-1)*3
@@ -111,9 +296,17 @@ func toggle_preference(key: String) -> bool:
 	preferences[key] = not preferences[key]
 	return _commit(previous)
 
+func can_bind(bar: int, id: String) -> bool:
+	if id == "": return true
+	if bar == 1: return id in PET_ACTIONS
+	if id.begins_with("cast:"):
+		var key := id.substr(5)
+		return knows(key) and Skills.get_skill(key).kind != "passive"
+	return id in HERO_ACTIONS
+
 func assign_slot(bar: int,index: int,id: String,persist := true) -> bool:
 	if bar not in [0,1] or index not in range(8): return false
-	if id!="" and id not in (HERO_ACTIONS if bar==0 else PET_ACTIONS): return false
+	if not can_bind(bar,id): return _reject("This shortcut is unavailable.")
 	if id in PETS and id not in roster: return false
 	var previous := _snapshot()
 	bindings[bar][index] = id
@@ -121,6 +314,10 @@ func assign_slot(bar: int,index: int,id: String,persist := true) -> bool:
 
 func advance_time(count: int) -> void:
 	if count <= 0: return
+	if prayer_ticks > 0:
+		var ticks := mini(prayer_ticks,floori((minutes%5+count)/5.0))
+		mp = mini(max_mp(),mp + ticks*maxi(1,floori(stats()[2]/3.0)))
+		prayer_ticks = 0 if mp == max_mp() else prayer_ticks - ticks
 	satiety = maxi(0,satiety-floori((minutes%30+count)/30.0))
 	minutes += count
 
@@ -161,21 +358,20 @@ func stats() -> Array:
 	result[index] += 2
 	for i in range(bonus.size()):
 		result[i] += bonus[i] + growth[i]
-	if equipment.has("weapon"):
-		result[WEAPONS[job][1]] += WEAPONS[job][2]
-	if equipment.has("armour"):
-		result[5] += 2
-	if equipment.has("ring"):
-		result[4] += 1
+	for id in equipment.values():
+		var item := gear_item(id,job)
+		if item.has("attribute") and item.get("job",job) == job:
+			result[item.attribute] += item.bonus
 	return result
 
 func max_hp() -> int:
-	return 25 + int(stats()[5]) * 2 + (level - 1) * 4 + (5 if job == "Soldier" else 0)
+	return 25 + int(stats()[5]) * 2 + (level - 1) * 4 + (5 if job == "Soldier" else 0) + maxi(0,level-10)*3
 
 func max_mp() -> int:
-	return 5 + int(stats()[2]) + (level - 1) * 2 + (6 if job == "Diviner" else 0)
+	return 5 + int(stats()[2]) + (level - 1) * 2 + (6 if job == "Diviner" else 0) + maxi(0,level-10)*2
 
 func rest() -> void:
+	prayer_ticks = 0
 	satiety = 100
 	meals = maxi(meals,3)
 	hp = max_hp()
@@ -203,31 +399,69 @@ func objective() -> String:
 			return "Open the %s chest" % id.capitalize()
 	return "Return to the Village Head"
 
+static func gear_item(id: String, profession: String) -> Dictionary:
+	if id in CLASS_OUTFITS: id = CLASS_OUTFITS[id].get(profession,"")
+	if id in GEAR_ITEMS: return GEAR_ITEMS[id]
+	return Work.gear(id,GEAR_ITEMS,CLASS_OUTFITS,profession)
+
+static func gear_visual(id: String, profession: String) -> String:
+	var item := gear_item(id,profession)
+	return item.get("visual","") if item.get("job",profession) == profession else ""
+
+func can_equip(id: String) -> bool:
+	var item := gear_item(id,job)
+	return not item.is_empty() and item.get("job",job) == job
+
+func rewards_for(key: String) -> Array:
+	var items: Array = REWARDS.get(key,[]).duplicate()
+	if key == "armory" and OFFHANDS.has(job): items.append(OFFHANDS[job])
+	return items
+
+func starter_equipment() -> Dictionary:
+	# Return the class-specific pieces in the same order as the inventory.
+	var defaults := {}
+	for id in rewards_for("armory") + rewards_for("storeroom"):
+		var key: String = gear_item(id,job).slot
+		if not defaults.has(key): defaults[key] = id
+	var result := {}
+	for key in GEAR:
+		if defaults.has(key): result[key] = defaults[key]
+	return result
+
+func is_equipped(id: String) -> bool:
+	return equipment.find_key(id) != null
+
 func quantity(id: String) -> int:
 	match id:
 		"egg": return int(egg)
 		"herb": return herbs
 		"stone": return stones
-	return int(bag_slots.has(id) or equipment.has(id))
+	return work_items.get(id,0) + int(bag_slots.has(id) or is_equipped(id))
 
 func item_name(id: String) -> String:
-	return {"weapon":WEAPONS[job][0], "armour":"Scout Armour", "ring":"Clover Ring",
-		"egg":"Beast Egg", "herb":"Field Herb", "stone":"Seal Stone"}.get(id, id.capitalize())
+	if id == "weapon" and specialization in Profession.WEAPONS: return Profession.WEAPONS[specialization]
+	var item := gear_item(id,job)
+	if not item.is_empty(): return item.name
+	return {"egg":"Beast Egg", "herb":"Field Herb", "stone":"Seal Stone"}.get(id, id.capitalize())
 
 func item_note(id: String) -> String:
+	var item := gear_item(id,job)
+	if item.get("job",job) != job: return "Requires %s" % item.job
+	if item.has("note"): return item.note
+	if item.has("attribute"):
+		return (job + "  " if id == "weapon" else "") + "+%d %s" % [item.bonus, ATTRIBUTES[item.attribute]]
 	match id:
-		"weapon": return "%s  +%d %s" % [job, WEAPONS[job][2], ATTRIBUTES[WEAPONS[job][1]]]
-		"armour": return "+2 CON (+4 max HP)"
-		"ring": return "+1 LUK"
 		"egg": return "Hatch a companion"
 		"herb": return "Restores 18 HP"
 		"stone": return "Target at ≤ 50% HP"
-	return ""
+	return Work.effect(id).get("note","")
 
 # Apply small changes as a unit. No caller needs to undo an individual part
 # of a multi-item reward, an equipment change or a failed hatch.
 func _snapshot() -> Dictionary:
 	var state := {"errands":errands,"gion_coins":gion_coins,"reputation":reputation}
+	state.work_items = work_items
+	state.work_xp = work_xp
 	for key in FIELDS:
 		state[key] = get(key)
 	return state.duplicate(true)
@@ -237,6 +471,7 @@ func _reject(reason: String) -> bool:
 	return false
 
 func _commit(previous: Dictionary) -> bool:
+	_deliver_pending_gear()
 	if save_profile() == OK:
 		return true
 	for key in previous:
@@ -250,12 +485,31 @@ func accept_quest() -> bool:
 	quest = "active"
 	return _commit(previous)
 
+# A test copy can go straight to outdoor battles and portals. Preserve any
+# gear already collected, and honor a starter that has already been rolled.
+func prepare_skill_test() -> void:
+	if not testing_skills() or quest == "complete": return
+	for chest in ["armory","storeroom"]:
+		if chest not in claimed: pending_gear.append_array(rewards_for(chest))
+	claimed.assign(CHESTS)
+	if hatched_species.is_empty():
+		if egg_roll.is_empty(): egg_roll = "slime"
+		_hatch_starter()
+	_deliver_pending_gear()
+	quest = "complete"
+
 func _empty_slot(layout: Dictionary) -> int:
 	var used := layout.values()
 	for i in range(BAG_SIZE):
 		if i not in used:
 			return i
 	return -1
+
+func _deliver_pending_gear() -> void:
+	while not pending_gear.is_empty():
+		var index := _empty_slot(bag_slots)
+		if index < 0: return
+		bag_slots[pending_gear.pop_front()] = index
 
 func _roll() -> String:
 	if starter_pool.is_empty():
@@ -269,10 +523,12 @@ func claim(id: String) -> bool:
 	if id == "hatchery" and ("armory" not in claimed or "storeroom" not in claimed):
 		return _reject("Open the Armory and Storeroom chests first.")
 	var layout := bag_slots.duplicate()
-	for item in REWARDS[id]:
+	var rewards := rewards_for(id)
+	for item in rewards:
 		var index := _empty_slot(layout)
 		if index < 0:
-			return _reject("Free two inventory slots." if REWARDS[id].size() == 2 else "Free an inventory slot.")
+			var count := rewards.size()
+			return _reject("Free an inventory slot." if count == 1 else "This chest needs %d free slots." % count)
 		layout[item] = index
 	var roll := _roll() if id == "hatchery" else ""
 	if id == "hatchery" and roll.is_empty():
@@ -291,15 +547,18 @@ func hatch() -> bool:
 	if not legacy and (quest != "active" or area not in ["town","dungeon"] or claimed.size() != CHESTS.size()):
 		return _reject("Collect all three chests before hatching.")
 	var previous := _snapshot()
+	_hatch_starter()
+	if not legacy:
+		quest = "ready"
+	return _commit(previous)
+
+func _hatch_starter() -> void:
 	egg = false
 	bag_slots.erase("egg")
 	hatched_species = egg_roll
 	if hatched_species not in dolls: dolls.append(hatched_species)
 	recruit(hatched_species)
-	pet = hatched_species
-	if not legacy:
-		quest = "ready"
-	return _commit(previous)
+	_assign_pet(hatched_species,"combat")
 
 func report() -> bool:
 	if area != "town" or quest != "ready" or hatched_species not in roster or claimed.size() != CHESTS.size():
@@ -309,22 +568,40 @@ func report() -> bool:
 	return _commit(previous)
 
 func equip(id: String) -> bool:
-	if id not in GEAR or not bag_slots.has(id) or equipment.has(id):
+	var item := gear_item(id,job)
+	if item.is_empty() or (not bag_slots.has(id) and not work_items.has(id)) or is_equipped(id):
 		return _reject("That item cannot be equipped.")
+	if not can_equip(id):
+		return _reject("%s requires the %s class." % [item.name,item.job])
 	var previous := _snapshot()
-	bag_slots.erase(id)
-	equipment[id] = id
+	# Each displaced item goes back to its own storage. Reuse the incoming
+	# slot for a regular swap even when all numbered slots are occupied.
+	if equipment.has(item.slot):
+		if not _store_gear(equipment[item.slot],bag_slots.get(id,-1)): return false
+	if work_items.has(id): _take_work_item(id)
+	else: bag_slots.erase(id)
+	equipment[item.slot] = id
+	hp = mini(max_hp(), hp)
+	mp = mini(max_mp(), mp)
 	return _commit(previous)
 
-func unequip(id: String) -> bool:
-	if id not in GEAR or not equipment.has(id):
-		return _reject("That item is not equipped.")
-	var index := _empty_slot(bag_slots)
+func _store_gear(id: String, index := -1) -> bool:
+	if not Work.find_item(id).is_empty():
+		if work_items.get(id,0) >= Work.STACK_LIMIT: return _reject("Free space in that work stack first.")
+		work_items[id] = work_items.get(id,0)+1
+		return true
+	if index < 0: index = _empty_slot(bag_slots)
 	if index < 0:
 		return _reject("Free an inventory slot first.")
-	var previous := _snapshot()
-	equipment.erase(id)
 	bag_slots[id] = index
+	return true
+
+func unequip(id: String) -> bool:
+	if not is_equipped(id):
+		return _reject("That item is not equipped.")
+	var previous := _snapshot()
+	if not _store_gear(id): return false
+	equipment.erase(equipment.find_key(id))
 	hp = mini(max_hp(), hp)
 	mp = mini(max_mp(), mp)
 	return _commit(previous)
@@ -340,10 +617,42 @@ func move_item(id: String, index: int) -> bool:
 	return _commit(previous)
 
 func choose_pet(id: String) -> bool:
-	if id not in roster or not can_recruit():
-		return _reject("You haven't discovered this companion.")
+	return set_pet_role(id,"combat")
+
+func pet_for_role(role: String) -> String:
+	return pet if role == "combat" else pet_roles.get(role,"")
+
+func pet_role(id: String) -> String:
+	if id == pet and id != "": return "combat"
+	var slot_name = pet_roles.find_key(id)
+	return "rest" if slot_name == null else slot_name
+
+func pet_role_error(id: String, role: String) -> String:
+	if id not in roster or not can_recruit(): return "You haven't discovered this companion."
+	if role not in PET_ROLES: return "Unknown pet function."
+	if pet_progress[id].bond < PET_ROLES[role]: return "Requires %d Bond." % PET_ROLES[role]
+	if role == "arms" and not equipment.has("weapon"): return "Equip a weapon first."
+	if role == "armor" and not equipment.has("chest"): return "Equip chest gear first."
+	return ""
+
+func pet_effect(id: String, role: String) -> int:
+	return PetStats.effect(pet_stats(id),role) if id in roster else 0
+
+func _assign_pet(id: String, role: String) -> void:
+	if pet == id: pet = ""
+	pet_roles.erase(pet_role(id))
+	if role == "combat": pet = id
+	elif role != "rest": pet_roles[role] = id
+
+func set_pet_role(id: String, role: String, persist := true) -> bool:
+	var reason := pet_role_error(id,role)
+	if reason != "": return _reject(reason)
+	# Battle switches use the traveler's existing pre-battle checkpoint.
+	if not persist:
+		_assign_pet(id,role)
+		return true
 	var previous := _snapshot()
-	pet = id
+	_assign_pet(id,role)
 	return _commit(previous)
 
 func field_herb() -> bool:
@@ -360,9 +669,17 @@ func recruit(species: String) -> bool:
 		return false
 	if not roster.has(species):
 		roster.append(species)
-	if pet.is_empty():
-		pet = species
+		pet_progress[species] = PetStats.starter(species == hatched_species)
+		if roster.size() == 1: pet = species
 	return true
+
+func pet_stats(id: String) -> Dictionary:
+	if id not in pet_progress: return {}
+	return PetStats.sheet(id, pet_progress[id], stats()[3])
+
+func reward_pet(id: String, amount: int) -> bool:
+	if id not in pet_progress: return false
+	return PetStats.reward(pet_progress[id], amount)
 
 func use_herb() -> int:
 	if herbs <= 0 or hp >= max_hp():
@@ -385,8 +702,12 @@ func reward(amount := 12) -> bool:
 	return true
 
 func file_path() -> String:
+	return _profile_path(testing_skills())
+
+func _profile_path(test_copy: bool) -> String:
 	var profile_key := local_profile.strip_edges().to_lower().sha256_text().left(24)
 	var filename := "%s_traveler_%d.cfg" % [profile_key,slot]
+	if test_copy: filename = "skill_test_" + filename
 	if save_root != "user://":
 		return save_root.path_join(filename)
 	return _slot_path(OS.get_user_data_dir(), filename)
@@ -402,11 +723,18 @@ static func _slot_path(directory: String, filename: String) -> String:
 
 func save_profile() -> Error:
 	error_message = ""
+	for slot_name in equipment:
+		var id = equipment[slot_name]
+		if not id is String or not can_equip(id) or gear_item(id,job).slot != slot_name:
+			error_message = "Invalid equipment for this class. The previous save has been kept."
+			return ERR_INVALID_DATA
 	var cfg := ConfigFile.new()
 	cfg.set_value("traveler", "version", SAVE_VERSION)
 	cfg.set_value("gion","tasks",errands)
 	cfg.set_value("gion","coins",gion_coins)
 	cfg.set_value("gion","reputation",reputation)
+	cfg.set_value("work","items",work_items)
+	cfg.set_value("work","xp",work_xp)
 	for key in FIELDS:
 		cfg.set_value("traveler", key, get(key))
 	var path := file_path()
@@ -424,8 +752,13 @@ func load_profile(which: int) -> bool:
 	slot = which
 	error_message = ""
 	var cfg := ConfigFile.new()
-	var status := cfg.load(file_path())
-	if status == ERR_FILE_NOT_FOUND and not FileAccess.file_exists(file_path()):
+	# Start from the ordinary traveler once. A damaged test copy must still
+	# surface an error instead of being silently replaced by the original.
+	var path := file_path()
+	if testing_skills() and not FileAccess.file_exists(path):
+		path = _profile_path(false)
+	var status := cfg.load(path)
+	if status == ERR_FILE_NOT_FOUND and not FileAccess.file_exists(path):
 		return false
 	if status != OK or not cfg.has_section("traveler"):
 		return _reject("Cannot read this save. The original file has been kept.")
@@ -438,6 +771,66 @@ func load_profile(which: int) -> bool:
 		error_message = "Damaged or unsupported save. The original file has been kept."
 	return false
 
+func _read_equipment(saved: Dictionary, version: int) -> bool:
+	equipment = {}
+	pending_gear = []
+	for old_key in saved:
+		var id = saved[old_key]
+		if not old_key is String or not id is String: return false
+		# Retire the old cosmetic without automatically equipping bag armour.
+		if id in RETIRED_GEAR and (old_key in RETIRED_GEAR or old_key == "chest"): continue
+		if not can_equip(id):
+			# Up to v6 the three named weapons could be worn by any class.
+			# Return these to the bag once its saved layout has been read.
+			if version < 7 and old_key == "weapon" and id in WEAPONS.values():
+				pending_gear.append(id)
+				continue
+			# Early crafted caps and fighting gloves could be worn across
+			# classes. Move those back to their original work stacks.
+			var recipe := Work.find_item(id)
+			if not recipe.is_empty():
+				var old_hat: bool = recipe[0]=="hatmaking" and old_key=="head" and job in ["Diviner","Journeyman"]
+				var old_gloves: bool = recipe[0]=="fightinggloves" and old_key=="hands"
+				if old_hat or old_gloves:
+					if not _store_gear(id): return false
+					continue
+			return false
+		var key: String = gear_item(id,job).slot
+		var renamed: bool = version < 5 and old_key == id and id in ["armour","gloves","boots"]
+		if key != old_key and not renamed: return false
+		if key not in GEAR or equipment.has(key): return false
+		equipment[key] = id
+	return true
+
+func _read_pending_gear(cfg: ConfigFile, version: int) -> bool:
+	# The one weapon returned by _read_equipment precedes any chest deliveries.
+	# On a later load only that first entry may still be a restricted weapon.
+	var eligible := pending_gear.duplicate()
+	if version >= 5:
+		pending_gear.append_array(cfg.get_value("traveler","pending_gear"))
+		for id in RETIRED_GEAR:
+			pending_gear.erase(id)
+	if version >= 7 and not pending_gear.is_empty():
+		var first = pending_gear.front()
+		if first in WEAPONS.values() and not can_equip(first): eligible.append(first)
+	# Only previously claimed chests qualify. Old travelers already own
+	# their class weapon, armour and ring, so any of those missing is damage.
+	for chest in ["armory","storeroom"]:
+		if chest not in claimed and not (legacy and chest == "armory" and specialization != ""): continue
+		for id in rewards_for(chest):
+			if legacy and chest == "armory" and specialization != "":
+				eligible.append(id)
+				continue
+			if id in ["weapon","armour","ring"]: continue
+			eligible.append(id)
+			if version < 5 and not legacy and quantity(id) == 0 and id not in pending_gear:
+				pending_gear.append(id)
+	for id in pending_gear:
+		if id not in eligible or quantity(id) > 0: return false
+		eligible.erase(id)
+	_deliver_pending_gear()
+	return true
+
 func _read_traveler(cfg: ConfigFile) -> bool:
 	var data = func(key, fallback): return cfg.get_value("traveler", key, fallback)
 	var stages=cfg.get_value("gion","tasks",{})
@@ -449,7 +842,14 @@ func _read_traveler(cfg: ConfigFile) -> bool:
 	errands=stages
 	gion_coins=coins
 	reputation=fame
+	var stock = cfg.get_value("work","items",{})
+	var progress = cfg.get_value("work","xp",{})
+	if cfg.has_section("work") and (not cfg.has_section_key("work","items") or not cfg.has_section_key("work","xp")): return false
+	if not Work.valid_save(stock,progress): return false
+	work_items = stock
+	work_xp = progress
 	var unversioned := not cfg.has_section_key("traveler", "version")
+	var version = data.call("version",0)
 	if unversioned:
 		# Both shipped prototypes wrote these keys. A missing quest key alone
 		# never grants access, even if a milestone traveler was in the village.
@@ -461,10 +861,11 @@ func _read_traveler(cfg: ConfigFile) -> bool:
 				return false
 		if data.call("area","village") not in ["basement","village"]:
 			return false
-	elif data.call("version",0) not in [2,SAVE_VERSION]:
+	elif not version is int or version not in [2,3,4,5,6,SAVE_VERSION]:
 		return false
 	else:
-		for key in (BASE_FIELDS if data.call("version",0)==2 else FIELDS):
+		var required: Array = {2:BASE_FIELDS, 3:V3_FIELDS, 4:V3_FIELDS + ["pet_progress"], 5:V5_FIELDS, 6:FIELDS, SAVE_VERSION:FIELDS}[version]
+		for key in required:
 			if not cfg.has_section_key("traveler", key):
 				return false
 	for key in FIELDS:
@@ -485,12 +886,13 @@ func _read_traveler(cfg: ConfigFile) -> bool:
 				return false
 			bonus[i] = clampi(int(saved_bonus[i]),0,pool)
 			pool -= bonus[i]
-	equipment = data.call("equipment", {})
-	for id in equipment:
-		if id not in GEAR or equipment[id] != id:
-			return false
+	if not _read_equipment(data.call("equipment", {}),version): return false
 	level = clampi(int(data.call("level",1)),1,999)
-	if not _load_hud(cfg, data.call("version",0)==SAVE_VERSION): return false
+	var defaults = get_script().new()
+	for key in CLASS_FIELDS:
+		set(key,data.call(key,null) if version >= 6 else defaults.get(key))
+	if not Profession.valid(self): return false
+	if not _load_hud(cfg, version >= 3): return false
 	xp = clampi(int(data.call("xp",0)),0,level*24-1)
 	hp = clampi(int(data.call("hp",max_hp())),1,max_hp())
 	mp = clampi(int(data.call("mp",max_mp())),0,max_mp())
@@ -504,18 +906,22 @@ func _read_traveler(cfg: ConfigFile) -> bool:
 		if item not in roster:
 			roster.append(item)
 	pet = str(data.call("pet",""))
-	if pet not in roster:
+	if version >= 4:
+		if pet != "" and pet not in roster: return false
+	elif pet not in roster:
 		pet = "" if roster.is_empty() else roster[0]
 	area = data.call("area","village")
 	bag_slots = data.call("bag_slots",{"egg":0,"herb":1,"stone":2})
+	for id in RETIRED_GEAR:
+		bag_slots.erase(id)
 	if unversioned and not egg:
 		bag_slots.erase("egg")
 	var positions := {}
 	for key in bag_slots:
-		if not key is String or key.is_empty():
+		if not key is String or key.is_empty() or not Work.find_item(key).is_empty():
 			return false
 		var dest = bag_slots[key]
-		if not dest is int or dest < 0 or dest >= BAG_SIZE or positions.has(dest) or equipment.has(key):
+		if not dest is int or dest < 0 or dest >= BAG_SIZE or positions.has(dest) or is_equipped(key):
 			return false
 		positions[dest] = true
 	if not bag_slots.has_all(["herb","stone"]) or bag_slots.has("egg") != egg:
@@ -536,10 +942,30 @@ func _read_traveler(cfg: ConfigFile) -> bool:
 		claimed.append(id)
 	hatched_species = data.call("hatched_species","")
 	egg_roll = _roll() if unversioned and egg else data.call("egg_roll","")
-	if not _valid_quest():
-		return false
-	if data.call("version",0)!=SAVE_VERSION and not hatched_species.is_empty():
+	if not _read_pending_gear(cfg,version) or not _valid_quest(): return false
+	if version < 3 and not hatched_species.is_empty():
 		dolls.append(hatched_species)
+	pet_progress = {}
+	pet_roles = {}
+	if version >= 4:
+		var saved_pets: Dictionary = data.call("pet_progress", {})
+		if saved_pets.size() != roster.size(): return false
+		for id in roster:
+			if not PetStats.valid(saved_pets.get(id)): return false
+		pet_progress = saved_pets
+		# The first v4 saves predate support functions. An empty combat slot
+		# now deliberately means that no companion should follow the traveler.
+		var saved_roles: Dictionary = data.call("pet_roles", {})
+		for role in saved_roles:
+			var id = saved_roles[role]
+			if role not in PET_ROLES or role in ["combat","rest"]: return false
+			if not id is String or id not in roster or pet_role(id) != "rest": return false
+			if pet_progress[id].bond < PET_ROLES[role]: return false
+			# Equipment can be removed after assignment, pausing the bonus.
+			pet_roles[role] = id
+	else:
+		for id in roster:
+			pet_progress[id] = PetStats.starter(id == hatched_species)
 	if unversioned:
 		area = "town" if area == "basement" else "village"
 		spot = START if area == "town" else Vector2(680,864)
@@ -558,8 +984,8 @@ func _valid_quest() -> bool:
 	if legacy:
 		return quest == "complete" and claimed.size() == CHESTS.size()
 	for chest in ["armory","storeroom"]:
-		for item in REWARDS[chest]:
-			if (item in bag_slots or item in equipment) != (chest in claimed):
+		for item in rewards_for(chest):
+			if (quantity(item) > 0 or item in pending_gear) != (chest in claimed):
 				return false
 	if "hatchery" in claimed:
 		if claimed.size() != CHESTS.size() or (not egg and hatched_species.is_empty()):
@@ -573,7 +999,7 @@ func _valid_quest() -> bool:
 
 func _load_hud(cfg: ConfigFile,current: bool) -> bool:
 	var defaults = get_script().new()
-	for key in FIELDS:
+	for key in V3_FIELDS:
 		if key in BASE_FIELDS: continue
 		var value = cfg.get_value("traveler",key) if current else defaults.get(key)
 		if key == "preferences":
@@ -589,7 +1015,7 @@ func _load_hud(cfg: ConfigFile,current: bool) -> bool:
 	for bar in 2:
 		if not bindings[bar] is Array or bindings[bar].size()!=8: return false
 		for id in bindings[bar]:
-			if id!="" and id not in (HERO_ACTIONS if bar==0 else PET_ACTIONS): return false
+			if not id is String or not can_bind(bar,id): return false
 	for i in friends:
 		if i not in range(3): return false
 	for species in dolls:

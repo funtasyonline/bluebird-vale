@@ -1,0 +1,61 @@
+# Class paths and skills
+
+## Testing all skills
+
+**Test all skills** starts **On** at the realm screen in this build. Choose **SnowWhite** and create or continue a traveler. All 180 entries across 23 classes are available at level one, including quest techniques. Browsing leaves your class unchanged. Passives apply automatically.
+
+1. Press **Ctrl+X** in the field. Select **Diviner → Mage** and drag **Fireball** or **Blizzard** to a traveler slot at the bottom right. You can also click an empty slot and search **Class skills** by skill or class name.
+2. In Gion or Bluebird Village, select **Diviner → Acolyte of Dark → Dark Ritual → Use in field** to start a battle. Use keys **1–8** or search the **Skill** and **Spell** menus. Choose a target and give your pet an order. There is no turn timer in test mode.
+3. Try **Diviner → Prayer** outside battle. You can replay the blessing at full MP. All test casts are free, including pet commands. Equipment and progression checks are waived. Target rules still apply, so Revive needs a fallen ally and pet techniques need a pet.
+
+The first test session for a slot starts from the regular traveler if one exists. Test travelers who haven't completed the opening errand start in Gion with their starter pet and chest rewards. Changes, hotbar assignments and mail use separate `skill_test_` save files. Later test sessions resume that copy. To return to your normal saves, switch **Test all skills** to **Off** before choosing SnowWhite. The selection lasts for that session. The launch default is `testing/all_class_skills` in [project.godot](../project.godot).
+
+## Normal progression
+
+Open **Ctrl+X** in the field. Select a class on the left to see its skills on the right. Select a skill to see its cost, targets and next requirement. At level 10, use **Choose this class** and **Confirm**. The choice is permanent for that traveler. Return at level 60 to confirm the matching advanced class. Both promotions keep the skills you already learned.
+
+| Start | Level 10 | Level 60 | What to try |
+| --- | --- | --- | --- |
+| Soldier | Axeman | Berserker | Break evasion with Windy Axe, then hit neighboring enemies with Axe Rain. |
+| Soldier | Bladesman | Blade Master | Sweep a row with Lightning Blade. Prepare Crit Hit before a stronger attack. |
+| Soldier | Swordsman | Swordsage | Use Flying Sword on one target or take a counter stance against a pack. |
+| Journeyman | Beastmaster | Beastlord | Observe the pack, raise the capture limit and coordinate attacks with your pet. |
+| Journeyman | Martial Artist | Kung Fu Master | Unequip your weapon to use fist techniques. Heal with Force or Qi. |
+| Journeyman | Trader | Merchant Prince | Earn more coins, bribe a foe, or spend coins to attack a row or pack. |
+| Diviner | Acolyte of Light | Architect of Light | Heal a traveler, revive fallen allies and store destinations with Rainbow Bridge. |
+| Diviner | Acolyte of Dark | Schemer of Darkness | Poison, paralyze, drain HP or call a stronger pack with Dark Ritual. |
+| Diviner | Mage | Archmage | Choose an element and aim at a foe, a row or the entire pack. |
+| Diviner | Priest | Pontifex | Protect the party, dispel effects on either side and regenerate HP. |
+
+## Using a technique
+
+[Watch Fireball and Blizzard in battle](funtasy/mage-spells.mp4) or see the [Mage icons and spell costs](mage-spells.md).
+
+- **In battle** press **F6** or select **Skill** or **Spell**. Scroll or use the arrow keys. Point at an enemy to preview a row or nearby targets. For single-target support, select a traveler or pet from the list. **Esc** cancels a choice. The traveler and Combat pet must both commit before costs are deducted.
+- **In the field** select **Use in field**. Town Portal offers Town Center, Gion and Bluebird Village. Rainbow Bridge stores three positions with **Set here**. Marking is free. Dark Ritual starts an encounter in Gion or Bluebird with enemies five levels stronger.
+- **Shortcuts** use the traveler bar at the bottom right. [Drag a learned skill or spell](funtasy/skill-drag.png) from its row or detail card onto a slot. Dropping replaces the assignment without casting. You can also click an empty slot or right-click a filled one, select **Class skills**, then choose a technique. Press **1–8** to use it. Assignments made in battle save when you return to the field. Passive skills apply automatically.
+- **[Prayer](funtasy/prayer.mp4)** is a Diviner skill for use outside battle only. When MP is missing, use the field button or saved shortcut to bow as two angels descend. Prayer spends HP once and restores MP over up to six ticks. The shortcut dims and recovery pauses during combat. Recovery resumes in the field.
+- **Equipment** comes from the Armory or crafting. The starter weapon serves as the appropriate class weapon after promotion and keeps its existing model. Crafted weapons must match the technique. Equip a shield to block. Leave the weapon slot empty for fist techniques.
+- **Trading** uses the same coins as Gion errands. Visit Sora in Bluebird Village to buy herbs or sell extras beyond the healer’s reserve. Bargaining improves both prices. Innocent and Magnet change wild encounter frequency for 180 field minutes.
+
+See the [skill and spell icon style guide](skill-icons.md) for artwork references and import settings.
+
+## Rank and quest rules
+
+This offline build uses traveler level for skill rank, including Whip. Each entry also requires its listed class. A rank 53 Archmage spell therefore requires the level 60 promotion. For a skill marked **Quest**, check its lock text in the book. Chaos Gate requires ten successful seals. Duplicate species count. Other quest techniques use a local challenge where you must win a fight using the indicated move after reaching the required class and rank. For example, a Schemer of Darkness learns Weakness by winning with Poison Cloud at level 65 or higher.
+
+The [Soldier](https://wmomusic.org/fl1/fl1global/Skill_Pages/skills-soldier.php), [Journeyman](https://wmomusic.org/fl1/fl1global/Skill_Pages/skills-journeyman.php) and [Diviner](https://wmomusic.org/fl1/fl1global/Skill_Pages/skills-diviner.php) tables supply 178 class entries, including separate versions of shared spells. The local C# spell handlers and teacher tables also supply Priest Town Portal and Pontifex Flame Blast. Guide ranks and costs take precedence when the sources differ. The [catalog](../scripts/class_skills.gd) distinguishes the two Burning Blade entries by class and cost.
+
+Damage, healing, status chances and durations are tuned to this project's HP, MP and two-row formation. The game uses the maps, species and local party snapshots available here. Field heals affect the active traveler. Party effects in combat apply to the current encounter and leave other save slots unchanged. Enemies that flee pay no rewards. Online and PvP rules are outside this build.
+
+## Verification
+
+Run the following from the repository root with Godot 4.8 available as `godot`. Tests create disposable travelers.
+
+```powershell
+godot --headless --import
+foreach ($test in 'skill_testing','skill_testing_battle','skill_testing_field','skill_testing_ui','skill_catalog','skill_execution','class_rules','skill_book','skill_menu','skill_field','skill_icons','skill_drag','prayer_preview','mage_playback') {
+    godot --headless --fixed-fps 60 --script "res://tests/$test.gd"
+    if ($LASTEXITCODE) { throw "$test failed" }
+}
+```

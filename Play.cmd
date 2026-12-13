@@ -31,6 +31,8 @@ if errorlevel 1 (
 )
 if /i "%~1"=="gion" (
     start "" "%ENGINE%" --path "%CD%" res://scenes/Gion.tscn
+) else if /i "%~1"=="lane" (
+    start "" "%ENGINE%" --path "%CD%" res://scenes/SpringLane.tscn
 ) else (
     start "" "%ENGINE%" --path "%CD%"
 )

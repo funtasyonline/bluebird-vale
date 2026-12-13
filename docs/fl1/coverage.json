@@ -1,0 +1,875 @@
+{
+  "root": "https://wmomusic.org/fl1/fl1global/",
+  "first_fetch": "2026-12-13T02:53:09+00:00",
+  "last_fetch": "2026-12-13T02:58:27+00:00",
+  "attempted": 989,
+  "captured": 941,
+  "blocks": 23448,
+  "image_urls": 4459,
+  "topic_pages": {
+    "cards": 460,
+    "general": 39,
+    "guides": 23,
+    "items": 24,
+    "maps": 154,
+    "npcs": 56,
+    "pet_stats": 71,
+    "pets": 23,
+    "quests": 53,
+    "site": 2,
+    "skills": 5,
+    "work": 31
+  },
+  "index_rows": {
+    "npcs": 883,
+    "pet_stats": 687,
+    "quests": 198,
+    "skills": 232,
+    "work": 1179
+  },
+  "failed": [
+    {
+      "url": "https://wmomusic.org/fl1/fl1global/Html_Pages/reborn.htm",
+      "status": 404,
+      "suggested_id": "Html_Pages/reborn.php",
+      "linked_from": [
+        "Guides/mageguide.php"
+      ]
+    },
+    {
+      "url": "https://wmomusic.org/fl1/fl1global/Html_Pages/trading",
+      "status": 404,
+      "suggested_id": "Html_Pages/tricks.php#trading",
+      "linked_from": [
+        "Html_Pages/tricks.php"
+      ]
+    },
+    {
+      "url": "https://wmomusic.org/fl1/fl1global/Ironwolves2020/Quest_Pages/1001nights.php",
+      "status": 404,
+      "suggested_id": "Quest_Pages/1001nights.php",
+      "linked_from": [
+        "Map_Pages/persiandesert.php"
+      ]
+    },
+    {
+      "url": "https://wmomusic.org/fl1/fl1global/Item_Pages/..Map_Pages/tranquilthundra.php",
+      "status": 404,
+      "suggested_id": "Map_Pages/tranquilthundra.php",
+      "linked_from": [
+        "Item_Pages/desiredrops.php"
+      ]
+    },
+    {
+      "url": "https://wmomusic.org/fl1/fl1global/Item_Pages/Map_Pages/arb6-b11.htm",
+      "status": 404,
+      "suggested_id": "Map_Pages/arb6-b11.php",
+      "linked_from": [
+        "Item_Pages/sitemspet.php"
+      ]
+    },
+    {
+      "url": "https://wmomusic.org/fl1/fl1global/Item_Pages/Map_Pages/northofdarkforest.htm",
+      "status": 404,
+      "suggested_id": "Map_Pages/northofdarkforest.php",
+      "linked_from": [
+        "Item_Pages/sitemsbattle.php"
+      ]
+    },
+    {
+      "url": "https://wmomusic.org/fl1/fl1global/Item_Pages/Map_Pages/northofdarkforest.php",
+      "status": 404,
+      "suggested_id": "Map_Pages/northofdarkforest.php",
+      "linked_from": [
+        "Item_Pages/desiredrops.php"
+      ]
+    },
+    {
+      "url": "https://wmomusic.org/fl1/fl1global/Item_Pages/cardcompendium20.htm",
+      "status": 404,
+      "suggested_id": "Item_Pages/cardcompendium20.php",
+      "linked_from": [
+        "Item_Pages/cardcompendium/10-1.htm",
+        "Item_Pages/cardcompendium/10-10.htm",
+        "Item_Pages/cardcompendium/10-2.htm",
+        "Item_Pages/cardcompendium/10-3.htm",
+        "Item_Pages/cardcompendium/10-4.htm",
+        "Item_Pages/cardcompendium/10-5.htm",
+        "Item_Pages/cardcompendium/10-6.htm",
+        "Item_Pages/cardcompendium/10-7.htm",
+        "Item_Pages/cardcompendium/10-8.htm",
+        "Item_Pages/cardcompendium/10-9.htm",
+        "Item_Pages/cardcompendium/11-1.htm",
+        "Item_Pages/cardcompendium/11-10.htm",
+        "Item_Pages/cardcompendium/11-2.htm",
+        "Item_Pages/cardcompendium/11-3.htm",
+        "Item_Pages/cardcompendium/11-4.htm",
+        "Item_Pages/cardcompendium/11-5.htm",
+        "Item_Pages/cardcompendium/11-6.htm",
+        "Item_Pages/cardcompendium/11-7.htm",
+        "Item_Pages/cardcompendium/11-8.htm",
+        "Item_Pages/cardcompendium/11-9.htm",
+        "Item_Pages/cardcompendium/12-1.htm",
+        "Item_Pages/cardcompendium/12-10.htm",
+        "Item_Pages/cardcompendium/12-2.htm",
+        "Item_Pages/cardcompendium/12-3.htm",
+        "Item_Pages/cardcompendium/12-4.htm",
+        "Item_Pages/cardcompendium/12-5.htm",
+        "Item_Pages/cardcompendium/12-6.htm",
+        "Item_Pages/cardcompendium/12-7.htm",
+        "Item_Pages/cardcompendium/12-8.htm",
+        "Item_Pages/cardcompendium/12-9.htm",
+        "Item_Pages/cardcompendium/13-1.htm",
+        "Item_Pages/cardcompendium/13-10.htm",
+        "Item_Pages/cardcompendium/13-2.htm",
+        "Item_Pages/cardcompendium/13-3.htm",
+        "Item_Pages/cardcompendium/13-4.htm",
+        "Item_Pages/cardcompendium/13-5.htm",
+        "Item_Pages/cardcompendium/13-6.htm",
+        "Item_Pages/cardcompendium/13-7.htm",
+        "Item_Pages/cardcompendium/13-8.htm",
+        "Item_Pages/cardcompendium/13-9.htm",
+        "Item_Pages/cardcompendium/14-1.htm",
+        "Item_Pages/cardcompendium/14-10.htm",
+        "Item_Pages/cardcompendium/14-2.htm",
+        "Item_Pages/cardcompendium/14-3.htm",
+        "Item_Pages/cardcompendium/14-4.htm",
+        "Item_Pages/cardcompendium/14-5.htm",
+        "Item_Pages/cardcompendium/14-6.htm",
+        "Item_Pages/cardcompendium/14-7.htm",
+        "Item_Pages/cardcompendium/14-8.htm",
+        "Item_Pages/cardcompendium/14-9.htm",
+        "Item_Pages/cardcompendium/15-1.htm",
+        "Item_Pages/cardcompendium/15-10.htm",
+        "Item_Pages/cardcompendium/15-2.htm",
+        "Item_Pages/cardcompendium/15-3.htm",
+        "Item_Pages/cardcompendium/15-4.htm",
+        "Item_Pages/cardcompendium/15-5.htm",
+        "Item_Pages/cardcompendium/15-6.htm",
+        "Item_Pages/cardcompendium/15-7.htm",
+        "Item_Pages/cardcompendium/15-8.htm",
+        "Item_Pages/cardcompendium/15-9.htm",
+        "Item_Pages/cardcompendium/16-1.htm",
+        "Item_Pages/cardcompendium/16-10.htm",
+        "Item_Pages/cardcompendium/16-2.htm",
+        "Item_Pages/cardcompendium/16-3.htm",
+        "Item_Pages/cardcompendium/16-4.htm",
+        "Item_Pages/cardcompendium/16-5.htm",
+        "Item_Pages/cardcompendium/16-6.htm",
+        "Item_Pages/cardcompendium/16-7.htm",
+        "Item_Pages/cardcompendium/16-8.htm",
+        "Item_Pages/cardcompendium/16-9.htm",
+        "Item_Pages/cardcompendium/17-1.htm",
+        "Item_Pages/cardcompendium/17-10.htm",
+        "Item_Pages/cardcompendium/17-2.htm",
+        "Item_Pages/cardcompendium/17-3.htm",
+        "Item_Pages/cardcompendium/17-4.htm",
+        "Item_Pages/cardcompendium/17-5.htm",
+        "Item_Pages/cardcompendium/17-6.htm",
+        "Item_Pages/cardcompendium/17-7.htm",
+        "Item_Pages/cardcompendium/17-8.htm",
+        "Item_Pages/cardcompendium/17-9.htm",
+        "Item_Pages/cardcompendium/18-1.htm",
+        "Item_Pages/cardcompendium/18-10.htm",
+        "Item_Pages/cardcompendium/18-2.htm",
+        "Item_Pages/cardcompendium/18-3.htm",
+        "Item_Pages/cardcompendium/18-4.htm",
+        "Item_Pages/cardcompendium/18-5.htm",
+        "Item_Pages/cardcompendium/18-6.htm",
+        "Item_Pages/cardcompendium/18-7.htm",
+        "Item_Pages/cardcompendium/18-8.htm",
+        "Item_Pages/cardcompendium/18-9.htm",
+        "Item_Pages/cardcompendium/19-1.htm",
+        "Item_Pages/cardcompendium/19-10.htm",
+        "Item_Pages/cardcompendium/19-2.htm",
+        "Item_Pages/cardcompendium/19-3.htm",
+        "Item_Pages/cardcompendium/19-4.htm",
+        "Item_Pages/cardcompendium/19-5.htm",
+        "Item_Pages/cardcompendium/19-6.htm",
+        "Item_Pages/cardcompendium/19-7.htm",
+        "Item_Pages/cardcompendium/19-8.htm",
+        "Item_Pages/cardcompendium/19-9.htm",
+        "Item_Pages/cardcompendium/2-1.htm",
+        "Item_Pages/cardcompendium/2-10.htm",
+        "Item_Pages/cardcompendium/2-2.htm",
+        "Item_Pages/cardcompendium/2-3.htm",
+        "Item_Pages/cardcompendium/2-4.htm",
+        "Item_Pages/cardcompendium/2-5.htm",
+        "Item_Pages/cardcompendium/2-6.htm",
+        "Item_Pages/cardcompendium/2-7.htm",
+        "Item_Pages/cardcompendium/2-8.htm",
+        "Item_Pages/cardcompendium/2-9.htm",
+        "Item_Pages/cardcompendium/20-1.htm",
+        "Item_Pages/cardcompendium/20-10.htm",
+        "Item_Pages/cardcompendium/20-2.htm",
+        "Item_Pages/cardcompendium/20-3.htm",
+        "Item_Pages/cardcompendium/20-4.htm",
+        "Item_Pages/cardcompendium/20-5.htm",
+        "Item_Pages/cardcompendium/20-6.htm",
+        "Item_Pages/cardcompendium/20-7.htm",
+        "Item_Pages/cardcompendium/20-8.htm",
+        "Item_Pages/cardcompendium/20-9.htm",
+        "Item_Pages/cardcompendium/21-1.htm",
+        "Item_Pages/cardcompendium/21-10.htm",
+        "Item_Pages/cardcompendium/21-2.htm",
+        "Item_Pages/cardcompendium/21-3.htm",
+        "Item_Pages/cardcompendium/21-4.htm",
+        "Item_Pages/cardcompendium/21-5.htm",
+        "Item_Pages/cardcompendium/21-6.htm",
+        "Item_Pages/cardcompendium/21-7.htm",
+        "Item_Pages/cardcompendium/21-8.htm",
+        "Item_Pages/cardcompendium/21-9.htm",
+        "Item_Pages/cardcompendium/22-1.htm",
+        "Item_Pages/cardcompendium/22-10.htm",
+        "Item_Pages/cardcompendium/22-2.htm",
+        "Item_Pages/cardcompendium/22-3.htm",
+        "Item_Pages/cardcompendium/22-4.htm",
+        "Item_Pages/cardcompendium/22-5.htm",
+        "Item_Pages/cardcompendium/22-6.htm",
+        "Item_Pages/cardcompendium/22-7.htm",
+        "Item_Pages/cardcompendium/22-8.htm",
+        "Item_Pages/cardcompendium/22-9.htm",
+        "Item_Pages/cardcompendium/23-1.htm",
+        "Item_Pages/cardcompendium/23-10.htm",
+        "Item_Pages/cardcompendium/23-2.htm",
+        "Item_Pages/cardcompendium/23-3.htm",
+        "Item_Pages/cardcompendium/23-4.htm",
+        "Item_Pages/cardcompendium/23-5.htm",
+        "Item_Pages/cardcompendium/23-6.htm",
+        "Item_Pages/cardcompendium/23-7.htm",
+        "Item_Pages/cardcompendium/23-8.htm",
+        "Item_Pages/cardcompendium/23-9.htm",
+        "Item_Pages/cardcompendium/24-1.htm",
+        "Item_Pages/cardcompendium/24-10.htm",
+        "Item_Pages/cardcompendium/24-2.htm",
+        "Item_Pages/cardcompendium/24-3.htm",
+        "Item_Pages/cardcompendium/24-4.htm",
+        "Item_Pages/cardcompendium/24-5.htm",
+        "Item_Pages/cardcompendium/24-6.htm",
+        "Item_Pages/cardcompendium/24-7.htm",
+        "Item_Pages/cardcompendium/24-8.htm",
+        "Item_Pages/cardcompendium/24-9.htm",
+        "Item_Pages/cardcompendium/25-1.htm",
+        "Item_Pages/cardcompendium/25-10.htm",
+        "Item_Pages/cardcompendium/25-2.htm",
+        "Item_Pages/cardcompendium/25-3.htm",
+        "Item_Pages/cardcompendium/25-4.htm",
+        "Item_Pages/cardcompendium/25-5.htm",
+        "Item_Pages/cardcompendium/25-6.htm",
+        "Item_Pages/cardcompendium/25-7.htm",
+        "Item_Pages/cardcompendium/25-8.htm",
+        "Item_Pages/cardcompendium/25-9.htm",
+        "Item_Pages/cardcompendium/26-1.htm",
+        "Item_Pages/cardcompendium/26-10.htm",
+        "Item_Pages/cardcompendium/26-2.htm",
+        "Item_Pages/cardcompendium/26-3.htm",
+        "Item_Pages/cardcompendium/26-4.htm",
+        "Item_Pages/cardcompendium/26-5.htm",
+        "Item_Pages/cardcompendium/26-6.htm",
+        "Item_Pages/cardcompendium/26-7.htm",
+        "Item_Pages/cardcompendium/26-8.htm",
+        "Item_Pages/cardcompendium/26-9.htm",
+        "Item_Pages/cardcompendium/27-1.htm",
+        "Item_Pages/cardcompendium/27-10.htm",
+        "Item_Pages/cardcompendium/27-2.htm",
+        "Item_Pages/cardcompendium/27-3.htm",
+        "Item_Pages/cardcompendium/27-4.htm",
+        "Item_Pages/cardcompendium/27-5.htm",
+        "Item_Pages/cardcompendium/27-6.htm",
+        "Item_Pages/cardcompendium/27-7.htm",
+        "Item_Pages/cardcompendium/27-8.htm",
+        "Item_Pages/cardcompendium/27-9.htm",
+        "Item_Pages/cardcompendium/28-1.htm",
+        "Item_Pages/cardcompendium/28-10.htm",
+        "Item_Pages/cardcompendium/28-2.htm",
+        "Item_Pages/cardcompendium/28-3.htm",
+        "Item_Pages/cardcompendium/28-4.htm",
+        "Item_Pages/cardcompendium/28-5.htm",
+        "Item_Pages/cardcompendium/28-6.htm",
+        "Item_Pages/cardcompendium/28-7.htm",
+        "Item_Pages/cardcompendium/28-8.htm",
+        "Item_Pages/cardcompendium/28-9.htm",
+        "Item_Pages/cardcompendium/29-1.htm",
+        "Item_Pages/cardcompendium/29-10.htm",
+        "Item_Pages/cardcompendium/29-2.htm",
+        "Item_Pages/cardcompendium/29-3.htm",
+        "Item_Pages/cardcompendium/29-4.htm",
+        "Item_Pages/cardcompendium/29-5.htm",
+        "Item_Pages/cardcompendium/29-6.htm",
+        "Item_Pages/cardcompendium/29-7.htm",
+        "Item_Pages/cardcompendium/29-8.htm",
+        "Item_Pages/cardcompendium/29-9.htm",
+        "Item_Pages/cardcompendium/3-1.htm",
+        "Item_Pages/cardcompendium/3-10.htm",
+        "Item_Pages/cardcompendium/3-2.htm",
+        "Item_Pages/cardcompendium/3-3.htm",
+        "Item_Pages/cardcompendium/3-4.htm",
+        "Item_Pages/cardcompendium/3-5.htm",
+        "Item_Pages/cardcompendium/3-6.htm",
+        "Item_Pages/cardcompendium/3-7.htm",
+        "Item_Pages/cardcompendium/3-8.htm",
+        "Item_Pages/cardcompendium/3-9.htm",
+        "Item_Pages/cardcompendium/30-1.htm",
+        "Item_Pages/cardcompendium/30-10.htm",
+        "Item_Pages/cardcompendium/30-2.htm",
+        "Item_Pages/cardcompendium/30-3.htm",
+        "Item_Pages/cardcompendium/30-4.htm",
+        "Item_Pages/cardcompendium/30-5.htm",
+        "Item_Pages/cardcompendium/30-6.htm",
+        "Item_Pages/cardcompendium/30-7.htm",
+        "Item_Pages/cardcompendium/30-8.htm",
+        "Item_Pages/cardcompendium/30-9.htm",
+        "Item_Pages/cardcompendium/31-1.htm",
+        "Item_Pages/cardcompendium/31-10.htm",
+        "Item_Pages/cardcompendium/31-2.htm",
+        "Item_Pages/cardcompendium/31-3.htm",
+        "Item_Pages/cardcompendium/31-4.htm",
+        "Item_Pages/cardcompendium/31-5.htm",
+        "Item_Pages/cardcompendium/31-6.htm",
+        "Item_Pages/cardcompendium/31-7.htm",
+        "Item_Pages/cardcompendium/31-8.htm",
+        "Item_Pages/cardcompendium/31-9.htm",
+        "Item_Pages/cardcompendium/32-1.htm",
+        "Item_Pages/cardcompendium/32-10.htm",
+        "Item_Pages/cardcompendium/32-2.htm",
+        "Item_Pages/cardcompendium/32-3.htm",
+        "Item_Pages/cardcompendium/32-4.htm",
+        "Item_Pages/cardcompendium/32-5.htm",
+        "Item_Pages/cardcompendium/32-6.htm",
+        "Item_Pages/cardcompendium/32-7.htm",
+        "Item_Pages/cardcompendium/32-8.htm",
+        "Item_Pages/cardcompendium/32-9.htm",
+        "Item_Pages/cardcompendium/33-1.htm",
+        "Item_Pages/cardcompendium/33-10.htm",
+        "Item_Pages/cardcompendium/33-2.htm",
+        "Item_Pages/cardcompendium/33-3.htm",
+        "Item_Pages/cardcompendium/33-4.htm",
+        "Item_Pages/cardcompendium/33-5.htm",
+        "Item_Pages/cardcompendium/33-6.htm",
+        "Item_Pages/cardcompendium/33-7.htm",
+        "Item_Pages/cardcompendium/33-8.htm",
+        "Item_Pages/cardcompendium/33-9.htm",
+        "Item_Pages/cardcompendium/34-1.htm",
+        "Item_Pages/cardcompendium/34-10.htm",
+        "Item_Pages/cardcompendium/34-2.htm",
+        "Item_Pages/cardcompendium/34-3.htm",
+        "Item_Pages/cardcompendium/34-4.htm",
+        "Item_Pages/cardcompendium/34-5.htm",
+        "Item_Pages/cardcompendium/34-6.htm",
+        "Item_Pages/cardcompendium/34-7.htm",
+        "Item_Pages/cardcompendium/34-8.htm",
+        "Item_Pages/cardcompendium/34-9.htm",
+        "Item_Pages/cardcompendium/35-1.htm",
+        "Item_Pages/cardcompendium/35-10.htm",
+        "Item_Pages/cardcompendium/35-2.htm",
+        "Item_Pages/cardcompendium/35-3.htm",
+        "Item_Pages/cardcompendium/35-4.htm",
+        "Item_Pages/cardcompendium/35-5.htm",
+        "Item_Pages/cardcompendium/35-6.htm",
+        "Item_Pages/cardcompendium/35-7.htm",
+        "Item_Pages/cardcompendium/35-8.htm",
+        "Item_Pages/cardcompendium/35-9.htm",
+        "Item_Pages/cardcompendium/36-1.htm",
+        "Item_Pages/cardcompendium/36-10.htm",
+        "Item_Pages/cardcompendium/36-2.htm",
+        "Item_Pages/cardcompendium/36-3.htm",
+        "Item_Pages/cardcompendium/36-4.htm",
+        "Item_Pages/cardcompendium/36-5.htm",
+        "Item_Pages/cardcompendium/36-6.htm",
+        "Item_Pages/cardcompendium/36-7.htm",
+        "Item_Pages/cardcompendium/36-8.htm",
+        "Item_Pages/cardcompendium/36-9.htm",
+        "Item_Pages/cardcompendium/37-1.htm",
+        "Item_Pages/cardcompendium/37-10.htm",
+        "Item_Pages/cardcompendium/37-2.htm",
+        "Item_Pages/cardcompendium/37-3.htm",
+        "Item_Pages/cardcompendium/37-4.htm",
+        "Item_Pages/cardcompendium/37-5.htm",
+        "Item_Pages/cardcompendium/37-6.htm",
+        "Item_Pages/cardcompendium/37-7.htm",
+        "Item_Pages/cardcompendium/37-8.htm",
+        "Item_Pages/cardcompendium/37-9.htm",
+        "Item_Pages/cardcompendium/38-1.htm",
+        "Item_Pages/cardcompendium/38-10.htm",
+        "Item_Pages/cardcompendium/38-2.htm",
+        "Item_Pages/cardcompendium/38-3.htm",
+        "Item_Pages/cardcompendium/38-4.htm",
+        "Item_Pages/cardcompendium/38-5.htm",
+        "Item_Pages/cardcompendium/38-6.htm",
+        "Item_Pages/cardcompendium/38-7.htm",
+        "Item_Pages/cardcompendium/38-8.htm",
+        "Item_Pages/cardcompendium/38-9.htm",
+        "Item_Pages/cardcompendium/39-1.htm",
+        "Item_Pages/cardcompendium/39-10.htm",
+        "Item_Pages/cardcompendium/39-2.htm",
+        "Item_Pages/cardcompendium/39-3.htm",
+        "Item_Pages/cardcompendium/39-4.htm",
+        "Item_Pages/cardcompendium/39-5.htm",
+        "Item_Pages/cardcompendium/39-6.htm",
+        "Item_Pages/cardcompendium/39-7.htm",
+        "Item_Pages/cardcompendium/39-8.htm",
+        "Item_Pages/cardcompendium/39-9.htm",
+        "Item_Pages/cardcompendium/4-1.htm",
+        "Item_Pages/cardcompendium/4-10.htm",
+        "Item_Pages/cardcompendium/4-2.htm",
+        "Item_Pages/cardcompendium/4-3.htm",
+        "Item_Pages/cardcompendium/4-4.htm",
+        "Item_Pages/cardcompendium/4-5.htm",
+        "Item_Pages/cardcompendium/4-6.htm",
+        "Item_Pages/cardcompendium/4-7.htm",
+        "Item_Pages/cardcompendium/4-8.htm",
+        "Item_Pages/cardcompendium/4-9.htm",
+        "Item_Pages/cardcompendium/40-1.htm",
+        "Item_Pages/cardcompendium/40-10.htm",
+        "Item_Pages/cardcompendium/40-2.htm",
+        "Item_Pages/cardcompendium/40-3.htm",
+        "Item_Pages/cardcompendium/40-4.htm",
+        "Item_Pages/cardcompendium/40-5.htm",
+        "Item_Pages/cardcompendium/40-6.htm",
+        "Item_Pages/cardcompendium/40-7.htm",
+        "Item_Pages/cardcompendium/40-8.htm",
+        "Item_Pages/cardcompendium/40-9.htm",
+        "Item_Pages/cardcompendium/41-1.htm",
+        "Item_Pages/cardcompendium/41-10.htm",
+        "Item_Pages/cardcompendium/41-2.htm",
+        "Item_Pages/cardcompendium/41-3.htm",
+        "Item_Pages/cardcompendium/41-4.htm",
+        "Item_Pages/cardcompendium/41-5.htm",
+        "Item_Pages/cardcompendium/41-6.htm",
+        "Item_Pages/cardcompendium/41-7.htm",
+        "Item_Pages/cardcompendium/41-8.htm",
+        "Item_Pages/cardcompendium/41-9.htm",
+        "Item_Pages/cardcompendium/42-1.htm",
+        "Item_Pages/cardcompendium/42-10.htm",
+        "Item_Pages/cardcompendium/42-2.htm",
+        "Item_Pages/cardcompendium/42-3.htm",
+        "Item_Pages/cardcompendium/42-4.htm",
+        "Item_Pages/cardcompendium/42-5.htm",
+        "Item_Pages/cardcompendium/42-6.htm",
+        "Item_Pages/cardcompendium/42-7.htm",
+        "Item_Pages/cardcompendium/42-8.htm",
+        "Item_Pages/cardcompendium/42-9.htm",
+        "Item_Pages/cardcompendium/43-1.htm",
+        "Item_Pages/cardcompendium/43-10.htm",
+        "Item_Pages/cardcompendium/43-2.htm",
+        "Item_Pages/cardcompendium/43-3.htm",
+        "Item_Pages/cardcompendium/43-4.htm",
+        "Item_Pages/cardcompendium/43-5.htm",
+        "Item_Pages/cardcompendium/43-6.htm",
+        "Item_Pages/cardcompendium/43-7.htm",
+        "Item_Pages/cardcompendium/43-8.htm",
+        "Item_Pages/cardcompendium/43-9.htm",
+        "Item_Pages/cardcompendium/44-1.htm",
+        "Item_Pages/cardcompendium/44-10.htm",
+        "Item_Pages/cardcompendium/44-2.htm",
+        "Item_Pages/cardcompendium/44-3.htm",
+        "Item_Pages/cardcompendium/44-4.htm",
+        "Item_Pages/cardcompendium/44-5.htm",
+        "Item_Pages/cardcompendium/44-6.htm",
+        "Item_Pages/cardcompendium/44-7.htm",
+        "Item_Pages/cardcompendium/44-8.htm",
+        "Item_Pages/cardcompendium/44-9.htm",
+        "Item_Pages/cardcompendium/45-1.htm",
+        "Item_Pages/cardcompendium/45-10.htm",
+        "Item_Pages/cardcompendium/45-2.htm",
+        "Item_Pages/cardcompendium/45-3.htm",
+        "Item_Pages/cardcompendium/45-4.htm",
+        "Item_Pages/cardcompendium/45-5.htm",
+        "Item_Pages/cardcompendium/45-6.htm",
+        "Item_Pages/cardcompendium/45-7.htm",
+        "Item_Pages/cardcompendium/45-8.htm",
+        "Item_Pages/cardcompendium/45-9.htm",
+        "Item_Pages/cardcompendium/46-1.htm",
+        "Item_Pages/cardcompendium/46-10.htm",
+        "Item_Pages/cardcompendium/46-2.htm",
+        "Item_Pages/cardcompendium/46-3.htm",
+        "Item_Pages/cardcompendium/46-4.htm",
+        "Item_Pages/cardcompendium/46-5.htm",
+        "Item_Pages/cardcompendium/46-6.htm",
+        "Item_Pages/cardcompendium/46-7.htm",
+        "Item_Pages/cardcompendium/46-8.htm",
+        "Item_Pages/cardcompendium/46-9.htm",
+        "Item_Pages/cardcompendium/5-1.htm",
+        "Item_Pages/cardcompendium/5-10.htm",
+        "Item_Pages/cardcompendium/5-2.htm",
+        "Item_Pages/cardcompendium/5-3.htm",
+        "Item_Pages/cardcompendium/5-4.htm",
+        "Item_Pages/cardcompendium/5-5.htm",
+        "Item_Pages/cardcompendium/5-6.htm",
+        "Item_Pages/cardcompendium/5-7.htm",
+        "Item_Pages/cardcompendium/5-8.htm",
+        "Item_Pages/cardcompendium/5-9.htm",
+        "Item_Pages/cardcompendium/6-1.htm",
+        "Item_Pages/cardcompendium/6-10.htm",
+        "Item_Pages/cardcompendium/6-2.htm",
+        "Item_Pages/cardcompendium/6-3.htm",
+        "Item_Pages/cardcompendium/6-4.htm",
+        "Item_Pages/cardcompendium/6-5.htm",
+        "Item_Pages/cardcompendium/6-6.htm",
+        "Item_Pages/cardcompendium/6-7.htm",
+        "Item_Pages/cardcompendium/6-8.htm",
+        "Item_Pages/cardcompendium/6-9.htm",
+        "Item_Pages/cardcompendium/7-1.htm",
+        "Item_Pages/cardcompendium/7-10.htm",
+        "Item_Pages/cardcompendium/7-2.htm",
+        "Item_Pages/cardcompendium/7-3.htm",
+        "Item_Pages/cardcompendium/7-4.htm",
+        "Item_Pages/cardcompendium/7-5.htm",
+        "Item_Pages/cardcompendium/7-6.htm",
+        "Item_Pages/cardcompendium/7-7.htm",
+        "Item_Pages/cardcompendium/7-8.htm",
+        "Item_Pages/cardcompendium/7-9.htm",
+        "Item_Pages/cardcompendium/8-1.htm",
+        "Item_Pages/cardcompendium/8-10.htm",
+        "Item_Pages/cardcompendium/8-2.htm",
+        "Item_Pages/cardcompendium/8-3.htm",
+        "Item_Pages/cardcompendium/8-4.htm",
+        "Item_Pages/cardcompendium/8-5.htm",
+        "Item_Pages/cardcompendium/8-6.htm",
+        "Item_Pages/cardcompendium/8-7.htm",
+        "Item_Pages/cardcompendium/8-8.htm",
+        "Item_Pages/cardcompendium/8-9.htm",
+        "Item_Pages/cardcompendium/9-1.htm",
+        "Item_Pages/cardcompendium/9-10.htm",
+        "Item_Pages/cardcompendium/9-2.htm",
+        "Item_Pages/cardcompendium/9-3.htm",
+        "Item_Pages/cardcompendium/9-4.htm",
+        "Item_Pages/cardcompendium/9-5.htm",
+        "Item_Pages/cardcompendium/9-6.htm",
+        "Item_Pages/cardcompendium/9-7.htm",
+        "Item_Pages/cardcompendium/9-8.htm",
+        "Item_Pages/cardcompendium/9-9.htm"
+      ]
+    },
+    {
+      "url": "https://wmomusic.org/fl1/fl1global/Item_Pages/petaccessory.htm",
+      "status": 404,
+      "suggested_id": "Item_Pages/petaccessory.php",
+      "linked_from": [
+        "Item_Pages/sitemspet.php"
+      ]
+    },
+    {
+      "url": "https://wmomusic.org/fl1/fl1global/Map_Pages/Map_Pages/dreamland.html",
+      "status": 404,
+      "suggested_id": "Map_Pages/dreamland.php",
+      "linked_from": [
+        "Item_Pages/sitemspowerups.php"
+      ]
+    },
+    {
+      "url": "https://wmomusic.org/fl1/fl1global/Map_Pages/Map_Pages/lotuspond.html",
+      "status": 404,
+      "suggested_id": "Map_Pages/lotuspond.php",
+      "linked_from": [
+        "Item_Pages/sitemspowerups.php"
+      ]
+    },
+    {
+      "url": "https://wmomusic.org/fl1/fl1global/Map_Pages/Map_Pages/lotuspond.php",
+      "status": 404,
+      "suggested_id": "Map_Pages/lotuspond.php",
+      "linked_from": [
+        "Item_Pages/desiredrops.php"
+      ]
+    },
+    {
+      "url": "https://wmomusic.org/fl1/fl1global/Map_Pages/Map_Pages/sleepyhallow.html",
+      "status": 404,
+      "suggested_id": "Map_Pages/sleepyhallow.php",
+      "linked_from": [
+        "Item_Pages/sitemspowerups.php"
+      ]
+    },
+    {
+      "url": "https://wmomusic.org/fl1/fl1global/Map_Pages/Map_Pages/southkittyforest.htm",
+      "status": 404,
+      "suggested_id": "Map_Pages/southkittyforest.php",
+      "linked_from": [
+        "Item_Pages/sitemspowerups.php"
+      ]
+    },
+    {
+      "url": "https://wmomusic.org/fl1/fl1global/Map_Pages/Map_Pages/southkittyforest.php",
+      "status": 404,
+      "suggested_id": "Map_Pages/southkittyforest.php",
+      "linked_from": [
+        "Item_Pages/desiredrops.php"
+      ]
+    },
+    {
+      "url": "https://wmomusic.org/fl1/fl1global/Map_Pages/ancientruins.htm",
+      "status": 404,
+      "suggested_id": "Map_Pages/ancientruins.php",
+      "linked_from": [
+        "Item_Pages/sitemspowerups.php"
+      ]
+    },
+    {
+      "url": "https://wmomusic.org/fl1/fl1global/Map_Pages/arb6-b11.htm",
+      "status": 404,
+      "suggested_id": "Map_Pages/arb6-b11.php",
+      "linked_from": [
+        "Item_Pages/sitemspowerups.php"
+      ]
+    },
+    {
+      "url": "https://wmomusic.org/fl1/fl1global/Map_Pages/arb12-b17.htm",
+      "status": 404,
+      "suggested_id": "Map_Pages/arb12-b17.php",
+      "linked_from": [
+        "Item_Pages/sitemspowerups.php"
+      ]
+    },
+    {
+      "url": "https://wmomusic.org/fl1/fl1global/Map_Pages/baghdad.htm",
+      "status": 404,
+      "suggested_id": "Map_Pages/baghdad.php",
+      "linked_from": [
+        "Html_Pages/repair.php",
+        "Item_Pages/wedding.php"
+      ]
+    },
+    {
+      "url": "https://wmomusic.org/fl1/fl1global/Map_Pages/bluebird.htm",
+      "status": 404,
+      "suggested_id": "Map_Pages/bluebird.php",
+      "linked_from": [
+        "Html_Pages/repair.php"
+      ]
+    },
+    {
+      "url": "https://wmomusic.org/fl1/fl1global/Map_Pages/caveoftrials.htm",
+      "status": 404,
+      "suggested_id": "Map_Pages/caveoftrials.php",
+      "linked_from": [
+        "Item_Pages/sitemspet.php",
+        "Item_Pages/sitemspowerups.php"
+      ]
+    },
+    {
+      "url": "https://wmomusic.org/fl1/fl1global/Map_Pages/chamberofdoors.htm",
+      "status": 404,
+      "suggested_id": "Map_Pages/chamberofdoors.php",
+      "linked_from": [
+        "Pet_Info_Pages/dark.php"
+      ]
+    },
+    {
+      "url": "https://wmomusic.org/fl1/fl1global/Map_Pages/colorfulfarmland.html",
+      "status": 404,
+      "suggested_id": "Map_Pages/colorfulfarmland.php",
+      "linked_from": [
+        "Item_Pages/sitemspet.php"
+      ]
+    },
+    {
+      "url": "https://wmomusic.org/fl1/fl1global/Map_Pages/dreamland",
+      "status": 404,
+      "suggested_id": "Map_Pages/dreamland.php",
+      "linked_from": [
+        "Item_Pages/desiredrops.php"
+      ]
+    },
+    {
+      "url": "https://wmomusic.org/fl1/fl1global/Map_Pages/emeraldcity.html",
+      "status": 404,
+      "suggested_id": "Map_Pages/emeraldcity.php",
+      "linked_from": [
+        "Html_Pages/repair.php"
+      ]
+    },
+    {
+      "url": "https://wmomusic.org/fl1/fl1global/Map_Pages/estwoodtimberland.php",
+      "status": 404,
+      "suggested_id": "Map_Pages/eswoodtimberland.php",
+      "linked_from": [
+        "Item_Pages/desiredrops.php",
+        "Pet_Info_Pages/newpetinfo6.php?Elements=Dark&submit=Search&page=8",
+        "Pet_Info_Pages/newpetinfo6.php?Elements=Light&submit=Search&page=9",
+        "Pet_Info_Pages/newpetinfo6.php?Elements=Metal&submit=Search&page=10",
+        "Pet_Info_Pages/newpetinfo6.php?Elements=Water&submit=Search&page=10"
+      ]
+    },
+    {
+      "url": "https://wmomusic.org/fl1/fl1global/Map_Pages/farming.php",
+      "status": 404,
+      "suggested_id": "Work_Skill_Pages/farming.php",
+      "linked_from": [
+        "Map_Pages/snowwhiteforest.php"
+      ]
+    },
+    {
+      "url": "https://wmomusic.org/fl1/fl1global/Map_Pages/flowervalley.html",
+      "status": 404,
+      "suggested_id": "Map_Pages/flowervalley.php",
+      "linked_from": [
+        "Item_Pages/sitemspowerups.php"
+      ]
+    },
+    {
+      "url": "https://wmomusic.org/fl1/fl1global/Map_Pages/goldburg.htm",
+      "status": 404,
+      "suggested_id": "Map_Pages/goldburg.php",
+      "linked_from": [
+        "Html_Pages/repair.php"
+      ]
+    },
+    {
+      "url": "https://wmomusic.org/fl1/fl1global/Map_Pages/letheancatacombs.htm",
+      "status": 404,
+      "suggested_id": "Map_Pages/letheancatacombs.php",
+      "linked_from": [
+        "Item_Pages/sitemspowerups.php"
+      ]
+    },
+    {
+      "url": "https://wmomusic.org/fl1/fl1global/Map_Pages/rainbowcity.htm",
+      "status": 404,
+      "suggested_id": "Map_Pages/rainbowcity.php",
+      "linked_from": [
+        "Html_Pages/repair.php"
+      ]
+    },
+    {
+      "url": "https://wmomusic.org/fl1/fl1global/Map_Pages/sunshineforest.html",
+      "status": 404,
+      "suggested_id": "Map_Pages/sunshineforest.php",
+      "linked_from": [
+        "Item_Pages/sitemspowerups.php"
+      ]
+    },
+    {
+      "url": "https://wmomusic.org/fl1/fl1global/Map_Pages/tanlinplain.htm",
+      "status": 404,
+      "suggested_id": "Map_Pages/tanlinplain.php",
+      "linked_from": [
+        "Item_Pages/sitemsbattle.php"
+      ]
+    },
+    {
+      "url": "https://wmomusic.org/fl1/fl1global/Map_Pages/templeofascendancy.htm",
+      "status": 404,
+      "suggested_id": "Map_Pages/templeofascendancy.php",
+      "linked_from": [
+        "Html_Pages/reborn.php"
+      ]
+    },
+    {
+      "url": "https://wmomusic.org/fl1/fl1global/Map_Pages/thundracave.php",
+      "status": 404,
+      "suggested_id": "Map_Pages/tundracave.php",
+      "linked_from": [
+        "Pet_Info_Pages/dark.php",
+        "Pet_Info_Pages/fire.php",
+        "Pet_Info_Pages/metal.php",
+        "Pet_Info_Pages/water.php"
+      ]
+    },
+    {
+      "url": "https://wmomusic.org/fl1/fl1global/Map_Pages/valleyoffear.htm",
+      "status": 404,
+      "suggested_id": "Map_Pages/valleyoffear.php",
+      "linked_from": [
+        "Pet_Info_Pages/dark.php"
+      ]
+    },
+    {
+      "url": "https://wmomusic.org/fl1/fl1global/Map_Pages/wikimazeandwestwonderland.html",
+      "status": 404,
+      "suggested_id": "Map_Pages/wikimazeandwestwonderland.php",
+      "linked_from": [
+        "Item_Pages/sitemsbattle.php"
+      ]
+    },
+    {
+      "url": "https://wmomusic.org/fl1/fl1global/Pet_Info_Pages/fusing",
+      "status": 404,
+      "suggested_id": "Pet_Info_Pages/fusing.php",
+      "linked_from": [
+        "Guides/mageguide.php"
+      ]
+    },
+    {
+      "url": "https://wmomusic.org/fl1/fl1global/Pet_Info_Pages/fusing.htm",
+      "status": 404,
+      "suggested_id": "Pet_Info_Pages/fusing.php",
+      "linked_from": [
+        "Pet_Info_Pages/resetcost.php",
+        "Skill_Pages/petskills.php"
+      ]
+    },
+    {
+      "url": "https://wmomusic.org/fl1/fl1global/Pet_Info_Pages/mutation.htm",
+      "status": 404,
+      "suggested_id": "Pet_Info_Pages/mutation.php",
+      "linked_from": [
+        "Pet_Info_Pages/fusing.php"
+      ]
+    },
+    {
+      "url": "https://wmomusic.org/fl1/fl1global/Pet_Info_Pages/newpetinfo.htm",
+      "status": 404,
+      "suggested_id": "Pet_Info_Pages/newpetinfo6.php",
+      "linked_from": [
+        "Html_Pages/newplayers.php"
+      ]
+    },
+    {
+      "url": "https://wmomusic.org/fl1/fl1global/Pet_Info_Pages/newpetinfo.php",
+      "status": 404,
+      "suggested_id": "Pet_Info_Pages/newpetinfo6.php",
+      "linked_from": [
+        "Html_Pages/newplayers.php"
+      ]
+    },
+    {
+      "url": "https://wmomusic.org/fl1/fl1global/Pet_Info_Pages/resetcost.htm..esetcost.htm",
+      "status": 404,
+      "suggested_id": "Pet_Info_Pages/resetcost.php",
+      "linked_from": [
+        "Html_Pages/newplayers.php"
+      ]
+    },
+    {
+      "url": "https://wmomusic.org/fl1/fl1global/Quest_Pages/northerngrasslands",
+      "status": 404,
+      "suggested_id": "Quest_Pages/northerngrasslands.php",
+      "linked_from": [
+        "Quest_Pages/fame.php"
+      ]
+    },
+    {
+      "url": "https://wmomusic.org/fl1/fl1global/Quest_Pages/wizardofozz.php",
+      "status": 404,
+      "suggested_id": "Quest_Pages/wizardofoz.php",
+      "linked_from": [
+        "Quest_Pages/capquests.php"
+      ]
+    },
+    {
+      "url": "https://wmomusic.org/fl1/fl1global/Skill_Pages/petskills.htm",
+      "status": 404,
+      "suggested_id": "Skill_Pages/petskills.php",
+      "linked_from": [
+        "Html_Pages/newplayers.php"
+      ]
+    },
+    {
+      "url": "https://wmomusic.org/fl1/fl1global/Skill_Pages/temples.htm",
+      "status": 404,
+      "suggested_id": "Skill_Pages/temples.php",
+      "linked_from": [
+        "Html_Pages/newplayers.php"
+      ]
+    },
+    {
+      "url": "https://wmomusic.org/fl1/fl1global/Work_Skill_Pages/workskills.html",
+      "status": 404,
+      "suggested_id": "Work_Skill_Pages/workskills.php",
+      "linked_from": [
+        "Html_Pages/newplayers.php"
+      ]
+    }
+  ]
+}

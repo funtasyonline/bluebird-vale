@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<defs>
+<linearGradient id="cloth" x2=".55" y2="1"><stop stop-color="#ba9ff5"/><stop offset=".52" stop-color="#6c56bd"/><stop offset="1" stop-color="#352764"/></linearGradient>
+<linearGradient id="gold" x2=".55" y2="1"><stop stop-color="#fff9ad"/><stop offset=".52" stop-color="#ffbf46"/><stop offset="1" stop-color="#b35a26"/></linearGradient>
+<linearGradient id="linen" x2=".55" y2="1"><stop stop-color="#fffdfa"/><stop offset=".52" stop-color="#fce1aa"/><stop offset="1" stop-color="#d89153"/></linearGradient>
+<linearGradient id="jade" x2=".55" y2="1"><stop stop-color="#9efaea"/><stop offset=".52" stop-color="#18b9a6"/><stop offset="1" stop-color="#145268"/></linearGradient>
+</defs>
+<g stroke="#36243d" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 46Q0 36 19 35L47 32Q59 32 61 42Q63 51 43 56Q15 62 4 46Z" fill="url(#cloth)"/>
+<path d="M9 46Q34 54 56 40Q56 47 41 50Q21 55 9 46Z" fill="#372455" stroke-width="0"/>
+<path d="M13 42Q23 23 20 17L9 20L15 10Q30 -2 40 12L52 40Q33 49 13 42Z" fill="url(#cloth)"/>
+<path d="M20 12Q30 6 33 13M26 18Q27 22 25 27" fill="none" stroke-width="2.8" stroke="#c5acff"/>
+<path d="M18 30Q34 32 45 23L49 33Q37 43 14 40Z" fill="url(#linen)" stroke-width="2"/>
+<path d="M14 39Q34 42 49 31L52 37Q38 49 12 44Z" fill="url(#gold)" stroke-width="2"/>
+<path d="M38 18L42 26L51 26L45 33L48 42L38 37L30 43L31 34L24 28L34 27Z" fill="url(#gold)" stroke-width="2.4"/>
+<path d="M38 25L42 31L38 36L34 31Z" fill="url(#jade)" stroke-width="1.6"/>
+</g>
+</svg>

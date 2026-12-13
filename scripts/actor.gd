@@ -2,12 +2,13 @@ extends Node2D
 ## One orthographic, foot-anchored stage per visible miniature. The stage is
 ## allocated on first appearance and redrawn only when a pose changes.
 const Figure = preload("res://scripts/figure.gd")
+const WorkMotion = preload("res://scripts/work_motion.gd")
 const SUITS = [Color("#31549d"), Color("#286653"), Color("#ad3942")]
 const HAIR = {"human": Color("#74381f"), "elf": Color("#d9a350"), "dwarf": Color("#9a492b")}
 const HEIGHTS = {"human": 2.37, "elf": 2.37, "dwarf": 2.09, "fox": 1.75, "hare": 1.93, "slime": 0.955}
-# Measured on the standing cast in Blender. A 2.605-unit human is 1.78 m
-# including boots and hair. HEIGHTS is the portrait framing, not the silhouette.
-const METRES_PER_UNIT = {"human":.684, "elf":.684, "dwarf":.684, "fox":.36, "hare":.309, "slime":.458}
+# Match the Blender lineup. Ears and tails count towards the pet silhouette.
+# HEIGHTS controls portrait framing independently of physical scale.
+const METRES_PER_UNIT = {"human":.684, "elf":.684, "dwarf":.684, "fox":.485, "hare":.45, "slime":.62}
 const PIXELS_PER_METRE := 44.0
 
 static func field_height(id: String) -> float:
@@ -19,6 +20,11 @@ const FOCUS := 1.15
 const ACTION_SECONDS := 0.24
 
 var walk := false
+var work_skill := ""
+var work_recipe := 0
+var work_time := 0.0
+var work_motion: WorkMotion
+var prayer_pose := 0.0
 var phase := 0.0
 var facing := 1
 var model := ""
@@ -41,14 +47,15 @@ var _gesture_time := 0.0
 var _bubble: Label
 static var _outline: ShaderMaterial
 static var _shade: ShaderMaterial
+static var _contact: GradientTexture2D
 
 # A soft, warm silhouette stroke makes the sprites readable over both dark
-# carpet and pale stone. The same alpha mask projects a short cast shadow.
+# carpet and pale stone.
 static func _ink(source: String) -> ShaderMaterial:
-	var material := ShaderMaterial.new()
-	material.shader = Shader.new()
-	material.shader.code = "shader_type canvas_item; " + source
-	return material
+	var ink := ShaderMaterial.new()
+	ink.shader = Shader.new()
+	ink.shader.code = "shader_type canvas_item; " + source
+	return ink
 
 func _stage() -> void:
 	portrait = SubViewport.new()
@@ -81,14 +88,30 @@ func _stage() -> void:
 				COLOR = vec4(mix(vec3(0.105,0.052,0.083), p.rgb, p.a), a) * tint;
 			}
 		""")
+		# Both gradients share a quad. A dense pool under the feet fades into
+		# the broader shadow thrown away from the key light.
 		_shade = _ink("""
+			varying float opacity;
+			void vertex() { opacity = COLOR.a; }
+			float falloff(vec2 d) {
+				return 1.0 - smoothstep(0.0, 1.0, dot(d, d));
+			}
 			void fragment() {
-				vec2 d = TEXTURE_PIXEL_SIZE * vec2(2.4, 5.0);
-				float a = texture(TEXTURE,UV).a * 2.0 + texture(TEXTURE, UV+d).a + texture(TEXTURE, UV-d).a
-					+ texture(TEXTURE, UV+vec2(-d.x,d.y)).a + texture(TEXTURE,UV+vec2(d.x,-d.y)).a;
-				COLOR = vec4(0.067, 0.032, 0.075, a * 0.081);
+				vec2 ground = UV - vec2(0.375, 0.55);
+				ground.y += 0.28 * ground.x;
+				float contact = 0.38 * falloff((ground - vec2(0.0, 0.04)) / vec2(0.34, 0.37));
+				float cast = 0.31 * falloff((ground - vec2(0.21, -0.05)) / vec2(0.40, 0.34));
+				COLOR = vec4(0.135, 0.065, 0.042, opacity * (contact + cast * (1.0 - contact)));
 			}
 		""")
+		_contact = GradientTexture2D.new()
+		_contact.width = 96
+		_contact.height = 96
+		_contact.fill = GradientTexture2D.FILL_RADIAL
+		_contact.fill_from = Vector2(0.5, 0.5)
+		_contact.fill_to = Vector2(1, 0.5)
+		_contact.gradient = Gradient.new()
+		_contact.gradient.colors = PackedColorArray([Color.WHITE, Color.TRANSPARENT])
 	shadow = Sprite2D.new()
 	art = Sprite2D.new()
 	shadow.material = _shade
@@ -106,25 +129,41 @@ func _resize_portrait() -> void:
 		return
 	var big := _height > 115 or get_viewport().get_window().size.y >= 1000
 	# A fox at full extension needs another tail's width at headings 2/6.
-	var width := 336 if model == "fox" else 256
-	portrait.size = Vector2i(width * 3 / 2, 432) if big else Vector2i(width, 288)
+	var width := 384 if work_skill != "" else 336 if model == "fox" else 256
+	portrait.size = Vector2i(roundi(width * 1.5), 432) if big else Vector2i(width, 288)
 	var origin := Vector2(0.5, 0.5 + FOCUS * cos(ELEVATION) / FRUSTUM)
 	art.offset = -origin * Vector2(portrait.size)
-	shadow.offset = art.offset
 	var native: float = HEIGHTS.get(model, 2.30)
 	var k := _height * FRUSTUM / (portrait.size.y * native)
 	art.scale = Vector2.ONE * k
-	shadow.transform = Transform2D(Vector2(k, 0), Vector2(-0.34 * k, 0.18 * k), Vector2(0, 1))
+	var footprint := 1.8 if model == "slime" else 1.24 if model in ["fox", "hare"] else 1.0
+	shadow.offset = -Vector2(0.375, 0.55) * Vector2(portrait.size)
+	shadow.scale = Vector2(0.9, 0.36) * (_height * footprint) / Vector2(portrait.size)
 	portrait.render_target_update_mode = SubViewport.UPDATE_ONCE
 	queue_redraw()
 
 func _draw() -> void:
-	if not portrait:
+	if not figure: return
+	# Project the moving soles onto the same floor as the portrait camera.
+	# Each mark disappears when its paw or boot leaves the floor.
+	var pixels: float = _height / HEIGHTS.get(model, 2.30)
+	if model == "slime":
+		_contact_at(figure.body.global_position, Vector2(1.35, 0.41), pixels)
 		return
-	var foot := _height * (0.44 if model == "slime" else 0.34 if model in ["fox", "hare"] else 0.21)
-	draw_set_transform(Vector2(1, 0), 0, Vector2(1, 0.39))
-	for i in range(9):
-		draw_circle(Vector2.ZERO, foot * (1.15 - 0.072 * i), Color(0.085, 0.04, 0.08, 0.066), true, -1, true)
+	var pet := model in ["hare", "fox"]
+	var sole := Vector3(0, -0.483 if pet else -0.14, 0.08)
+	var size := Vector2(0.51, 0.22) if pet else Vector2(0.68, 0.30)
+	for pivot in (figure.legs if pet else figure.feet):
+		_contact_at(pivot.global_transform * sole, size, pixels)
+	if work_motion and work_skill != "fishing":
+		_contact_at(work_motion.site.global_position,Vector2(1.65,.72),pixels)
+
+func _contact_at(sole: Vector3, span: Vector2, pixels: float) -> void:
+	var weight := 1.0 - smoothstep(0.0, 0.17, sole.y)
+	if weight <= 0.0: return
+	var at := Vector2(sole.x, sole.z * sin(ELEVATION)) * pixels
+	var size := span * pixels
+	draw_texture_rect(_contact, Rect2(at - size * 0.5, size), false, Color(0.11, 0.048, 0.03, weight * 0.68))
 
 func setup(key: String, height: float, dye: int = -1, p = null) -> void:
 	if not portrait:
@@ -146,8 +185,11 @@ func setup(key: String, height: float, dye: int = -1, p = null) -> void:
 		feminine = p.feminine
 		job = p.job
 		equipment = p.equipment.duplicate()
+		if work_skill != "" or prayer_pose > 0.:
+			equipment.erase("weapon")
+			equipment.erase("offhand")
 	# Include a snapshot of the gear because the profile is mutated in place.
-	var signature := [key, height, suit, hair, skin, look, feminine, job, equipment, persona]
+	var signature := [key, height, suit, hair, skin, look, feminine, job, equipment, persona, work_skill, work_recipe]
 	if signature == appearance:
 		return
 	appearance = signature
@@ -159,7 +201,9 @@ func setup(key: String, height: float, dye: int = -1, p = null) -> void:
 	_resize_portrait()
 	figure = Figure.new()
 	portrait.add_child(figure)
+	figure.using_tool = work_skill != ""
 	figure.build(key, suit, hair, skin, look, feminine, persona, job, equipment)
+	work_motion = WorkMotion.new(figure,work_skill,work_recipe) if figure.using_tool else null
 	_pose()
 
 func step_direction(motion: Vector2) -> void:
@@ -197,10 +241,10 @@ func _process(delta: float) -> void:
 	_age += delta
 	if walk:
 		_stride = fmod(_stride + delta * 15.5, TAU)
-	var changing := _hit != 0.0 or _gesture_time>0.0
+	var changing := _hit != 0.0 or _gesture_time>0.0 or prayer_pose > 0.
 	_gesture_time = maxf(0.,_gesture_time-delta)
 	_hit = move_toward(_hit, 0.0, delta / ACTION_SECONDS)
-	var frame := floori((_age + phase) * (24.0 if walk or changing else 12.0 if preview else 7.0))
+	var frame := floori((_age + phase) * (24.0 if walk or work_motion or changing else 12.0 if preview else 7.0))
 	if frame == _frame and facing == _heading and walk == _moving and not changing:
 		return
 	# Hidden villagers outside the camera should not render idle frames.
@@ -217,16 +261,42 @@ func _pose() -> void:
 	_moving = walk
 	figure.rotation.y = facing * PI / 4
 	figure.pose(_stride, walk, (_age + phase) * (1.35 if preview else 1.0), _hit)
-	if _gesture_time>0:
+	if work_motion:
+		work_motion.pose(work_time)
+	elif prayer_pose > 0.:
+		_pray(prayer_pose)
+	elif _gesture_time>0:
 		var t := 1.0-_gesture_time/1.35
 		var amount := sin(t*PI)
 		match _gesture:
 			"Spin": figure.rotation.y += TAU*t
 			"Bow": figure.chest.rotation.x += amount*.84
 			"Wave":
-				figure.arms[1].rotation.z += 1.62*amount
-				figure.elbows[1].rotation.z += (1.04+.57*sin(t*TAU*3))*amount
+				var free_hand := 1 - figure.carry_hand
+				var reach := amount if free_hand == 1 else -amount
+				figure.arms[free_hand].rotation.z += 1.62 * reach
+				figure.elbows[free_hand].rotation.z += (1.04 + .57 * sin(t*TAU*3)) * reach
 			"Cheer":
 				for i in 2: figure.arms[i].rotation.z += (2*i-1)*2.38*amount
 				figure.body.position.y += absf(sin(t*TAU))*.18
 	portrait.render_target_update_mode = SubViewport.UPDATE_ONCE
+	shadow.self_modulate.a = 1.0 - 0.45 * smoothstep(0.0, 0.25, figure.body.position.y)
+	queue_redraw()
+
+func _pray(weight: float) -> void:
+	# Fold the forearms toward the chest in shoulder space. The same local
+	# targets work for each traveler, including the shorter dwarf rig.
+	figure.chest.rotation.x += .24 * weight
+	if figure.robe_hem: figure.robe_hem.rotation.x = -.88 * figure.chest.rotation.x
+	figure.head.rotation.x += .32 * weight
+	figure.head.rotation.y *= 1. - weight
+	figure.eyes.scale.y = minf(figure.eyes.scale.y, 1. - .92 * weight)
+	for i in 2:
+		var side := i*2 - 1
+		var arm := figure.arms[i]
+		var elbow := figure.elbows[i]
+		var bend := Basis.from_euler(Vector3(-.73,0.,-.05*side))
+		var palm := Vector3(.065*side, .32, .41)
+		var reach := bend.inverse() * (palm - arm.position) - elbow.position
+		arm.quaternion = arm.quaternion.slerp(bend.get_rotation_quaternion(),weight)
+		elbow.quaternion = elbow.quaternion.slerp(Quaternion(Vector3.DOWN,reach.normalized()),weight)

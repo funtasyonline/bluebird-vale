@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<defs>
+<linearGradient id="gold" x2=".2" y2="1"><stop stop-color="#fff5a3"/><stop offset=".45" stop-color="#ffc94a"/><stop offset=".8" stop-color="#b75d26"/><stop offset="1" stop-color="#ffcf70"/></linearGradient>
+<linearGradient id="jade" x2=".6" y2="1"><stop stop-color="#befff2"/><stop offset=".4" stop-color="#13d7c8"/><stop offset=".8" stop-color="#007c89"/><stop offset="1" stop-color="#1c3d71"/></linearGradient>
+</defs>
+<g stroke="#382333" stroke-linecap="round" stroke-linejoin="round">
+<path d="M7 8Q10 28 32 37Q54 28 57 8" fill="none" stroke-width="9"/>
+<path d="M7 8Q10 28 32 37Q54 28 57 8" fill="none" stroke="url(#gold)" stroke-width="5"/>
+<g fill="url(#gold)" stroke-width="2">
+<circle cx="9" cy="15" r="4.5"/><circle cx="14.5" cy="24" r="4.5"/><circle cx="22.5" cy="31" r="4.5"/>
+<circle cx="55" cy="15" r="4.5"/><circle cx="49.5" cy="24" r="4.5"/><circle cx="41.5" cy="31" r="4.5"/>
+<circle cx="32" cy="32" r="6"/>
+<path d="M32 30C24 36 17 42 18 50C20 64 44 64 46 50C47 42 40 36 32 30Z" stroke-width="3"/>
+<path d="M32 36C27 40 23 45 23 49C24 59 40 59 41 49C41 45 37 40 32 36Z" fill="url(#jade)"/>
+</g>
+<path d="M27 47Q27 44 31 42" fill="none" stroke="#e9fffc" stroke-width="3"/>
+<path d="M48 3L49 9 55 11 49 13 48 19 46 13 40 11 46 9Z" fill="#fff7b6" stroke="none"/>
+</g>
+</svg>

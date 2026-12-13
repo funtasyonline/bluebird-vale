@@ -1,0 +1,204 @@
+extends SceneTree
+## godot --headless --script res://tests/cast_rig.gd
+## Exercise the runtime meshes without needing a display or a save slot.
+const Actor = preload("res://scripts/actor.gd")
+const Data = preload("res://scripts/profile.gd")
+const Figure = preload("res://scripts/figure.gd")
+var checks := 0
+var failures := 0
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+func _check(ok: bool, message: String) -> void:
+	checks += 1
+	if not ok:
+		failures += 1
+		push_error(message)
+
+func _actor(p: Data) -> Actor:
+	var actor := Actor.new()
+	root.add_child(actor)
+	actor.setup("human", Actor.field_height("human"), p.dye, p)
+	return actor
+
+func _palette(figure: Figure, original := false) -> Dictionary:
+	var result := {}
+	for piece: MeshInstance3D in figure.body.find_children("*", "MeshInstance3D", true, false):
+		if not piece.mesh is ArrayMesh: continue
+		for i in piece.mesh.get_surface_count():
+			var source := piece.mesh.surface_get_material(i) as BaseMaterial3D
+			var brush := piece.get_surface_override_material(i) as ShaderMaterial
+			if not brush:
+				_check(false, figure.kind + " lost its miniature lighting")
+				continue
+			var tint: Color = brush.get_shader_parameter("pigment")
+			if original and not source.albedo_color.is_equal_approx(tint):
+				_check(false, "Changed original swatch " + source.resource_name)
+			result[source.resource_name] = tint
+	_check(not result.is_empty(), figure.kind + " uses imported geometry")
+	return result
+
+func _poses(model: Figure) -> void:
+	model.pose(0.0, false, 3.72, 0.0)
+	_check(model.eyes.scale.y < 0.2, model.kind + " blinks")
+	model.pose(PI * 0.5, true, 0.3, 1.0)
+	_check(model.eyes.scale.y > 0.9 and model.body.position.z > 0, model.kind + " moves on impact")
+	if model.kind == "slime":
+		_check(model.body.position.y > 0 and model.body.scale.y < 1, "Slime bounces and squashes")
+	else:
+		_check(absf(model.legs[0].rotation.x) > 0.2 and absf(model.legs[-1].rotation.x) > 0.2, model.kind + " moves its legs")
+	model.pose(0, false, 0.0, -1.0)
+	_check(model.body.position.z < 0, model.kind + " recoils")
+
+func _grip(rig: Figure, side: String, tool: String) -> void:
+	var index := 0 if side == "L" else 1
+	var hand := rig.elbows[index].get_node("Hand" + side)
+	var grip := hand.get_node("Grip" + side) as Node3D
+	var rest := hand.get_node("Rest" + side) as Node3D
+	_check(grip.visible == (tool != "") and rest.visible == (tool == ""), side + " has exactly the intended hand pose")
+	if tool.is_empty(): return
+	var equipment := hand.get_node(tool) as Node3D
+	for phase in [0.0, PI*0.5, PI, PI*1.5]:
+		rig.pose(phase,true,phase,sin(phase))
+		_check(equipment.global_transform.is_equal_approx(grip.global_transform), tool + " follows the palm through the stride and strike")
+
+func _book_pose() -> void:
+	var p := Data.new()
+	p.job = "Diviner"
+	p.skin_color = Color("#9b5632")
+	var actor := _actor(p)
+	for gloved in [false,true]:
+		for staff in [false,true]:
+			p.equipment = {"offhand":"book","ring":"ring"}
+			if gloved: p.equipment.hands = "gloves"
+			if staff: p.equipment.weapon = "weapon"
+			actor.setup("human",Actor.field_height("human"),p.dye,p)
+			var rig := actor.figure
+			var wrist := rig.elbows[0].get_node("HandL") as Node3D
+			var hold := wrist.find_child("BookHold",true,false) as Node3D
+			_check(hold != null and rig.off_hand == 0,"Spellbook has a dedicated left-hand socket")
+			if not hold: continue
+			_check(not wrist.get_node("RestL").visible and not wrist.get_node("GripL").visible,
+				"Only the supporting hand is visible")
+			var palm := hold.get_node("BookGripL/BookGripL_Art") as MeshInstance3D
+			var cover := hold.get_node("Book/Book_Art") as MeshInstance3D
+			var brush := palm.get_surface_override_material(0) as ShaderMaterial
+			_check(brush.get_shader_parameter("leather") == gloved,"Spellbook follows glove changes")
+			if not gloved:
+				_check(brush.get_shader_parameter("pigment") == p.skin_color,"Bare book hand uses the selected skin")
+			_check(hold.get_node("BookRing/Ring").is_visible_in_tree(),"Ring follows the curled finger")
+			var relative := palm.global_transform.affine_inverse() * cover.global_transform
+			for phase in [0.0,PI*.5,PI,PI*1.5]:
+				rig.pose(phase,true,phase,sin(phase))
+				var held := palm.global_transform.affine_inverse() * cover.global_transform
+				_check(held.is_equal_approx(relative),"No slip between cover and palm during movement")
+			_grip(rig,"R","Staff" if staff else "")
+	p.equipment.erase("offhand")
+	actor.setup("human",Actor.field_height("human"),p.dye,p)
+	var left := actor.figure.elbows[0].get_node("HandL")
+	_check(left.get_node("RestL").visible and left.get_node("Ring").visible and not left.find_child("BookHold",true,false),
+		"Removing the book restores the rest pose and ring")
+	actor.free()
+
+func _run() -> void:
+	_book_pose()
+	for id in Data.PETS:
+		var pet := Actor.new()
+		root.add_child(pet)
+		pet.setup(id, Actor.field_height(id))
+		_palette(pet.figure, true)
+		_poses(pet.figure)
+		pet.free()
+
+	var p := Data.new()
+	p.dye = 1
+	p.job = "Diviner"
+	var plain := _actor(p)
+	_grip(plain.figure,"L","")
+	_grip(plain.figure,"R","")
+	_poses(plain.figure)
+	var original := _palette(plain.figure, true)
+	for part in ["Cape", "Cloak", "Capelet", "Harness"]:
+		_check(plain.figure.body.find_child(part, true, false) == null, "Removed mesh absent from player rig: " + part)
+	var hand := plain.figure.elbows[0].get_node("HandL")
+	_check(not plain.figure.elbows[1].get_node("HandR/Staff").visible, "Unarmed Diviner has no staff")
+	_check(not plain.figure.chest.get_node("Armour").visible, "Armour starts hidden")
+	_check(not hand.get_node("Ring").visible, "Ring starts hidden")
+
+	p.equipment = {"weapon":"weapon", "chest":"armour", "ring":"ring"}
+	p.suit_color = Color("#6194b5")
+	p.hair_color = Color("#3d5691")
+	p.skin_color = Color("#9b5632")
+	var dressed := _actor(p)
+	var rig := dressed.figure
+	_grip(rig,"R","Staff")
+	_grip(rig,"L","")
+	_check(rig.elbows[1].get_node("HandR/Staff").visible, "Diviner can equip the imported staff")
+	_check(not rig.chest.get_node("Armour").visible and rig.chest.find_child("Robe_Art",true,false) != null,
+		"Diviner wears robes in place of plate")
+	_check(rig.robe_hem != null and rig.robe_hem.get_blend_shape_count() == 2,"Both stride folds are imported")
+	for side in [0,1]:
+		rig.pose(-PI/2 if side == 0 else PI/2,true,0.0,0.0)
+		_check(rig.robe_hem.get_blend_shape_value(side) > .99 and rig.robe_hem.get_blend_shape_value(1-side) < .01,
+			"Robe follows each advancing leg")
+	_check(rig.elbows[0].get_node("HandL/Ring").visible, "Ring follows the hand")
+	rig.pose(0.0, false, 0.0, 1.0)
+	_check(rig.arms[1].rotation.x < -1 and absf(rig.arms[0].rotation.x) < 0.1, "Diviner strikes with the staff")
+	dressed.perform("Wave")
+	dressed._gesture_time = 0.675
+	dressed._pose()
+	_check(rig.arms[0].rotation.z < -1 and absf(rig.arms[1].rotation.z) < 0.3, "Wave uses the free hand")
+	var dyed := _palette(rig)
+	var expected := {"Hair":p.hair_color, "Skin":p.skin_color, "Trim":p.suit_color}
+	for group in expected:
+		_check(dyed.get(group) == expected[group], group + " dye")
+	for swatch in ["HairShade", "HairLight", "SkinBlush", "SkinGrip", "TrimShade"]:
+		_check(dyed.get(swatch) != original.get(swatch), swatch + " follows dye")
+	_check(dyed.get("Gold") == original.get("Gold"), "Dyes leave the trim alone")
+	_check(_palette(plain.figure, true) == original, "Changing one actor preserves the other")
+
+	for job in ["Soldier", "Journeyman"]:
+		p.job = job
+		p.equipment = {"weapon":"weapon"}
+		dressed.setup("human", Actor.field_height("human"), p.dye, p)
+		var armed := dressed.figure.elbows[0].get_node("HandL")
+		_grip(dressed.figure,"L","Hilt")
+		_grip(dressed.figure,"R","")
+		_check(not dressed.figure.elbows[1].get_node("HandR/Staff").visible, job + " hides the staff")
+		_check(armed.get_child_count() == hand.get_child_count() + 1, job + " carries its own equipment")
+		dressed.figure.pose(0.0, false, 0.0, 1.0)
+		_check(dressed.figure.arms[0].rotation.x < -1, job + " strikes with the correct hand")
+
+	for job in Data.JOBS:
+		p.job = job
+		p.look = 1
+		p.feminine = job != "Soldier"
+		dressed.setup("human", Actor.field_height("human"), p.dye, p)
+		if job == "Diviner":
+			_grip(dressed.figure,"R","Staff")
+			_grip(dressed.figure,"L","")
+		else:
+			_grip(dressed.figure,"L","Hilt")
+			_grip(dressed.figure,"R","")
+	p.look = 0
+	p.feminine = false
+	p.equipment.clear()
+	p.suit_color = Color.TRANSPARENT
+	p.dye = 0
+	dressed.setup("human", Actor.field_height("human"), p.dye, p)
+	_check(_palette(dressed.figure).get("Trim") == Actor.SUITS[0], "Sapphire dye preset on Rowan")
+	for variant in [
+		["human", 1, false, ""], ["human", 0, true, ""], ["human", 0, false, "head"],
+		["elf", 0, false, ""], ["dwarf", 0, false, ""]
+	]:
+		p.look = variant[1]
+		p.feminine = variant[2]
+		dressed.persona = variant[3]
+		dressed.setup(variant[0], Actor.field_height(variant[0]), p.dye, p)
+		_check(dressed.figure.body.get_parent() == dressed.figure, "Preserve alternate model " + str(variant))
+	plain.free()
+	dressed.free()
+	await process_frame
+	print("Cast rigs: %d checks, %d failures" % [checks, failures])
+	quit(1 if failures else 0)

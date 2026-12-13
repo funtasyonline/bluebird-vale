@@ -2,17 +2,19 @@ extends Panel
 ## One menu at a time. Choice callbacks also identify the actor so a late
 ## release from a previous menu cannot choose the pet's action.
 signal selected(action: String, round_no: int, companion: bool)
+signal targeted(action: String, target: int, round_no: int)
 signal dismissed
 const S = preload("res://scripts/skin.gd")
 const Data = preload("res://scripts/profile.gd")
 const Combat = preload("res://scripts/combat.gd")
+const SkillBook = preload("res://scripts/skill_book.gd")
+const SkillIcons = preload("res://scripts/skill_icons.gd")
+const SkillDrag = preload("res://scripts/skill_drag.gd")
 const TITLES = {"magic":"Spell","skills":"Skill","bag":"Battle inventory","pets":"Change pet"}
-const HINTS = {
-	"Diviner":"Send a bolt of fire at one enemy.",
-	"Soldier":"Strike and soften incoming hits this round.",
-	"Journeyman":"Leave at least 1 HP. Defend with your pet to spare the target."
-}
 const WIDTH := 250
+const LIST_WIDTH := 312
+const ROW_HEIGHT := 36
+const MAX_ROWS := 7
 var choices: Array[Button] = []
 var round_no := 0
 var companion := false
@@ -20,36 +22,47 @@ var companion := false
 func _ready() -> void:
 	add_theme_stylebox_override("panel",S.frame("azure"))
 	set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	position = Vector2(get_parent().size.x-WIDTH-62,64)
 	hide()
 
-func show_list(key: String, fight: Combat, pet: String) -> void:
+func _open(title: String, width: int, height: int) -> void:
 	for child in get_children():
 		remove_child(child)
 		child.queue_free()
 	choices.clear()
+	size = Vector2(width,height)
+	position = Vector2(get_parent().size.x-width-62,64)
+	S.titlebar(self,title,dismissed.emit,false)
+
+func _focus_first() -> void:
+	show()
+	for b in choices:
+		if not b.disabled:
+			b.grab_focus()
+			break
+
+func show_list(key: String, fight: Combat, pet: String) -> void:
 	round_no = fight.round_no
 	companion = pet!=""
-	size = Vector2(WIDTH,{"magic":150,"skills":150,"pets":208,"bag":206}[key])
-	S.titlebar(self,TITLES[key],dismissed.emit,false)
+	if not companion and key in ["skills","magic"]:
+		_traveler_list(key,fight)
+		_focus_first()
+		return
+	_open(TITLES[key],WIDTH,{"magic":150,"skills":150,"pets":208,"bag":206}[key])
 	var p := fight.profile
 	match key:
 		"skills","magic":
-			if companion:
-				var spell := key=="magic"
-				var id := "magic" if spell else "skill"
-				var move: String = Combat.PET_MOVES[pet][int(spell)]
-				row(32,id,move,"3 MP","Cast a ranged elemental attack." if spell else "Strike harder and reduce damage.",fight.pet_error(pet,id))
-				hint(110,"%s   ·   %d MP left" % [Data.PETS[pet].name,fight.pet_mana[pet]],S.GOLD)
-			elif (key=="magic")==(p.job=="Diviner"):
-				row(32,"skill",Data.SKILL[p.job],"3 MP",HINTS[p.job],fight.unavailable("skill"))
-				hint(110,"%s    ·    %d MP available"%[p.job,p.mp],S.GOLD)
-			else:
-				hint(37,"No techniques learned here.",S.GOLD)
-				hint(76,"Find %s under %s or press F6."%[Data.SKILL[p.job],"Skill" if key=="magic" else "Spell"])
+			var spell := key=="magic"
+			var id := "magic" if spell else "skill"
+			var sheet: Dictionary = fight.pet_sheets[pet]
+			var move: String = sheet.moves[int(spell)]
+			var effect := "%d damage and 1 protection." % sheet.skill
+			if spell:
+				effect = "%d %s damage. +%d%% vs %s." % [sheet.magic,Data.PETS[pet].element,Data.PetStats.ELEMENT_BONUS,sheet.strong_against]
+			row(32,id,move,"Free" if p.testing_skills() else "3 MP",effect,fight.pet_error(pet,id))
+			hint(110,"%s   ·   %d / %d MP" % [Data.PETS[pet].name,fight.pet_mana[pet],sheet.max_mp],S.GOLD)
 		"bag":
 			row(32,"herb","Field herb","× %d"%p.herbs,"Restore up to 18 HP.",fight.unavailable("herb"))
-			row(99,"seal","Seal stone","× %d"%p.stones,"Select a target at half HP or less.",fight.unavailable("seal"))
+			row(99,"seal","Seal stone","× %d"%p.stones,"Hover over an enemy to check its capture limit.",fight.unavailable("seal"))
 			hint(164,"Usable items from your inventory",S.GOLD)
 		"pets":
 			if p.roster.is_empty():
@@ -58,13 +71,126 @@ func show_list(key: String, fight: Combat, pet: String) -> void:
 				for i in p.roster.size():
 					var id: String = p.roster[i]
 					var b := choice(Rect2(12,33+41*i,226,35),Data.PETS[id].name+("   ·   Active" if id==p.pet else "   ·   Call"),"call:"+id)
+					var sheet: Dictionary = fight.pet_sheets[id]
+					b.tooltip_text = "Lv. %d   ·   %s   ·   %d HP   ·   %d MP\nAttack %d   ·   Guard %d   ·   Spell %d" % [
+						sheet.level,Data.PETS[id].element,fight.pet_health[id],fight.pet_mana[id],sheet.attack,sheet.guard,sheet.magic]
+					if id in p.pet_roles.values():
+						b.tooltip_text += "\nCalling ends the %s function." % p.pet_role(id).capitalize()
 					b.disabled=id==p.pet
 				hint(159,"Switching uses your action. Choose the new pet’s move next.",S.GOLD)
-	show()
-	for b in choices:
-		if not b.disabled:
-			b.grab_focus()
-			break
+	_focus_first()
+
+func _traveler_list(key: String, fight: Combat) -> void:
+	var p := fight.profile
+	var testing := p.testing_skills()
+	var spell := key=="magic"
+	var moves := fight.available_skills("spell" if spell else "skill")
+	# Apprentice attacks and borrowed spells still use their original commands.
+	var starter := (spell and p.job=="Diviner") or (not spell and p.job=="Journeyman")
+	if starter or (spell and fight.borrowed_spell()!=""):
+		var action := "skill" if starter else "magic"
+		var detail := "Leave at least 1 HP. Choose Defend for your pet to spare the target."
+		if spell:
+			detail = "Send a bolt of fire at one enemy." if starter else ("Cast your Magic pet’s spell." if testing else "Cast your Magic pet’s spell using your own MP.")
+			var support := fight.active_support(p,"magic")
+			if support!="":
+				detail += " %s adds %d %s damage." % [Data.PETS[support].name,p.pet_effect(support,"magic"),Data.PETS[support].element]
+		moves.push_front({"action":action,"name":fight.action_name(action),"target":"enemy",
+			"mp":Combat.SKILL_COST,"hp":0,"coins":0,"element":"","description":detail})
+		if testing and starter: moves[0].job = p.job
+	if moves.is_empty():
+		_open(TITLES[key],WIDTH,130)
+		hint(33,"No battle techniques here.",S.GOLD)
+		hint(71,"Assign a pet to Magic to borrow a spell." if spell else "Use Spell or press F6 for your magic.")
+		return
+	var height := mini(moves.size(),MAX_ROWS)*ROW_HEIGHT
+	var extra := 31 if testing else 0
+	var caption := "Test mode" if testing else "%s   ·   %d MP" % [p.current_class(),p.mp]
+	_open("%s   ·   %s" % [TITLES[key],caption],LIST_WIDTH,height+124+extra)
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = true
+	S.place(self,scroll,Rect2(9,31+extra,LIST_WIDTH-18,height))
+	var list := VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.add_theme_constant_override("separation",4)
+	scroll.add_child(list)
+	var info := S.plate(self,Rect2(9,height+36+extra,LIST_WIDTH-18,79),"inset")
+	var preview_icon := S.tex(info,Rect2(7,7,65,65),null)
+	var aim := S.label(info,Rect2(9,3,276,20),"",12,S.GOLD)
+	var summary := S.label(info,Rect2(9,23,276,52),"",12)
+	summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	summary.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	summary.clip_text = true
+	var previews: Array[Callable] = []
+	for move in moves:
+		var action: String = move.action if move.has("action") else "cast:"+move.id
+		var reason := fight.unavailable(action)
+		var cost := "Free" if testing else "%d MP"%move.mp
+		if not testing:
+			if move.hp>0: cost+="\n%d HP"%move.hp
+			if move.coins>0: cost+="\n%d coins"%move.coins
+			if move.coins<0: cost+="\n%d × foe Lv."%(-move.coins)
+		var title: String = Data.Skills.TARGETS[move.target]
+		if move.element!="": title+="   ·   "+move.element
+		if move.has("job"): title+="   ·   "+move.job
+		var b := S.button(list,Rect2(),move.name,selected.emit.bind(action,round_no,false))
+		b.custom_minimum_size.y = ROW_HEIGHT-4
+		b.focus_mode = Control.FOCUS_ALL
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.clip_text = true
+		b.disabled = reason!=""
+		b.accessibility_name = move.name
+		var detail := SkillBook.description(move,testing)
+		b.tooltip_text = title+"\n"+detail+("\n"+reason if b.disabled else "")
+		b.accessibility_description = cost+"\n"+b.tooltip_text
+		var icon := SkillIcons.place(b,Rect2(6,3,26,26),move.get("id",""))
+		SkillDrag.attach(b,p,move)
+		for state in ["normal","hover","pressed","disabled"]:
+			var style := b.get_theme_stylebox(state).duplicate() as StyleBoxFlat
+			style.content_margin_left = 39 if icon else 9
+			style.content_margin_right = 51 if testing else 87
+			b.add_theme_stylebox_override(state,style)
+		var label := S.label(b,Rect2(),cost,11 if cost.contains("\n") else 12,S.PALE if b.disabled else S.GOLD)
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		label.set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE)
+		label.offset_left = -87
+		label.offset_right = -9
+		var preview := func():
+			SkillDrag.attach(info,p,move)
+			preview_icon.texture = icon.texture if icon else null
+			for line in [aim,summary]:
+				line.position.x = 80 if icon else 9
+				line.size.x = info.size.x-line.position.x-9
+			aim.text = title
+			summary.text = reason if b.disabled else detail
+			summary.add_theme_color_override("font_color",Color("#ffb591") if b.disabled else S.CREAM)
+		b.mouse_entered.connect(preview)
+		b.focus_entered.connect(preview)
+		if testing: previews.append(preview)
+		if choices.is_empty(): preview.call()
+		choices.append(b)
+	if testing:
+		SkillBook.add_search(self,scroll,moves,choices,func(first: int):
+			info.visible = first >= 0
+			if first >= 0: previews[first].call()
+		)
+
+func show_targets(fight: Combat, action: String) -> void:
+	var targets := fight.friendly_targets(action)
+	var either := fight.target_mode(action)=="any"
+	_open(fight.action_name(action),LIST_WIDTH,75+targets.size()*38)
+	for id in targets:
+		var b := S.button(self,Rect2(10,32+choices.size()*38,LIST_WIDTH-20,32),targets[id],
+			targeted.emit.bind(action,id,fight.round_no),true)
+		b.focus_mode = Control.FOCUS_ALL
+		b.clip_text = true
+		b.tooltip_text = targets[id]
+		b.accessibility_name = targets[id]
+		choices.append(b)
+	S.label(self,Rect2(9,size.y-39,LIST_WIDTH-18,30),
+		"Choose an ally or click an enemy ring." if either else "Choose a target   ·   Esc to cancel",12,S.GOLD,true)
+	_focus_first()
 
 func hint(y: int,message: String,tone: Color=S.CREAM) -> void:
 	var label := S.label(self,Rect2(11,y,WIDTH-22,35),"",12,tone,true)

@@ -2,6 +2,7 @@ extends Control
 ## Coordinates are local to the centered battlefield. The party and its pets
 ## face two staggered ranks of individually selectable wild creatures.
 signal impact(event: Dictionary)
+signal cast_changed(skill_id: String)
 signal targeted(id: int)
 signal inspecting(id: int)
 const S = preload("res://scripts/skin.gd")
@@ -9,18 +10,19 @@ const Actor = preload("res://scripts/actor.gd")
 const Combat = preload("res://scripts/combat.gd")
 const Data = preload("res://scripts/profile.gd")
 const Spell = preload("res://scripts/spell.gd")
+const MageCast = preload("res://scripts/mage_cast.gd")
 const Sound = preload("res://scripts/battle_sound.gd")
 const DESIGN_SIZE := Vector2(800,600)
 static func _height(model: String) -> int:
-	# A closer view for battle. Preserve species ratios and keep small
-	# companions readable even among eight selectable creatures.
-	return roundi(Actor.field_height(model) * (1.74 if model in Data.PETS else 1.34))
+	# The new field silhouettes are large enough to share one battle zoom.
+	return roundi(Actor.field_height(model) * 1.34)
 const HEROES = [Vector2(565,364),Vector2(668,288),Vector2(462,440)]
 const PETS = [Vector2(471,307),Vector2(559,206),Vector2(368,383)]
 const GOLD := Color("#ffe874")
 const PEARL := Color("#fff5e4df")
 var actors := {}
 var bars := {}
+var captions := {}
 var rings := {}
 var pads := {}
 var targets: Array[Button] = []
@@ -30,6 +32,8 @@ var sound := Sound.new()
 var active := ""
 var hovered := -1
 var queued := -1
+var queued_friend := ""
+var aiming := {}
 var fight: Combat
 var home := {}
 
@@ -41,7 +45,7 @@ class Target extends Button:
 
 func _foe_spot(i: int, count: int) -> Vector2:
 	if count==1: return Vector2(229,246)
-	var front := mini(4,ceili(count*.5) if count>4 else count)
+	var front := Combat.Techniques.front_size(count)
 	var back := i>=front
 	var seats := count-front if back else front
 	var offset := (i-front if back else i) - (seats-1)*.5
@@ -129,6 +133,11 @@ func _spawn(key: String,model: String,point: Vector2,height: int,cap := 0,player
 	if cap>0:
 		var wild := key.begins_with("foe")
 		bars[key]=S.bar(unit,Rect2(-30,16,60,5),cap if wild else player.hp,cap,Color("#ef6053" if wild else "#34dc77"))
+	var caption := S.label(unit,Rect2(-50,39 if key.begins_with("ally") else 22,100,18),"",11,GOLD,true)
+	caption.clip_text=true
+	caption.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	caption.add_theme_constant_override("outline_size",3)
+	captions[key]=caption
 
 func _draw_arrow() -> void:
 	var tip := PackedVector2Array([Vector2(-9,-12),Vector2(0,-9),Vector2(9,-12),Vector2(0,0),Vector2(-9,-12)])
@@ -147,9 +156,10 @@ func preview_pet(id: String) -> void:
 	pads.pet.show()
 	actors.pet.setup(id,_height(id))
 
-func choose(actor: String, previous := -1) -> void:
+func choose(actor: String, previous := -1, friend := "") -> void:
 	active = actor
 	queued = previous
+	queued_friend = friend
 	indicator.visible = actor!=""
 	if indicator.visible:
 		var offset := _height(actors[actor].model)+15
@@ -159,6 +169,23 @@ func choose(actor: String, previous := -1) -> void:
 		targets[i].disabled=not enabled
 		targets[i].visible=enabled
 		if targets[i].has_focus(): targets[i].release_focus()
+	# The model has already resolved the whole turn during playback. Reveal
+	# new statuses and observed HP only when the next decision starts.
+	for key in captions:
+		var label: Label = captions[key]
+		label.visible = active!=""
+		if active=="": continue
+		var status := fight.status_text(key)
+		if key.begins_with("foe"):
+			var id := int(key.trim_prefix("foe"))
+			targets[id].tooltip_text = status
+			if fight.observed:
+				label.text = "%d / %d HP" % [fight.enemies[id].hp,fight.enemies[id].maximum]
+				continue
+		else:
+			label.tooltip_text = status
+			label.mouse_filter = Control.MOUSE_FILTER_PASS if status!="" else Control.MOUSE_FILTER_IGNORE
+		label.text = status.replace("\n",", ")
 	highlight(-1)
 
 func _hover(id: int) -> void:
@@ -173,9 +200,16 @@ func _leave(id: int) -> void:
 
 func highlight(id: int) -> void:
 	hovered = id if active!="" and fight.living(id) else -1
+	# Preview only deterministic groups. Random follow-up targets are rolled
+	# once by combat after both orders commit.
+	var group: Array[int] = []
+	if hovered>=0 and aiming.get("target","") in ["row","near"]:
+		group = Combat.Techniques.enemy_targets(fight,aiming,hovered)
 	for key in rings:
 		var hot: bool = hovered>=0 and key==fight.enemies[hovered].key
-		var mark: bool = queued>=0 and key==fight.enemies[queued].key
+		var mark: bool = key==queued_friend or (queued>=0 and key==fight.enemies[queued].key)
+		if not group.is_empty() and key.begins_with("foe"):
+			mark = int(key.trim_prefix("foe")) in group
 		var selected: bool = key==active
 		rings[key].width = 3.2 if hot else 2.4 if mark or selected else 1.55
 		rings[key].default_color = GOLD if hot or selected else Color("#82f5ff") if mark else PEARL
@@ -184,9 +218,10 @@ func highlight(id: int) -> void:
 			actors[key].modulate = Color(1.24,1.21,1.08) if hot else Color.WHITE
 	inspecting.emit(hovered)
 
-func projectile(start: Vector2, end: Vector2, effect: String, pace: float) -> void:
+func projectile(start: Vector2, end: Vector2, effect: String, pace: float, element := "") -> void:
 	var spell := Spell.new()
 	spell.effect = effect
+	spell.element = element
 	spell.position = start
 	spell.rotation = start.angle_to_point(end)
 	add_child(spell)
@@ -196,9 +231,10 @@ func projectile(start: Vector2, end: Vector2, effect: String, pace: float) -> vo
 	await launch.finished
 	spell.queue_free()
 
-func burst(point: Vector2, effect: String, pace: float) -> void:
+func burst(point: Vector2, effect: String, pace: float, element := "") -> void:
 	var spark := Spell.new()
 	spark.effect = effect
+	spark.element = element
 	spark.position = point
 	add_child(spark)
 	var rise := create_tween()
@@ -214,18 +250,76 @@ func floating_word(target: Actor,value: String,pace: float) -> void:
 	rise.tween_property(word,"modulate:a",0.,.17*pace).set_delay(.29*pace)
 	rise.chain().tween_callback(word.queue_free)
 
+func _show_life(key: String, alive: bool, pace: float) -> void:
+	# The same ally slot may fall and return in a later round. Its companion
+	# leaves and returns with it. This also covers a foe felled by poison.
+	if pads[key].visible==alive: return
+	var target: Actor = actors[key]
+	pads[key].visible = alive
+	if alive:
+		target.modulate = Color.WHITE
+		target.show()
+	else:
+		var fade := create_tween()
+		fade.tween_property(target,"modulate",Color.TRANSPARENT,.27*pace)
+		fade.tween_callback(target.hide)
+	if key.begins_with("ally"):
+		var buddy := "buddy"+key.trim_prefix("ally")
+		if actors.has(buddy):
+			actors[buddy].visible=alive
+			pads[buddy].visible=alive
+
+func play_events(events: Array[Dictionary], pace: float) -> void:
+	var index := 0
+	while index < events.size():
+		var event := events[index]
+		var id: String = event.get("skill_id","")
+		index += 1
+		if not MageCast.supports(id):
+			await play_event(event,pace)
+			continue
+		# A single spell supplies one snapshot per foe. Never merge later
+		# actions, including another caster using the same school of magic.
+		var hits: Array[Dictionary] = [event]
+		while index < events.size():
+			var next := events[index]
+			if next.get("skill_id","")!=id or next.actor!=event.actor: break
+			hits.append(next)
+			index += 1
+		await _play_cast(hits,pace)
+
+func _play_cast(hits: Array[Dictionary], pace: float) -> void:
+	var id: String = hits[0].skill_id
+	var caster: Actor = actors[hits[0].actor]
+	var facing := caster.facing
+	var feet: Array[Vector2] = []
+	for event in hits: feet.append(actors[event.target].position)
+	caster.step_direction(feet[0]-caster.position)
+	var cast := MageCast.new()
+	cast.released.connect(caster.strike,CONNECT_ONE_SHOT)
+	cast.released.connect(sound.cue.bind(id,pace),CONNECT_ONE_SHOT)
+	cast.hit.connect(func(index: int): _show_impact(hits[index],pace,true))
+	add_child(cast)
+	cast.setup(id,caster.position+Vector2.UP*caster._height*.6,feet)
+	cast_changed.emit(id)
+	await cast.play(pace)
+	cast.queue_free()
+	caster.facing = facing
+	cast_changed.emit("")
+
 func play_event(event: Dictionary, pace: float) -> void:
 	var unit: Actor = actors[event.actor]
 	var target: Actor = actors[event.target]
 	var start := unit.position
 	var facing := unit.facing
-	var ranged: bool = event.effect in ["seal","fire","magic"]
-	var center := target.position+Vector2.UP*target._height*.5
+	var ranged: bool = event.effect in ["heal","guard","seal","fire","magic","miss"]
 	if unit!=target:
 		unit.step_direction(target.position-start)
 		if ranged:
 			unit.strike()
-			await projectile(start+Vector2.UP*unit._height*.54,center,"stone" if event.effect=="seal" else event.effect,pace)
+			var style := "stone" if event.effect=="seal" else "fire" if event.effect=="fire" else "magic"
+			var center := target.position+Vector2.UP*target._height*.5
+			await projectile(start+Vector2.UP*unit._height*.54,center,style,pace,event.get("element",""))
 		else:
 			var end := target.position+target.position.direction_to(start)*54
 			unit.walk=true
@@ -234,32 +328,7 @@ func play_event(event: Dictionary, pace: float) -> void:
 			await charge.finished
 			unit.walk=false
 			unit.strike()
-	impact.emit(event)
-	for key in bars:
-		bars[key].value=event.vitals[key]
-	if unit!=target:
-		if event.effect=="seal":
-			sound.cue("seal")
-			burst(target.position,"swirl",pace)
-		else:
-			sound.cue("fire" if ranged else "hit")
-			burst(center,"hit",pace)
-			target.recoil()
-		target.modulate=Color(1.55,1.25,.94)
-		var fallen: bool = event.vitals.get(event.target,1)<=0
-		create_tween().tween_property(target,"modulate",Color.TRANSPARENT if fallen else Color.WHITE,.27*pace)
-		if fallen:
-			pads[event.target].hide()
-			# Stop updating the miniature once its fade has completed.
-			create_tween().tween_callback(target.hide).set_delay(.28*pace)
-			if event.target.begins_with("ally"):
-				var buddy: String = "buddy"+event.target.trim_prefix("ally")
-				if actors.has(buddy):
-					actors[buddy].hide()
-					pads[buddy].hide()
-	elif event.amount!="":
-		sound.cue(event.effect if event.effect in ["miss","guard","timeout"] else "heal")
-	if event.amount!="": floating_word(target,event.amount,pace)
+	_show_impact(event,pace)
 	if unit!=target and not ranged:
 		await get_tree().create_timer(.18*pace).timeout
 		unit.walk=true
@@ -270,3 +339,29 @@ func play_event(event: Dictionary, pace: float) -> void:
 	elif event.amount!="":
 		await get_tree().create_timer(.56*pace).timeout
 	unit.facing=facing
+
+func _show_impact(event: Dictionary, pace: float, cast_fx := false) -> void:
+	var target: Actor = actors[event.target]
+	var element: String = event.get("element","")
+	impact.emit(event)
+	for key in bars:
+		bars[key].value=event.vitals[key]
+	var fallen: bool = event.vitals.get(event.target,1)<=0
+	if event.effect in ["heal","guard","miss"]:
+		sound.cue(event.effect)
+		if event.effect!="miss": burst(target.position,"swirl",pace,element)
+	elif event.actor!=event.target:
+		if event.effect=="seal":
+			sound.cue("seal")
+			burst(target.position,"swirl",pace)
+		else:
+			if not cast_fx:
+				sound.cue("fire" if event.effect in ["fire","magic"] else "hit")
+				burst(target.position+Vector2.UP*target._height*.5,"hit",pace,element)
+			target.recoil()
+		target.modulate=Color(1.55,1.25,.94)
+		if not fallen: create_tween().tween_property(target,"modulate",Color.WHITE,.27*pace)
+	elif event.amount!="":
+		sound.cue("timeout" if event.effect=="timeout" else "heal")
+	if bars.has(event.target): _show_life(event.target,not fallen,pace)
+	if event.amount!="": floating_word(target,event.amount,pace)

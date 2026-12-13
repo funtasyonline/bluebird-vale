@@ -1,0 +1,186 @@
+extends RefCounted
+## Each trade has one station in Gion. The field, recipe book and reward
+## transaction all use the same point and the same recipe index.
+const RECIPES = preload("res://scripts/work_recipes.gd").RECIPES
+const GROUPS = {
+	"Gathering":["farming","fishing","harvesting","hunting","mining","woodcutting"],
+	"Processing":["apothecary","brewing","cooking","gemcutting","metalworking","weaving"],
+	"Weapons":["abacus","axe","blade","fightinggloves","macemaking","swordmaking","whipmaking"],
+	"Equipment":["armors","magebook","glovemaking","jewelmakin","hatmaking","helmetmaking",
+		"carpentry","leathermaking","robemaking","shieldmaking","shoemaking"]
+}
+const NAMES = {
+	"farming":"Farming", "fishing":"Fishing", "harvesting":"Harvesting",
+	"hunting":"Hunting", "mining":"Mining", "woodcutting":"Woodcutting",
+	"apothecary":"Apothecary", "brewing":"Brewing", "cooking":"Cooking",
+	"gemcutting":"Gem Cutting", "metalworking":"Metal Working", "weaving":"Weaving",
+	"abacus":"Abacus Making", "axe":"Axe Making", "blade":"Blade Making",
+	"fightinggloves":"Fighting Gloves Making", "macemaking":"Mace Making",
+	"swordmaking":"Sword Making", "whipmaking":"Whip Making",
+	"armors":"Armor Making", "magebook":"Book Writing", "glovemaking":"Glove Making",
+	"jewelmakin":"Jewelry Making", "hatmaking":"Hat Making", "helmetmaking":"Helm Making",
+	"carpentry":"Instrument Making", "leathermaking":"Leather Armor Making",
+	"robemaking":"Robe Making", "shieldmaking":"Shield Making", "shoemaking":"Shoe Making"
+}
+# The gathering tools follow Item_Pages/tokenuses.php in the local guide.
+# Workshop tools are part of the station, never taken from the player's bag.
+const TOOLS = {
+	"farming":"Scissors", "fishing":"Fishing Pole", "harvesting":"Herb Digger",
+	"hunting":"Hunting Knife", "mining":"Pickaxe", "woodcutting":"Lumber Axe",
+	"apothecary":"Pestle", "brewing":"Mash Paddle", "cooking":"Ladle",
+	"gemcutting":"Diamond File", "metalworking":"Tongs", "weaving":"Shuttle",
+	"abacus":"Beading Rod", "axe":"Forge Hammer", "blade":"Polishing Pad",
+	"fightinggloves":"Rivet Punch", "macemaking":"Carving Chisel",
+	"swordmaking":"Smith's Hammer", "whipmaking":"Braiding Hook",
+	"armors":"Planishing Hammer", "magebook":"Quill", "glovemaking":"Sewing Needle",
+	"jewelmakin":"Jeweler's Pliers", "hatmaking":"Milliner's Brush",
+	"helmetmaking":"Doming Mallet", "carpentry":"Wood Plane", "leathermaking":"Leather Roller",
+	"robemaking":"Tailor's Shears", "shieldmaking":"Paintbrush", "shoemaking":"Cobbler's Awl"
+}
+const FIELD_CROPS = ["Rice","Cotton","Wheat","Flax","Sorghum","Bamboo Shoot"]
+# Trades with no dedicated guild in town share a related local workshop.
+const SHOPS = {
+	"gion_05":["weaving","fightinggloves","glovemaking","hatmaking","robemaking"],
+	"gion_08":["brewing"],
+	"gion_09":["gemcutting","jewelmakin","magebook"],
+	"gion_11":["cooking"],
+	"gion_12":["apothecary"],
+	"gion_14":["macemaking","carpentry"],
+	"gion_15":["armors","helmetmaking","leathermaking","shieldmaking","shoemaking"],
+	"gion_16":["metalworking","abacus","axe","blade","swordmaking","whipmaking"]
+}
+# The prototype has one set of models for each class. Crafting borrows the
+# corresponding slot, outfit and job rule. The second column indexes ATTRIBUTES.
+const PATTERNS = {
+	"abacus":["trail_dagger",1], "whipmaking":["trail_dagger",1],
+	"axe":["oak_sword",0], "blade":["oak_sword",0], "swordmaking":["oak_sword",0],
+	"macemaking":["willow_staff",2], "fightinggloves":["trail_gloves",0],
+	"armors":["scout_armour",5], "leathermaking":["trail_jerkin",5],
+	"robemaking":["starlight_robes",5], "helmetmaking":["scout_helm",5],
+	"hatmaking":["scout_hat",4], "shoemaking":["boots",1], "glovemaking":["gloves",1],
+	"shieldmaking":["shield",5], "magebook":["book",2], "carpentry":["book",3],
+	"jewelmakin":["necklace",4]
+}
+# Hat Making covers two classes. The finished product has the same
+# requirement no matter who crafts, inspects, or receives it.
+const DIVINER_HATS = [
+	"Magic Crown","Crystal Crown","Holed Devilbane Feather Crown","Queen's Crown",
+	"Mage Crown","Mage Cap","Holed Crystal Crown","Wisdom Crown","Confusion Crown",
+	"Holed Rose Laurel","Dragon Crown","Imperial Crown","Evil Laurel","Element Laurel",
+	"Soul Laurel","Lunar Crown","Dimis Crown","Joshra Crown","Elf Crown",
+	"Circlet of Nobility","Hat of All Gods","Phyrole Coronet","Lucas Coronet",
+	"Croft Coronet","Dragon God Feather Hat"
+]
+const RANGE := 72.0
+const SECONDS := 4.0
+const STACK_LIMIT := 999999
+const XP_PER_LEVEL := 20
+const MAX_LEVEL := 200
+const MAX_XP := (MAX_LEVEL - 1) * XP_PER_LEVEL
+static var _outputs := {}
+
+static func tool(skill: String, index := 0) -> String:
+	var row: Array = RECIPES[skill][index]
+	if skill == "farming" and row[0] in FIELD_CROPS: return "Hoe"
+	if skill in GROUPS.Gathering and row[1] >= 80: return "Special " + TOOLS[skill]
+	return TOOLS[skill]
+
+static func station(skill: String) -> String:
+	for key in SHOPS:
+		if skill in SHOPS[key]: return key
+	return skill
+
+static func at_station(profile, area, skill: String) -> bool:
+	if profile.area != "gion" or area.id != "gion" or skill not in RECIPES: return false
+	var key := station(skill)
+	if not area.points.has(key): return false
+	var point: Dictionary = area.points[key]
+	if point.kind=="work" and profile.spot.distance_to(point.pos)<=RANGE: return true
+	return profile.spot.distance_to(point.landing) <= RANGE
+
+static func level(profile, skill: String) -> int:
+	return 1 + floori(profile.work_xp.get(skill,0) / float(XP_PER_LEVEL))
+
+static func gain(skill: String) -> int:
+	return 10 if skill in GROUPS.Gathering else 20
+
+static func work_error(profile, area, skill: String, index: int) -> String:
+	if skill not in RECIPES or index < 0 or index >= RECIPES[skill].size():
+		return "Choose a recipe."
+	if not at_station(profile,area,skill): return "Go to the work site in Gion."
+	var row: Array = RECIPES[skill][index]
+	if level(profile,skill) < row[1]: return "Requires level %d." % row[1]
+	if profile.work_items.get(row[0],0) >= STACK_LIMIT: return "That stack is full."
+	for item in row[2]:
+		if profile.work_items.get(item,0) < row[2][item]: return "Need %d × %s" % [row[2][item],item]
+	return ""
+
+static func find_item(item: String) -> Array:
+	if _outputs.is_empty():
+		for skill in RECIPES:
+			for index in RECIPES[skill].size():
+				_outputs[RECIPES[skill][index][0]] = [skill,index]
+	return _outputs.get(item,[])
+
+static func source(item: String) -> String:
+	var where := find_item(item)
+	return NAMES[where[0]] if not where.is_empty() else ""
+
+static func gear(item: String, templates: Dictionary, outfits: Dictionary, job: String) -> Dictionary:
+	var where := find_item(item)
+	if where.is_empty() or where[0] not in PATTERNS: return {}
+	var skill: String = where[0]
+	var pattern: Array = PATTERNS[skill]
+	var base: String = pattern[0]
+	if skill=="jewelmakin" and item.containsn("ring"): base = "ring"
+	if skill=="hatmaking" and item in DIVINER_HATS: base = "starlight_hat"
+	# Ordinary crafted gloves and shoes borrow the wearer's appearance.
+	# Fighting gloves have their own fixed Journeyman template.
+	var shared := base in outfits
+	if shared:
+		base = outfits[base].get(job,"")
+		if base.is_empty(): return {}
+	var outfit: Dictionary = templates[base].duplicate()
+	if shared: outfit.erase("job")
+	if skill=="carpentry": outfit.job = "Journeyman"
+	outfit.erase("note")
+	outfit.name = item
+	outfit.attribute = pattern[1]
+	var rank: int = RECIPES[skill][where[1]][1]
+	outfit.bonus = outfit.get("bonus",0) + 1 + floori(rank/40.0)
+	return outfit
+
+static func effect(item: String) -> Dictionary:
+	var where := find_item(item)
+	if where.is_empty(): return {}
+	var rank: int = RECIPES[where[0]][where[1]][1]
+	match where[0]:
+		"cooking":
+			var heal := 11 + rank
+			return {"hp":heal,"food":30,"note":"+%d HP · +30 Food" % heal}
+		"apothecary":
+			var heal := 17 + rank*2
+			return {"hp":heal,"note":"+%d HP" % heal}
+		"brewing":
+			if item!="Vinegar":
+				var mana := 5 + ceili(rank*.5)
+				return {"mp":mana,"note":"+%d MP" % mana}
+	return {}
+
+static func price(item: String) -> int:
+	var where := find_item(item)
+	if where.is_empty(): return 0
+	var recipe: Array = RECIPES[where[0]][where[1]]
+	var coins := 1 + floori(recipe[1]/5.0)
+	for input in recipe[2]:
+		coins += price(input) * recipe[2][input]
+	return coins
+
+static func valid_save(stock, xp) -> bool:
+	if not stock is Dictionary or not xp is Dictionary: return false
+	for item in stock:
+		if not item is String or find_item(item).is_empty(): return false
+		if not stock[item] is int or stock[item] <= 0 or stock[item] > STACK_LIMIT: return false
+	for skill in xp:
+		if skill not in RECIPES or not xp[skill] is int or xp[skill] < 0 or xp[skill] > MAX_XP: return false
+	return true

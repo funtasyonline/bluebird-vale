@@ -149,5 +149,5 @@ func run(t) -> void:
 	t.check(a.time_left()==0 and c.outcome=="Sealed" and p.xp==xp+12,"Results lock input and rewards")
 	await t.shot("27-captured")
 	t.press(a,"Return to field")
-	await t.process_frame
+	await t.until_revealed()
 	t.check(not is_instance_valid(t.game.arena) and t.game.hud.visible and t.game.world.ally.visible,"Return restores field HUD and follower")

@@ -113,8 +113,9 @@ func _set_windowed(size: Vector2i) -> void:
 	var available := bounds.size - _decoration
 	_window.size = size.min(available)
 	_window_size = _window.size
-	var offset := _window.position - _window.get_position_with_decorations()
-	_window.position = bounds.position + offset + (available - _window_size) / 2
+	var frame_offset := _window.position - _window.get_position_with_decorations()
+	var half_margin := Vector2(available - _window_size) * 0.5
+	_window.position = bounds.position + frame_offset + Vector2i(half_margin)
 
 func _resize() -> void:
 	# Windows reports intermediate client sizes while removing the title bar.

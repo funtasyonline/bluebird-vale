@@ -5,6 +5,14 @@ const UNIT := 64.0 / 4.8
 const TILE := Vector2(64,16)
 const HOME := Vector2(37,194) * TILE
 const FOUNTAIN := Vector2(240,239)
+const WORK_TITLES := {
+	"farming":"Sunlit Orchard", "fishing":"Lily Pond", "harvesting":"Herb Garden",
+	"hunting":"Clover Meadow", "mining":"Quartz Ridge", "woodcutting":"Crown Grove"
+}
+const WORK_SITES := {
+	"farming":Vector2(370,124), "fishing":Vector2(359,352), "harvesting":Vector2(88,130),
+	"hunting":Vector2(53,403), "mining":Vector2(355,56), "woodcutting":Vector2(126,368)
+}
 const PINS := [
 	# Pin x/y, label, model, width, approach in town coordinates where known.
 	# Door openings occupy different fractions of each drawing. These widths
@@ -81,6 +89,13 @@ const ROADS := [
 const SHORE := [299,370,310,357,326,353,332,337,348,335,358,343,358,351,375,359,367,366,372,373,357,382,334,380,320,373]
 const GLADE := Rect2(43,389,141,51)
 const ORCHARD := Rect2(332,98,49,34)
+# Plan units. Follow the village fences, skirting the pasture and pond.
+const TOWN := [145,94,391,94,391,312,367,331,293,331,264,350,260,387,99,387,99,179,145,161]
+const MAP_SIZE := 480
+const ROAD_MARGIN := 3.0
+const LANDING_RADIUS := 8.0
+static var _wild: Image
+static var wild_overlay: ImageTexture
 const CANOPIES := [
 	[73,18],[190,106],[307,100],[114,151],[139,175],[171,150],[194,189],
 	[365,182],[270,156],[306,176],[267,216],[320,201],[143,228],
@@ -101,6 +116,50 @@ static func vertices(data: Array, start := 0) -> PackedVector2Array:
 
 static func key(number: int) -> String:
 	return {10:"center",23:"bluebird"}.get(number,"gion_%02d"%number)
+
+# Prepare once, after all points (including NPCs) have been placed. The same
+# pixels drive field movement, flowers and the area overview.
+static func prepare_wilds(points: Dictionary) -> void:
+	if _wild != null: return
+	_wild = Image.create(MAP_SIZE,MAP_SIZE,false,Image.FORMAT_RGBA8)
+	var boundary := vertices(BOUNDARY)
+	var town := vertices(TOWN)
+	var pond := vertices(SHORE)
+	for y in MAP_SIZE:
+		for x in MAP_SIZE:
+			var pos := Vector2(x+.5,y+.5)*UNIT
+			if not Geometry2D.is_point_in_polygon(pos,boundary): continue
+			if Geometry2D.is_point_in_polygon(pos,town) or Geometry2D.is_point_in_polygon(pos,pond): continue
+			_wild.set_pixel(x,y,Color.WHITE)
+	paint_roads(_wild,1.,Color.TRANSPARENT,ROAD_MARGIN)
+	for point: Dictionary in points.values():
+		if point.kind == "wild": continue
+		_stamp(_wild,point.pos/UNIT,LANDING_RADIUS,Color.TRANSPARENT)
+		_stamp(_wild,point.landing/UNIT,LANDING_RADIUS,Color.TRANSPARENT)
+	_wild.generate_mipmaps()
+	wild_overlay = ImageTexture.create_from_image(_wild)
+
+static func wild_at(position: Vector2) -> bool:
+	var p := Vector2i((position / UNIT).floor())
+	return _wild != null and Rect2i(0,0,MAP_SIZE,MAP_SIZE).has_point(p) and _wild.get_pixelv(p).a > .5
+
+static func paint_roads(im: Image, ratio: float, color: Color, margin := 0.0) -> void:
+	for road in ROADS:
+		var pts := vertices(road,1)
+		for i in range(1,pts.size()):
+			var start := pts[i-1]*ratio/UNIT
+			var end := pts[i]*ratio/UNIT
+			var count := ceili(start.distance_to(end))
+			for j in count+1:
+				_stamp(im,start.lerp(end,float(j)/count),(road[0]+margin)*ratio,color)
+	_stamp(im,(FOUNTAIN-Vector2(0,3))*ratio,(24+margin)*ratio,color)
+
+static func _stamp(im: Image, p: Vector2, r: float, color: Color) -> void:
+	var bounds := Rect2i(Vector2i.ZERO, im.get_size())
+	for y in range(-int(r),int(r)+1):
+		var w := floori(sqrt(maxf(0,r*r-y*y)))
+		var rect := Rect2i(roundi(p.x)-w,roundi(p.y)+y,w*2+1,1).intersection(bounds)
+		if rect.has_area(): im.fill_rect(rect,color)
 
 static func build(a) -> void:
 	a.bounds = Vector2(6396,6396)
@@ -125,6 +184,8 @@ static func build(a) -> void:
 		a._add(row[3],pin.x,pin.y,width,Vector2(width*.83,width*.57) if building else Vector2(width*.7,width*.25),number in [2,6,13,19])
 		a._point(key(number),row[2],pin,Vector2(width*.79,width*.79),landing-pin,kind)
 		a.points[key(number)].number=number
+		# Outer signposts lead through encounter territory.
+		if not building and kind == "site": a.points[key(number)].overland = true
 	a._add("spring",FOUNTAIN.x*UNIT,FOUNTAIN.y*UNIT,187,Vector2(183,99))
 	# Horizontal collision slices follow the irregular pond shoreline.
 	var bank := vertices(SHORE)
@@ -136,6 +197,19 @@ static func build(a) -> void:
 			a.blocks.append(Rect2(span[0].x,y*UNIT,span[-1].x-span[0].x,UNIT+.05).abs())
 	a._point("fox","Cinder Fox",Vector2(102,418)*UNIT,Vector2(56,45),Vector2(-48,0),"wild")
 	a._point("hare","Clover Hare",Vector2(143,402)*UNIT,Vector2(48,43),Vector2(-48,0),"wild")
+	for key in WORK_SITES:
+		var at: Vector2 = WORK_SITES[key]*UNIT
+		# Leave space for both nameplates. The angler stands at the water's edge.
+		var approach := Vector2(-136 if key=="hunting" else 136,18)
+		if key=="fishing": approach = Vector2(128,28)
+		a._point(key,key.capitalize()+" · "+WORK_TITLES[key],at,Vector2(62,80),approach,"work")
+		a._block(at,Vector2(24,14))
+		if key == "mining":
+			a._add("stones",at.x-47,at.y-4,110)
+			a._add("stones",at.x-84,at.y+13,58,Vector2.ZERO,true)
+		if key == "harvesting":
+			a._add("flowers",at.x-28,at.y,77)
+			a._add("flowers",at.x+35,at.y+6,64,Vector2.ZERO,true)
 	var rng := RandomNumberGenerator.new()
 	rng.seed=42107
 	for at in CANOPIES:
@@ -153,7 +227,7 @@ static func build(a) -> void:
 		a._add("farm" if p.y==185 else "cherry",p.x*UNIT,p.y*UNIT,236,Vector2(111,81))
 	for p in [Vector2(175,264),Vector2(211,266),Vector2(224,283),Vector2(191,282)]:
 		a._add("sign",p.x*UNIT,p.y*UNIT,67,Vector2(37,21))
-	for i in range(SHORE.size()/2):
+	for i in bank.size():
 		var here:=bank[i]
 		var prev:=bank[i-1]
 		for j in 6:

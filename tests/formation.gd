@@ -95,7 +95,7 @@ func capture_in_pack() -> void:
 	game.enter_world(p)
 	await process_frame
 	game.encounter_size=3
-	game.start_battle("fox")
+	await game.start_battle("fox")
 	var a=game.arena
 	var c: Combat=a.fight
 	a.use_clock(func():return seconds)
@@ -142,7 +142,7 @@ func capture_in_pack() -> void:
 	await tap(KEY_F7)
 	await until_acted()
 	press(a,"Return to field")
-	await process_frame
+	await until_revealed()
 
 func run() -> void:
 	for arg in OS.get_cmdline_user_args():
@@ -176,7 +176,7 @@ func run() -> void:
 	h.tools.close()
 	var chat_index: int = h.conversation.get_index()
 	game.encounter_size=8
-	game.start_battle("fox")
+	await game.start_battle("fox")
 	await process_frame
 	var a=game.arena
 	var c: Combat=a.fight
@@ -253,7 +253,7 @@ func run() -> void:
 	await until_acted()
 	check(c.outcome=="Escaped","Run with companion action")
 	press(a,"Return to field")
-	await process_frame
+	await until_revealed()
 	var saved:=Data.new()
 	check(saved.load_profile(0) and saved.pet=="slime" and h.conversation.get_parent()==h,"Store chosen pet and restore dock")
 	check(h.conversation.get_index()==chat_index and h.conversation.get_index()<h.panels.get_index(),"Returning chat is behind field windows")
@@ -262,7 +262,7 @@ func run() -> void:
 	game.enter_world(solo)
 	await process_frame
 	game.encounter_size=1
-	game.start_battle("hare")
+	await game.start_battle("hare")
 	a=game.arena
 	a.pace=.09
 	await process_frame
@@ -274,6 +274,6 @@ func run() -> void:
 	await until_acted()
 	check(a.fight.outcome=="Escaped","Petless Run acts immediately")
 	press(a,"Return to field")
-	await process_frame
+	await until_revealed()
 	await capture_in_pack()
 	finish()

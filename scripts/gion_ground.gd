@@ -13,16 +13,9 @@ func _init(area):
 	mat.shader = preload("res://assets/gion/grass.gdshader")
 	mat.set_shader_parameter("tiles",preload("res://assets/vale/surfaces.png"))
 	if mask==null:
-		var im := Image.create(960,960,false,Image.FORMAT_RGB8)
-		for road in Plan.ROADS:
-			var pts := Plan.vertices(road,1)
-			for i in range(1,pts.size()):
-				var start := pts[i-1]*RATIO/Plan.UNIT
-				var end := pts[i]*RATIO/Plan.UNIT
-				var count := ceili(start.distance_to(end))
-				for j in count+1:
-					_stamp(im,start.lerp(end,float(j)/count),road[0]*RATIO)
-		_stamp(im,(Plan.FOUNTAIN-Vector2(0,3))*RATIO,24*RATIO)
+		var size := int(Plan.MAP_SIZE * RATIO)
+		var im := Image.create(size,size,false,Image.FORMAT_RGB8)
+		Plan.paint_roads(im,RATIO,Color.RED)
 		var shore := Plan.vertices(Plan.SHORE)
 		for x in range(590,760):
 			for y in range(660,770):
@@ -30,6 +23,7 @@ func _init(area):
 					im.set_pixel(x,y,Color.GREEN)
 		mask = ImageTexture.create_from_image(im)
 	mat.set_shader_parameter("routes",mask)
+	mat.set_shader_parameter("wilds",Plan.wild_overlay)
 	mat.set_shader_parameter("unit",Plan.UNIT)
 	mat.set_shader_parameter("field",Vector4(Plan.ORCHARD.position.x,Plan.ORCHARD.position.y,Plan.ORCHARD.size.x,Plan.ORCHARD.size.y))
 	land.material=mat
@@ -42,12 +36,6 @@ func _init(area):
 	var detail := Node2D.new()
 	add_child(detail)
 	detail.draw.connect(_lilies.bind(detail))
-
-static func _stamp(im: Image,p: Vector2,r: float) -> void:
-	for y in range(-int(r),int(r)+1):
-		var w := floori(sqrt(maxf(0,r*r-y*y)))
-		var rect := Rect2i(roundi(p.x)-w,roundi(p.y)+y,w*2+1,1).intersection(Rect2i(0,0,960,960))
-		if rect.has_area(): im.fill_rect(rect,Color.RED)
 
 func _lilies(node: Node2D) -> void:
 	var rng := RandomNumberGenerator.new()

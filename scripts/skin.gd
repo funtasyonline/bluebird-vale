@@ -107,9 +107,9 @@ static func button(parent: Node, r: Rect2, title: String, callback: Callable, go
 	place(parent, b, r)
 	return b
 
-static func tex(parent: Node, r: Rect2, texture: Texture2D, fill: bool = false) -> TextureRect:
+static func tex(parent: Node, r: Rect2, image: Texture2D, fill: bool = false) -> TextureRect:
 	var t := TextureRect.new()
-	t.texture = texture
+	t.texture = image
 	t.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED if fill else TextureRect.STRETCH_KEEP_ASPECT_CENTERED

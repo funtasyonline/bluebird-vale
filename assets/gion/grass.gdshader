@@ -1,5 +1,6 @@
 shader_type canvas_item;
 uniform sampler2D routes : filter_linear, repeat_disable;
+uniform sampler2D wilds : filter_linear, repeat_disable;
 uniform sampler2D tiles : source_color, filter_linear_mipmap;
 uniform float unit;
 uniform vec4 field;
@@ -40,9 +41,8 @@ void fragment(){
 	road.r*=1.-rural*.55*grass;
 	vec3 col=mix(green,mix(path*.82,green,.22),smoothstep(0.,.45,road.r));
 	col=mix(col,path,smoothstep(.42,.95,road.r));
-	vec2 wild=abs((uv-vec2(113.5,414.5))/vec2(70.5,25.5));
-	float flowers=1.-smoothstep(.78,1.05,max(wild.x,wild.y)+.18*(patch-.5));
-	col=mix(col,col*vec3(1.15,.99,.70)+vec3(.035,.035,0.),flowers);
+	float flowers=texture(wilds,uv/vec2(textureSize(wilds,0))).a;
+	col=mix(col,col*vec3(1.15,.99,.70)+vec3(.035,.035,0.),flowers*(.57+.35*patch));
 	if(flowers>.0 && hash(floor(p/vec2(19.,11.)))>.74){
 		float bud=length(mod(p,vec2(19.,11.))-vec2(9.,5.)-d*.54);
 		col=mix(col,vec3(1.,.82,.21),flowers*(1.-smoothstep(1.,3.1,bud)));

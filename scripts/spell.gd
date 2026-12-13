@@ -1,6 +1,11 @@
 extends Node2D
 ## Projectile and impact art in formation space. The arena owns its lifetime.
 
+const TINTS = {
+	"Light":Color("#ffdd6b"), "Dark":Color("#b584ff"), "Metal":Color("#b5d8ff"),
+	"Wood":Color("#82ed79"), "Water":Color("#45dcff"), "Fire":Color("#ff8940"), "Earth":Color("#e6aa68")
+}
+var element := ""
 var effect := "fire"
 var progress := 0.0:
 	set(value):
@@ -8,6 +13,7 @@ var progress := 0.0:
 		queue_redraw()
 
 func _draw() -> void:
+	var tint: Color = TINTS.get(element,Color("#3be8ff"))
 	match effect:
 		"fire":
 			# Hot core, two flickering tongues, then sparks cooling in flight.
@@ -28,9 +34,19 @@ func _draw() -> void:
 			for i in 20:
 				var t := i/20.0
 				var at := Vector2(-48*t,sin(11*t-15*progress)*10*t)
-				draw_circle(at,7-5*t,Color(.23,.91,1.,.85*(1.-t)))
-			draw_circle(Vector2.ZERO,14,Color("#89dfff58"))
-			draw_circle(Vector2.ZERO,7,Color("#b5fcff"))
+				draw_circle(at,7-5*t,Color(tint,.85*(1.-t)))
+			draw_circle(Vector2.ZERO,14,Color(tint,.34))
+			draw_circle(Vector2.ZERO,7,tint.lightened(.6))
+			if element == "Dark":
+				draw_circle(Vector2.ZERO,5,Color("#38196e"))
+				draw_arc(Vector2.ZERO,11,progress*TAU,progress*TAU+PI,14,tint,2,true)
+			elif element in ["Metal","Earth"]:
+				for side in [-1,1]:
+					draw_line(Vector2(-14,side*9),Vector2(16,0),tint,3,true)
+			elif element == "Wood":
+				for side in [-1,1]:
+					var wing: float = side*9.0
+					draw_colored_polygon(PackedVector2Array([Vector2(-15,wing),Vector2(-6,wing),Vector2.ZERO,Vector2(-8,wing*.3)]),tint)
 			draw_line(Vector2(-10,0),Vector2(10,0),Color.WHITE,2)
 			draw_line(Vector2(0,-11),Vector2(0,11),Color.WHITE,2)
 		"stone":
@@ -49,6 +65,7 @@ func _draw() -> void:
 					var angle := (u * 1.75 + j * 0.5) * TAU
 					var p := Vector2(cos(angle) * (36 - 16 * u), sin(angle) * 8 - u * 84)
 					var color := Color("#79eeff") if j == 0 else Color("#e4adff")
+					if element != "": color = tint.lightened(.5*j)
 					color.a = (1.0 - k) * minf(1, (1 - progress) * 5)
 					draw_circle(p, 4.7 - k * 2.5, Color(color, color.a * 0.33))
 					draw_circle(p, 1.9 - k, color)
@@ -61,4 +78,5 @@ func _draw() -> void:
 				var ray := Vector2.from_angle(i * TAU / 9)
 				var near := 7.0 + progress * 22
 				var far := near + (1 - progress) * (12 + i % 3 * 6)
-				draw_line(ray * near, ray * far, Color(1, 0.9, 0.57, 1 - progress), 3.5, true)
+				var spark := tint if element != "" else Color(1,0.9,0.57)
+				draw_line(ray * near, ray * far, Color(spark,1-progress), 3.5, true)

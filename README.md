@@ -4,13 +4,47 @@
 
 **Jump straight into Gion** with [Play Gion.cmd](Play%20Gion.cmd) on Windows or open [Gion.tscn](scenes/Gion.tscn) in Godot 4.8 and press **F6**. This uses an isolated preview traveler. Press **Ctrl+N** to walk to a numbered pin or choose a destination from the map legend. [View all 25 landmarks](docs/funtasy/Gion-map.webp).
 
-A playable, offline Godot 4.8 prototype. Create a traveler, take Elder Nori’s errand, hatch a companion and step into Gion. Find wild pets in the southwest meadow.
+A playable, offline Godot 4.8 prototype. Create a traveler, take Elder Nori’s errand, hatch a companion and step into Gion.
+
+**Find a battle** by pressing **Ctrl+N** in Gion and clicking a gold patch on the outskirts. Walk through the yellow flowers until a battle starts. The minimap says **Wild grass** inside encounter territory. Streets, shops and the town center are safe. To challenge a specific pet, click an orange dot on the map or the pet’s name in the field.
 
 ## Play
 
 [Download the project](https://github.com/funtasyonline/bluebird-vale/archive/refs/heads/main.zip) and extract it. With Godot 4.8 installed, run [Play.cmd](Play.cmd) on Windows or import [project.godot](project.godot) and press **F5**. Choose **SnowWhite**, enter a local profile name and pick an empty character slot. Existing travelers can resume under the same profile.
 
+**Test all skills** starts **On** at the realm screen. This mode uses separate saves. New test travelers start in Gion with a pet and access to all 23 classes. Open **Ctrl+X** and select **Diviner → Mage** to try Fireball and Blizzard. Switch testing **Off** before choosing SnowWhite to play the regular tutorial and resume normal saves. [See how test saves work](docs/classes.md#testing-all-skills).
+
 Left-click to move or interact. Click the objective at the top of the screen for directions. **I** opens the inventory, **P** opens the pet list and **F2** hides the interface.
+
+## Gather and craft in Gion
+
+Press **W** or click the hammer beside the whisper box. Choose **Fishing → Fish → Walk to site**. At Lily Pond, click **Start**. Each four-second cycle adds a fish to your pouch. The **Working** title stays above your traveler until you press **Stop** to move again.
+
+Try **Processing → Cooking → Fish Fillet** next. Walk to the Deli, then start cooking. Open **I → Work** to eat a fillet, equip crafted gear or sell goods. Click any ingredient in a recipe to find its source. The [work map](docs/funtasy/work-map.png) shows all six gathering sites.
+
+[Watch all 30 trades in action](docs/funtasy/work-animations.mp4). Each site provides the tool shown in the recipe. Pick apples with scissors or till rice with a hoe. Your usual gear reappears when work pauses or you press **Stop**.
+
+| [Fishing at Lily Pond](docs/funtasy/working.png) | [Cooking at the Deli](docs/funtasy/work-recipe.png) |
+| --- | --- |
+| ![A traveler fishing with the Working title and Stop button visible](docs/funtasy/working.png) | ![A Fish Fillet recipe with two fish in the pouch](docs/funtasy/work-recipe.png) |
+
+## Choose a class
+
+Press **Ctrl+X** in the field to explore the [class paths and skills](docs/classes.md). In normal play, pick a specialization at level 10 and advance again at 60. Earlier skills stay available. The three errands from Stein, Angie and Katz in Gion give a new traveler enough XP for the first choice.
+
+Press **F6** in battle to see your learned actions. [Drag a skill or spell](docs/funtasy/skill-drag.png) from the skill book or battle menu onto the bottom-right traveler bar to assign keys **1–8**. You can also click an empty slot and choose **Class skills**. [Prayer](docs/funtasy/prayer.mp4) is available only outside battle.
+
+| [Preview a class](docs/funtasy/skills-preview.png) | [Cast a spell](docs/funtasy/advanced-spells.png) |
+| --- | --- |
+| ![Choosing a Diviner path](docs/funtasy/skills-preview.png) | ![Pontifex spell menu](docs/funtasy/advanced-spells.png) |
+
+## Train a companion
+
+Press **P**, choose a pet’s **Stats**, then open **Functions**. Combat makes the pet follow you and take its own turn. Wins build Bond and unlock Arms at 30, Armor at 50, Magic at 60 and Soul at 80. **Rest** clears an assignment. **Call** puts that pet back into Combat.
+
+| [Pet stats](docs/funtasy/pet-stats.png) | [Pet functions](docs/funtasy/pet-functions.png) |
+| --- | --- |
+| ![Dew Slime's growth and abilities](docs/funtasy/pet-stats.png) | ![Assigning roles in the Pet List](docs/funtasy/pet-functions.png) |
 
 ## Adjust the display
 
@@ -26,7 +60,7 @@ Choose **Compact**, **Balanced** or **Large** for the interface. Field zoom adju
 
 ![A party and three companions face a wild pack](docs/funtasy/formation.webp)
 
-Hover over an enemy to highlight its ring. **Click once for your traveler and again for your pet.** The two attacks can hit different targets. The gold marker shows whose action you are choosing. Press **Esc** to undo an order before the round starts.
+Hover over an enemy to highlight its ring. **Click once for your traveler and again for your Combat pet.** The two attacks can hit different targets. If all pets are resting or supporting you, your first action commits immediately. The gold marker shows whose action you are choosing. Press **Esc** to undo an order before the round starts.
 
 To capture a creature, weaken it to half HP, choose **Item → Seal stone**, select the target and choose **Defend** for your companion. **F10** lets you call a different pet.
 
@@ -39,6 +73,8 @@ Clear two creatures to reach level 2. Click the glowing level button to spend **
 Create two characters on one local profile to try pigeon mail. Right-click the party, trade or PvP icon to decline that kind of invitation. Online services are still in development.
 
 [Project notes, controls, save compatibility and tests](project.md)
+
+[Search the offline Fairyland Global reference](docs/fl1/README.md) or [browse maps, quests, NPCs and other topics](docs/fl1/catalog.md).
 
 | Character creation | Town Center |
 | --- | --- |

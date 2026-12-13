@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<defs>
+<linearGradient id="gold" x2=".55" y2="1"><stop stop-color="#fff9ad"/><stop offset=".52" stop-color="#ffbf46"/><stop offset="1" stop-color="#b35a26"/></linearGradient>
+<linearGradient id="indigo" x2=".55" y2="1"><stop stop-color="#c4acff"/><stop offset=".52" stop-color="#7054bf"/><stop offset="1" stop-color="#33235f"/></linearGradient>
+<linearGradient id="ivory" x2=".55" y2="1"><stop stop-color="#ffffed"/><stop offset=".52" stop-color="#ffe2a8"/><stop offset="1" stop-color="#cb9157"/></linearGradient>
+<linearGradient id="jade" x2=".55" y2="1"><stop stop-color="#9efaea"/><stop offset=".52" stop-color="#18b9a6"/><stop offset="1" stop-color="#145268"/></linearGradient>
+</defs>
+<g stroke="#36243d" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round">
+<g transform="translate(-8 -9) scale(.93) rotate(8 31 30)">
+<path d="M21 13L44 10 43 47Q14 56 7 47Q4 38 20 35Z" fill="url(#indigo)"/>
+<path d="M7 44Q16 48 43 41V49Q4 58 7 44Z" fill="#352339" stroke-width="2"/>
+<path d="M17 9L47 6 43 19 34 23 20 18Z" fill="url(#ivory)" stroke-width="2.4"/>
+<path d="M17 7L47 5 47 10 17 13Z" fill="url(#gold)" stroke-width="1.8"/>
+<path d="M8 43Q19 48 43 40L44 45Q14 54 7 47Z" fill="url(#gold)" stroke-width="1.5"/>
+<path d="M21 25L42 21M12 40L18 37" stroke="#f6db8e" stroke-width="2.7"/>
+<path d="M29 18L34 27 43 28 35 34 33 44 27 36 17 35 25 29Z" fill="url(#gold)" stroke-width="1.9"/>
+<circle cx="30" cy="31" r="3.4" fill="url(#jade)" stroke-width="1.6"/>
+</g>
+<g transform="translate(10 5)">
+<path d="M21 13L44 10 43 47Q14 56 7 47Q4 38 20 35Z" fill="url(#indigo)"/>
+<path d="M7 44Q16 48 43 41V49Q4 58 7 44Z" fill="#352339" stroke-width="2"/>
+<path d="M17 9L47 6 43 19 34 23 20 18Z" fill="url(#ivory)" stroke-width="2.4"/>
+<path d="M17 7L47 5 47 10 17 13Z" fill="url(#gold)" stroke-width="1.8"/>
+<path d="M8 43Q19 48 43 40L44 45Q14 54 7 47Z" fill="url(#gold)" stroke-width="1.5"/>
+<path d="M21 25L42 21M12 40L18 37" stroke="#f6db8e" stroke-width="2.7"/>
+<path d="M29 18L34 27 43 28 35 34 33 44 27 36 17 35 25 29Z" fill="url(#gold)" stroke-width="1.9"/>
+<circle cx="30" cy="31" r="3.4" fill="url(#jade)" stroke-width="1.6"/>
+</g>
+</g>
+</svg>

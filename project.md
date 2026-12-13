@@ -14,9 +14,38 @@ Merge completed FUNTASY ONLINE updates into `main` after testing. Verify that `m
 
 - **Start directly** with Play Gion.cmd or F6 on scenes/Gion.tscn. Rowan starts with a Dew Slime and uses the gion_preview subfolder of the project save directory. The preview resumes separately from normal slots. Saving and switching travelers restores access to the regular slots. Use F5 for the complete character and quest flow.
 - **Navigate** with the existing field controls. Ctrl+N opens the [numbered overview](docs/funtasy/Gion-guide.webp). Click a pin or its entry in the legend. Use the NPC Guide for the nine residents. The gold objective points to the trainer or the next errand contact. F2 hides the HUD.
-- **Test the field** at the healer (12), in the southwest wild grass and around the southeast pond. Cows and sheep are scenery. Foxes and hares use the existing turn-based encounter system. Defeat returns the traveler to the Town Center steps.
-- **Try the errands** by speaking to Stein, Angie or Katz. Deliver the message to Kirk, trade fruit with Mark or take rice to Lars. Return to the giver. These three optional routes pay 500 XP and 10 reputation, 300 XP and 10 reputation, or 500 XP and 100 coins respectively. The original XP amounts advance several levels in this prototype. Mika reports balances. Coins and reputation are counters with no spending system yet. Each step and reward saves atomically in an optional Gion section. Older saves start with empty errands.
-- **Scope** includes the outdoor map, the existing Town Center and dungeon, a working healer, and exterior dialogue for houses and shops. The five regional exits are marked but closed. The teleporter (23) currently links to Bluebird Village for regression testing. Use its hall to return to Town Center. Additional quests, interiors, trade, harvesting and regional maps remain unbuilt.
+- **Test the field** at the healer (12), in the southwest meadow and on the grassy outskirts in every direction. Press **Ctrl+N** and click gold grass to walk there, or select an orange pet marker for a direct challenge. Cows and sheep are scenery. Defeat returns the traveler to the Town Center steps.
+- **Try the errands** by speaking to Stein, Angie or Katz. Deliver the message to Kirk, trade fruit with Mark or take rice to Lars. Return to the giver. These three optional routes pay 500 XP and 10 reputation, 300 XP and 10 reputation, or 500 XP and 100 coins respectively. The original XP amounts advance several levels in this prototype. Mika reports balances. Spend coins on Trader techniques or herbs at Sora’s stall in Bluebird Village. Each step and reward saves atomically in an optional Gion section. Older saves start with empty errands.
+- **Scope** includes the outdoor map, the existing Town Center and dungeon, a working healer, outdoor gathering and shop workshops. The five regional exits are marked but closed. The teleporter (23) currently links to Bluebird Village for regression testing. Use its hall to return to Town Center. Additional quests, interiors, player trading and regional maps remain unbuilt.
+
+### Work Skills
+
+Open **W** to search 1,178 items across 30 skills. The [Fairyland work tables](https://wmomusic.org/fl1/fl1global/Work_Skill_Pages/workskills.php) informed the skill list, item levels and ingredients. The [catalog](scripts/work_recipes.gd) resolves spelling variants and ambiguous item names so recipes link to their ingredients. It counts the repeated Yellow Tiger Whip once. All trades are available from level 1 in Gion, with local stations for trades whose guilds are outside this prototype. Guild ranks, tool wear and training fees are outside this version.
+
+Use **Walk to site** from inside Gion or choose a symbol on the [overview](docs/funtasy/work-map.png). Arrival opens the recipe. Press **Start** to work in place. Select **Here** to see the trades at a shared workshop.
+
+[Preview the 30 work animations](docs/funtasy/work-animations.mp4). Each site lends its tool automatically. The recipe panel and the work timer show the tool in use. The [gathering tool list](https://wmomusic.org/fl1/fl1global/Item_Pages/tokenuses.php) distinguishes scissors from a hoe for field crops. Gathering recipes from level 80 use the special tools. The other 24 trade tools are original choices for Gion. Work temporarily hides held gear without changing inventory or equipment bonuses. A pause restores the gear and leaves the movement lock in place until **Stop**.
+
+| Work site | Skills |
+| --- | --- |
+| Sunlit Orchard | Farming |
+| Lily Pond | Fishing |
+| Herb Garden | Harvesting |
+| Clover Meadow | Hunting |
+| Quartz Ridge | Mining |
+| Crown Grove | Woodcutting |
+| Tailor (5) | Weaving, Fighting Gloves, Gloves, Hats, Robes |
+| Tavern (8) | Brewing |
+| Store (9) | Gem Cutting, Jewelry Making, Book Writing |
+| Deli (11) | Cooking |
+| Healer (12) | Apothecary |
+| Carpenter (14) | Maces and instruments |
+| Armory (15) | Armor, helms, leather armor, shields, shoes |
+| Blacksmith (16) | Metal Working, abacuses, axes, blades, swords, whips |
+
+Every four seconds, a successful cycle turns the listed materials into one item. Gathering gives 10 work XP and production gives 20. Each skill levels independently at 20 XP per level up to 200. A cycle saves the ingredients, new item and work XP together. **Stop** cancels an unfinished cycle without charging materials. Running out of materials or failing a save pauses production until you stop. Closing the game preserves completed cycles. Loading a traveler always starts idle.
+
+**I → Work** opens the searchable pouch. Work stacks stay separate from the 60 regular slots. Use cooked meals for HP and food, remedies for HP and drinks for MP. Vinegar is a crafting ingredient. Crafted equipment uses the existing class models and slots. Unequipping it returns it to the pouch. Sale values include the value of the ingredients and a bonus based on the recipe level.
 
 ### Layout and verification
 
@@ -28,13 +57,20 @@ Run the regular tests below and also run the following after import.
 
 ```powershell
 & $godot --headless --fixed-fps 60 --script res://tests/gion.gd
+& $godot --headless --fixed-fps 60 --script res://tests/encounters.gd
 ```
 
 Use the same command without --headless and append the shots argument shown below for screenshots. The focused test checks route clearance, the 25 map selections, the shore, healing, saved quest stages, duplicate rewards, encounters, defeat and hall travel.
 
 ## December 12, 2026 battle update
 
+Gion uses [one territory map](scripts/gion.gd) for the overview, yellow wildflowers and walking encounters. Town, roads, shops, NPC landings and the pond itself are safe. Ground clicks and routes to outer signposts count distance in wild grass. Routes to specific NPCs, shops, doors and wild pets preserve the intended interaction. Standing still and walking on safe ground pause the counter.
+
+The [field controller](scripts/world.gd) rolls 135–215 world units for the first encounter on area entry and 164–258 after each battle. The [encounter test](tests/encounters.gd) uses these normal rolls, checks every mapped road and service landing, and walks from central Gion into battle using the overview.
+
 ![Eight wild creatures face a three-traveler party](docs/funtasy/formation.webp)
+
+Random encounters and clicks on wild creatures trigger a short fade through black. The first turn’s timer starts once the arena is fully visible. Choose **Return to field** on the results screen to fade back. Both directions use the same [fade timings](scripts/battle_fade.gd).
 
 Hover over a wild creature or its ring to check HP, element and capture threshold. Click it to queue a basic attack. With a companion out, click a second target or the same one for its basic attack. The **gold arrow** follows the actor awaiting input. A **blue ring** marks the traveler’s queued target and the **gold enemy ring** marks the current selection. The portrait, action counter and shortcut bar change for the pet’s turn. Without a pet the first action commits immediately.
 
@@ -78,8 +114,8 @@ On smaller displays the menu explains when available space limits a choice. The 
 - **Top center** shows the date and clock above EXP. In the field one real second advances one game minute. Each season lasts 30 days. The sun appears at 06:00 and the moon at 18:00. The clock pauses in battle, in Display settings and while signed out.
 - **Top right** holds pigeon mail, party, trade, PvP and the collection book. Left-click an invitation icon to write a request. Right-click it to reject incoming requests of that kind by default. A red X marks each blocked type. Right-click again to allow it. Hatching unlocks a card and doll, sealing unlocks a card and victory unlocks a doll. There are three species in each set.
 - **Minimap** shows the area, current coordinates, facing, route and objective. Select Map to enlarge it and click a pin to walk there.
-- **Chat** sits above the nine shortcuts. The sliders button opens the background mask and separate filters for Local, Whisper, Party, Guild and System messages. Use the channel selector beside it. For a whisper, type the name in the lower field and press Enter, then type the message above.
-- **Bottom left** opens Attributes, Work Skills, Pets, Friends, Inventory, Map, Emotes, Motions and Settings in that order. Settings includes Display, nameplates, the objective shortcut, NPC guide, chat options and traveler switching.
+- **Chat** sits above the ten shortcuts. The sliders button opens the background mask and separate filters for Local, Whisper, Party, Guild and System messages. Use the channel selector beside it. For a whisper, type the name in the lower field and press Enter, then type the message above.
+- **Bottom left** opens Attributes, Class skills, Pets, Friends, Inventory, Map, Emotes, Motions, Settings and Work Skills in that order. Settings includes Display, nameplates, the objective shortcut, NPC guide, chat options and traveler switching.
 - **Bottom right** has eight initially empty slots per bar. Use the two portraits above slot eight to switch between traveler and pet. Click an empty slot to assign a command. Click a filled slot or press **1–8** to use it. Right-click to change or clear it. The bars carry into battle. Attacks still need a target. The active actor’s bar appears automatically during combat. Pet and traveler actions are chosen afresh each round. Changes made during battle save when you return to the field.
 
 ### Testing local delivery
@@ -111,7 +147,7 @@ Select **SnowWhite**, use a local profile name and pick **Create** in an empty s
 1. Choose Human, Elf or Dwarf and one of Soldier, Diviner or Journeyman. Customize the traveler, spend up to three bonus points and select **START**.
 2. In **Town Center**, click Elder Nori by the jade desk. Accept the errand. The red street rug stays locked while the east passage opens. Click the gold objective in the top strip at any point to walk to the next interaction.
 3. Take the wooden stairs inside the east passage to the **Newbie Dungeon**. From Mina, walk east for the Armory, south around the crates for the Storeroom, then east along the lower passage for the Hatchery. Click each chest to approach and open it. You can go upstairs at any stage.
-4. The Armory holds the apprenticeship’s starter weapon. The Storeroom grants Scout Armour and a Clover Ring together. The Hatchery requires both gear chests and grants one Beast Egg. Wearing the gear is optional.
+4. The Armory supplies the class weapon and matching off-hand where available. The Storeroom contains class-specific headgear, chest protection, gloves and boots, plus a shared necklace and ring. [Compare the starter outfits](docs/cast/rowan/classes.png). Soldiers wear a crested helm and plate with a sword and shield. Diviners wear a pointed hat and Starlight Robes with a staff and spellbook. Journeymen wear a feathered cap and leather jerkin with a dagger and an empty off-hand slot. The Hatchery requires both gear chests and grants one Beast Egg. Wearing gear is optional.
 5. Open **Inventory** with **I**. Right-click the egg or select it and press **Hatch** either downstairs or in the hall. Your first companion will be a Dew Slime, Cinder Fox or Clover Hare. Each has an equal chance.
 6. Return to Elder Nori and choose **Report success**. This conversation opens the street. Walk across the red rug into **Gion**. Re-enter the Town Center at pin 10.
 7. Follow the cobbles east to the fountain and healer, then take the south road to the pasture west of the gate.
@@ -128,14 +164,42 @@ Select **SnowWhite**, use a local profile name and pick **Create** in an empty s
 | Level or Ctrl+Z | Open attributes to spend saved points. |
 | 1 through 8 | Activate the selected traveler or pet bar. |
 | I or Ctrl+B | Inventory on the right. Left-click an item and another slot to move or swap. Use the Roman numerals to change page. Right-click to use or equip. Right-click equipped gear to remove it. |
-| Ctrl+Z, Ctrl+X, Ctrl+C or P | Switch the left window between Player Status, Work Skills and Pet List. The Collection tab shows numbered species discoveries. |
+| Ctrl+Z, Ctrl+X, Ctrl+C or P | Switch the left window between Player Status, Class skills and Pet List. The Collection tab shows numbered species discoveries. |
+| W | Browse Work Skills, search recipes and walk to work sites in Gion. Press Stop to move again. |
 | M, Ctrl+N | M toggles map visibility. Ctrl+N cycles compact, overview and hidden. Select a pin in overview to walk there. Gold rings indicate objectives. Red doors are locked. |
 | Esc | Close the current dialog or panel, then open the traveler switcher. |
 | Alt+Enter | Toggle fullscreen and restore the previous window. |
-| F2 | Hide or restore the field HUD and nameplates for screenshots. |
+| F2 | Hide or restore the field HUD and nameplates. The Working title and Stop button stay visible during work. |
 | F5 through F12 | Inventory, Pet List, map, herb, egg, local chat, wave and status. |
 | Drag a title bar | Reposition a window. Inventory and the left window can stay open together. |
 | Enter | Focus chat or send to the selected channel. Text editing takes priority over game shortcuts. |
+
+### Pet growth and functions
+
+Press **P** and select **Stats** for an owned pet. Inspecting another companion leaves the follower in place. Select **Functions** to assign the pet. Each pet can hold one function and each function can have one pet. Replacing a holder lets it rest. The **Rest** button clears a function. **Call** returns that pet to Combat.
+
+| Function | Bond required | Effect |
+| --- | ---: | --- |
+| Combat | 0 | Follow the traveler, receive separate orders and use the pet’s own HP and MP. |
+| Arms | 30 | Add the pet’s elemental damage to physical attacks, Impact and Feint. Equip a weapon. |
+| Armor | 50 | Reduce physical hits while wearing armor. Matching the incoming element increases protection by 50%. |
+| Magic | 60 | Boost a Diviner’s Fire Bolt. Soldiers and Journeymen can cast the assigned pet’s spell from **Spell** for 3 traveler MP. |
+| Soul | 80 | Reduce incoming spells for the first three rounds of every encounter. Matching the incoming element increases protection by 50%. |
+
+**Bond** measures intimacy. A hatchling begins at 10 and a capture begins at 0. Clearing a pack grants each participating Combat pet and active support pet the traveler’s combat XP and 3 Bond per win. Each earns one share even if called several times. Bond caps at 100. The next level costs 24 × the pet’s level, up to level 99. Capturing a known species keeps its progress. An unequipped weapon or armor pauses its assigned pet’s bonus until the gear is worn again.
+
+The [stat sheet](docs/funtasy/pet-stats.png) highlights each species’ strongest growth. Dew Slime favors INT and CON, Cinder Fox favors STR and CHA, and Clover Hare favors DEX and LUK. Each level adds two points to the first attribute and one to the second. Other attributes gain a point every two levels.
+
+| Attribute | What it changes |
+| --- | --- |
+| STR | Physical attacks, skills and Arms |
+| DEX | Skill damage and damage taken for the traveler when defending |
+| INT | Spell damage, MP, Magic and Soul |
+| CHA | Damage gained from Bond and protection from Soul |
+| LUK | Critical hit chance up to 25%. Critical hits deal 50% more damage. |
+| CON | HP and Armor |
+
+Water beats Fire, Fire beats Wood, and Wood beats Water. Favorable matchups add 25% to pet spells and to the elemental portion of Arms and Magic. Hover over an enemy to preview its next move. Wild creatures alternate physical hits and spells, staggered across the pack. The [battle display](docs/funtasy/pet-magic.png) shows support effects and Soul’s remaining rounds.
 
 ### Battles
 
@@ -145,25 +209,31 @@ One 25-second clock covers both actions. It sits above the traveler’s green HP
 | --- | --- |
 | Attack · F5 | Arm the sword cursor and click a creature. Clicking empty ground restores the regular cursor. A direct click works without selecting Attack. |
 | Defend · F7 | Skip the current actor’s attack and reduce incoming damage. Use twice to hold back both actors. |
-| Spell | A Diviner casts Fire Bolt. Pets can use an elemental spell on their turn. |
-| Skill | Soldier uses Impact and Journeyman uses Feint. Pets can use a physical skill. F6 opens the traveler’s class action or the pet’s physical skill. |
-| Item | Use a field herb for up to 18 HP with F8, or select a seal stone with F9 and click a creature at half HP or less. |
-| Pet · F10 | Use the traveler’s action to call a different collected pet, then choose that pet’s move. Switching back preserves its remaining battle MP. |
+| Spell | Diviners choose from Fire Bolt and learned battle spells. Other travelers can borrow an elemental spell through Magic. A Combat pet can cast its own spell on its turn. |
+| Skill | Choose a learned technique. F6 opens Skill for Soldiers, Journeymen and pets, or Spell for Diviners. |
+| Item | Use a field herb for up to 18 HP with F8, or select a seal stone with F9 and click a creature within the capture limit shown on hover. |
+| Pet · F10 | Use the traveler’s action to call a different collected pet, then choose that pet’s move. Calling ends its support function once confirmed. Switching back preserves its remaining battle HP and MP. |
 | Run · F11 | Queue an escape attempt, then choose the pet’s action if present. Success ends the fight immediately. Failure spends the traveler’s action and the pet and remaining units act normally. |
 
 **Esc** closes the active menu, cancels a targeting mode or undoes the traveler’s queued order. Each press backs up one step. **F12** focuses the same chat box used in the field. The log contains combat messages and chat, with the same channel and filter settings. The inventory and pet shortcuts open the battle versions. Field-only menus are unavailable in combat.
 
-The original class names are preserved for existing saves. Soldier is the warrior role and Journeyman is the wayfarer role. Traveler techniques cost 3 MP. Impact reduces incoming damage and Feint leaves at least 1 HP. Each pet starts the encounter with 9 MP. A pet skill or spell costs 3 MP from that pet’s pool. Basic attacks and defending are free.
+[Class skills](docs/classes.md) unlock by path, level and quest. Impact costs 10 MP and trades shield blocking and evasion for a stronger hit. Fire Bolt and Feint cost 3 MP. Feint leaves at least 1 HP. Pets refill HP and MP each encounter. At level 1 each pet has 9 MP. A pet skill or spell costs 3 MP from that pet’s pool. Basic attacks are free. Defend redirects up to the pet’s Guard value from each hit to the pet’s HP, leaving the pet at least 1 HP. A tired pet can still hold back for a capture.
 
-Capturing removes only the selected enemy and spends one stone. A pet whose target fell or was captured redirects to a surviving enemy. Choose Defend to avoid that follow-up. Clearing the pack grants 12 XP per creature, including captures. An escape grants no XP. Captures already made remain in the collection. Run succeeds on a 1–100 roll at or below 38 + 4 × LUK, capped at 95%. Defeat restores the player at the safe village landing.
+Capturing removes only the selected enemy and spends one stone. A pet whose target fell or was captured redirects to a surviving enemy. Choose Defend to avoid that follow-up. Each defeated or captured creature grants 12 XP below level 10, then 6 × its level. Coins start at 12 × enemy level. An escape grants no XP. Captures already made remain in the collection. Run succeeds on a 1–100 roll at or below 38 + 4 × LUK, capped at 95%. Defeat restores the player at the safe village landing.
 
 ## Saves and migration
+
+Version 7 enforces class requirements for equipment and weapons. Existing starter headgear, chest pieces, gloves and boots take on the appearance of the traveler's starting class. A previously equipped weapon from another class returns to the bag, waiting for room if necessary. Previously shared crafted gear that no longer fits the class returns to the Work pouch. No replacement is automatically equipped.
+
+Version 6 saves the chosen specialization, advanced promotion, class quests, capture count, travel marks, encounter charms and Prayer progress. Older travelers keep their starting class and can choose any eligible path with **Ctrl+X**. Named skill shortcuts share the existing traveler bar.
+
+Version 5 separates the eight wearable slots from the item IDs. Older saves retain their armour, gloves and boots in Chest, Hands and Feet. Retired capes are removed. Previously claimed starter chests grant any new items on load. If the bag is full, those items wait until there is room. The game retains the pet levels, XP, Bond and assigned functions introduced in version 4. Older rosters start at level 1 and retain their follower, discoveries and traveler progress. A known starter receives the hatchling Bond bonus. An empty Combat slot persists across saves.
 
 New saves use Godot’s `user://` directory, normally `%APPDATA%\Godot\app_userdata\FUNTASY ONLINE` on Windows. When a slot is missing there, the game checks the sibling `Bluebird Vale` folder for that same slot and continues to read and write the original file. If both exist, the new folder wins. Keep the same local profile name to resume. The filename combines a hash of the trimmed, lowercased local profile name with the traveler slot. The game saves on creation, after movement stops, on inventory and quest changes, on travel, before a battle and on return from its result. Closing during a battle leaves the pre-encounter checkpoint in place.
 
 Version 3 adds allocated level points, time, food, preferences, action bars, friends, inbox and dolls. Version 2 saves load with three unspent points for each level after the first, empty bars and full food. Saving writes the new format. Back up the slot before using it with an older game build. The save retains the quest stage, three chest claims, rolled egg outcome, hatched species, roster, active pet, bag and equipment, attributes, appearance, supplies, area and location. The Hatchery records its choice before revealing it. Reloading cannot reroll the egg. Failed quest or inventory writes restore the previous in-memory state. Closing or switching travelers after a failed save leaves the current traveler available for a retry.
 
-The first load of a recognized unversioned prototype save writes version 3 to the same slot. The former basement maps to Town Center and old outdoor positions move to the village forecourt. These travelers retain existing equipment-independent stats, items, remaining slot assignments, appearance and pets. They retain access, and their three quest chests count as spent. An existing unhatched egg receives a one-time roll. Missing quest data on its own never unlocks access. Unsupported or damaged slots are preserved and blocked from creation.
+The first load of a recognized unversioned prototype save writes the current version to the same slot. The former basement maps to Town Center and old outdoor positions move to the village forecourt. These travelers retain existing equipment-independent stats, items, remaining slot assignments, appearance and pets. They retain access, and their three quest chests count as spent. An existing unhatched egg receives a one-time roll. Missing quest data on its own never unlocks access. Unsupported or damaged slots are preserved and blocked from creation.
 
 ## Development
 
@@ -178,16 +248,22 @@ The Blender scale study uses a 1.78 m human in boots and 44 world units per metr
 | [landscape.gd](scripts/landscape.gd), [props.gd](scripts/props.gd), [breeze.gd](scripts/breeze.gd) | Walls, prop origins, water, textured floors and drifting petals |
 | [entry.gd](scripts/entry.gd), [main.gd](scripts/main.gd) | Character selection, dialogue, transitions, checkpointing and scene orchestration |
 | [profile.gd](scripts/profile.gd) | Save schema, validation, transactional quest and gear actions, progression and roster |
+| [work_skills.gd](scripts/work_skills.gd), [work_recipes.gd](scripts/work_recipes.gd) | Station requirements, recipe catalog, item values and effects |
+| [work_book.gd](scripts/work_book.gd), [work_session.gd](scripts/work_session.gd), [work_pouch.gd](scripts/work_pouch.gd) | Search, ingredient links, work timer, Stop control and storage |
+| [work_motion.gd](scripts/work_motion.gd), [work_preview.gd](tests/work_preview.gd) | Four-second poses, hand placement and a render of all 30 trades |
+| [work_gathering.gd](scripts/work_gathering.gd), [fishing_line.gd](scripts/fishing_line.gd), [work_processing.gd](scripts/work_processing.gd), [work_crafts.gd](scripts/work_crafts.gd) | Tools, workbenches, materials and fishing float |
+| [pet_stats.gd](scripts/pet_stats.gd) | Species attributes, growth, Bond, move values, elemental matchups and function thresholds |
 | [conversation.gd](scripts/conversation.gd), [field_tools.gd](scripts/field_tools.gd), [post.gd](scripts/post.gd) | Chat, local delivery, requests, friends, album, gestures and settings |
 | [action_bar.gd](scripts/action_bar.gd), [hud_art.gd](scripts/hud_art.gd) | Separate pet and traveler shortcuts, icon atlas, gauges and day/night dial |
 | [field_hud.gd](scripts/field_hud.gd), [panels.gd](scripts/panels.gd), [minimap.gd](scripts/minimap.gd), [skin.gd](scripts/skin.gd) | Shared controls, guides, inventory, status, pet views and maps |
 | [actor.gd](scripts/actor.gd), [figure.gd](scripts/figure.gd), [miniature.gd](scripts/miniature.gd) | Orthographic stages, articulated poses, equipment and materials |
 | [combat.gd](scripts/combat.gd), [arena.gd](scripts/arena.gd) | Combat rules, eligibility, event snapshots, deadline and submission |
+| [class_skills.gd](scripts/class_skills.gd), [profession.gd](scripts/profession.gd), [skill_book.gd](scripts/skill_book.gd), [battle_techniques.gd](scripts/battle_techniques.gd) | Class catalog, promotions, trials, field use and battle effects |
 | [battle_stage.gd](scripts/battle_stage.gd), [battle_menu.gd](scripts/battle_menu.gd), [spell.gd](scripts/spell.gd), [battle_sound.gd](scripts/battle_sound.gd) | Command panels, formation, motion, impact cues and effects |
 
 The [16-icon toolbar](assets/vale/toolbar.webp), title illustration, registry cutout, four-surface masonry atlas and four nine-slice UI frames are original generated assets in [assets/vale](assets/vale). The UI bindings atlas is lossless, with the two window styles above the two button styles. In the masonry atlas, each floor texture is above its matching wall. The [current screenshots](docs/funtasy) come from the Godot playtest. The previous milestone media retains its original branding.
 
-Networking and server authority are future work. Chat is local, stores are scenery and Work Skills has an empty state. The current pet pool has three species. The quest, movement, equipment, recruitment and battle rules run offline.
+Networking and server authority are future work. Chat and party play are local. The current pet pool has three species. The quest, movement, equipment, recruitment and battle rules run offline.
 
 ## Verification
 
@@ -205,6 +281,12 @@ if ($LASTEXITCODE) { throw "Resize test failed" }
 if ($LASTEXITCODE) { throw "Playtest failed" }
 & $godot --headless --fixed-fps 60 --script res://tests/hud.gd
 if ($LASTEXITCODE) { throw "HUD test failed" }
+& $godot --headless --fixed-fps 60 --script res://tests/work_skills.gd
+if ($LASTEXITCODE) { throw "Work Skills test failed" }
+& $godot --headless --script res://tests/pet_rules.gd
+if ($LASTEXITCODE) { throw "Pet rules failed" }
+& $godot --headless --fixed-fps 60 --script res://tests/pet_functions.gd
+if ($LASTEXITCODE) { throw "Pet functions failed" }
 & $godot --headless --fixed-fps 60 --script res://tests/formation.gd
 if ($LASTEXITCODE) { throw "Formation test failed" }
 foreach ($size in '800x600','1024x768','1280x720','1920x1080') {

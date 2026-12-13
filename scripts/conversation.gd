@@ -4,8 +4,8 @@ signal submitted(channel: String,message: String,recipient: String)
 const Art = preload("res://scripts/hud_art.gd")
 const S = preload("res://scripts/skin.gd")
 const Data = preload("res://scripts/profile.gd")
-const MENU = ["status","work","book","friends","bag","map","emotes","motions","settings"]
-const TIPS = ["Attributes · Ctrl+Z","Work skills · Ctrl+X","Pets · P","Friends","Inventory · I","Map · Ctrl+N","Emotes","Motions","Settings"]
+const MENU = ["status","work","book","friends","bag","map","emotes","motions","settings","work_skills"]
+const TIPS = ["Attributes · Ctrl+Z","Class skills · Ctrl+X","Pets · P","Friends","Inventory · I","Map · Ctrl+N","Emotes","Motions","Settings","Work Skills · W"]
 const COLORS = {"Local":"fff0ce","Party":"89f8df","Whisper":"ffb4de","Guild":"b4d0ff","System":"ffdc86"}
 var profile: Data
 var channel := "Local"
@@ -49,8 +49,9 @@ func build(p: Data) -> void:
 	edit = Art.field(rail,Rect2(146,4,268,27),"Type a message…",120)
 	edit.text_submitted.connect(_send)
 	for i in MENU.size():
-		icons.append(Art.keycap(rail,Rect2(5+i*31,33,29,29),MENU[i],TIPS[i],action.emit.bind(MENU[i])))
-	recipient = Art.field(rail,Rect2(285,33,129,29),"Whisper to…",16)
+		var icon: String = {"work":"skill","work_skills":"work"}.get(MENU[i],MENU[i])
+		icons.append(Art.keycap(rail,Rect2(5+i*31,33,29,29),icon,TIPS[i],action.emit.bind(MENU[i])))
+	recipient = Art.field(rail,Rect2(316,33,98,29),"Whisper to…",16)
 	recipient.tooltip_text = "Enter a name and press Enter to start a whisper."
 	recipient.text_submitted.connect(whisper)
 	select(channel)

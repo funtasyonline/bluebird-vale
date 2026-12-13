@@ -29,6 +29,7 @@ func run() -> void:
 	seed(129)
 	game = preload("res://scenes/Main.tscn").instantiate()
 	root.add_child(game)
+	if game.entry.test_all_skills: press(game.entry,"On")
 	await linger(1.25)
 	press(game.entry,"SnowWhite")
 	await linger(0.55)
@@ -61,7 +62,7 @@ func run() -> void:
 		press(game.modal,"Inventory" if id=="hatchery" else "Continue")
 		await linger(0.6)
 	var panels = game.hud.panels
-	for id in Data.GEAR:
+	for id in game.profile.starter_equipment().values():
 		await click_control(panels.bag_grid.get_child(game.profile.bag_slots[id]),MOUSE_BUTTON_RIGHT)
 		await linger(0.75)
 	await click_control(panels.bag_grid.get_child(game.profile.bag_slots.egg))
@@ -94,6 +95,7 @@ func run() -> void:
 	Engine.time_scale=1.0
 	game.encounter_size=1
 	await walk_to("fox")
+	await until_revealed()
 	var a = game.arena
 	a.use_clock(func(): return Engine.get_process_frames()/FPS)
 	await linger(1.4)
@@ -124,6 +126,7 @@ func run() -> void:
 	check(a.fight.outcome=="Sealed" and game.profile.xp==12,"Seal and collect reward")
 	await linger(1.7)
 	press(a,"Return to field")
+	await until_revealed()
 	await linger(0.6)
 	await tap(KEY_P)
 	await linger(0.9)

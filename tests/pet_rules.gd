@@ -1,0 +1,155 @@
+extends SceneTree
+## godot --headless --script res://tests/pet_rules.gd
+## In-memory travelers only. No save slots or scenes are needed.
+const Data = preload("res://scripts/profile.gd")
+const Combat = preload("res://scripts/combat.gd")
+var checks := 0
+var failures := 0
+
+func _initialize() -> void:
+	_growth()
+	_strikes()
+	_defense()
+	_pack()
+	_no_rewards()
+	_guests()
+	print("Pet rules: %d checks, %d failures" % [checks, failures])
+	quit(1 if failures else 0)
+
+func _check(ok: bool, message: String) -> void:
+	checks += 1
+	if not ok:
+		failures += 1
+		push_error("FAIL: " + message)
+
+func _owner(id := "") -> Data:
+	var p := Data.new()
+	p.legacy = true
+	if id != "": p.recruit(id)
+	p.rest()
+	return p
+
+func _roll(c: Combat, threshold: int, succeeds: bool) -> void:
+	# Seed the real combat RNG, then rewind to the desired roll.
+	for value in 1000:
+		c.rng.seed = value
+		if (c.rng.randi_range(1,100) <= threshold) == succeeds:
+			c.rng.seed = value
+			return
+	_check(false, "Find a deterministic combat roll")
+
+func _growth() -> void:
+	_check(Data.ATTRIBUTES == ["STR","DEX","INT","CHA","LUK","CON"], "Traveler and pet stat order")
+	for id in Data.PETS:
+		var p := _owner(id)
+		var base := p.pet_stats(id)
+		_check(base.level == 1 and base.max_mp == 9 and base.bond == 0, id + " capture defaults")
+		_check(p.reward_pet(id, 145), id + " levels up")
+		var trained := p.pet_stats(id)
+		_check(trained.level == 4 and trained.xp == 1 and trained.bond == 3, id + " carries XP and raises Bond once")
+		var primary := Data.ATTRIBUTES.find(trained.growth)
+		_check(trained.attributes[primary] - base.attributes[primary] == 6, id + " primary stat grows fastest")
+		_check(trained.max_hp > base.max_hp and trained.max_mp > base.max_mp, id + " larger pools")
+		match id:
+			"fox": _check(trained.attack > base.attack, "STR increases attack")
+			"slime": _check(trained.magic > base.magic and trained.max_mp == 18, "INT improves spell and mana")
+			"hare": _check(trained.skill > base.skill and trained.guard > base.guard and trained.crit > base.crit, "DEX and LUK improve skill, guard and criticals")
+	var fox := _owner("fox")
+	var attack: int = fox.pet_stats("fox").attack
+	fox.pet_progress.fox.bond = 14
+	_check(fox.pet_stats("fox").attack == attack + 1, "Bond and pet CHA add damage")
+	fox.bonus[3] = 1
+	_check(fox.pet_stats("fox").attack == attack + 2, "Traveler CHA stacks with Bond")
+	fox.pet_progress.fox.bond = 99
+	fox.reward_pet("fox", 200000)
+	fox.reward_pet("fox", 12)
+	var cap := fox.pet_stats("fox")
+	_check(cap.level == 99 and cap.next_xp == 0 and cap.xp == 0 and cap.bond == 100, "Level, XP and Bond caps")
+
+func _strikes() -> void:
+	var strong := {"slime":"fox", "fox":"hare", "hare":"slime"}
+	for id in strong:
+		var p := _owner(id)
+		var stats := p.pet_stats(id)
+		for target in [id, strong[id]]:
+			var fight := Combat.new(p, target)
+			_roll(fight, stats.crit, false)
+			var expected: int = stats.magic if id == target else roundi(stats.magic * 1.25)
+			_check(fight.resolve("guard","magic") and fight.enemy_max - fight.enemy_hp == expected, "%s spell vs %s" % [id, target])
+			_check(fight.events[0].pet_mp == 9 and fight.events[1].pet_mp == 6, "Mana updates at spell impact")
+	var owner := _owner("slime")
+	for action in ["attack","skill","magic"]:
+		for critical in [false,true]:
+			var c := Combat.new(owner,"hare")
+			var sheet := owner.pet_stats("slime")
+			_roll(c, sheet.crit, critical)
+			var power: int = sheet[action]
+			if critical: power = roundi(power * 1.5)
+			_check(c.resolve("guard",action) and c.enemy_max - c.enemy_hp == power, "%s critical %s" % [action, critical])
+	var pack := Combat.new(owner,"hare",2)
+	pack.enemy_hp = 1
+	pack.enemies[1].species = "fox"
+	var hp: int = pack.enemies[1].hp
+	_roll(pack, owner.pet_stats("slime").crit, false)
+	_check(pack.resolve("attack","magic") and hp - pack.enemies[1].hp == 14, "Retargeted spell uses the surviving foe’s element")
+
+func _defense() -> void:
+	var p := _owner("hare")
+	var c := Combat.new(p,"fox")
+	var hp := p.hp
+	var pet_hp: int = c.pet_health.hare
+	_check(c.resolve("attack","guard") and hp - p.hp == 4 and c.pet_health.hare == pet_hp - 3, "Guard splits the incoming hit")
+	_check(c.events[1].pet_hp == pet_hp and c.events[2].pet_hp == pet_hp - 3, "Guard updates HP at enemy impact")
+	c.pet_health.hare = 2
+	_check(c.resolve("attack","guard") and c.pet_health.hare == 1, "Guard protects the last HP")
+	_check(c.resolve("attack","guard") and c.pet_health.hare == 1, "A tired pet can hold its attack")
+
+func _pack() -> void:
+	var p := _owner("slime")
+	p.recruit("hare")
+	var c := Combat.new(p,"fox",3)
+	c.enemies[1].species = "slime"
+	c.enemy_hp = 1
+	c.enemies[1].hp = 1
+	c.enemies[2].hp = 30
+	_check(c.resolve("seal","skill",0,2) and c.pet_mana.slime == 6 and c.pet_mana.fox == 9, "Newly caught pet gets an independent pool")
+	c.pet_health.slime = 4
+	_check(c.resolve("call:fox","guard") and c.resolve("seal","attack",1,2), "Call new pet and recapture previous pet")
+	_check(c.pet_mana.slime == 6 and c.pet_health.slime == 4, "Duplicate seal preserves both resources")
+	_check(p.pet_progress.slime.xp == 0 and p.pet_progress.fox.bond == 0, "No credit until pack clears")
+	c.enemies[2].hp = 1
+	_check(c.resolve("call:slime","attack",0,2) and c.outcome == "Sealed", "Return to first pet to clear pack")
+	for id in ["slime","fox"]:
+		_check(p.pet_progress[id] == {"level":2,"xp":12,"bond":3}, id + " earns one share for participating")
+	_check(p.pet_progress.hare.xp == 0 and p.pet_progress.hare.bond == 0, "Bench pet earns nothing")
+	_check(not c.resolve("attack","attack") and p.pet_progress.slime.xp == 12, "Finished combat cannot pay again")
+	var fresh := Combat.new(p,"fox")
+	_check(fresh.pet_mana.slime == 12 and fresh.pet_health.slime == p.pet_stats("slime").max_hp, "New fight refills upgraded pools")
+	fresh.enemy_hp = 1
+	_check(fresh.resolve("attack","magic") and p.pet_progress.slime.xp == 24 and fresh.pet_mana.slime == 12, "Traveler finishing blow credits pet without charging unused spell")
+
+func _no_rewards() -> void:
+	var p := _owner("fox")
+	var c := Combat.new(p,"hare")
+	c.pet_mana.fox = 0
+	_check(not c.resolve("guard","skill") and c.participants.is_empty(), "Invalid command gives no credit")
+	_check(c.resolve("timeout") and c.participants.is_empty(), "Timeout skips both orders")
+	_roll(c, c.escape_chance(), true)
+	_check(c.resolve("flee","guard") and c.outcome == "Escaped" and c.pet_rewards.is_empty(), "Escape gives no pet rewards")
+	p.hp = 1
+	c = Combat.new(p,"hare")
+	_check(c.resolve("guard","guard") and c.outcome == "Defeated" and p.pet_progress.fox == Data.PetStats.starter(false), "Defeat leaves progress unchanged")
+	c = Combat.new(_owner(),"fox")
+	c.enemy_hp = 1
+	_check(c.resolve("seal") and c.pet_rewards.is_empty() and c.profile.pet_progress.fox.xp == 0, "Solo capture gives no unearned XP")
+
+func _guests() -> void:
+	var guest := _owner("fox")
+	guest.reward_pet("fox", 144)
+	var before := guest.pet_progress.duplicate(true)
+	var c := Combat.new(_owner(),"hare",1,[guest])
+	var sheet := guest.pet_stats("fox")
+	_roll(c, sheet.crit, false)
+	_check(c.resolve("guard") and c.events[2].actor == "buddy0" and c.events[1].vitals.foe0 - c.events[2].vitals.foe0 == sheet.attack, "Guest uses its trained pet’s power")
+	c.enemy_hp = 1
+	_check(c.resolve("attack") and c.outcome == "Victory" and guest.pet_progress == before, "Guest progress stays untouched")

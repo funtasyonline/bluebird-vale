@@ -1,6 +1,13 @@
 extends "res://scripts/miniature.gd"
 ## Model space faces +Z. Every hierarchy starts at ground level, with
 ## separate pivots for the head, hands, knees and carried equipment.
+const ROWAN = preload("res://assets/cast/rowan.glb")
+const PETS = {
+	"fox": preload("res://assets/cast/fox.glb"),
+	"hare": preload("res://assets/cast/hare.glb"),
+	"slime": preload("res://assets/cast/slime.glb"),
+}
+const Gear = preload("res://scripts/traveler_gear.gd")
 const IVORY := Color("#f4e5c8")
 const BRASS := Color("#d49a42")
 const GOLD := Color("#ffe493")
@@ -18,7 +25,6 @@ var body: Node3D
 var chest: Node3D
 var head: Node3D
 var eyes: Node3D
-var cloak: Node3D
 var tail: Node3D
 var ears: Array[Node3D] = []
 var legs: Array[Node3D] = []
@@ -27,25 +33,34 @@ var feet: Array[Node3D] = []
 var arms: Array[Node3D] = []
 var elbows: Array[Node3D] = []
 var armed := false
+var using_tool := false
+var carry_hand := 0
+var off_hand := -1
+var holds_book := false
+var robe_hem: MeshInstance3D
+var is_rowan := false
+var traveler := false
 var long_skirt := false
 
 func build(id: String, coat: Color, hair: Color, skin: Color, look: int, feminine: bool, persona: String, job: String, equipment: Dictionary) -> void:
 	kind = id
 	role = persona
+	if kind in PETS:
+		_pet()
+		return
+	armed = equipment.has("weapon") or role == "head"
+	if role.is_empty() and kind in ["human", "elf", "dwarf"]:
+		traveler = true
+		is_rowan = kind == "human" and look == 0 and not feminine
+		_traveler(coat, hair, skin, look, feminine, job, equipment)
+		return
 	body = joint(self, Vector3.ZERO)
-	if kind == "slime":
-		_dew()
-		return
-	if kind in ["fox", "hare"]:
-		_quadruped()
-		return
 	var dwarf := kind == "dwarf"
 	if dwarf:
 		body.scale = Vector3(1.15, 0.87, 1.06)
 	elif kind == "elf":
 		body.scale.x = 0.95
-	var armour := equipment.has("armour")
-	armed = equipment.has("weapon") or role == "head"
+	var armour: bool = equipment.get("chest") == "armour"
 	long_skirt = role in ["head", "guide"] or (role == "resident" and not dwarf)
 	match role:
 		"head":
@@ -155,17 +170,6 @@ func _outfit(coat: Color, armour: bool) -> void:
 		oval(chest, 0.413, -0.036, -0.067, 0.036, 0.063, 0.06, BRASS)
 	if role == "head":
 		coat = Color("#986648")
-	if not long_skirt and role.is_empty():
-		cloak = joint(chest, Vector3(0, 0.54, -0.208))
-		taper(cloak, Vector3(0, -0.372, 0), Vector3(0.92, 0.791, 0.262), 0.351, 0.515, coat)
-		taper(cloak, Vector3(0, -0.751, 0), Vector3(0.96, 0.047, 0.273), 0.49, 0.5, BRASS)
-		for side in [-1, 1]:
-			stripe(cloak, Vector3(side * 0.321, 0.018, -0.015), Vector3(side * 0.472, -0.743, -0.018), 0.027, BRASS)
-			oval(cloak, side * 0.245, -0.333, -0.106, 0.064, 0.623, 0.046, coat.darkened(0.115)).rotation.z = side * 0.181
-			oval(cloak, side * 0.267, -0.378, -0.102, 0.046, 0.56, 0.04, coat.lightened(0.115)).rotation.z = side * 0.181
-			stripe(cloak, Vector3(side * 0.168, -0.686, -0.128), Vector3(0, -0.584, -0.145), 0.026, GOLD)
-			oval(cloak, side * 0.138, -0.566, -0.132, 0.168, 0.049, 0.041, GOLD).rotation.z = side * 0.44
-		oval(cloak, 0, -0.603, -0.14, 0.069, 0.127, 0.031, GOLD)
 	if role not in ["merchant", "keeper", "resident"]:
 		taper(chest, Vector3(0, 0.536, 0.027), Vector3(0.79, 0.194, 0.568), 0.327, 0.542, coat)
 		taper(chest, Vector3(0, 0.439, 0.027), Vector3(0.845, 0.035, 0.621), 0.49, 0.51, BRASS if role != "guide" else IVORY)
@@ -204,8 +208,9 @@ func _arm(side: int, skin: Color, coat: Color, armour: bool, job: String, ring: 
 	if side == -1 and armed:
 		_weapon(hand, job)
 
-func _weapon(hand: Node3D, job: String) -> void:
+func _weapon(hand: Node3D, job: String) -> Node3D:
 	var hilt := joint(hand, Vector3(0, 0.018, 0.038))
+	hilt.name = "Hilt"
 	if role == "head" or job == "Diviner":
 		hilt.rotation = Vector3(0.738, 0, 0.361)
 		stripe(hilt, Vector3.DOWN * 0.868, Vector3.UP * 0.888, 0.081, LEATHER)
@@ -214,7 +219,7 @@ func _weapon(hand: Node3D, job: String) -> void:
 		taper(hilt, Vector3(0, 0.865, 0), Vector3(0.252, 0.181, 0.252), 0.53, 0.14, BRASS, 6)
 		oval(hilt, 0, 1.01, 0, 0.24, 0.28, 0.24, EMERALD if job == "Diviner" else GOLD)
 		oval(hilt, -0.033, 1.068, 0.085, 0.052, 0.052, 0.052, Color.WHITE)
-		return
+		return hilt
 	hilt.rotation = Vector3(1.48, -0.36, 0.274)
 	var length := 0.853 if job == "Soldier" else 0.46
 	stripe(hilt, Vector3.DOWN * 0.181, Vector3.UP * 0.175, 0.08, SOLE)
@@ -222,6 +227,7 @@ func _weapon(hand: Node3D, job: String) -> void:
 	oval(hilt, 0, 0.167, 0, 0.446, 0.073, 0.121, BRASS)
 	taper(hilt, Vector3(0, 0.184 + length * 0.37, 0), Vector3(0.198, length * 0.74, 0.098), 0.381, 0.56, SILVER, 4)
 	taper(hilt, Vector3(0, 0.184 + length * 0.87, 0), Vector3(0.198, length * 0.26, 0.098), 0, 0.381, SILVER, 4)
+	return hilt
 
 func _features(skin: Color, hair: Color, feminine: bool) -> void:
 	oval(head, 0, 0.259, 0, 0.58, 0.629, 0.559, skin)
@@ -333,64 +339,56 @@ func _headwear(coat: Color) -> void:
 		taper(head, Vector3(0, 0.441, -0.008), Vector3(0.872, 0.09, 0.868), 0.485, 0.476, Color("#963731")).rotation.z = 0.065
 		oval(head, -0.275, 0.445, 0.285, 0.133, 0.128, 0.07, BRASS)
 
-func _dew() -> void:
-	var jade := Color("#22c8c1")
-	oval(body, 0, 0.373, 0, 1.123, 0.752, 0.991, jade)
-	oval(body, 0, 0.466, -0.062, 0.95, 0.754, 0.87, jade)
-	oval(body, 0.096, 0.79, -0.049, 0.248, 0.383, 0.261, jade).rotation.z = -0.57
-	oval(body, -0.22, 0.681, 0.235, 0.156, 0.061, 0.109, Color("#a9faff")).rotation.z = 0.554
-	oval(body, -0.117, 0.736, 0.252, 0.068, 0.063, 0.061, Color.WHITE)
-	eyes = joint(body, Vector3(0, 0.447, 0.445))
-	for side in [-1, 1]:
-		oval(eyes, 0.166 * side, 0, 0, 0.111, 0.215, 0.096, INK)
-		oval(eyes, 0.166 * side - 0.009, 0.043, 0.042, 0.045, 0.057, 0.039, Color.WHITE)
-		oval(body, 0.249 * side, 0.324, 0.444, 0.119, 0.048, 0.054, Color("#79f2de")).rotation.y = side * 0.37
-		oval(body, 0.037 * side, 0.332, 0.495, 0.095, 0.028, 0.022, INK).rotation.z = side * 0.37
-
-func _quadruped() -> void:
-	var fox := kind == "fox"
-	var fur := Color("#ec6c28") if fox else Color("#c1946e")
-	var velvet := Color("#64332c") if fox else Color("#ebaf9c")
-	chest = joint(body, Vector3(0, 0.523, -0.032))
-	oval(chest, 0, 0.072, -0.078, 0.705, 0.744, 1.176 if fox else 0.918, fur)
-	oval(chest, 0, 0.076, 0.241, 0.638, 0.652, 0.698, IVORY)
-	for hind in [true, false]:
-		for side in [-1, 1]:
-			var leg := joint(body, Vector3(0.193 * side, 0.483, -0.331 if hind else 0.303))
-			legs.append(leg)
-			var stout: bool = hind and not fox
-			oval(leg, 0, -0.073, 0.018, 0.422 if stout else 0.224, 0.568, 0.593 if stout else 0.272, fur)
-			oval(leg, 0, -0.248, 0.059, 0.195, 0.313, 0.202, velvet if fox else IVORY)
-			oval(leg, 0, -0.382, 0.12, 0.241, 0.209, 0.413 if stout else 0.306, IVORY if not fox else SOLE)
-	tail = joint(chest, Vector3(0, 0.077, -0.474))
-	if fox:
-		oval(tail, 0, 0.431, -0.109, 0.493, 0.98, 0.518, fur)
-		taper(tail, Vector3(0, 0.992, -0.135), Vector3(0.471, 0.524, 0.491), 0.015, 0.48, IVORY).rotation.x = -0.132
+# Blender empties are the same local pivots used by the procedural cast.
+# Bind them once so walk, combat, gestures and blinking share the pose code.
+func _traveler(coat: Color, hair: Color, skin: Color, look: int, feminine: bool, job: String, equipment: Dictionary) -> void:
+	var dyes := {}
+	# Juniper and the default complexion and hair retain the GLB's full palette.
+	if not coat.is_equal_approx(Color("#286653")): dyes["Trim"] = coat
+	if not hair.is_equal_approx(Color("#74381f")): dyes["Hair"] = hair
+	if not skin.is_equal_approx(Color("#efbd95")): dyes["Skin"] = skin
+	body = _model(ROWAN, dyes)
+	chest = body.get_node("Chest")
+	head = chest.get_node("Head")
+	if is_rowan:
+		eyes = head.get_node("Eyes")
 	else:
-		oval(tail, 0, 0.053, -0.084, 0.415, 0.413, 0.416, IVORY)
-	head = joint(chest, Vector3(0, 0.39, 0.443))
-	oval(head, 0, 0, 0, 0.858, 0.775, 0.703, fur if fox else Color("#e4c5a8"))
-	eyes = joint(head, Vector3(0, 0.035, 0.306))
-	for side in [-1, 1]:
-		oval(eyes, 0.185 * side, 0, 0, 0.125, 0.182, 0.093, INK)
-		oval(eyes, 0.185 * side - 0.015, 0.033, 0.046, 0.048, 0.059, 0.03, Color.WHITE)
-		oval(head, 0.091 * side, -0.098, 0.34, 0.239, 0.185, 0.219, IVORY)
-		var ear := joint(head, Vector3(0.212 * side, 0.237, -0.049))
-		ears.append(ear)
-		if fox:
-			taper(ear, Vector3(0, 0.205, 0), Vector3(0.33, 0.51, 0.289), 0.018, 0.51, velvet, 6)
-			taper(ear, Vector3(0, 0.113, 0.008), Vector3(0.316, 0.362, 0.322), 0.167, 0.54, fur, 6)
-			taper(ear, Vector3(0, 0.164, 0.082), Vector3(0.201, 0.28, 0.195), 0, 0.539, IVORY, 6)
-			taper(head, Vector3(side * 0.304, -0.107, 0.083), Vector3(0.371, 0.407, 0.315), 0, 0.51, IVORY).rotation.z = -side * 1.32
-		else:
-			oval(ear, 0, 0.365, 0, 0.273, 0.97, 0.228, IVORY)
-			oval(ear, 0, 0.387, 0.061, 0.148, 0.746, 0.143, Color("#e8837e"))
-	oval(head, 0, -0.06, 0.447, 0.109, 0.085, 0.066, INK if fox else Color("#af584f"))
-	if not fox:
-		for i in range(3):
-			var angle := i * TAU / 3
-			oval(head, 0.23 + sin(angle) * 0.066, 0.288 + cos(angle) * 0.057, 0.168, 0.137, 0.151, 0.1, Color("#61a654"))
-		oval(head, 0.23, 0.288, 0.223, 0.067, 0.062, 0.039, GOLD)
+		# Keep the chosen face and hair. Scale the whole outfitted rig together
+		# so every race uses the same garment, wrist and ankle coordinates.
+		var wrapper := body.get_parent()
+		body.reparent(self, false)
+		wrapper.free()
+		if kind == "dwarf": body.scale = Vector3(1.15, .87, 1.06)
+		elif kind == "elf": body.scale.x = .95
+		body.scale *= Vector3(.98,1.02,.98)
+		for child in head.get_children(): child.free()
+		head.scale = Vector3(1.02,1.03,1.02)
+		oval(head,0,-.029,-.009,.239,.231,.208,skin)
+		_features(skin,hair,feminine)
+		_hair(hair,look,feminine)
+	for side in ["L", "R"]:
+		var leg := body.get_node("Leg" + side)
+		var knee := leg.get_node("Knee" + side)
+		legs.append(leg)
+		knees.append(knee)
+		feet.append(knee.get_node("Foot" + side))
+		var arm := chest.get_node("Arm" + side)
+		arms.append(arm)
+		elbows.append(arm.get_node("Elbow" + side))
+	Gear.apply(self,equipment,job,dyes)
+
+func _pet() -> void:
+	body = _model(PETS[kind])
+	if kind == "slime":
+		eyes = body.get_node("Eyes")
+		return
+	chest = body.get_node("Chest")
+	head = chest.get_node("Head")
+	eyes = head.get_node("Eyes")
+	tail = chest.get_node("Tail")
+	ears.assign([head.get_node("EarL"), head.get_node("EarR")])
+	for i in 4:
+		legs.append(body.get_node("Leg%d" % i))
 
 func pose(stride: float, walking: bool, time: float, hit: float) -> void:
 	var blink := fmod(time + 0.47, 4.17)
@@ -411,18 +409,18 @@ func _pet_pose(stride: float, walking: bool, time: float, hit: float) -> void:
 	var fox := kind == "fox"
 	var wave := sin(stride) if walking else 0.0
 	var hop := maxf(0.0, wave) if walking else 0.47 * pow(maxf(0.0, sin(time * 2.02)), 8.0)
-	body.position.y = absf(wave) * 0.069 if fox else hop * 0.274
+	body.position.y = absf(wave) * 0.091 if fox else hop * 0.274 + maxf(0.0, -wave) * 0.104
 	chest.position.y = 0.523 + sin(time * 3.16) * 0.019
 	body.position.z = hit * 0.155
 	chest.rotation.x = (wave * 0.132 if not fox else 0.0) + hit * 0.32
-	head.rotation.y = 0.24 * sin(time * 1.84) if not walking else 0.0
-	head.rotation.x = -0.104 + 0.127 * sin(time * 2.915) + hit * 0.33
+	head.rotation.y = 0.21 * sin(time * 1.84) - .075 if not walking else 0.0
+	head.rotation.x = (-.11 if fox else -.065) + .088 * sin(time * 2.915) + hit * .33
 	tail.rotation.x = -0.91 + 0.147 * sin(time * 4.27)
 	tail.rotation.z = sin(time * 4.01) * 0.557 + 0.19
 	for i in range(2):
 		var side := i * 2 - 1
-		ears[i].rotation.z = -side * (0.271 + 0.206 * pow(maxf(0, sin(time * 3.13 + i)), 6))
-		ears[i].rotation.x = -0.23 - 0.36 * hop + 0.105 * sin(time * 2.17 + i)
+		ears[i].rotation.z = -side * ((0.271 if fox else 0.215) + 0.18 * pow(maxf(0, sin(time * 3.13 + i)), 6))
+		ears[i].rotation.x = (-0.23 if fox else -0.465) - 0.36 * hop + 0.105 * sin(time * 2.17 + i)
 	for i in legs.size():
 		var direction := (1 if i in [0, 3] else -1) if fox else (-1 if i < 2 else 1)
 		legs[i].rotation.x = direction * wave * 0.643
@@ -434,19 +432,29 @@ func _traveler_pose(stride: float, walking: bool, time: float, hit: float) -> vo
 	var gesture := pow(maxf(0, sin(time * 1.31)), 4)
 	var twist := wave * 0.12 if walking else sin(time * 1.07) * 0.076
 	var hip_swing := wave * 0.543
-	# The two planted leg segments total 0.88 units. Lower the pelvis by
-	# the loss in vertical reach at full stride to keep that boot grounded.
-	body.position.y = (cos(hip_swing) - 1.0) * 0.88 * body.scale.y
+	# Follow the actual leg lengths so the shorter Rowan stride stays planted.
+	var reach := absf(knees[0].position.y) + absf(feet[0].position.y)
+	body.position.y = (cos(hip_swing) - 1.0) * reach * body.scale.y
 	body.position.z = hit * 0.116
 	chest.position.x = wave * 0.038 if walking else breath * 0.009
 	chest.position.y = 1.1 + breath * 0.012
-	chest.rotation = Vector3(0.072 if walking else 0.0, -twist - hit * 0.28, 0.015 * breath)
+	var windup := hit * (0.28 if carry_hand == 1 else -0.28)
+	chest.rotation = Vector3(0.072 if walking else 0.0, -twist + windup, 0.015 * breath)
 	chest.rotation.x += hit * 0.337
+	if robe_hem:
+		# The skirt hangs from the waist while the upper body leans into a cast.
+		robe_hem.rotation.x = -chest.rotation.x * .88
+		robe_hem.rotation.y = -chest.rotation.y * .82
+		robe_hem.rotation.z = -.027 * wave + .011 * breath
+		robe_hem.set_blend_shape_value(0, maxf(-wave,0.0))
+		robe_hem.set_blend_shape_value(1, maxf(wave,0.0))
 	head.rotation.y = -twist if walking else 0.167 * sin(time * 1.21)
 	head.rotation.x = -0.235 + breath * 0.025
 	head.rotation.z = 0
-	if cloak:
-		cloak.rotation.x = 0.27 + 0.26 * absf(wave) + 0.044 * sin(time * 3.13)
+	if is_rowan:
+		chest.rotation.y -= .005
+		head.rotation.y += .134
+		head.rotation.x = -.15 + breath * .025
 	for i in range(2):
 		var side := i * 2 - 1
 		var swing := side * wave
@@ -456,10 +464,35 @@ func _traveler_pose(stride: float, walking: bool, time: float, hit: float) -> vo
 		legs[i].rotation.x = -side * hip_swing - lift * 0.33
 		knees[i].rotation.x = lift * 0.679
 		feet[i].rotation.x = -legs[i].rotation.x - knees[i].rotation.x + lift * 0.231
-		var carry := armed and i == 0
+		if traveler:
+			# Weight on the front boot at rest, straight tracking on a stride.
+			var stance := 0.0 if walking else 1.0
+			legs[i].rotation.x += side * .068 * stance
+			legs[i].rotation.z = side * .129 * stance
+			feet[i].rotation.x -= side * .068 * stance
+			feet[i].rotation.z = -legs[i].rotation.z
+			feet[i].rotation.y = (-.70 if i == 0 else .38) * stance
+		var carry := armed and i == carry_hand
 		arms[i].rotation = Vector3(swing * (0.132 if carry else 0.467), 0, side * (0.157 + 0.028 * breath))
 		elbows[i].rotation = Vector3(-0.572 if carry else -0.205 - 0.19 * absf(wave), 0, 0)
-		if i == 0:
+		if carry and carry_hand == 1:
+			arms[i].rotation.x -= .118
+			elbows[i].rotation.x = -.717
+		elif traveler and not walking and not carry:
+			arms[i].rotation.z = side * .113
+			arms[i].rotation.x = .075
+			elbows[i].rotation.x = -.31
+		if i == off_hand and holds_book:
+			# Cradle the lower edge in the palm, with a small lift on casting.
+			arms[i].rotation.z = side * .21
+			arms[i].rotation.x = -.12 + .045 * swing
+			elbows[i].rotation.x = -.895 - .18 * maxf(hit,0.0)
+		elif i == off_hand:
+			# Keep the shield clear of the thigh on a stride.
+			arms[i].rotation.z = side * .225
+			arms[i].rotation.x = -.085 + .072 * swing
+			elbows[i].rotation.x = -.65
+		elif i == carry_hand:
 			arms[i].rotation.x -= maxf(0, hit) * 1.08
 	if walking:
 		return

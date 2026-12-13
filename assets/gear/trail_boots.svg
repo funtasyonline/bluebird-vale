@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<defs>
+<linearGradient id="gold" x2=".55" y2="1"><stop stop-color="#fff9ad"/><stop offset=".52" stop-color="#ffbf46"/><stop offset="1" stop-color="#b35a26"/></linearGradient>
+<linearGradient id="forest" x2=".55" y2="1"><stop stop-color="#a0f1b2"/><stop offset=".52" stop-color="#298963"/><stop offset="1" stop-color="#12503b"/></linearGradient>
+<linearGradient id="saddle" x2=".55" y2="1"><stop stop-color="#ffcb80"/><stop offset=".52" stop-color="#c5773d"/><stop offset="1" stop-color="#613123"/></linearGradient>
+<linearGradient id="walnut" x2=".55" y2="1"><stop stop-color="#ac6a47"/><stop offset=".52" stop-color="#713723"/><stop offset="1" stop-color="#402235"/></linearGradient>
+</defs>
+<g stroke="#36243d" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round">
+<g transform="translate(-8 -9) scale(.93) rotate(8 31 30)">
+<path d="M21 13L44 10 43 47Q14 56 7 47Q4 38 20 35Z" fill="url(#saddle)"/>
+<path d="M7 44Q16 48 43 41V49Q4 58 7 44Z" fill="#352339" stroke-width="2"/>
+<path d="M16 9L46 5 47 17 34 20 31 15 30 21 19 23Z" fill="url(#forest)" stroke-width="2.3"/>
+<path d="M20 12L41 9" stroke="#aff3af" stroke-width="2.5"/>
+<path d="M18 29L43 25 44 34 17 37Z" fill="url(#walnut)" stroke-width="2"/>
+<path d="M23 28L35 26 37 36 24 38Z" fill="url(#gold)" stroke-width="2"/>
+<path d="M28 32L33 31" stroke-width="2.5"/>
+<path d="M12 41L17 39" stroke="#ffd38c" stroke-width="2.5"/>
+<path d="M10 47L21 49 37 46" stroke="#c57d50" stroke-width="2" fill="none"/>
+</g>
+<g transform="translate(10 5)">
+<path d="M21 13L44 10 43 47Q14 56 7 47Q4 38 20 35Z" fill="url(#saddle)"/>
+<path d="M7 44Q16 48 43 41V49Q4 58 7 44Z" fill="#352339" stroke-width="2"/>
+<path d="M16 9L46 5 47 17 34 20 31 15 30 21 19 23Z" fill="url(#forest)" stroke-width="2.3"/>
+<path d="M20 12L41 9" stroke="#aff3af" stroke-width="2.5"/>
+<path d="M18 29L43 25 44 34 17 37Z" fill="url(#walnut)" stroke-width="2"/>
+<path d="M23 28L35 26 37 36 24 38Z" fill="url(#gold)" stroke-width="2"/>
+<path d="M28 32L33 31" stroke-width="2.5"/>
+<path d="M12 41L17 39" stroke="#ffd38c" stroke-width="2.5"/>
+<path d="M10 47L21 49 37 46" stroke="#c57d50" stroke-width="2" fill="none"/>
+</g>
+</g>
+</svg>

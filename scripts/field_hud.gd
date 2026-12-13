@@ -165,7 +165,14 @@ func refresh() -> void:
 	ribbon.add_theme_stylebox_override("panel",S.frame("amber" if available else "key"))
 	title.add_theme_color_override("font_color",Color.WHITE if available else S.GOLD)
 	title.add_theme_constant_override("outline_size",0 if available else 2)
-	level_button.tooltip_text = "%s · %s · Lv %d\nAttributes · %d points available" % [p.hero_name,p.job,p.level,available]
+	var next_classes: Dictionary = p.class_options()
+	var can_advance: bool = not next_classes.is_empty() and p.level >= next_classes.values()[0]
+	var shortcut := conversation.MENU.find("work")
+	var skills := conversation.icons[shortcut]
+	skills.tooltip_text = "Class change available · Ctrl+X" if can_advance else conversation.TIPS[shortcut]
+	skills.accessibility_name = skills.tooltip_text
+	skills.add_theme_stylebox_override("normal",Art.face("gold" if can_advance else "pearl"))
+	level_button.tooltip_text = "%s · %s · Lv %d\nAttributes · %d points available\n%s" % [p.hero_name,p.current_class(),p.level,available,skills.tooltip_text]
 	if available>0 and not glow:
 		level_button.add_theme_stylebox_override("normal",Art.face("gold"))
 		glow = level_button.create_tween().set_loops()
@@ -177,7 +184,7 @@ func refresh() -> void:
 		level_button.self_modulate = Color.WHITE
 		level_button.add_theme_stylebox_override("normal",Art.face("glass"))
 	quest.text = "◆   "+p.objective()
-	quest.visible = p.preferences.objective
+	quest.visible = p.preferences.objective and not world.working
 	for key in requests:
 		var reject: bool = not p.preferences[key]
 		crosses[key].visible = reject
@@ -210,7 +217,10 @@ func _update_map() -> void:
 	var pos: Vector2i = world.cell(world.hero.position)
 	if world.area.id=="gion": pos=Vector2i((world.hero.position/Areas.Gion.TILE).round())
 	coords.text = "%d, %d" % [pos.x,pos.y]
-	if mode==1: coords.text += "     •     Select a pin to walk there     •     Gold marks your objective"
+	if world.area.id=="gion":
+		if mode==1: coords.text += "    •    Gold grass starts battles    •    Orange dots mark wild pets    •    W for Work Skills"
+		elif world.area.wild_at(world.hero.position): coords.text = "Wild grass  ·  "+coords.text
+	elif mode==1: coords.text += "     •     Select a pin to walk there     •     Gold marks your objective"
 	map_view.queue_redraw()
 
 func _create_map() -> void:
@@ -224,6 +234,7 @@ func _create_map() -> void:
 	map_view.world=world
 	map_view.overview=mode==1
 	map_view.selected.connect(_route)
+	map_view.grass_selected.connect(_walk_to_grass)
 	S.place(map_panel,map_view,Rect2(4,25,rect.size.x-8,rect.size.y-47))
 	coords = S.label(map_panel,Rect2(3,rect.size.y-22,rect.size.x-6,20),"",12,S.GOLD,true)
 	map_panel.visible=mode!=2
@@ -237,6 +248,11 @@ func _route(key: String) -> void:
 	if mode==1: set_map(0)
 	close_guide()
 	route.emit(key)
+
+func _walk_to_grass(destination: Vector2) -> void:
+	if world.navigate(destination):
+		set_map(0)
+		close_guide()
 
 func toggle_guide() -> void:
 	if close_guide(): return

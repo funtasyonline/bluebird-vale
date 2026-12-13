@@ -1,0 +1,3 @@
+# Required only for crawling, extraction and parser tests.
+lxml==6.2.1
+requests==2.34.2

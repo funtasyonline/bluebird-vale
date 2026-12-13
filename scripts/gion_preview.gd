@@ -9,7 +9,7 @@ func _ready() -> void:
 		push_error("Could not create the Gion preview folder.")
 		return
 	Data.save_root=preview_folder
-	var p := Data.new()
+	var p := Data.new(test_all_skills)
 	p.hero_name="Rowan"
 	p.local_profile="Gion Preview"
 	if p.load_profile(0):

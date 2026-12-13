@@ -85,7 +85,7 @@ func run() -> void:
 		await RenderingServer.frame_post_draw
 		var im:=root.get_texture().get_image()
 		var side:=im.get_height()
-		im=im.get_region(Rect2i((im.get_width()-side)/2,0,side,side))
+		im=im.get_region(Rect2i(int((im.get_width()-side)*0.5),0,side,side))
 		check(im.save_png(shots.path_join("overhead.png"))==OK,"Orthographic review")
 		var pins:=Node2D.new()
 		pins.z_index=8
@@ -101,7 +101,7 @@ func run() -> void:
 		await process_frame
 		await RenderingServer.frame_post_draw
 		var marked:=root.get_texture().get_image()
-		marked=marked.get_region(Rect2i((marked.get_width()-side)/2,0,side,side))
+		marked=marked.get_region(Rect2i(int((marked.get_width()-side)*0.5),0,side,side))
 		check(marked.save_webp(shots.path_join("Gion-map.webp"),true,.94)==OK,"Numbered review")
 		pins.queue_free()
 		w.camera.offset=original_offset
@@ -130,7 +130,7 @@ func run() -> void:
 	await _visit("fox")
 	if check(game.arena!=null,"Gion wild encounter"):
 		game.arena.fight.outcome="Defeated"
-		game.return_from_battle()
+		await game.return_from_battle()
 		check(p.spot==Areas.Gion.HOME and p.area=="gion","Gion recovery")
 	await _visit("center")
 	check(p.area=="town","Town Center entrance")

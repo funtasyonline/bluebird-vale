@@ -49,6 +49,43 @@ func until_still() -> void:
 			return
 	check(false,"Movement arrived within 900 ticks")
 
+func until_revealed() -> void:
+	for i in 180:
+		if not game.battle_fade.visible: return
+		await process_frame
+	check(false,"Battle fade finished within 180 frames")
+
+func _check_fade(entering: bool) -> void:
+	var cover: ColorRect = game.battle_fade.cover
+	check(cover.is_visible_in_tree() and game.world.blocked,"Freeze as the fade starts")
+	check(cover.get_global_rect()==root.get_visible_rect(),"Fade covers the entire viewport")
+	await tap(KEY_ENTER)
+	check(not game.hud.chat.has_focus(),"Enter cannot focus chat during the fade")
+	# A walking encounter can start in physics, before the first idle tween tick.
+	if cover.color.a == 0.0: await process_frame
+	check(cover.color.a>0 and cover.color.a<1 and game.world.hero.visible==entering,"Original view fades out")
+	for i in 90:
+		if (game.arena!=null)==entering: break
+		await process_frame
+	if not check((game.arena!=null)==entering,"Reached the next view"): return
+	check(cover.color==Color.BLACK and game.world.blocked and game.world.hero.visible!=entering,"Switch views under black")
+	if entering:
+		await tap(KEY_ENTER)
+		await click_control(game.arena.target_button)
+		await tap(KEY_F7)
+		check(not game.arena.chat.has_focus() and game.arena.hero_order=="","Ignore arena clicks and shortcuts until reveal")
+		check(game.arena.time_left()==0,"First decision clock is idle during reveal")
+	else:
+		await tap(KEY_I)
+		check(game.hud.panels.windows.is_empty(),"Field shortcuts wait for reveal")
+	for i in 90:
+		if cover.color.a<1: break
+		await process_frame
+	check(cover.color.a>0 and cover.color.a<1 and game.world.blocked,"New view fades in before movement resumes")
+	await until_revealed()
+	check(cover.color.a==0 and game.world.blocked==entering,"Fade clears and restores the correct movement state")
+	if entering: check(game.arena.time_left()>0,"First decision clock runs after reveal")
+
 func until_acted() -> void:
 	for i in range(300):
 		await process_frame
@@ -91,15 +128,16 @@ func run_roll(fight: Combat, succeeds: bool) -> void:
 func rules() -> void:
 	for race in Data.RACES:
 		for job in Data.JOBS:
-			var p := Data.new()
-			p.race = race
-			p.job = job
-			p.rest()
-			var encounter := Combat.new(p,"fox")
-			var initial_mana := p.mp
-			check(encounter.resolve("skill","guard") and p.mp == initial_mana-3,"Class skill: %s %s" % [race,job])
-			check(encounter.enemy_hp < encounter.enemy_max and p.hp < p.max_hp(),"Skill and retaliation")
-			p.mp = 0
+			var traveler := Data.new()
+			traveler.race = race
+			traveler.job = job
+			traveler.rest()
+			var encounter := Combat.new(traveler,"fox")
+			var initial_mana := traveler.mp
+			var cost := 10 if job == "Soldier" else 3
+			check(encounter.resolve("skill","guard") and traveler.mp == initial_mana-cost,"Class skill: %s %s" % [race,job])
+			check(encounter.enemy_hp < encounter.enemy_max and traveler.hp < traveler.max_hp(),"Skill and retaliation")
+			traveler.mp = 0
 			check(not encounter.resolve("skill","attack"),"Insufficient MP")
 	var p := Data.new()
 	p.rest()
@@ -153,6 +191,7 @@ func _visit(key: String, mouse := false) -> void:
 	else:
 		check(game.world.approach(key),"Approach "+key)
 	await until_still()
+	await until_revealed()
 	await _settle()
 
 func _match_view(name_of_shot: String) -> void:
@@ -248,6 +287,8 @@ func run() -> void:
 	root.add_child(game)
 	await process_frame
 	await shot("00-realm")
+	if game.entry.test_all_skills: press(game.entry,"On")
+	check(not game.entry.test_all_skills,"Exercise regular character progression")
 	press(game.entry,"SnowWhite")
 	check(game.entry.stage=="login","Realm leads to local sign-in")
 	press(game.entry,"Sign in")
@@ -265,7 +306,7 @@ func run() -> void:
 	check(viewer.walk,"Walk preview is animated")
 	game.entry.cycle("Race",1)
 	game.entry.cycle("Apprenticeship",1)
-	game.entry.cycle("Cloak dye",1)
+	game.entry.cycle("Trim dye",1)
 	game.entry.cycle("Sex",1)
 	game.entry.cycle("Looks",1)
 	game.entry.nick.text="Finch"
@@ -341,7 +382,7 @@ func run() -> void:
 	press(game.modal,"Continue")
 	await _visit("stairs")
 	await _visit("storeroom")
-	check(p.bag_slots.has_all(["armour","ring"]),"Storeroom")
+	check(p.bag_slots.has_all(p.rewards_for("storeroom")) and p.equipment.is_empty(),"Storeroom clothing stays in the bag")
 	await shot("07-storeroom")
 	await tap(KEY_ESCAPE)
 	await _visit("up")
@@ -352,9 +393,13 @@ func run() -> void:
 	await shot("08-hatchery")
 	press(game.modal,"Inventory")
 	var panels=game.hud.panels
-	for id in Data.GEAR:
+	for id in p.starter_equipment().values():
 		await click_control(panels.bag_grid.get_child(p.bag_slots[id]),MOUSE_BUTTON_RIGHT)
-	check(p.equipment.size()==3,"Equip all three items")
+	check(p.equipment.has_all(Data.GEAR),"Equip each starter slot")
+	await click_control(panels._gear_buttons.book,MOUSE_BUTTON_RIGHT)
+	check(not p.is_equipped("book") and p.bag_slots.has("book") and p.is_equipped("weapon"),"Remove only the book")
+	await click_control(panels.bag_grid.get_child(p.bag_slots.book),MOUSE_BUTTON_RIGHT)
+	check(p.equipment == p.starter_equipment(),"Carry the book again")
 	await tap(KEY_Z,true)
 	await shot("09-equipment")
 	panels.close_all()
@@ -435,6 +480,7 @@ func _village(p: Data) -> void:
 	game.world.roaming=12
 	check(game.world.navigate(Vector2(3504,1080)),"Walk in meadow")
 	await until_still()
+	await _check_fade(true)
 	if not check(game.arena!=null and game.hud.panels.windows.is_empty(),"Walking battle clears panels"): return
 	game.arena.pace=0.08
 	var hp:=p.hp
@@ -448,6 +494,7 @@ func _village(p: Data) -> void:
 	await until_acted()
 	check(game.arena.fight.outcome=="Escaped","Escape")
 	press(game.arena,"Return to field")
+	await _check_fade(false)
 	p.hp=1
 	await _visit("hare")
 	game.arena.pace=0.08
@@ -456,6 +503,7 @@ func _village(p: Data) -> void:
 	await until_acted()
 	check(game.arena.fight.outcome=="Defeated","Defeat")
 	press(game.arena,"Return to field")
+	await until_revealed()
 	check(p.quest=="complete" and p.spot==Areas.HOME.village and p.hp==p.max_hp(),"Safe return")
 	await _visit("hall",true)
 	check(p.area=="town","Village to town")

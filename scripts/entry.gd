@@ -9,6 +9,7 @@ const HILLS := preload("res://assets/creation.webp")
 const NAVY := Color("#101e36")
 const BRASS := Color("#d8b56b")
 var draft := Data.new()
+var test_all_skills := false
 var stage := ""
 var selected := 0
 var pages: Array = []
@@ -130,7 +131,7 @@ func backdrop(title: bool) -> void:
 	page.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	S.place(self, page, Rect2(Vector2.ZERO, BASE))
 	if title:
-		var extent := Vector2(325, 139) if stage == "realm" else Vector2(360, 215)
+		var extent := Vector2(325, 193) if stage == "realm" else Vector2(360, 215)
 		menu = S.plate(self, Rect2(Vector2.ZERO, extent), "indigo")
 		display_button = S.button(self, Rect2(0, 0, 146, 36), "Display", display_requested.emit)
 		display_button.tooltip_text = "Display settings"
@@ -167,6 +168,16 @@ func realm() -> void:
 	S.tex(row, Rect2(15, 12, 45, 45), preload("res://scripts/hud_art.gd").texture("mail"))
 	S.button(row, Rect2(68, 16, 121, 37), "SnowWhite", sign_in, true)
 	S.label(row, Rect2(190, 14, 91, 41), "Local play", 13, S.INK, true)
+	S.label(f, Rect2(24, 126, 198, 24), "Test all skills", 16, S.GOLD, false, true)
+	var note := "Separate test saves" if test_all_skills else "Normal saves and progression"
+	S.label(f, Rect2(24, 150, 204, 22), note, 13, S.CREAM)
+	var toggle := S.button(f, Rect2(231, 133, 70, 34), "On" if test_all_skills else "Off", _toggle_testing)
+	if test_all_skills: toggle.add_theme_stylebox_override("normal", S.frame("jade"))
+	toggle.tooltip_text = "Try every class on a separate copy of each traveler. Switch off for your usual saves."
+
+func _toggle_testing() -> void:
+	test_all_skills = not test_all_skills
+	realm()
 
 func sign_in() -> void:
 	clean()
@@ -176,7 +187,8 @@ func sign_in() -> void:
 	S.titlebar(f, "SnowWhite", realm, false)
 	S.label(f, Rect2(20, 44, 320, 31), "Local profile", 18, S.CREAM, true, true)
 	name_edit = input_box(f, Rect2(53, 85, 254, 33), local_profile, 32)
-	slot_note = S.label(f, Rect2(10, 125, 340, 25), "Progress is saved on this computer.", 13, S.CREAM, true)
+	var note := "All skills unlocked · Separate test saves" if test_all_skills else "Progress is saved on this computer."
+	slot_note = S.label(f, Rect2(10, 125, 340, 25), note, 13, S.CREAM, true)
 	S.button(f, Rect2(53, 163, 103, 32), "Back", realm)
 	S.button(f, Rect2(203, 163, 103, 32), "Sign in", accept_profile, true)
 	name_edit.text_submitted.connect(func(_value): accept_profile())
@@ -193,11 +205,11 @@ func slots() -> void:
 	clean()
 	stage = "slots"
 	backdrop(false)
-	plaque("SELECT CHARACTER")
+	plaque("TEST TRAVELER" if test_all_skills else "SELECT CHARACTER")
 	pages.clear()
 	blocked_slots.clear()
 	for i in range(3):
-		var t := Data.new()
+		var t := Data.new(test_all_skills)
 		t.local_profile = local_profile
 		var exists := t.load_profile(i)
 		if not exists and not t.error_message.is_empty():
@@ -214,7 +226,9 @@ func slots() -> void:
 			doll.preview = true
 			doll.facing = [1,0,7][i]
 			doll.setup(t.race.to_lower(), 166 if t.race != "Dwarf" else 146, t.dye, t)
-			details = "Lv %d   ·   %s   ·   %s" % [t.level, t.race, t.job]
+			details = "Lv %d   ·   %s" % [t.level, t.current_class()]
+			if t.current_class() == t.job:
+				details = "Lv %d   ·   %s   ·   %s" % [t.level, t.race, t.job]
 			if not t.pet.is_empty():
 				var companion := Actor.new()
 				column.add_child(companion)
@@ -243,7 +257,7 @@ func choose_slot(index: int) -> void:
 	if pages[index] != null:
 		enter_world.emit(pages[index])
 		return
-	draft = Data.new()
+	draft = Data.new(test_all_skills)
 	draft.slot = index
 	draft.local_profile = local_profile
 	tint_key = "Suit"
@@ -273,7 +287,7 @@ func create_traveler() -> void:
 		stats_labels[idx] = S.label(row, Rect2(112, 0, 42, 36), "", 18, S.INK, true, true)
 		plus_buttons[idx] = S.button(row, Rect2(159, 7, 25, 24), "+", spend.bind(idx, 1), true)
 	for i in range(5):
-		var key: String = ["Race", "Sex", "Looks", "Apprenticeship", "Cloak dye"][i]
+		var key: String = ["Race", "Sex", "Looks", "Apprenticeship", "Trim dye"][i]
 		var row := _strip(looks, Rect2(7, 261 if i == 4 else 10 + i * 35, 224, 34), i)
 		S.label(row, Rect2(5, 1, 65, 33), ["RACE", "SEX", "LOOKS", "CLASS", "DYE"][i], 13, S.INK, true, true)
 		S.button(row, Rect2(74, 6, 24, 23), "‹", cycle.bind(key, -1))
@@ -367,7 +381,7 @@ func cycle(key: String, direction: int) -> void:
 	match key:
 		"Race": draft.race = Data.RACES[posmod(Data.RACES.find(draft.race) + direction, 3)]
 		"Apprenticeship": draft.job = Data.JOBS[posmod(Data.JOBS.find(draft.job) + direction, 3)]
-		"Cloak dye":
+		"Trim dye":
 			tint_key = "Suit"
 			draft.dye = posmod(draft.dye + direction, 3)
 			draft.suit_color = Color.TRANSPARENT
@@ -384,7 +398,7 @@ func spend(index: int, amount: int) -> void:
 
 func _show_model() -> void:
 	preview.setup(draft.race.to_lower(), 199 if draft.race != "Dwarf" else 176, draft.dye, draft)
-	option_labels["Cloak dye"].text = "Custom" if draft.suit_color.a else Data.DYES[draft.dye]
+	option_labels["Trim dye"].text = "Custom" if draft.suit_color.a else Data.DYES[draft.dye]
 
 func update_preview() -> void:
 	_show_model()
@@ -400,7 +414,7 @@ func update_preview() -> void:
 		stats_labels[i].text = str(values[i])
 		plus_buttons[i].disabled = remaining <= 0
 		minus_buttons[i].disabled = draft.bonus[i] <= 0
-	skill_note.text = Data.DESCRIPTIONS[draft.job]
+	skill_note.text = "Test save · Start in Gion with a pet. Press Ctrl+X for all class skills." if test_all_skills else Data.DESCRIPTIONS[draft.job]
 
 func confirm() -> void:
 	var chosen := name_edit.text.strip_edges()

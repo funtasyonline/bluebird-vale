@@ -4,6 +4,9 @@ signal notice(message: String)
 const Data = preload("res://scripts/profile.gd")
 const S = preload("res://scripts/skin.gd")
 const Art = preload("res://scripts/hud_art.gd")
+const SkillBook = preload("res://scripts/skill_book.gd")
+const SkillIcons = preload("res://scripts/skill_icons.gd")
+const SkillDrag = preload("res://scripts/skill_drag.gd")
 const NAMES = {"pet_skill":"Pet skill","pet_spell":"Pet spell","Assist":"Attack","Guard":"Defend","stone":"Seal","herb":"Field herb","bag":"Inventory","book":"Pet list"}
 const ICONS = {"pet_skill":"skills","pet_spell":"magic","wave":"motions","Assist":"strike","Guard":"guard","slime":"egg","hare":"book","fox":"book"}
 var profile: Data
@@ -14,6 +17,7 @@ var picker: Panel
 var editing := -1
 var battle := false
 var locked := false
+var _dragging_skill := false
 
 func build(p: Data,in_battle := false) -> void:
 	profile = p
@@ -23,6 +27,7 @@ func build(p: Data,in_battle := false) -> void:
 	var backing := Art.plate(self,Rect2(0,0,368,46))
 	for i in 8:
 		var b := Art.keycap(backing,Rect2(5+i*45,4,42,38),"","",activate.bind(i),"well")
+		b.set_drag_forwarding(Callable(),_accept_skill,_drop_skill.bind(i))
 		if battle: b.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
 		b.gui_input.connect(func(event):
 			if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_RIGHT:
@@ -34,6 +39,31 @@ func build(p: Data,in_battle := false) -> void:
 		tabs.append(Art.keycap(self,Rect2(293+i*38,-32,35,30),["status","book"][i],["Traveler skills","Pet skills"][i],switch.bind(i)))
 	refresh()
 
+func _accept_skill(_position: Vector2, data: Variant) -> bool:
+	return data is SkillDrag and data.profile == profile and bar == 0 and not locked \
+		and is_visible_in_tree() and profile.can_bind(0,data.action) and not _field_only(data.action)
+
+func _field_only(command: String) -> bool:
+	return battle and command.begins_with("cast:") and Data.Skills.get_skill(command.substr(5)).use == "field"
+
+func _drop_skill(at: Vector2, data: Variant, index: int) -> void:
+	if _accept_skill(at,data): assign(data.action,index)
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_DRAG_BEGIN and is_visible_in_tree():
+		var data = get_viewport().gui_get_drag_data()
+		if not data is SkillDrag or data.profile != profile: return
+		_dragging_skill = true
+		var valid := _accept_skill(Vector2.ZERO,data)
+		for b in slots:
+			b.add_theme_stylebox_override("normal",Art.face("jade" if valid else "ruby"))
+			b.add_theme_stylebox_override("hover",Art.face("gold" if valid else "ruby"))
+	elif what == NOTIFICATION_DRAG_END and _dragging_skill:
+		_dragging_skill = false
+		for b in slots:
+			b.add_theme_stylebox_override("normal",Art.face("well"))
+			b.add_theme_stylebox_override("hover",Art.face("gold"))
+
 func refresh() -> void:
 	for i in 2:
 		tabs[i].add_theme_stylebox_override("normal",Art.face("gold" if i==bar else "rim"))
@@ -44,15 +74,47 @@ func refresh() -> void:
 			b.remove_child(child)
 			child.queue_free()
 		var id: String = profile.bindings[bar][i]
-		if id!="":
+		# A saved field spell keeps its position and remains replaceable.
+		b.modulate = Color(.72,.75,.82,.58) if _field_only(id) else Color.WHITE
+		var icon: TextureRect
+		if id.begins_with("cast:"):
+			var row := Data.Skills.get_skill(id.substr(5))
+			icon = SkillIcons.place(b,Rect2(4,2,34,34),row.id)
+			if not icon:
+				S.tex(b,Rect2(9,1,25,25),Art.texture("magic" if row.kind=="spell" else "skills"))
+				var initials := ""
+				for part in row.name.split(" "): initials += part.left(1)
+				if initials.length()==1: initials = row.name.left(3)
+				S.label(b,Rect2(0,22,42,15),initials.left(4),10,S.GOLD,true)
+		elif id!="":
 			S.tex(b,Rect2(6,3,31,31),Art.texture(ICONS.get(id,id)))
-		S.label(b,Rect2(4,1,13,13),str(i+1),10,Color("#f7e2ae") if id else Color("#b2c2d3"))
+		var number := S.label(b,Rect2(4,1,13,13),str(i+1),10,Color("#f7e2ae") if id else Color("#b2c2d3"))
+		if icon: number.add_theme_constant_override("outline_size",3)
 		var side := "Pet" if bar else "Traveler"
 		var description := _name(id) if id else "Empty · Click to assign"
 		b.accessibility_name = "%s %d · %s" % [side,i+1,description]
-		b.tooltip_text = b.accessibility_name + ("\nRight-click to reassign or clear." if id else "")
+		b.accessibility_description = _details(id) if id.begins_with("cast:") else ""
+		b.tooltip_text = b.accessibility_name + ("\n"+b.accessibility_description if b.accessibility_description else "") + ("\nRight-click to reassign or clear." if id else "")
+
+func _details(id: String) -> String:
+	var row := Data.Skills.get_skill(id.substr(5))
+	var line := SkillBook.description(row,profile.testing_skills())
+	if profile.testing_skills():
+		line = row.job+"   ·   Test mode\n"+line
+	else:
+		if row.hp > 0: line += "\nCosts %d HP." % row.hp
+		if row.coins > 0: line += "\nCosts %d coins." % row.coins
+		if row.coins < 0: line += "\nCosts %d coins per enemy level." % -row.coins
+	if row.use == "field": line += "\nField only"
+	if row.use == "battle": line += "\nBattle only"
+	return line
 
 func _name(id: String) -> String:
+	if id.begins_with("cast:"):
+		var row := Data.Skills.get_skill(id.substr(5))
+		if profile.testing_skills(): return "%s · Free" % row.name
+		if row.id == "prayer": return "Prayer · %d HP" % profile.prayer_cost()
+		return "%s · %d MP" % [row.name,row.mp]
 	if id=="skill": return Data.SKILL[profile.job]
 	if id in Data.PETS: return "Call "+Data.PETS[id].name
 	return NAMES.get(id,id.capitalize())
@@ -70,6 +132,9 @@ func switch(index: int) -> void:
 func activate(index: int) -> void:
 	if locked: return
 	var command: String = profile.bindings[bar][index]
+	if _field_only(command):
+		notice.emit("%s is only available outside battle." % Data.Skills.get_skill(command.substr(5)).name)
+		return
 	if command.is_empty(): configure(index)
 	else:
 		close_picker()
@@ -93,19 +158,81 @@ func configure(index: int) -> void:
 	move_to_front()
 	editing = index
 	var commands := Data.HERO_ACTIONS.duplicate() if bar==0 else ["Assist","Guard","pet_skill","pet_spell","book"] + Array(profile.roster)
+	if bar == 0 and (profile.testing_skills() or not (battle and profile.job == "Diviner" and profile.specialization == "")):
+		commands.append("Class skills")
 	var height := 63 + 27 * ceili(commands.size()/2.0)
 	picker = S.plate(self,Rect2(59,-height-41,304,height),"indigo")
 	picker.z_index = 3
 	S.titlebar(picker,"%s slot %d" % ["Pet" if bar else "Traveler",index+1],close_picker,false)
 	for i in commands.size():
 		var id: String = commands[i]
+		if id == "Class skills":
+			S.button(picker,Rect2(8+i%2*145,29+floori(i/2.)*27,142,25),id,_class_picker,true)
+			continue
 		var b := S.button(picker,Rect2(8+i%2*145,29+floori(i/2.)*27,142,25),_name(id),assign.bind(id))
 		b.add_theme_font_size_override("font_size",12)
+		if id == "skill": SkillDrag.attach(b,profile,{"action":id,"name":_name(id)})
 		if id in ["skill","guard","strike","stone"]: b.tooltip_text = "Battle command"
 	S.button(picker,Rect2(83,height-30,138,24),"Clear slot",assign.bind(""),true)
 
-func assign(id: String) -> void:
+func _class_picker(page := 0) -> void:
+	var rows := []
+	for row in profile.skill_book():
+		if row.kind != "passive" and profile.knows(row.id) and (not battle or row.use != "field"):
+			rows.append(row)
+	for child in picker.get_children():
+		picker.remove_child(child)
+		child.queue_free()
+	if profile.testing_skills():
+		_testing_picker(rows)
+		return
+	var pages := maxi(1,ceili(rows.size()/8.0))
+	var height := 63 + 29 * mini(8,rows.size()-page*8)
+	picker.position.y = -height-41
+	picker.size.y = height
+	S.titlebar(picker,"Class skills   ·   %d / %d" % [page+1,pages],close_picker,false)
+	for i in range(page*8,mini(rows.size(),page*8+8)):
+		_picker_row(picker,Rect2(8,29+29*(i%8),288,27),rows[i])
+	S.button(picker,Rect2(8,height-30,54,24),"‹",_class_picker.bind(page-1)).disabled = page == 0
+	S.button(picker,Rect2(242,height-30,54,24),"›",_class_picker.bind(page+1)).disabled = page == pages-1
+	S.button(picker,Rect2(71,height-30,162,24),"Clear slot",assign.bind(""),true)
+
+func _testing_picker(rows: Array) -> void:
+	picker.size.y = 326
+	picker.position.y = -picker.size.y-41
+	S.titlebar(picker,"Class skills   ·   Test mode",close_picker,false)
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = true
+	S.place(picker,scroll,Rect2(8,60,288,232))
+	var list := VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.add_theme_constant_override("separation",2)
+	scroll.add_child(list)
+	var buttons: Array[Button] = []
+	for row in rows:
+		var b := _picker_row(list,Rect2(),row)
+		b.custom_minimum_size.y = 27
+		b.focus_mode = Control.FOCUS_ALL
+		buttons.append(b)
+	SkillBook.add_search(picker,scroll,rows,buttons)
+	S.button(picker,Rect2(71,296,162,24),"Clear slot",assign.bind(""),true)
+
+func _picker_row(parent: Control, rect: Rect2, row: Dictionary) -> Button:
+	var id: String = "cast:"+row.id
+	var b := S.button(parent,rect,_name(id),assign.bind(id))
+	SkillIcons.place(b,Rect2(58,2,23,23),row.id)
+	SkillDrag.attach(b,profile,row)
+	b.tooltip_text = _details(id)
+	b.accessibility_description = b.tooltip_text
+	return b
+
+func assign(id: String, destination := -1) -> void:
 	# Preserve the pre-battle checkpoint until the player returns to the field.
-	if not profile.assign_slot(bar,editing,id,not battle): notice.emit(profile.error_message)
+	var index := editing if destination == -1 else destination
+	if not profile.assign_slot(bar,index,id,not battle):
+		notice.emit(profile.error_message)
+	elif destination != -1:
+		notice.emit("Traveler slot %d  ·  %s" % [index+1,_name(id)])
 	close_picker()
 	refresh()

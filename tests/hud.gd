@@ -129,7 +129,7 @@ func run() -> void:
 	await shot("album")
 	game.hud.tools.close()
 	game.encounter_size=1
-	game.start_battle("fox")
+	await game.start_battle("fox")
 	await process_frame
 	await tap(KEY_1)
 	check(game.arena.pending=="skill","Class shortcut targets in battle")
@@ -146,7 +146,7 @@ func run() -> void:
 	game.arena.dispatch("flee")
 	await tap(KEY_F7)
 	await until_acted()
-	game.return_from_battle()
+	await game.return_from_battle()
 	await process_frame
 	check(saved.load_profile(0) and saved.bindings[1][0]=="Guard" and game.hud.bar.bar==1,"Save shortcut on safe return")
 	finish()

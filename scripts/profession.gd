@@ -1,0 +1,162 @@
+extends RefCounted
+## Jobs stay stable for the save, wardrobe and pet systems. A specialization
+## adds a branch to the job and promotion retains everything on that branch.
+const Skills = preload("res://scripts/class_skills.gd")
+const Areas = preload("res://scripts/areas.gd")
+const WEAPONS = {"Axeman":"Oak Axe","Bladesman":"Oak Blade","Beastmaster":"Trail Whip","Trader":"Trail Abacus"}
+const WEAPON_TRADES = {
+	"Axeman":"axe","Bladesman":"blade","Swordsman":"swordmaking",
+	"Beastmaster":"whipmaking","Trader":"abacus","Diviner":"macemaking"
+}
+# For quest entries with no quest on this map, demonstrate a related move
+# and finish the encounter. Only victories after meeting the rank count.
+const TRIALS = {
+	"axe_flash":"axe_rain", "haymaker":"axe_flash", "air_blade":"blade_wave",
+	"phoenix":"air_blade", "air_sword":"quaker", "draco":"air_sword",
+	"merge":"synchron", "unleash":"merge", "qi_fist":"fist_wave", "morale":"fury",
+	"holy_star":"holy_ghost", "angels_call":"bless", "weakness":"poison_cloud",
+	"ares":"metal_crush", "ice_worm":"ice_spike", "hephaestus":"blood_boil",
+	"atlas":"rock_spike", "force_of_nature":"pontifex_giant_mallet"
+}
+const HEALS = {
+	"lesser_healing_force":12, "healing_force":24, "greater_healing_force":46,
+	"qi_flow":80, "qi_heal":120, "recovery":24, "holy_glow":48, "miracle":135,
+	"cherubic_chorus":105, "healing_spring":20
+}
+const HOMES = ["town","gion","village"]
+
+static func valid(p) -> bool:
+	if p.specialization == "":
+		if p.advanced: return false
+	elif p.specialization not in Skills.PATHS[p.job] or p.level < 10 or (p.advanced and p.level < 60): return false
+	if p.sealed_count < 0 or p.prayer_ticks not in range(7) or p.charm_until < 0: return false
+	if p.prayer_ticks > 0 and not p.knows("prayer"): return false
+	if p.encounter_charm != "" and (p.encounter_charm not in ["innocent","magnet"] or not p.knows(p.encounter_charm)): return false
+	var checked := {}
+	for id in p.trials:
+		if id not in TRIALS or id in checked or not p.knows(id) or not p.knows(TRIALS[id]): return false
+		checked[id] = true
+	if not p.waypoints.is_empty() and not p.knows("rainbow_bridge"): return false
+	for index in p.waypoints:
+		var point = p.waypoints[index]
+		if index not in ["0","1","2"] or not point is Dictionary: return false
+		if point.get("area") not in Areas.HOME or not point.get("spot") is Vector2 or not point.spot.is_finite(): return false
+	return true
+
+static func skill_lock(p, id: String) -> String:
+	var row := Skills.get_skill(id)
+	if row.is_empty(): return "Unknown technique."
+	if p.testing_skills(): return ""
+	if row.job not in [p.job, p.specialization, p.current_class()]:
+		return "Requires %s." % row.job
+	if p.level < row.rank: return "Requires level %d." % row.rank
+	if row.whip_rank > 0 and (not p.knows("whip_skill") or p.level < row.whip_rank):
+		return "Requires Whip rank %d." % row.whip_rank
+	if row.requires != "" and not p.knows(row.requires):
+		return "Learn %s first." % Skills.get_skill(row.requires).name
+	if p.sealed_count < row.captures: return "Seal %d pets (%d so far)." % [row.captures,p.sealed_count]
+	if id in TRIALS and id not in p.trials:
+		return "Win using %s." % Skills.get_skill(TRIALS[id]).name
+	return ""
+
+static func complete_trials(p, moves: Array) -> Array[String]:
+	var learned: Array[String] = []
+	for id in TRIALS:
+		if id in p.trials or TRIALS[id] not in moves: continue
+		var row := Skills.get_skill(id)
+		if p.current_class() == row.job and p.level >= row.rank:
+			p.trials.append(id)
+			learned.append(row.name)
+	return learned
+
+static func equipment_error(p, id: String) -> String:
+	if p.testing_skills(): return "" if Skills.all().has(id) else "Unknown technique."
+	var weapon: String = p.equipment.get("weapon","")
+	match id:
+		"block","protection","shield_strike":
+			if p.gear_visual(p.equipment.get("offhand",""),p.job) != "shield": return "Equip your shield."
+		"beastmaster_fist","fist","trader_fist","breaking_fist","smashing_fist","fist_bust","fist_wave","qi_fist":
+			if weapon != "": return "Unequip your weapon first."
+		"axe_skill","windy_axe","thunder_axe","axe_rain","axe_flash","haymaker", \
+		"blade_skill","lightning_blade","slashing_blade","blade_wave","air_blade","phoenix", \
+		"sword_skill","flying_sword","windy_sword","quaker","air_sword","draco", \
+		"whip_skill","god_of_beast_impact","abacus","magic_wand":
+			if p.gear_visual(weapon,p.job) != p.gear_visual("weapon",p.job): return "Equip your %s." % p.item_name("weapon")
+			# Several trades share a model. Keep crafted blades, swords and
+			# axes distinct while the starter adapts to the chosen branch.
+			var recipe: Array = p.Work.find_item(weapon)
+			var path: String = p.job if p.job == "Diviner" else p.specialization
+			if not recipe.is_empty() and recipe[0] != WEAPON_TRADES.get(path,""):
+				return "Equip your %s." % p.item_name("weapon")
+	return ""
+
+static func spell_multiplier(p, element: String) -> float:
+	if p.knows("divine_guardianship"): return 1.1
+	match element:
+		"Light": return 1.1 if p.knows("light_magic") else 1.0
+		"Dark": return 1.1 if p.knows("dark_magic") else 1.0
+		_: return 1.1 if p.knows("element_control") else 1.0
+
+static func healing(p, effect: String) -> int:
+	var stat: int = p.stats()[2 if p.job == "Diviner" else 1]
+	var value: int = HEALS[effect] + stat + p.level
+	if p.job == "Diviner":
+		value += p.pet_effect(p.pet_for_role("magic"),"magic")
+		value = roundi(value * spell_multiplier(p,Skills.get_skill(effect).element))
+	return value
+
+static func field_error(p, id: String) -> String:
+	var reason := skill_lock(p,id)
+	if reason != "": return reason
+	var row := Skills.get_skill(id)
+	if row.use not in ["both","field"]: return "Cannot use this in the field."
+	# Test casts can repeat even at full health or during Prayer recovery.
+	# Keep the normal area and destination checks for travel and encounters.
+	if not p.testing_skills():
+		if p.mp < row.mp: return "Need %d MP." % row.mp
+		if row.effect in HEALS and p.hp >= p.max_hp(): return "Your HP is full."
+		if row.effect == "prayer":
+			if p.prayer_ticks > 0: return "Already praying."
+			if p.mp >= p.max_mp(): return "Your MP is full."
+			if p.hp <= p.prayer_cost(): return "You need more HP to pray."
+	match row.effect:
+		"dark_ritual":
+			if p.area not in ["gion","village"] or p.quest != "complete": return "Use in Gion or Bluebird Village."
+		"chaos_gate","rainbow_bridge","town_portal":
+			if p.quest != "complete": return "Finish the Village Head’s errand first."
+		"bridge_of_light","home_portal":
+			if p.area == "town" and p.spot == Areas.HOME.town: return "You are already home."
+	return ""
+
+static func apply_field(p, row: Dictionary, destination: String) -> bool:
+	var effect: String = row.effect
+	if effect in HEALS:
+		p.hp = mini(p.max_hp(),p.hp + healing(p,effect))
+	else:
+		match effect:
+			"prayer":
+				p.hp -= p.prayer_cost()
+				p.prayer_ticks = 6
+			"innocent","magnet":
+				p.encounter_charm = effect
+				p.charm_until = p.minutes + 180
+			"rainbow_bridge":
+				if destination not in p.waypoints: return false
+				var point: Dictionary = p.waypoints[destination]
+				if not Areas.new(point.area).walkable(point.spot): return false
+				p.area = point.area
+				p.spot = point.spot
+			"bridge_of_light","home_portal","chaos_gate","town_portal":
+				if effect == "chaos_gate":
+					var places := HOMES.duplicate()
+					places.erase(p.area)
+					destination = places.pick_random()
+				elif effect != "town_portal":
+					destination = "town"
+				if destination not in HOMES: return false
+				p.area = destination
+				p.spot = Areas.HOME[destination]
+			"dark_ritual": pass # main.gd starts the encounter after the checkpoint.
+			_: return false
+	if not p.testing_skills(): p.mp -= row.mp
+	return true

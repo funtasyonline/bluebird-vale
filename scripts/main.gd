@@ -8,15 +8,23 @@ const Hud = preload("res://scripts/field_hud.gd")
 const Arena = preload("res://scripts/arena.gd")
 const Combat = preload("res://scripts/combat.gd")
 const Actor = preload("res://scripts/actor.gd")
+const PrayerCast = preload("res://scripts/prayer_cast.gd")
+const Work = preload("res://scripts/work_skills.gd")
+const WorkBook = preload("res://scripts/work_book.gd")
+const WorkSession = preload("res://scripts/work_session.gd")
 const FIELD_KEYS = ["bag","book","map","herb","egg","chat","smile","money"]
 const CTRL_KEYS = {KEY_Z:"status",KEY_X:"work",KEY_C:"book",KEY_B:"bag",KEY_N:"map"}
 var ui := CanvasLayer.new()
+var battle_fade := preload("res://scripts/battle_fade.gd").new()
 var display := preload("res://scripts/display_settings.gd").new()
 var entry: Entry
+var test_all_skills: bool = ProjectSettings.get_setting("testing/all_class_skills",false)
 var profile: Data
 var world: World
 var hud: Hud
 var modal: Control
+var work_session: WorkSession
+var prayer: PrayerCast
 var arena: Arena
 # Optional authored encounter size. Zero rolls a wild pack.
 var encounter_size := 0
@@ -31,6 +39,7 @@ var _previous_mode := 0
 func _ready() -> void:
 	get_tree().auto_accept_quit = false
 	add_child(ui)
+	add_child(battle_fade)
 	add_child(cue)
 	add_child(display)
 	display.changed.connect(_apply_display)
@@ -57,31 +66,43 @@ func to_entry() -> void:
 	_clear_area()
 	profile = null
 	entry = Entry.new()
+	entry.test_all_skills = test_all_skills
 	ui.add_child(entry)
 	entry.enter_world.connect(enter_world)
 	entry.display_requested.connect(_open_display)
 
 func _clear_area() -> void:
-	for n in [world,hud]:
+	if is_instance_valid(prayer):
+		cue.stop()
+		prayer = null
+	for n in [world,hud,work_session]:
 		if is_instance_valid(n):
 			n.hide()
 			n.process_mode = Node.PROCESS_MODE_DISABLED
 			n.queue_free()
 	world = null
 	hud = null
+	work_session = null
 
 func enter_world(traveler: Data) -> void:
 	if is_instance_valid(entry):
+		test_all_skills = entry.test_all_skills
 		entry.hide()
 		entry.queue_free()
 		entry = null
 	profile = traveler
+	if profile.testing_skills() and profile.quest != "complete":
+		profile.prepare_skill_test()
+		profile.area = "gion"
+		profile.spot = Areas.HOME.gion
 	party_slots.clear()
 	logs.clear()
 	_clock_elapsed = 0.0
 	_previous_mode=0
 	_build_area()
 	log_line("Welcome, %s.   %s." % [profile.hero_name,profile.objective()])
+	if profile.testing_skills():
+		log_line("Test save · Ctrl+X for all skills. Use Dark Ritual outdoors to start a battle.")
 
 func _build_area() -> void:
 	_clear_area()
@@ -95,6 +116,9 @@ func _build_area() -> void:
 	_apply_display()
 	world.interact.connect(interact)
 	world.encounter.connect(start_battle)
+	world.found_herb.connect(func():
+		_changed("Picking · Found a field herb.")
+		hud.panels.refresh())
 	world.invalid_ground.connect(log_line.bind("Choose open ground."))
 	hud=Hud.new()
 	hud.world=world
@@ -104,6 +128,7 @@ func _build_area() -> void:
 	hud.action.connect(dispatch)
 	hud.route.connect(_route)
 	hud.panels.changed.connect(_changed)
+	hud.panels.field_skill.connect(_field_skill)
 	hud.conversation.submitted.connect(_say)
 	world.show_tags(profile.preferences.names)
 	if _previous_mode==2: hud.set_map(2)
@@ -147,14 +172,20 @@ func save() -> bool:
 	return true
 
 func _process(delta: float) -> void:
-	if not world or arena: return
+	if not world or arena or battle_fade.visible: return
 	if display.is_open(): return
+	if work_session and not modal: work_session.advance(delta)
 	_clock_elapsed += delta
 	if _clock_elapsed>=1.0:
 		var tick := floori(_clock_elapsed)
 		_clock_elapsed -= tick
 		var before := profile.satiety
+		var praying := profile.prayer_ticks
 		profile.advance_time(tick)
+		if profile.prayer_ticks != praying:
+			hud.refresh()
+			hud.panels.refresh()
+			if not profile.prayer_ticks: log_line("Prayer complete · %d MP" % profile.mp)
 		if profile.satiety!=before:
 			hud.refresh()
 			if profile.satiety in [20,0]: log_line("Click the Food bar for a meal.")
@@ -177,13 +208,71 @@ func _retry_close() -> void:
 
 func _route(key: String) -> void:
 	if arena or modal: return
+	if work_session:
+		log_line("Press Stop before walking.")
+		return
 	if not world.approach(key): log_line("That route is unavailable.")
 
+func _work_book(skill := "", index := 0) -> void:
+	if work_session or arena or battle_fade.visible or display.is_open(): return
+	_open_modal()
+	var book := WorkBook.new()
+	book.item_icon = hud.panels.item_icon
+	S.place(modal,book,Rect2(((modal.size-WorkBook.WINDOW)*.5).round(),WorkBook.WINDOW))
+	book.set_anchors_preset(Control.PRESET_CENTER)
+	book.closed.connect(close_modal)
+	book.walk.connect(_walk_to_work)
+	book.start.connect(_start_work)
+	book.pouch.connect(func():
+		close_modal()
+		hud.show()
+		world.show_tags(profile.preferences.names)
+		hud.panels.show_pouch()
+	)
+	book.setup(profile,world.area,skill,index)
+
+func _walk_to_work(skill: String, index: int) -> void:
+	if work_session or arena or profile.area!="gion": return
+	close_modal()
+	hud.panels.close_all()
+	if not world.approach(Work.station(skill),_work_book.bind(skill,index)):
+		log_line("That work site is unreachable.")
+
+func _start_work(skill: String, index: int) -> void:
+	if work_session or arena or battle_fade.visible or display.is_open(): return
+	var reason := Work.work_error(profile,world.area,skill,index)
+	if reason!="":
+		log_line(reason)
+		return
+	close_modal()
+	hud.panels.close_all()
+	world.set_working(skill,index)
+	hud.quest.hide()
+	work_session = WorkSession.new()
+	ui.add_child(work_session)
+	work_session.stopped.connect(_stop_work)
+	work_session.updated.connect(func(message: String):
+		log_line(message)
+		if hud.panels.pouch: hud.panels.pouch.refresh()
+	)
+	work_session.setup(world,skill,index)
+	log_line("%s   ·   %s   ·   Press Stop to move." % [Work.NAMES[skill],work_session.item])
+
+func _stop_work() -> void:
+	if not work_session: return
+	log_line("Stopped working   ·   %s  × %d" % [work_session.item,work_session.completed])
+	work_session.hide()
+	work_session.queue_free()
+	work_session = null
+	world.set_working("")
+	hud.quest.visible = profile.preferences.objective
+
 func interact(key: String) -> void:
-	if arena or modal or not world.area.points.has(key): return
+	if arena or modal or work_session or not world.area.points.has(key): return
 	var info: Dictionary=world.area.points[key]
 	if world.hero.position.distance_to(info.landing)>15: return
 	match info.kind:
+		"work": _work_book(key)
 		"site":
 			if info.number==12:
 				profile.rest()
@@ -195,6 +284,8 @@ func interact(key: String) -> void:
 				dialog(info.title,"This trail leaves Gion. The next region is not open in this build.")
 			else:
 				dialog(info.title,Areas.Gion.NOTES[info.number-1])
+			if key in Work.SHOPS and modal:
+				S.button(modal.get_child(0),Rect2(20,127,221,31),"Work Skills",_work_book.bind(Work.SHOPS[key][0]))
 		"door":
 			if key=="bluebird":
 				dialog("Teleporter","The gates to Rainbow City and the Garden of Dreams are closed. The local route to Bluebird Village is open.","Visit Bluebird",_take_portal)
@@ -206,6 +297,7 @@ func interact(key: String) -> void:
 			if key=="host":
 				dialog(info.title,Areas.TALK[key]+"  •  %d coins, %d reputation."%[profile.gion_coins,profile.reputation],"Continue",close_modal,key)
 			elif key=="head": _head()
+			elif key=="market": _herb_shop()
 			elif key=="keeper":
 				profile.rest()
 				cue.cue("heal")
@@ -218,7 +310,86 @@ func _take_portal() -> void:
 	close_modal()
 	_travel("bluebird")
 
+func _herb_shop() -> void:
+	dialog("Sora   ·   Field herbs", "%d coins    •    %d herbs\nKeep three herbs for the road. I’ll buy any extras." % [profile.gion_coins,profile.herbs], "Close", close_modal)
+	var card := modal.get_child(0)
+	card.get_node("Dialogue").size.y = 60
+	for buying in [true,false]:
+		var label := ("Buy" if buying else "Sell") + "  ·  %d coins" % profile.herb_price(buying)
+		S.button(card, Rect2(25 if buying else 251,92,212,30),label,_trade.bind(buying),buying)
+
+func _trade(buying: bool) -> void:
+	if not profile.trade_herb(buying):
+		dialog("Field herbs",profile.error_message,"Return to Sora",_herb_shop)
+		return
+	_changed()
+	hud.panels.refresh()
+	_herb_shop()
+
+func _field_skill(id: String) -> void:
+	if modal or arena or battle_fade.visible: return
+	if work_session:
+		log_line("Press Stop before using a field skill.")
+		return
+	var reason := profile.field_error(id)
+	if reason != "":
+		log_line(reason)
+		return
+	var row := Data.Skills.get_skill(id)
+	if row.effect not in ["rainbow_bridge","town_portal"]:
+		_cast_field(id)
+		return
+	var rainbow: bool = row.effect == "rainbow_bridge"
+	dialog(row.name,"","Continue",close_modal)
+	var panel := modal.get_child(0)
+	panel.get_node("Dialogue").hide()
+	for i in 3:
+		var destination: String = str(i) if rainbow else Data.Profession.HOMES[i]
+		var caption: String
+		if rainbow:
+			var mark: Dictionary = profile.waypoints.get(destination,{})
+			caption = "Empty" if mark.is_empty() else "%s  (%d, %d)" % [Areas.TITLES[mark.area],mark.spot.x,mark.spot.y]
+			S.button(panel,Rect2(323,30+32*i,145,28),"Set here",_mark.bind(i))
+		else:
+			caption = Areas.TITLES[destination]
+		var button := S.button(panel,Rect2(20,30+32*i,292 if rainbow else 448,28),caption,_cast_field.bind(id,destination),true)
+		button.disabled = rainbow and not profile.waypoints.has(destination)
+
+func _mark(index: int) -> void:
+	close_modal()
+	if profile.mark_waypoint(index): log_line("Rainbow Bridge · Location %d saved." % (index+1))
+	else: log_line(profile.error_message)
+
+func _cast_field(id: String, destination := "") -> void:
+	if work_session: return
+	close_modal()
+	if arena or battle_fade.visible: return
+	var row := Data.Skills.get_skill(id)
+	if not profile.cast_field(id,destination):
+		log_line(profile.error_message)
+		return
+	match row.effect:
+		"prayer":
+			if hud.panels.skill_book: hud.panels.toggle("work")
+			if is_instance_valid(prayer): prayer.queue_free()
+			prayer = PrayerCast.new()
+			prayer.finished.connect(world.refresh,CONNECT_ONE_SHOT)
+			world.hero.add_child(prayer)
+			cue.cue("prayer")
+		"rainbow_bridge","town_portal","home_portal","bridge_of_light","chaos_gate":
+			_previous_mode = hud.mode
+			_build_area()
+		"dark_ritual":
+			world.freeze(true)
+			await battle_fade.play(_show_battle.bind(["fox","hare"].pick_random(),5))
+			arena.start_turn()
+			return
+		_: cue.cue("heal")
+	_changed("%s  ·  %d HP  ·  %d MP" % [row.name,profile.hp,profile.mp])
+	hud.panels.refresh()
+
 func _travel(key: String) -> void:
+	if work_session: return
 	if not Areas.can_travel(profile,key):
 		var line := "Speak to the Village Head by the jade desk to start your first errand."
 		if profile.quest=="active": line = "The street is still closed. Collect all three chests and hatch your Beast Egg, then report to the Village Head."
@@ -285,26 +456,41 @@ func _chest(key: String) -> void:
 		dialog(key.capitalize(),profile.error_message)
 		return
 	cue.cue("heal")
+	var items := profile.rewards_for(key)
 	var rewards := PackedStringArray()
-	for item in Data.REWARDS[key]: rewards.append(profile.item_name(item))
-	var message := "Received "+ "  +  ".join(rewards)
+	for item in items: rewards.append(profile.item_name(item))
+	var message := "Received "+ ", ".join(rewards)
 	_changed(message)
 	hud.panels.refresh()
 	dialog(key.capitalize()+"   ·   Chest opened",message+"\n"+profile.objective()+".","Inventory" if key=="hatchery" else "Continue",_inventory if key=="hatchery" else close_modal)
-	var card := modal.get_child(0)
+	var card := modal.get_child(0) as Panel
 	var reward := card.get_node("Dialogue") as Label
-	reward.position.x = 99
-	reward.size.x = 376
-	var items: Array = Data.REWARDS[key]
+	var bundle := items.size() > 2
+	var step := 52 if bundle else 60
+	if bundle:
+		# Break between items to keep each name intact in the two text rows.
+		var split := ceili(rewards.size() * .5)
+		reward.text = "Received %s,\n%s." % [", ".join(rewards.slice(0,split)),", ".join(rewards.slice(split))]
+		reward.position = Vector2(14,71)
+		reward.size = Vector2(460,52)
+		reward.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		reward.add_theme_font_size_override("font_size",13)
+		S.label(card,Rect2(16,127,231,31),profile.objective()+".",13,S.INK,true)
+	else:
+		reward.position.x = 26 + items.size()*step
+		reward.size.x = 471-reward.position.x
 	for i in items.size():
-		var width := 53 if items.size()==1 else 36
-		S.tex(card, Rect2(15+i*39+(10 if width==53 else 0),76-width*0.5,width,width),hud.panels.item_icon(items[i]))
+		var x := ((card.size.x-items.size()*step)*.5 if bundle else 14.0) + i*step
+		var cell := S.plate(card,Rect2(x+5,29,42,42) if bundle else Rect2(x,49,52,52),"slot")
+		cell.tooltip_text = rewards[i]
+		cell.accessibility_name = rewards[i]
+		S.tex(cell, Rect2(Vector2(2,2),cell.size-Vector2(4,4)),hud.panels.item_icon(items[i]))
 
 func _inventory() -> void:
 	close_modal()
 	hud.panels.show_item("egg")
 
-func dialog(title: String, message: String, caption := "Continue", confirm: Callable = Callable(), npc := "") -> void:
+func _open_modal() -> void:
 	close_modal()
 	world.camera.position=world.hero.position
 	world.camera.force_update_scroll()
@@ -316,6 +502,10 @@ func dialog(title: String, message: String, caption := "Continue", confirm: Call
 	if hud.mode==1: hud.set_map(0)
 	modal=S.shade(ui,0.13,true)
 	modal.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	hud.log_text.hide()
+
+func dialog(title: String, message: String, caption := "Continue", confirm: Callable = Callable(), npc := "") -> void:
+	_open_modal()
 	var panel := S.plate(modal,Rect2((modal.size.x-488)/2,modal.size.y-251,488,171),"paper")
 	panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	S.titlebar(panel,title,close_modal)
@@ -334,9 +524,8 @@ func dialog(title: String, message: String, caption := "Continue", confirm: Call
 	body.text=message
 	body.size=Vector2(471-x,93)
 	body.name="Dialogue"
-	hud.log_text.hide()
 	var callback := confirm if confirm.is_valid() else close_modal
-	if caption not in ["Continue","Thanks"]:
+	if caption not in ["Continue","Thanks","Close"]:
 		S.button(panel,Rect2(137,127,112,31),"Back",close_modal)
 	S.button(panel,Rect2(259,127,209,31),caption,callback,true)
 
@@ -354,6 +543,12 @@ func dispatch(key: String) -> void:
 	if arena:
 		arena.dispatch(key)
 		return
+	if work_session and (key in ["work_skills","switch","objective"] or key.begins_with("show:")):
+		log_line("Press Stop to finish working first.")
+		return
+	if key.begins_with("cast:"):
+		_field_skill(key.substr(5))
+		return
 	if key.begins_with("show:"):
 		var expression := key.trim_prefix("show:")
 		world.hero.perform(expression)
@@ -366,6 +561,7 @@ func dispatch(key: String) -> void:
 	hud.bar.close_picker()
 	match key:
 		"display": _open_display()
+		"work_skills": _work_book()
 		"eat":
 			if profile.eat(): _changed("Ate a meal. Satiety is now %d%%." % profile.satiety)
 			else: log_line(profile.error_message)
@@ -390,11 +586,21 @@ func dispatch(key: String) -> void:
 		"switch": dialog("Traveler","Return to the realm and choose a different traveler?","Save and switch travelers",to_entry)
 
 func start_battle(species: String) -> void:
-	if arena or profile.area not in ["gion","village"] or profile.quest!="complete" or species not in ["fox","hare"]: return
+	if arena or battle_fade.visible or work_session: return
+	if profile.area not in ["gion","village"] or profile.quest!="complete" or species not in ["fox","hare"]: return
 	world.freeze(true)
 	if not save():
 		dialog("Encounter postponed",profile.error_message)
 		return
+	await battle_fade.play(_show_battle.bind(species))
+	arena.start_turn()
+
+func _show_battle(species: String, extra_levels := 0) -> void:
+	# End any field presentation before starting combat. The field clock and
+	# remaining MP recovery ticks stay paused until the traveler returns.
+	if is_instance_valid(prayer):
+		prayer.finish()
+		cue.stop()
 	hud.panels.close_all()
 	hud.tools.close()
 	hud.bar.close_picker()
@@ -405,12 +611,16 @@ func start_battle(species: String) -> void:
 	arena=Arena.new()
 	arena.hud=hud
 	arena.message.connect(log_line)
-	arena.fight=Combat.new(profile,species,encounter_size,hud.tools.party_members())
+	arena.fight=Combat.new(profile,species,encounter_size,hud.tools.party_members(),extra_levels)
 	ui.add_child(arena)
 	arena.finished.connect(return_from_battle)
 
 func return_from_battle() -> void:
-	if not arena or arena.busy or arena.fight.outcome.is_empty(): return
+	if battle_fade.visible or not arena or arena.busy or arena.fight.outcome.is_empty(): return
+	await battle_fade.play(_show_field)
+	world.freeze(false)
+
+func _show_field() -> void:
 	var fight := arena.fight
 	if fight.outcome=="Defeated":
 		profile.rest()
@@ -439,13 +649,16 @@ func _unhandled_key_input(e: InputEvent) -> void:
 		elif hud.close_guide(): pass
 		elif hud.mode==1: hud.set_map(0)
 		elif not hud.panels.close_top(): dispatch("switch")
-	elif modal: return
+	elif modal:
+		if e.keycode==KEY_W and modal.get_child(0) is WorkBook: close_modal()
+		else: return
 	elif e.keycode>=KEY_1 and e.keycode<=KEY_8: hud.bar.activate(e.keycode-KEY_1)
 	elif e.keycode==KEY_ENTER: hud.chat.grab_focus()
 	elif e.ctrl_pressed and CTRL_KEYS.has(e.keycode): dispatch(CTRL_KEYS[e.keycode])
 	elif e.keycode>=KEY_F5 and e.keycode<=KEY_F12:
 		dispatch("quick_map" if e.keycode==KEY_F7 else FIELD_KEYS[e.keycode-KEY_F5])
 	elif e.keycode==KEY_I: dispatch("bag")
+	elif e.keycode==KEY_W and not e.ctrl_pressed: dispatch("work_skills")
 	elif e.keycode==KEY_P: dispatch("book")
 	elif e.keycode==KEY_M: dispatch("quick_map")
 	elif e.keycode==KEY_F2:

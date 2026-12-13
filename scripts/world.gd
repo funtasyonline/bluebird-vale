@@ -2,6 +2,7 @@ extends Node2D
 signal interact(key: String)
 signal encounter(species: String)
 signal invalid_ground
+signal found_herb
 const Data = preload("res://scripts/profile.gd")
 const Areas = preload("res://scripts/areas.gd")
 const Landscape = preload("res://scripts/landscape.gd")
@@ -10,6 +11,8 @@ const Prop = preload("res://scripts/props.gd")
 const S = preload("res://scripts/skin.gd")
 const CELL = 12
 const SPEED = 212.0
+const FIRST_ENCOUNTER := Vector2(135,215)
+const NEXT_ENCOUNTER := Vector2(164,258)
 var profile: Data
 var area: Areas
 var nav := AStarGrid2D.new()
@@ -23,7 +26,12 @@ var steering := false
 var hold_time := 0.0
 var marker := Vector2.ZERO
 var arrival := ""
+var _on_arrival := Callable()
 var blocked := false
+var working := false
+var work_tag: Label
+var _fishing_line: Node2D
+var _pet_rest := Vector2.INF
 var hero := Actor.new()
 var ally := Actor.new()
 var camera := Camera2D.new()
@@ -33,6 +41,7 @@ var signs := {}
 var chests := {}
 var large: Array[Node2D] = []
 var roaming := 0.0
+var picking_distance := 0.0
 var last_species := ""
 var _names := true
 var _in_battle := false
@@ -41,7 +50,11 @@ var _cursor := ""
 func _ready() -> void:
 	area = Areas.new(profile.area)
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	var environment: Node2D = preload("res://scripts/gion_ground.gd").new(area) if area.id=="gion" else Landscape.new(area)
+	var environment: Node2D
+	if area.id == "gion":
+		environment = preload("res://scripts/gion_ground.gd").new(area)
+	else:
+		environment = Landscape.new(area)
 	environment.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	add_child(environment)
 	if area.id in ["gion","village"]: add_child(preload("res://scripts/breeze.gd").new())
@@ -70,12 +83,16 @@ func _ready() -> void:
 			"chest":
 				chests[key] = Prop.new("closed",t.pos,46)
 				depth.add_child(chests[key])
+			"work":
+				var post := preload("res://scripts/work_site.gd").new(key)
+				post.position = t.pos
+				depth.add_child(post)
 			"door":
 				if key in ["up","stairs"]:
 					var stair := Prop.new("stairs",t.pos,126)
 					depth.add_child(stair)
-		var above: int = {"npc":82,"wild":38,"chest":52,"door":55,"site":57}[t.kind]
-		if t.kind=="npc": above = roundi(units[key]._height) + 9
+		var above: int = {"npc":82,"wild":38,"chest":52,"door":55,"site":57,"work":78}[t.kind]
+		if t.kind in ["npc","wild"]: above = roundi(units[key]._height) + 9
 		if key == "street": above = 44
 		if area.id=="gion" and t.has("number"): above=22
 		var label := S.label(self,Rect2(t.pos-Vector2(127,above+16),Vector2(254,22)),"",12,S.CREAM,true,true)
@@ -88,6 +105,11 @@ func _ready() -> void:
 	name_tag.add_theme_constant_override("outline_size",4)
 	name_tag.z_index = 4
 	signs["hero"] = name_tag
+	# This status stays visible independently of ordinary nameplates and F2.
+	work_tag = S.label(hero,Rect2(-42,0,84,22),"Working",14,Color("#ffe598"),true,true)
+	work_tag.add_theme_stylebox_override("normal",S.box(Color("#123643f2"),Color("#f4cb77"),10))
+	work_tag.z_index = 6
+	work_tag.hide()
 	refresh()
 	_setup_grid()
 	if area.id=="gion":
@@ -103,7 +125,7 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_fit_camera)
 	_fit_camera()
 	relocate(profile.spot)
-	roaming = randf_range(135,215)
+	roaming = randf_range(FIRST_ENCOUNTER.x,FIRST_ENCOUNTER.y)
 
 func set_field_zoom(value: float) -> void:
 	_field_zoom = value
@@ -119,6 +141,7 @@ func refresh() -> void:
 	var model := profile.race.to_lower()
 	hero.setup(model,Actor.field_height(model),profile.dye,profile)
 	signs["hero"].position.y = -roundi(hero._height)-22
+	work_tag.position.y = signs["hero"].position.y - 23
 	ally.visible = not profile.pet.is_empty()
 	if ally.visible:
 		ally.setup(profile.pet,Actor.field_height(profile.pet))
@@ -130,6 +153,7 @@ func refresh() -> void:
 		var label: Label = signs[key]
 		var caption: String = t.title
 		var col := Color("#f3eed6")
+		if t.kind == "work": col = Color("#aaffe1")
 		if t.kind == "door":
 			var free := Areas.can_travel(profile,key)
 			caption = ("›  " if free else "Locked  ·  ")+caption
@@ -153,13 +177,13 @@ func show_tags(value: bool) -> void:
 
 func battle_view(value: bool) -> void:
 	_in_battle = value
-	freeze(value)
 	hero.visible = not value
 	ally.visible = not value and not profile.pet.is_empty()
 	for unit in units.values(): unit.visible = not value
 	show_tags(_names)
 
 func relocate(point: Vector2) -> void:
+	if working: return
 	var start := point
 	if not point.is_finite() or not walkable(point) or _near_cell(point)==Vector2i(-1,-1):
 		start = Areas.HOME[area.id]
@@ -298,19 +322,29 @@ func navigate(point: Vector2, intent := "") -> bool:
 	return true
 
 func _follow_route(route: PackedVector2Array, intent: String) -> void:
+	_on_arrival = Callable()
 	if path.is_empty() or not steering: travel_time = 0.0
 	path = route
 	arrival = intent
 	marker = path[-1]
 	queue_redraw()
 
-func approach(key: String) -> bool:
+func approach(key: String, on_arrival := Callable()) -> bool:
 	if not area.points.has(key): return false
-	return navigate(area.points[key].landing,key)
+	if not navigate(area.points[key].landing,key): return false
+	_on_arrival = on_arrival
+	return true
 
 func _at(p: Vector2) -> String:
 	for key in area.points:
 		if area.points[key].hit.has_point(p): return key
+	# Only the visible text is clickable, not the entire label layout.
+	for key in area.points:
+		if area.points[key].kind not in ["wild","work"]: continue
+		var label: Label = signs[key]
+		if not label.visible or label.modulate.a < .5: continue
+		var size := label.get_minimum_size()
+		if Rect2(label.position+(label.size-size)*.5,size).has_point(p): return key
 	return ""
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -327,9 +361,56 @@ func click_world(point: Vector2) -> void:
 	if key.is_empty(): navigate(point)
 	else: approach(key)
 
+func set_working(skill: String, index := 0) -> void:
+	working = not skill.is_empty()
+	work_tag.visible = working
+	freeze(working)
+	if not working or _fishing_line: put_away_tools()
+	if not working: return
+	hero.work_skill = skill
+	hero.work_recipe = index
+	hero.work_time = 0.
+	# A follower can stop directly in front of a workbench on arrival.
+	hero.z_index = 1
+	if ally.visible and ally.position.distance_to(hero.position+Vector2(-23,9)) < 44.:
+		for offset in [Vector2(36,14),Vector2(36,-14),Vector2(21,-32)]:
+			var rest: Vector2 = hero.position+offset
+			if walkable(rest) and clear_segment(ally.position,rest) and clear_segment(rest,hero.position):
+				_pet_rest = rest
+				break
+	# Open the work surface toward the camera instead of hiding it behind
+	# the traveler when a workshop door faces south.
+	hero.facing = 7
+	if skill=="fishing":
+		var target: Vector2 = area.points.fishing.pos + Vector2(-6,6.5)*Areas.Gion.UNIT
+		_fishing_line = preload("res://scripts/fishing_line.gd").new(hero,target-hero.position)
+		hero.add_child(_fishing_line)
+		hero.step_direction(target-hero.position)
+	refresh()
+
+func put_away_tools() -> void:
+	if hero.work_skill.is_empty(): return
+	hero.work_skill = ""
+	hero.work_recipe = 0
+	hero.work_time = 0.
+	hero.z_index = 0
+	if _pet_rest.is_finite():
+		# Stop can arrive partway through the pet's step. Follow from there.
+		_pet_rest = Vector2.INF
+		ally.walk = false
+		trail = PackedVector2Array([ally.position,hero.position])
+		trail_length = ally.position.distance_to(hero.position)
+	if _fishing_line:
+		_fishing_line.hide()
+		_fishing_line.queue_free()
+		_fishing_line = null
+	refresh()
+
 func freeze(value: bool) -> void:
-	blocked = value
+	# Closing a menu must never release a work session.
+	blocked = value or working
 	if value:
+		_on_arrival = Callable()
 		steering = false
 		_cursor = ""
 		Input.set_default_cursor_shape(Input.CURSOR_ARROW)
@@ -340,6 +421,11 @@ func freeze(value: bool) -> void:
 		queue_redraw()
 
 func _physics_process(delta: float) -> void:
+	if _pet_rest.is_finite() and ally.position != _pet_rest:
+		ally.step_direction(_pet_rest-ally.position)
+		ally.position = ally.position.move_toward(_pet_rest,SPEED*delta)
+		ally.walk = ally.position != _pet_rest
+		if not ally.walk: ally.step_direction(hero.position-ally.position)
 	if blocked: return
 	if steering:
 		if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or get_viewport().gui_get_hovered_control():
@@ -368,23 +454,37 @@ func _physics_process(delta: float) -> void:
 		if hero.position == target: path.remove_at(0)
 	hero.step_direction(hero.position-previous)
 	profile.spot = hero.position
+	var walked := hero.position.distance_to(previous)
+	if profile.specialization == "Trader" and profile.knows("picking"):
+		picking_distance += walked
+		if picking_distance >= 900:
+			picking_distance -= 900
+			if randf() < .25:
+				profile.herbs += 1
+				found_herb.emit()
 	travel_time += delta
 	queue_redraw()
-	var wild := (area.id=="village" and Areas.MEADOW.has_point(hero.position)) or (area.id=="gion" and Areas.Gion.GLADE.has_point(hero.position/Areas.Gion.UNIT))
-	if wild and arrival.is_empty():
-		roaming -= hero.position.distance_to(previous)
+	# Explicit pet challenges, quests and service routes keep their destination.
+	# A wilderness map pin counts just like clicking the ground.
+	if area.wild_at(hero.position) and (arrival.is_empty() or area.points[arrival].get("overland",false)):
+		if profile.charm_until > profile.minutes:
+			walked *= 2.0 if profile.encounter_charm == "magnet" else 0.5
+		roaming -= walked
 		if roaming<=0:
 			_start("hare" if last_species=="fox" else "fox")
 			return
 	if path.is_empty():
 		var key := arrival
 		arrival = ""
+		var callback := _on_arrival
+		_on_arrival = Callable()
 		queue_redraw()
 		if key.is_empty(): return
 		var info: Dictionary = area.points[key]
 		if hero.position.distance_to(info.landing)>14: return
 		hero.step_direction(info.pos-hero.position)
 		if info.kind=="wild": _start(key)
+		elif callback.is_valid(): callback.call()
 		else: interact.emit(key)
 
 # Follow actual foot positions, including corners. A fixed frame delay makes
@@ -407,7 +507,7 @@ func _record_step(at: Vector2) -> void:
 
 func _start(species: String) -> void:
 	last_species = species
-	roaming = randf_range(164,258)
+	roaming = randf_range(NEXT_ENCOUNTER.x,NEXT_ENCOUNTER.y)
 	freeze(true)
 	encounter.emit(species)
 
@@ -415,9 +515,17 @@ func _process(delta: float) -> void:
 	if _names and not _in_battle:
 		# Fade the entire caption before its first or last letter is clipped.
 		var screen := get_viewport_rect().size
+		var title_bounds := work_tag.get_global_rect()
+		var name_size: Vector2 = signs.hero.get_minimum_size()
+		title_bounds = title_bounds.merge(Rect2(signs.hero.get_global_rect().get_center() - name_size*.5,name_size))
 		for label: Label in signs.values():
 			var center := label.get_global_transform_with_canvas() * (label.size*.5)
-			var margin := center.min(screen-center) - label.get_minimum_size()*camera.zoom*.5
+			var ink := label.get_minimum_size()
+			var caption := Rect2(label.get_global_rect().get_center()-ink*.5,ink)
+			if working and label != signs.hero and title_bounds.intersects(caption):
+				label.modulate.a = 0
+				continue
+			var margin := center.min(screen-center) - ink*camera.zoom*.5
 			label.modulate.a = clampf(minf(margin.x,margin.y)/12.0,0.0,1.0)
 	if blocked: return
 	var over := _at(get_local_mouse_position()) if not get_viewport().gui_get_hovered_control() else ""

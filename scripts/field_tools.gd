@@ -152,7 +152,7 @@ func _friends() -> void:
 		var p := contacts[i]
 		var row := S.plate(frame,Rect2(11,62+54*i,342,51),"inset")
 		S.label(row,Rect2(9,2,148,23),p.hero_name,14,S.CREAM,false,true).clip_text = true
-		S.label(row,Rect2(9,24,148,20),"Lv %d · %s" % [p.level,p.job],11,S.GOLD)
+		S.label(row,Rect2(9,24,148,20),"Lv %d · %s" % [p.level,p.current_class()],11,S.GOLD).clip_text=true
 		S.button(row,Rect2(157,10,72,30),"Remove" if p.slot in profile.friends else "Add",_friend.bind(p.slot),p.slot in profile.friends)
 		S.button(row,Rect2(233,10,49,30),"Mail",compose.bind(p.hero_name))
 		S.button(row,Rect2(285,10,52,30),"Tell",_tell.bind(p.hero_name))
@@ -266,8 +266,8 @@ func _invite(key: String) -> void:
 			var row := S.plate(frame,Rect2(12,235+43*i,340,41),"inset")
 			var active := other.slot in party_slots
 			S.label(row,Rect2(8,1,202,20),other.hero_name,13,S.GOLD).clip_text=true
-			var detail: String = other.job + (" · "+Data.PETS[other.pet].name if other.pet!="" else "")
-			S.label(row,Rect2(8,19,202,18),detail,11,S.CREAM)
+			var detail: String = other.current_class() + (" · "+Data.PETS[other.pet].name if other.pet!="" else "")
+			S.label(row,Rect2(8,19,202,18),detail,11,S.CREAM).clip_text=true
 			var b := S.button(row,Rect2(211,6,122,29),"Remove" if active else "Add to party",_party.bind(other.slot),active)
 			if not active and not other.preferences.Party:
 				b.text="Declined"

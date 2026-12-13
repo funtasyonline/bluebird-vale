@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fairyland · Cast studies</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light;--ink:#233d33;--muted:#666b5b;--paper:#faf6eb;--line:#d9d1b9;--gold:#995322}
+body{margin:0 auto;padding:clamp(16px,3vw,46px);max-width:1440px;background:var(--paper);color:var(--ink);font:16px/1.55 system-ui,sans-serif}
+a{color:var(--gold);text-decoration-thickness:1px;text-underline-offset:4px}
+header,nav,.modes{display:flex;align-items:center;flex-wrap:wrap;gap:.55em 1.1em}
+header{justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:1.1em;margin-bottom:1.6em}
+nav{font-size:.92rem}
+h1,h2{font:normal clamp(2rem,3.2vw,3.4rem)/1.1 Georgia,serif;letter-spacing:-.035em;margin:0}
+h2{font-size:2rem;margin:1.4em 0 .6em}
+.eyebrow{font-size:.73rem;letter-spacing:.18em;text-transform:uppercase;font-weight:700;color:var(--gold);margin-bottom:.6em}
+main{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(260px,1fr);gap:clamp(20px,3vw,48px);align-items:start}
+figure{margin:0}
+img,video{display:block;width:100%;border-radius:8px}
+figcaption,p{color:var(--muted);font-size:.94rem;margin:10px 0}
+.frame{position:relative;overflow:hidden;border-radius:8px;aspect-ratio:400/297;--cut:23%;background:#e9dec9}
+.frame img{position:absolute;inset:0;width:100%;height:100%;border-radius:0}
+#before{clip-path:inset(0 calc(100% - var(--cut)) 0 0)}
+#rule{position:absolute;inset:0 auto 0 var(--cut);width:2px;background:#fff9df;box-shadow:0 0 5px #2219;transform:translateX(-50%)}
+#rule::after{content:'↔';display:grid;place-items:center;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:var(--paper);color:var(--ink);width:36px;height:36px;border-radius:50%;box-shadow:0 2px 8px #2216;font-size:22px}
+#split{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:ew-resize;touch-action:pan-y}
+.frame:focus-within{outline:3px solid var(--gold);outline-offset:3px}
+.modes{margin-top:16px;gap:8px}
+button{border-radius:2em;border:1px solid var(--line);background:transparent;color:var(--ink);font:600 .86rem system-ui;cursor:pointer;padding:.56rem 1rem}
+button:hover{border-color:var(--ink)}
+button[aria-pressed=true]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+aside h2{font-size:1.75rem;margin:.95em 0 .25em}
+aside img{max-width:400px}
+aside figcaption{font-size:.83rem}
+.gallery{display:grid;gap:20px;grid-template-columns:repeat(3,1fr);align-items:start}
+.gallery img{aspect-ratio:400/297;object-fit:contain;background:#ece6d8}
+.gallery a{text-decoration:none}
+.gallery a:hover img{outline:3px solid var(--gold);outline-offset:2px}
+.gallery b{display:block;color:var(--ink);font-family:Georgia,serif;font-size:1.25rem;font-weight:400}
+footer{border-top:1px solid var(--line);padding-top:1em;margin:2em 0}
+@media(max-width:820px){main{grid-template-columns:1fr}aside{display:grid;grid-template-columns:1fr 1fr;gap:20px}aside h2{margin-top:0}.gallery{grid-template-columns:1fr 1fr}}
+@media(max-width:540px){aside,.gallery{grid-template-columns:1fr}.modes button{padding:.55em .85em}}
+</style>
+<header>
+  <div><div class="eyebrow">Fairyland &nbsp; / &nbsp; Character studies</div><h1>Rowan &amp; companions</h1></div>
+  <nav><a href="../Rowan-and-companions.blend">Blender project</a><a href="../turntable.mp4">Turntable</a><a href="../meadow.png">In game</a></nav>
+</header>
+<main>
+  <figure>
+    <div class="frame" id="frame">
+      <img src="08-fairyland.png" alt="Refined Rowan, Clover Hare, Cinder Fox and Dew Slime on a cobbled lane">
+      <img id="before" src="00-matched.png" alt="Original models shown at left under matching daylight">
+      <div id="rule" aria-hidden="true"></div>
+      <input type="range" min="0" max="100" value="23" id="split" aria-label="Percentage of the original render visible">
+    </div>
+    <div class="modes">
+      <button data-cut="100" aria-pressed="false">Original</button>
+      <button data-cut="23" aria-pressed="true">Compare</button>
+      <button data-cut="0" aria-pressed="false">Refined</button>
+    </div>
+    <figcaption>Drag across the image or use the arrow keys. The original is on the left and the refined cast is on the right. Both renders use the same camera, courtyard and light.</figcaption>
+  </figure>
+  <aside>
+    <figure><a href="target.webp"><img src="target.webp" alt="The supplied illustration showing the four characters on a sunlit path"></a>
+      <figcaption>Original reference &nbsp; · &nbsp; 400 × 297</figcaption></figure>
+    <div><h2>What to compare</h2><p>Follow the line from Rowan’s eyes to the jade orb, then compare the cape, the fox’s brush and the rabbit’s chest. Watch how the droplet meets the slime’s crown.</p>
+    <p><a href="00-matched.png">Before</a> &nbsp; / &nbsp; <a href="08-fairyland.png">After</a> &nbsp; / &nbsp; <a href="08-rowan.png">Rowan close-up</a></p></div>
+  </aside>
+</main>
+<h2>From the first render to the game</h2>
+<div class="gallery">
+  <a href="00-baseline.png"><figure><img loading="lazy" src="00-baseline.png" alt="Original cast, neutral backdrop"><figcaption><b>00 &nbsp; Starting point</b>Original models under daylight.</figcaption></figure></a>
+  <a href="01-rowan.png"><figure><img loading="lazy" src="01-rowan.png" alt="First Rowan pass"><figcaption><b>01 &nbsp; Proportions</b>Shorter stance, smaller eyes and a higher jewel.</figcaption></figure></a>
+  <a href="02-rowan.png"><figure><img loading="lazy" src="02-rowan.png" alt="First courtyard setup"><figcaption><b>02 &nbsp; Silhouette</b>Staff clearance, head turn and cape width.</figcaption></figure></a>
+  <a href="03-portrait.png"><figure><img loading="lazy" src="03-portrait.png" alt="Detail of the shoulder and hair"><figcaption><b>03 &nbsp; Portrait</b>Cleaner shoulder and fuller temple locks.</figcaption></figure></a>
+  <a href="04-rowan-master.png"><figure><img loading="lazy" src="04-rowan-master.png" alt="Approved Rowan study"><figcaption><b>04 &nbsp; Rowan master</b>Chosen expression, stance and material palette.</figcaption></figure></a>
+  <a href="05-companions.png"><figure><img loading="lazy" src="05-companions.png" alt="First companion revisions"><figcaption><b>05 &nbsp; Companions</b>Rounder bibs and a joined water droplet.</figcaption></figure></a>
+  <a href="06-lane.png"><figure><img loading="lazy" src="06-lane.png" alt="Revised ears, tails and paving"><figcaption><b>06 &nbsp; Pose</b>Lower muzzles, curved ears and a softer brush.</figcaption></figure></a>
+  <a href="07-daylight.png"><figure><img loading="lazy" src="07-daylight.png" alt="Contact and fur color revision"><figcaption><b>07 &nbsp; Daylight</b>Stronger contact shadows and fur gradients.</figcaption></figure></a>
+  <a href="08-fairyland.png"><figure><img loading="lazy" src="08-fairyland.png" alt="Finished cast"><figcaption><b>08 &nbsp; Final cast</b>Refined smile, hair accents and stitched hem.</figcaption></figure></a>
+  <a href="../palm.png"><figure><img loading="lazy" src="../palm.png" alt="Close-up of the hand gripping the staff"><figcaption><b>Grip study</b>Curved fingers and worn leather.</figcaption></figure></a>
+  <a href="../market.png"><figure><img loading="lazy" src="../market.png" alt="Regular gameplay camera"><figcaption><b>Game distance</b>Godot’s standard gameplay camera.</figcaption></figure></a>
+  <a href="../poses.png"><figure><img loading="lazy" src="../poses.png" alt="Actors walking in eight directions"><figcaption><b>Motion check</b>All eight travel directions.</figcaption></figure></a>
+</div>
+<footer><nav><a href="../grips.png">Equipment sheet</a><a href="00-original.blend">Original Blender file</a><a href="README.md">Review notes</a></nav></footer>
+<script>
+const frame = document.querySelector('#frame')
+const split = document.querySelector('#split')
+const rule = document.querySelector('#rule')
+const buttons = document.querySelectorAll('[data-cut]')
+function show(value) {
+  split.value = value
+  frame.style.setProperty('--cut', value + '%')
+  const mode = value === 0 || value === 100 ? value : Number(split.defaultValue)
+  rule.hidden = value === 0 || value === 100
+  buttons.forEach(b => b.setAttribute('aria-pressed', Number(b.dataset.cut) === mode))
+}
+split.addEventListener('input', () => show(Number(split.value)))
+buttons.forEach(b => b.addEventListener('click', () => show(Number(b.dataset.cut))))
+show(Number(split.value))
+</script>
+</html>

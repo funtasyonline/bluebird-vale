@@ -18,6 +18,7 @@ func run() -> void:
 	await click_caption(game.entry,"Display")
 	check(game.display.is_open(),"Display settings open before sign-in")
 	await tap(KEY_ESCAPE)
+	if game.entry.test_all_skills: await click_caption(game.entry,"On")
 	await click_caption(game.entry,"SnowWhite")
 	await click_caption(game.entry,"Display")
 	check(game.display.is_open(),"Display settings available during sign-in")

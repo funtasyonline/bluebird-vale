@@ -1,12 +1,15 @@
 extends Control
 const Areas = preload("res://scripts/areas.gd")
+const WorkSite = preload("res://scripts/work_site.gd")
 const PAVING = preload("res://assets/vale/stonework.webp")
 const GRASS = preload("res://assets/vale/surfaces.png")
 signal selected(key: String)
+signal grass_selected(destination: Vector2)
 var world
 var scale_factor: float
 var origin: Vector2
 var overview := false
+var work_labels := {}
 
 func _draw() -> void:
 	if not is_instance_valid(world): return
@@ -33,14 +36,18 @@ func _draw() -> void:
 			draw_line(origin+Vector2(road[0],road[1])*scale_factor,origin+Vector2(road[2],road[3])*scale_factor,Color("#cac394"),maxf(2,84*scale_factor),true)
 		draw_rect(Rect2(origin+Areas.POND.position*scale_factor,Areas.POND.size*scale_factor),Color("#4fbed7"))
 	if area.id=="gion":
-		_gion(area)
+		_gion()
 	else:
 		for rect in area.blocks:
 			if rect.size.x>60: draw_rect(Rect2(origin+rect.position*scale_factor,rect.size*scale_factor),Color("#382b3d98"))
 	var goal := Areas.objective(world.profile)
+	work_labels.clear()
 	for key in area.points:
 		var point: Dictionary = area.points[key]
 		var at: Vector2 = origin+point.pos*scale_factor
+		if point.kind=="work":
+			_work_pin(key,at)
+			continue
 		if area.id=="gion" and point.has("number"):
 			var r := 6.4 if overview else 1.6
 			draw_circle(at,r+1,Color("#322315"),true,-1,true)
@@ -80,8 +87,9 @@ func _draw() -> void:
 	draw_circle(hero,5,Color("#343249"))
 	draw_colored_polygon(PackedVector2Array([hero+forward*6,hero-forward*4+side*3.9,hero-forward*4-side*3.9]),Color.WHITE)
 
-func _gion(area: Areas) -> void:
+func _gion() -> void:
 	var k := scale_factor*Areas.Gion.UNIT
+	draw_texture_rect(Areas.Gion.wild_overlay,Rect2(origin,Vector2.ONE*Areas.Gion.MAP_SIZE*k),false,Color("#efbf4499"))
 	for road in Areas.Gion.ROADS:
 		var line := PackedVector2Array()
 		for p in Areas.Gion.vertices(road,1): line.append(origin+p*scale_factor)
@@ -89,7 +97,6 @@ func _gion(area: Areas) -> void:
 	var pond := PackedVector2Array()
 	for p in Areas.Gion.vertices(Areas.Gion.SHORE): pond.append(origin+p*scale_factor)
 	draw_colored_polygon(pond,Color("#27869c"))
-	draw_rect(Rect2(origin+Areas.Gion.GLADE.position*k,Areas.Gion.GLADE.size*k),Color("#b6cf46aa"))
 	for tree in Areas.Gion.CANOPIES+Areas.Gion.APPLES:
 		draw_circle(origin+Vector2(tree[0],tree[1])*k,7*k,Color("#497435"))
 	draw_circle(origin+Areas.Gion.FOUNTAIN*k,9*k,Color("#74edfa"))
@@ -101,8 +108,40 @@ func _gion(area: Areas) -> void:
 
 const S_GOLD = Color("#ffdf75")
 
+func _work_pin(key: String, at: Vector2) -> void:
+	if not overview:
+		draw_circle(at,3.8,Color("#143239"),true,-1,true)
+		draw_circle(at,2.7,Color("#95ffae"),true,-1,true)
+		return
+	WorkSite.badge(self,at,key,.37)
+	var text := key.capitalize()
+	var font := get_theme_default_font()
+	var width := font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,10).x
+	var baseline := at+Vector2(-width*.5,21 if key=="fishing" else -12)
+	work_labels[key] = Rect2(baseline-Vector2(0,10),Vector2(width,13))
+	draw_string_outline(font,baseline,text,HORIZONTAL_ALIGNMENT_LEFT,-1,10,4,Color("#102436"))
+	draw_string(font,baseline,text,HORIZONTAL_ALIGNMENT_LEFT,-1,10,Color("#c1ffbd"))
+
+func _work_at(pos: Vector2) -> String:
+	if not is_instance_valid(world) or scale_factor<=0 or world.area.id != "gion": return ""
+	for key in Areas.Gion.WORK_SITES:
+		var pin: Vector2 = origin+world.area.points[key].pos*scale_factor
+		if pos.distance_to(pin)<(10 if overview else 5): return key
+		if work_labels.has(key) and work_labels[key].has_point(pos): return key
+	return ""
+
+func _get_tooltip(at: Vector2) -> String:
+	var key := _work_at(at)
+	return "" if key.is_empty() else "Walk to "+world.area.points[key].title
+
 func _gui_input(event: InputEvent) -> void:
-	if not overview or not event is InputEventMouseButton or not event.pressed or event.button_index!=MOUSE_BUTTON_LEFT: return
+	if not event is InputEventMouseButton or not event.pressed or event.button_index!=MOUSE_BUTTON_LEFT: return
+	var work := _work_at(event.position)
+	if work!="":
+		accept_event()
+		selected.emit(work)
+		return
+	if not overview: return
 	if world.area.id=="gion" and (event.position.x<154 or event.position.x>size.x-154):
 		var index := floori((event.position.y-6)/21.)
 		var right: bool = event.position.x>size.x/2
@@ -120,3 +159,8 @@ func _gui_input(event: InputEvent) -> void:
 	if not key.is_empty():
 		accept_event()
 		selected.emit(key)
+	elif world.area.id == "gion" and scale_factor > 0:
+		var destination: Vector2 = (event.position-origin)/scale_factor
+		if world.area.wild_at(destination):
+			accept_event()
+			grass_selected.emit(destination)

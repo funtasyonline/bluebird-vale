@@ -10,7 +10,7 @@ func directory() -> Array[Data]:
 	var travelers: Array[Data] = []
 	for slot in range(3):
 		if sender.slot == slot: continue
-		var other := Data.new()
+		var other := Data.new(sender.testing_skills())
 		other.local_profile = sender.local_profile
 		if other.load_profile(slot): travelers.append(other)
 	return travelers

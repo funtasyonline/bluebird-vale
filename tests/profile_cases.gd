@@ -37,6 +37,10 @@ func run(t) -> void:
 	_renamed_project(t)
 	_gate_and_isolation(t)
 	_failures(t)
+	_gear_migration(t)
+	_wardrobe(t)
+	_class_restrictions(t)
+	_legacy_weapon(t)
 	for i in range(3):
 		_starter(t, i, ["slime","fox","hare"][i])
 		_legacy(t, i)
@@ -74,18 +78,22 @@ func _failures(t) -> void:
 	Data.save_root = root
 	t.check(p.accept_quest(), "Retry acceptance")
 	p.area = "dungeon"
+	for i in range(2,Data.BAG_SIZE-1):
+		p.bag_slots["occupied%d" % i] = i
+	t.check(not p.claim("armory") and not p.quantity("weapon") and not p.quantity("shield"), "Two-item Armory reward is atomic")
+	p.bag_slots = {"herb":0,"stone":1}
 	p.claim("armory")
 	var layout := p.bag_slots.duplicate()
 	for i in range(layout.size(), Data.BAG_SIZE - 1):
 		p.bag_slots["occupied%d" % i] = i
 	t.check(not p.claim("storeroom"), "One free slot is too few for the Storeroom")
 	t.check(p.quantity("armour") == 0 and p.quantity("ring") == 0 and p.claimed == ["armory"], "No partial reward")
-	p.bag_slots = layout
+	p.bag_slots = layout.duplicate()
 	Data.save_root = unwritable
 	t.check(not p.equip("weapon") and p.equipment.is_empty() and p.bag_slots.has("weapon"), "Equipment rollback")
-	t.check(not p.claim("storeroom") and p.claimed == ["armory"] and p.bag_slots.size() == 3, "Failed chest write rolls back")
+	t.check(not p.claim("storeroom") and p.claimed == ["armory"] and p.bag_slots == layout, "Failed chest write rolls back")
 	Data.save_root = root
-	t.check(p.claim("storeroom"), "Retry two-item chest")
+	t.check(p.claim("storeroom"), "Retry Storeroom bundle")
 	Data.save_root = unwritable
 	t.check(not p.claim("hatchery") and not p.egg and p.egg_roll == "", "Uncommitted egg stays in chest")
 	Data.save_root = root
@@ -93,6 +101,7 @@ func _failures(t) -> void:
 	var roll := p.egg_roll
 	Data.save_root = unwritable
 	t.check(not p.hatch() and p.egg and p.quest == "active" and p.roster.is_empty() and p.egg_roll == roll, "Failed hatch keeps the same egg")
+	t.check(p.pet_progress.is_empty() and p.pet_stats(roll).is_empty(), "Failed hatch grants no pet stats")
 	Data.save_root = root
 	t.check(p.hatch() and p.pet == roll, "Hatch retry grants exactly one pet")
 	p.area = "town"
@@ -100,6 +109,209 @@ func _failures(t) -> void:
 	t.check(not p.report() and p.quest == "ready", "Failed turn-in keeps the door locked")
 	Data.save_root = root
 	t.check(p.report() and p.quest == "complete", "Retry turn-in")
+
+func _write_v4(t, p: Data, old_equipment: Dictionary) -> void:
+	var cfg := ConfigFile.new()
+	t.check(p.save_profile() == OK and cfg.load(p.file_path()) == OK, "Prepare v4 traveler")
+	cfg.set_value("traveler","version",4)
+	cfg.erase_section_key("traveler","pending_gear")
+	cfg.set_value("traveler","equipment",old_equipment)
+	t.check(cfg.save(p.file_path()) == OK, "Write v4 equipment layout")
+
+func _gear_migration(t) -> void:
+	var p := _fresh("Saved outfit")
+	p.job = "Diviner"
+	p.accept_quest()
+	p.area = "dungeon"
+	_write_v4(t,p,{})
+	p = _resume(t,p)
+	t.check(p.equipment.is_empty() and p.bag_slots == {"herb":0,"stone":1}, "No retroactive rewards before opening a chest")
+	p.claim("armory")
+	p.bag_slots.erase("book")
+	_write_v4(t,p,{})
+	p = _resume(t,p)
+	t.check(p.bag_slots.has_all(["book","weapon"]) and p.quantity("hat")==0, "Only the opened Armory gives new gear")
+	p.claim("storeroom")
+	p.bag_slots = {"herb":17,"stone":1,"ring":5}
+	_write_v4(t,p,{"weapon":"weapon","armour":"armour"})
+	p = _resume(t,p)
+	t.check(p.equipment == {"weapon":"weapon","chest":"armour"} and p.bag_slots.herb == 17, "Keep equipped armour and moved supplies")
+	t.check(Data.gear_visual(p.equipment.chest,p.job)=="robe" and p.item_name("hat")=="Starlight Hat", "Legacy Diviner sees robes and a matching hat without moving gear")
+	t.check(p.bag_slots.has_all(["boots","gloves","hat","necklace","book"]), "Catch up on older two-item Storeroom rewards")
+	p.bag_slots = {"herb":17,"stone":1,"ring":5,"armour":12}
+	_write_v4(t,p,{"weapon":"weapon","cape":"cape","gloves":"gloves","boots":"boots"})
+	p = _resume(t,p)
+	t.check(p.equipment == {"weapon":"weapon","hands":"gloves","feet":"boots"} and p.bag_slots.armour==12, "Retire a worn cloak without automatically equipping armour")
+	t.check(Data.gear_visual(p.equipment.hands,p.job)=="diviner_gloves" and Data.gear_visual(p.equipment.feet,p.job)=="diviner_boots",
+		"A saved Diviner keeps the old glove and boot slots and wears the Starlight set")
+	_write_v4(t,p,{"weapon":"weapon","chest":"cloak","gloves":"gloves","boots":"boots"})
+	p = _resume(t,p)
+	t.check(not p.equipment.has("chest") and p.bag_slots.armour==12, "Clear a retired chest cosmetic and keep the bag layout")
+	var both := {"cape":"cape","armour":"armour","weapon":"weapon","gloves":"gloves","boots":"boots"}
+	p.bag_slots = {"herb":17,"stone":1,"ring":5}
+	_write_v4(t,p,both)
+	p = _resume(t,p)
+	t.check(p.equipment.chest=="armour" and p.quantity("cape")==0 and p.bag_slots.ring==5, "Keep the original worn armour when both were equipped")
+	p.bag_slots.cape = 57
+	p.bag_slots.cloak = 58
+	_write_v4(t,p,{"armour":"armour","weapon":"weapon","gloves":"gloves","boots":"boots"})
+	p = _resume(t,p)
+	t.check(p.quantity("cape")==0 and p.quantity("cloak")==0 and p.bag_slots.ring==5 and 57 not in p.bag_slots.values(), "Retire stored back garments without shifting other items")
+	p.bag_slots = {"herb":17,"stone":1,"ring":5}
+	for i in Data.BAG_SIZE:
+		if i not in p.bag_slots.values(): p.bag_slots["occupied%d" % i] = i
+	var original := p.bag_slots.duplicate()
+	_write_v4(t,p,both)
+	p = _resume(t,p)
+	t.check(p.bag_slots == original and p.pending_gear == ["book","hat","necklace"], "Hold overflow without moving existing items")
+	p.pending_gear.push_front("cape")
+	p.pending_gear.push_front("cloak")
+	t.check(p.save_profile() == OK, "Save overflow")
+	p = _resume(t,p)
+	t.check(p.pending_gear == ["book","hat","necklace"] and p.quantity("cape")==0, "Retire a pending cloak too")
+	var root := Data.save_root
+	Data.save_root = root.path_join("missing-folder")
+	t.check(not p.equip("ring") and p.bag_slots == original and p.pending_gear.front()=="book", "Failed delivery rolls back with equip")
+	Data.save_root = root
+	t.check(p.equip("ring") and p.bag_slots.book==5 and p.pending_gear.size()==2, "Deliver an extra reward into the newly freed cell")
+	for i in [0,2]: p.bag_slots.erase("occupied%d" % i)
+	t.check(p.save_profile() == OK, "Make room for remaining rewards")
+	p = _resume(t,p)
+	t.check(p.pending_gear.is_empty() and p.bag_slots.has_all(["book","hat","necklace"]), "Finish delivery once space is available")
+	t.check(p.equip("hat") and _resume(t,p).quantity("hat")==1 and not p.bag_slots.has("hat"), "Migrated rewards do not duplicate")
+
+func _wardrobe(t) -> void:
+	var p := _fresh("Travel outfit")
+	p.job = "Diviner"
+	p.accept_quest()
+	p.area = "dungeon"
+	p.claim("armory")
+	p.claim("storeroom")
+	t.check(p.equipment.is_empty() and p.bag_slots.has_all(p.starter_equipment().values()), "New clothes start in the bag")
+	t.check(p.equip("weapon") and p.equip("armour") and p.equip("ring"), "Wear original rewards")
+	p.rest()
+	var stats := p.stats()
+	var maximum := p.max_hp()
+	t.check(p.unequip("armour") and p.hp==maximum-4, "Removing armour clamps HP")
+	p = _resume(t,p)
+	t.check(not p.equipment.has("chest") and p.equip("armour") and p.equipment.chest=="armour", "Chest removal survives reload and armour can be restored")
+	for id in ["gloves","boots","hat","necklace","book"]:
+		t.check(p.equip(id), "Wear " + id)
+	p = _resume(t,p)
+	t.check(p.stats() == stats and p.equipment == p.starter_equipment(), "Clothing and offhand keep the original combat balance")
+	# Simulate another item drop and swap it in a completely full bag.
+	p.bag_slots.willow_staff = 59
+	for i in Data.BAG_SIZE:
+		if i not in p.bag_slots.values(): p.bag_slots["occupied%d" % i] = i
+	p.mp = p.max_mp()
+	var root := Data.save_root
+	Data.save_root = root.path_join("missing-folder")
+	t.check(not p.equip("willow_staff") and p.is_equipped("weapon") and p.bag_slots.willow_staff == 59 and p.mp == p.max_mp(), "Failed swap restores both items and MP")
+	Data.save_root = root
+	t.check(p.equip("willow_staff") and p.bag_slots.weapon == 59 and p.is_equipped("willow_staff"), "Swap into the released bag cell")
+	p = _resume(t,p)
+	t.check(Data.gear_visual(p.equipment.weapon,p.job) == "staff" and p.mp == p.max_mp() and p.stats() == stats, "Named weapon retains the same Diviner stats on reload")
+	t.check(not p.unequip("willow_staff") and p.equip("weapon") and p.bag_slots.willow_staff == 59, "Full bag blocks removal but allows swapping back")
+	t.check(Data.gear_visual(p.equipment.weapon,p.job) == "staff" and p.stats() == stats, "Class weapon and stats return")
+	var cfg := ConfigFile.new()
+	cfg.load(p.file_path())
+	for pair in [["weapon","boots"],["weapon","missing"],["weapon",123],["weapon","oak_sword"],["offhand","shield"],["armour","armour"]]:
+		var invalid := p.equipment.duplicate()
+		invalid[pair[0]] = pair[1]
+		cfg.set_value("traveler","equipment",invalid)
+		cfg.save(p.file_path())
+		t.check(not p.load_profile(0) and p.is_equipped("weapon"), "Reject mismatched, unknown, restricted or duplicate gear")
+
+func _class_restrictions(t) -> void:
+	for job in Data.JOBS:
+		var p := _fresh("Class equipment " + job)
+		p.job = job
+		p.accept_quest()
+		p.area = "dungeon"
+		p.claim("armory")
+		p.claim("storeroom")
+		var starting_stats := p.stats()
+		for id in Data.GEAR_ITEMS:
+			var item: Dictionary = Data.GEAR_ITEMS[id]
+			var permitted: bool = item.get("job",job) == job
+			t.check(p.can_equip(id) == permitted and Data.gear_visual(id,job) == (item.visual if permitted else ""), job + " eligibility for " + id)
+			var extra := not p.bag_slots.has(id)
+			if extra: p.bag_slots[id] = 59
+			if permitted:
+				t.check(p.equip(id) and p.equipment[item.slot]==id, job + " wears " + id)
+				p = _resume(t,p)
+				t.check(p.is_equipped(id) and p.unequip(id), job + " can reload and remove " + id)
+			else:
+				t.check(not p.equip(id) and p.bag_slots[id]==59 and p.equipment.is_empty() and p.stats()==starting_stats, job + " cannot use " + id)
+				t.check(p.item_note(id) == "Requires " + item.job, "Show class required for " + id)
+				p.equipment[item.slot] = id
+				t.check(p.stats()==starting_stats and p.save_profile()==ERR_INVALID_DATA, "Do not grant stats or save a forced " + id)
+				p.equipment.clear()
+			if extra: p.bag_slots.erase(id)
+		for item in ["Woolen Gloves","Cloth Shoes"]:
+			var slot := "gloves" if item == "Woolen Gloves" else "boots"
+			p.work_items[item] = 1
+			t.check(p.equip(item) and Data.gear_visual(item,job)==Data.gear_visual(slot,job),
+				job + " wears " + item + " in the matching style")
+			p = _resume(t,p)
+			t.check(p.stats()[1]==starting_stats[1]+1 and p.unequip(item) and p.work_items[item]==1,
+				"Ordinary crafted gloves and shoes retain their bonus and return to the work pouch")
+		# Class requirements belong to the crafted product, not its viewer.
+		var samples := {"Mage Cap":"Diviner","Wool Cap":"Journeyman","Newbie Fighting Gloves":"Journeyman"}
+		for id in samples:
+			p.work_items[id] = 1
+			var allowed: bool = samples[id] == job
+			t.check(Data.gear_item(id,job).job == samples[id] and p.equip(id) == allowed,
+				job + " respects the fixed class for " + id)
+			if allowed: t.check(p.unequip(id),"Return " + id + " to the work pouch")
+			t.check(p.work_items.get(id)==1 and p.equipment.is_empty(),"Keep one copy of " + id)
+		for skill in Data.Work.GROUPS["Weapons"]:
+			var first: String = Data.Work.RECIPES[skill][0][0]
+			var owner: String = Data.gear_item(first,job).job
+			t.check(owner in Data.JOBS and p.can_equip(first)==(owner==job),skill + " requires its class")
+		if job == "Diviner":
+			var cfg := ConfigFile.new()
+			t.check(p.save_profile()==OK and cfg.load(p.file_path())==OK,"Prepare a crafted outfit")
+			cfg.set_value("traveler","equipment",{"head":"Wool Cap","hands":"Newbie Fighting Gloves"})
+			t.check(cfg.save(p.file_path())==OK,"Write old crafted equipment")
+			p = _resume(t,p)
+			t.check(p.equipment.is_empty() and p.work_items["Wool Cap"]==2 and p.work_items["Newbie Fighting Gloves"]==2,
+				"Put previously shared crafted items back into the correct stacks")
+
+func _legacy_weapon(t) -> void:
+	# Before job restrictions a traveler could swap their starter for any weapon.
+	for full in [false,true]:
+		var p := _fresh("Recovered weapon")
+		p.job = "Diviner"
+		p.accept_quest()
+		p.area = "dungeon"
+		p.claim("armory")
+		if full:
+			p.bag_slots.erase("book")
+			p.pending_gear = ["book"]
+			for i in Data.BAG_SIZE:
+				if i not in p.bag_slots.values(): p.bag_slots["occupied%d" % i] = i
+		var layout := p.bag_slots.duplicate()
+		var cfg := ConfigFile.new()
+		t.check(p.save_profile()==OK and cfg.load(p.file_path())==OK, "Prepare pre-restriction save")
+		cfg.set_value("traveler","version",6)
+		cfg.set_value("traveler","equipment",{"weapon":"oak_sword"})
+		t.check(cfg.save(p.file_path())==OK, "Write v6 weapon swap")
+		p = _resume(t,p)
+		t.check(p.equipment.is_empty() and p.bag_slots.weapon==layout.weapon, "Return wrong-class gear without auto-equipping anything")
+		if full:
+			t.check(p.pending_gear==["oak_sword","book"] and p.bag_slots==layout and p.save_profile()==OK, "Full bag preserves the recovered weapon alongside pending rewards")
+			p = _resume(t,p)
+			t.check(p.equip("weapon") and p.bag_slots.oak_sword==layout.weapon and p.pending_gear==["book"], "Use the first newly freed slot for recovered gear")
+			t.check(cfg.load(p.file_path())==OK, "Read overflow after weapon recovery")
+			for invalid in [["oak_sword","book"],["trail_dagger","trail_dagger","book"],["willow_staff","book"]]:
+				cfg.set_value("traveler","pending_gear",invalid)
+				t.check(cfg.save(p.file_path())==OK and not p.load_profile(0) and p.pending_gear==["book"], "Reject duplicate and ineligible pending items")
+			p.bag_slots.erase("occupied6")
+			t.check(p.save_profile()==OK, "Make room for a delayed chest item")
+			p = _resume(t,p)
+			t.check(p.bag_slots.book==6, "Restore the pending off-hand only once")
+		t.check(p.pending_gear.is_empty() and p.quantity("oak_sword")==1 and not p.equip("oak_sword"), "Keep the recovered item once with its class restriction")
 
 func _starter(t, i: int, species: String) -> void:
 	var p := _fresh("Starter pool", i)
@@ -110,18 +322,39 @@ func _starter(t, i: int, species: String) -> void:
 	p.area = "dungeon"
 	for chest in Data.CHESTS:
 		t.check(p.claim(chest) and not p.claim(chest), "%s claimed only once" % chest)
-	t.check(p.bag_slots.has_all(["weapon","armour","ring","egg"]), "All four rewards have slots")
+	var outfit := p.starter_equipment()
+	var offhand: String = ["shield","book",""][i]
+	t.check(outfit.get("offhand","")==offhand and outfit.chest=="armour", "Class-appropriate starting outfit")
+	t.check(p.item_name(outfit.chest)==["Scout Armour","Starlight Robes","Trail Jerkin"][i], "Class chest reward name for "+p.job)
+	t.check(p.item_name(outfit.head)==["Scout Helm","Starlight Hat","Scout Hat"][i], "Class head reward name for "+p.job)
+	t.check(p.item_name(outfit.hands)==["Scout Gauntlets","Starlight Gloves","Trail Gloves"][i], "Class hand reward name for "+p.job)
+	t.check(p.item_name(outfit.feet)==["Scout Sabatons","Starlight Boots","Trail Boots"][i], "Class feet reward name for "+p.job)
+	t.check(p.bag_slots.has_all(outfit.values() + ["egg"]), "All starter rewards have slots")
+	t.check(p.quantity("book")==int(i==1) and p.quantity("shield")==int(i==0), "Only eligible classes receive an offhand")
+	var wrong := "book" if i==0 else "shield"
+	p.bag_slots[wrong] = 55
+	t.check(not p.can_equip(wrong) and not p.equip(wrong) and p.bag_slots[wrong]==55, "Reject wrong-class offhand")
+	p.bag_slots.erase(wrong)
+	var cfg := ConfigFile.new()
+	cfg.load(p.file_path())
+	cfg.set_value("traveler","equipment",{"offhand":wrong})
+	cfg.save(p.file_path())
+	t.check(not p.load_profile(i) and p.equipment.is_empty() and p.bag_slots.has_all(outfit.values()), "Reject a wrong-class offhand on load without changing the traveler")
 	t.check(p.egg_roll == species and p.pet == "" and p.roster.is_empty(), "Rolled species hidden until hatch")
 	t.check(p.move_item("egg",59) and p.move_item("herb",59), "Swap egg across pages")
 	t.check(p.bag_slots.herb == 59 and p.bag_slots.egg != 59, "Swap preserves both items")
 	var base := p.stats()
-	for id in Data.GEAR:
+	for id in outfit.values():
 		t.check(p.equip(id) and not p.equip(id) and not p.bag_slots.has(id), "Equip %s once" % id)
 	p = _resume(t,p)
-	t.check(p.bag_slots.herb == 59 and p.equipment.has_all(Data.GEAR), "Layout and equipped gear persist")
+	t.check(p.bag_slots.herb == 59 and p.equipment == outfit, "Layout and equipped gear persist")
+	t.check(Data.gear_visual(p.equipment.chest,p.job)==["armour","robe","jerkin"][i] and p.stats()[5]==base[5]+2, "Class chest appearance and CON survive reload for "+p.job)
+	t.check(Data.gear_visual(p.equipment.head,p.job)==["helm","diadem","hat"][i], "Class headgear survives reload for "+p.job)
+	t.check(Data.gear_visual(p.equipment.hands,p.job)==["soldier_gloves","diviner_gloves","trail_gloves"][i], "Class gloves survive reload for "+p.job)
+	t.check(Data.gear_visual(p.equipment.feet,p.job)==["soldier_boots","diviner_boots","trail_boots"][i], "Class boots survive reload for "+p.job)
 	t.check(p.stats() != base and not p.claim("armory"), "Equipped gear counts without reopening chests")
 	t.check(p.egg and p.egg_roll == species and not p.report(), "Save keeps outcome and closed gate")
-	for id in Data.GEAR:
+	for id in outfit.values():
 		t.check(p.unequip(id) and p.bag_slots.has(id), "Return %s to bag" % id)
 	t.check(p.stats() == base, "Unequip restores stats")
 	if i == 1:
@@ -136,6 +369,45 @@ func _starter(t, i: int, species: String) -> void:
 	t.check(p.report() and not p.report(), "Report once")
 	p = _resume(t,p)
 	t.check(p.quest == "complete" and p.hatched_species == species and p.pet == species, "Turn-in persists")
+	t.check(p.pet_progress == {species:{"level":1,"xp":0,"bond":10}}, "Hatched pet starts with a bond")
+	if species == "slime":
+		_pet_progress(t,p)
+
+func _pet_progress(t, p: Data) -> void:
+	p.level = 3
+	p.growth[1] = 2
+	p.preferences.pet_bar = true
+	p.bindings[1][0] = "Guard"
+	p.dolls.append("hare")
+	t.check(p.recruit("fox") and p.choose_pet("fox"), "Save a second companion")
+	var cfg := ConfigFile.new()
+	cfg.load(p.file_path())
+	cfg.set_value("traveler","version",3)
+	cfg.erase_section_key("traveler","pet_progress")
+	t.check(cfg.save(p.file_path()) == OK, "Write version 3 fixture")
+	p = _resume(t,p)
+	t.check(p.growth[1] == 2 and p.preferences.pet_bar and p.bindings[1][0] == "Guard" and p.dolls == ["slime","hare"], "Version 3 retains growth, HUD and dolls")
+	t.check(p.pet == "fox" and p.roster == ["slime","fox"] and p.pet_stats("hare").is_empty(), "Only roster members gain stats")
+	var starter := {"level":1,"xp":0,"bond":10}
+	t.check(p.pet_progress == {"slime":starter,"fox":{"level":1,"xp":0,"bond":0}}, "Migration distinguishes starter and captured pets")
+	t.check(p.reward_pet("fox",36) and p.recruit("fox"), "Train and recapture the fox")
+	t.check(p.choose_pet("slime"), "Switch away from trained pet")
+	p = _resume(t,p)
+	var trained := {"level":2,"xp":12,"bond":3}
+	t.check(p.pet_progress == {"slime":starter,"fox":trained} and p.roster.size() == 2, "Individual level, XP and bond survive recapture and switching")
+	cfg.load(p.file_path())
+	t.check(cfg.get_value("traveler","version") == Data.SAVE_VERSION, "Save migrated progress in the current version")
+	# A rejected load must preserve both the file and the in-memory traveler.
+	for bad in [{"slime":starter}, {"slime":starter,"fox":trained,"hare":starter},
+			{"slime":starter,"fox":{"level":100,"xp":0,"bond":0}},
+			{"slime":starter,"fox":{"level":1,"xp":24,"bond":0}},
+			{"slime":starter,"fox":{"level":1,"xp":0,"bond":101}},
+			{"slime":starter,"fox":{"level":"1","xp":0,"bond":0}}]:
+		cfg.set_value("traveler","pet_progress",bad)
+		cfg.save(p.file_path())
+		var original := FileAccess.get_file_as_string(p.file_path())
+		t.check(not p.load_profile(p.slot) and p.pet_progress == {"slime":starter,"fox":trained}
+			and FileAccess.get_file_as_string(p.file_path()) == original, "Reject malformed pet progress %s" % [bad])
 
 func _legacy(t, i: int) -> void:
 	var p := _fresh("Prototype", i)
@@ -153,6 +425,7 @@ func _legacy(t, i: int) -> void:
 	t.check(p.legacy and p.quest == "complete" and p.claimed.size() == 3 and p.quantity("weapon") == 0, "Old access without a second starter set")
 	t.check((p.area == "town" and p.spot == Data.START) if i == 0 else (p.area == "village" and p.spot == Vector2(680,864)), "Legacy safe landing")
 	t.check(p.level == 4 and p.xp == 12 and p.herbs == 8 and p.stones == 2 and p.pet == "hare", "Preserve progress and roster")
+	t.check(p.pet_progress == {"hare":{"level":1,"xp":0,"bond":0}}, "Prototype companion receives starting stats")
 	if i != 2:
 		t.check(p.bag_slots.herb == 49 and p.bag_slots.stone == 12 and p.feminine and p.hair_color == old.hair_color, "Preserve layout and appearance")
 	var q := _resume(t,p)
