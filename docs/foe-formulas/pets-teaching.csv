@@ -1,0 +1,55 @@
+skill_id,enum_name,minimum_level,chain_rank,trainer_guid,mapped_pet_count,universe_secret_gem,gem_source,level_source,trainer_source,enum_source
+1021,Boost,5,1,/d/20028/mob/100026.c,529,,,Scripts/NPC/PetSkillTeachingNPCs.cs:250,Scripts/NPC/PetSkillTeachingNPCs.cs:161,Enumerations.cs:823
+1022,SuperBoost,15,2,/d/20028/mob/100026.c,529,,,Scripts/NPC/PetSkillTeachingNPCs.cs:251,Scripts/NPC/PetSkillTeachingNPCs.cs:161,Enumerations.cs:824
+1023,Berserk,30,3,/d/20028/mob/100026.c,529,Green Jade,Scripts/NPC/Guersain.cs:27,Scripts/NPC/PetSkillTeachingNPCs.cs:252,Scripts/NPC/PetSkillTeachingNPCs.cs:161,Enumerations.cs:825
+1031,Heal,15,1,/d/20220/mob/150044.c,529,,,Scripts/NPC/PetSkillTeachingNPCs.cs:253,Scripts/NPC/PetSkillTeachingNPCs.cs:163,Enumerations.cs:826
+1032,FullHeal,35,2,/d/20220/mob/150044.c,529,Element Crystal,Scripts/NPC/Guersain.cs:33,Scripts/NPC/PetSkillTeachingNPCs.cs:254,Scripts/NPC/PetSkillTeachingNPCs.cs:163,Enumerations.cs:827
+1041,Combo,1,1,/d/20311/mob/160044.c,587,,,Scripts/NPC/PetSkillTeachingNPCs.cs:255,Scripts/NPC/PetSkillTeachingNPCs.cs:166,Enumerations.cs:828
+1051,Mischief,1,1,/d/20123/mob/170029.c,359,,,Scripts/NPC/PetSkillTeachingNPCs.cs:256,Scripts/NPC/PetSkillTeachingNPCs.cs:167,Enumerations.cs:829
+1052,Stupidity,10,2,/d/20123/mob/170029.c,359,,,Scripts/NPC/PetSkillTeachingNPCs.cs:257,Scripts/NPC/PetSkillTeachingNPCs.cs:167,Enumerations.cs:830
+1053,Fool,30,3,/d/20123/mob/170029.c,359,Turquoise,Scripts/NPC/Guersain.cs:32,Scripts/NPC/PetSkillTeachingNPCs.cs:258,Scripts/NPC/PetSkillTeachingNPCs.cs:167,Enumerations.cs:831
+1061,PlayDead,1,1,/d/20525/mob/120052.c,602,Agate,Scripts/NPC/Guersain.cs:28,Scripts/NPC/PetSkillTeachingNPCs.cs:259,Scripts/NPC/PetSkillTeachingNPCs.cs:168,Enumerations.cs:832
+1062,Hide,25,2,/d/20525/mob/120052.c,602,Ruby,Scripts/NPC/Guersain.cs:29,Scripts/NPC/PetSkillTeachingNPCs.cs:260,Scripts/NPC/PetSkillTeachingNPCs.cs:168,Enumerations.cs:833
+1063,Invisibility,40,3,/d/20525/mob/120052.c,602,Sapphire,Scripts/NPC/Guersain.cs:30,Scripts/NPC/PetSkillTeachingNPCs.cs:261,Scripts/NPC/PetSkillTeachingNPCs.cs:168,Enumerations.cs:834
+1071,Goodwill,30,1,/d/10053/mob/580109.c,466,Seraphite,Scripts/NPC/Guersain.cs:31,Scripts/NPC/PetSkillTeachingNPCs.cs:262,Scripts/NPC/PetSkillTeachingNPCs.cs:164,Enumerations.cs:835
+1081,Frighten,10,1,/d/10002/mob/420092.c,370,,,Scripts/NPC/PetSkillTeachingNPCs.cs:263,Scripts/NPC/PetSkillTeachingNPCs.cs:162,Enumerations.cs:836
+1082,Intimidate,35,2,/d/10002/mob/420092.c,370,Blue Jade,Scripts/NPC/Guersain.cs:36,Scripts/NPC/PetSkillTeachingNPCs.cs:264,Scripts/NPC/PetSkillTeachingNPCs.cs:162,Enumerations.cs:837
+1091,TransferHP,15,1,/d/40011/mob/150139.c,511,Mythyst,Scripts/NPC/Guersain.cs:37,Scripts/NPC/PetSkillTeachingNPCs.cs:265,Scripts/NPC/PetSkillTeachingNPCs.cs:170,Enumerations.cs:838
+1101,Vampirism,25,1,/d/10055/mob/300035.c,470,Infernite,Scripts/NPC/Guersain.cs:34,Scripts/NPC/PetSkillTeachingNPCs.cs:266,Scripts/NPC/PetSkillTeachingNPCs.cs:165,Enumerations.cs:839
+1102,Infest,45,2,/d/10055/mob/300035.c,470,Evil Gem,Scripts/NPC/Guersain.cs:35,Scripts/NPC/PetSkillTeachingNPCs.cs:267,Scripts/NPC/PetSkillTeachingNPCs.cs:165,Enumerations.cs:840
+1111,CartPulling,5,1,/d/10006/mob/350148.c,427,Celestin,Scripts/NPC/Guersain.cs:43,Scripts/NPC/PetSkillTeachingNPCs.cs:270,Scripts/NPC/PetSkillTeachingNPCs.cs:189,Enumerations.cs:841
+1121,Sacrifice,10,1,/d/20081/mob/90028.c,445,Soul Gem,Scripts/NPC/Guersain.cs:39,Scripts/NPC/PetSkillTeachingNPCs.cs:268,Scripts/NPC/PetSkillTeachingNPCs.cs:171,Enumerations.cs:842
+1131,DesperateStrike,15,1,/d/20602/mob/260050.c,441,Obsidian,Scripts/NPC/Guersain.cs:38,Scripts/NPC/PetSkillTeachingNPCs.cs:269,Scripts/NPC/PetSkillTeachingNPCs.cs:169,Enumerations.cs:843
+1141,EnchantBlade,10,1,/d/30005/mob/190041.c,110,,,Scripts/NPC/PetSkillTeachingNPCs.cs:272,Scripts/NPC/PetSkillTeachingNPCs.cs:187,Enumerations.cs:844
+1142,GreaterEnchantBlade,35,2,/d/30005/mob/190041.c,110,,,Scripts/NPC/PetSkillTeachingNPCs.cs:273,Scripts/NPC/PetSkillTeachingNPCs.cs:187,Enumerations.cs:845
+1151,Shaker,5,1,/d/30005/mob/190030.c,110,,,Scripts/NPC/PetSkillTeachingNPCs.cs:274,Scripts/NPC/PetSkillTeachingNPCs.cs:186,Enumerations.cs:846
+1152,Slasher,30,2,/d/30005/mob/190030.c,110,,,Scripts/NPC/PetSkillTeachingNPCs.cs:275,Scripts/NPC/PetSkillTeachingNPCs.cs:186,Enumerations.cs:847
+1153,GoldenNeedleShoot,75,3,/d/30005/mob/190030.c,110,,,Scripts/NPC/PetSkillTeachingNPCs.cs:276,Scripts/NPC/PetSkillTeachingNPCs.cs:186,Enumerations.cs:848
+1161,TimberStrike,10,1,/d/30006/mob/220027.c,109,,,Scripts/NPC/PetSkillTeachingNPCs.cs:277,Scripts/NPC/PetSkillTeachingNPCs.cs:180,Enumerations.cs:849
+1162,ForestStrike,35,2,/d/30006/mob/220027.c,109,,,Scripts/NPC/PetSkillTeachingNPCs.cs:278,Scripts/NPC/PetSkillTeachingNPCs.cs:180,Enumerations.cs:850
+1171,Silence,5,1,/d/30006/mob/270038.c,109,,,Scripts/NPC/PetSkillTeachingNPCs.cs:279,Scripts/NPC/PetSkillTeachingNPCs.cs:181,Enumerations.cs:851
+1172,DeadlySilence,30,2,/d/30006/mob/270038.c,109,,,Scripts/NPC/PetSkillTeachingNPCs.cs:280,Scripts/NPC/PetSkillTeachingNPCs.cs:181,Enumerations.cs:852
+1181,DancingRipple,5,1,/d/30007/mob/240023.c,112,,,Scripts/NPC/PetSkillTeachingNPCs.cs:281,Scripts/NPC/PetSkillTeachingNPCs.cs:182,Enumerations.cs:853
+1182,DancingFountain,30,2,/d/30007/mob/240023.c,112,,,Scripts/NPC/PetSkillTeachingNPCs.cs:282,Scripts/NPC/PetSkillTeachingNPCs.cs:182,Enumerations.cs:854
+1191,IceBlade,10,1,/d/30007/mob/290037.c,112,,,Scripts/NPC/PetSkillTeachingNPCs.cs:283,Scripts/NPC/PetSkillTeachingNPCs.cs:183,Enumerations.cs:855
+1192,IceSlash,35,2,/d/30007/mob/290037.c,112,,,Scripts/NPC/PetSkillTeachingNPCs.cs:284,Scripts/NPC/PetSkillTeachingNPCs.cs:183,Enumerations.cs:856
+1201,Liquefy,5,1,/d/30008/mob/290030.c,111,,,Scripts/NPC/PetSkillTeachingNPCs.cs:285,Scripts/NPC/PetSkillTeachingNPCs.cs:179,Enumerations.cs:857
+1202,Molten,30,2,/d/30008/mob/290030.c,111,,,Scripts/NPC/PetSkillTeachingNPCs.cs:286,Scripts/NPC/PetSkillTeachingNPCs.cs:179,Enumerations.cs:858
+1211,FireMissile,10,1,/d/30008/mob/230026.c,111,,,Scripts/NPC/PetSkillTeachingNPCs.cs:287,Scripts/NPC/PetSkillTeachingNPCs.cs:178,Enumerations.cs:859
+1212,Fireball,35,2,/d/30008/mob/230026.c,111,,,Scripts/NPC/PetSkillTeachingNPCs.cs:288,Scripts/NPC/PetSkillTeachingNPCs.cs:178,Enumerations.cs:860
+1221,Regeneration,5,1,/d/30009/mob/130026.c,110,,,Scripts/NPC/PetSkillTeachingNPCs.cs:289,Scripts/NPC/PetSkillTeachingNPCs.cs:175,Enumerations.cs:861
+1222,GreaterRegeneration,30,2,/d/30009/mob/130026.c,110,,,Scripts/NPC/PetSkillTeachingNPCs.cs:290,Scripts/NPC/PetSkillTeachingNPCs.cs:175,Enumerations.cs:862
+1231,Avalanche,10,1,/d/30009/mob/70029.c,110,,,Scripts/NPC/PetSkillTeachingNPCs.cs:291,Scripts/NPC/PetSkillTeachingNPCs.cs:174,Enumerations.cs:863
+1232,MeteorShower,35,2,/d/30009/mob/70029.c,110,,,Scripts/NPC/PetSkillTeachingNPCs.cs:292,Scripts/NPC/PetSkillTeachingNPCs.cs:174,Enumerations.cs:864
+1241,Recovery,5,1,/d/30010/mob/240022.c,112,,,Scripts/NPC/PetSkillTeachingNPCs.cs:293,Scripts/NPC/PetSkillTeachingNPCs.cs:176,Enumerations.cs:865
+1242,Revive,30,2,/d/30010/mob/240022.c,112,,,Scripts/NPC/PetSkillTeachingNPCs.cs:294,Scripts/NPC/PetSkillTeachingNPCs.cs:176,Enumerations.cs:866
+1243,FirstAid,75,3,/d/30010/mob/240022.c,112,,,Scripts/NPC/PetSkillTeachingNPCs.cs:295,Scripts/NPC/PetSkillTeachingNPCs.cs:176,Enumerations.cs:867
+1251,HolyWord,10,1,/d/30010/mob/290024.c,112,,,Scripts/NPC/PetSkillTeachingNPCs.cs:296,Scripts/NPC/PetSkillTeachingNPCs.cs:177,Enumerations.cs:868
+1252,HolyBlast,35,2,/d/30010/mob/290024.c,112,,,Scripts/NPC/PetSkillTeachingNPCs.cs:297,Scripts/NPC/PetSkillTeachingNPCs.cs:177,Enumerations.cs:869
+1261,Curse,5,1,/d/30011/mob/200047.c,112,,,Scripts/NPC/PetSkillTeachingNPCs.cs:298,Scripts/NPC/PetSkillTeachingNPCs.cs:185,Enumerations.cs:870
+1262,Weaken,30,2,/d/30011/mob/200047.c,112,,,Scripts/NPC/PetSkillTeachingNPCs.cs:299,Scripts/NPC/PetSkillTeachingNPCs.cs:185,Enumerations.cs:871
+1271,Poison,10,1,/d/30011/mob/220036.c,112,,,Scripts/NPC/PetSkillTeachingNPCs.cs:300,Scripts/NPC/PetSkillTeachingNPCs.cs:184,Enumerations.cs:872
+1272,LethalPoison,35,2,/d/30011/mob/220036.c,112,,,Scripts/NPC/PetSkillTeachingNPCs.cs:301,Scripts/NPC/PetSkillTeachingNPCs.cs:184,Enumerations.cs:873
+1281,TripleComboStrike,75,,/d/61204/mob/680170.c,77,Lunar Metal,Scripts/NPC/Guersain.cs:40,Scripts/NPC/LittleNinjaPeach.cs:151,Scripts/NPC/LittleNinjaPeach.cs:13,Enumerations.cs:874
+1291,SoulReave,75,,/d/61204/mob/680170.c,77,Dimis Metal,Scripts/NPC/Guersain.cs:41,Scripts/NPC/LittleNinjaPeach.cs:320,Scripts/NPC/LittleNinjaPeach.cs:13,Enumerations.cs:875
+1301,LaLaDance,75,,/d/61204/mob/680170.c,70,Joshra Metal,Scripts/NPC/Guersain.cs:42,Scripts/NPC/LittleNinjaPeach.cs:481,Scripts/NPC/LittleNinjaPeach.cs:13,Enumerations.cs:876

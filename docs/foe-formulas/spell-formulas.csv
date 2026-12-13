@@ -1,0 +1,77 @@
+﻿id,spell,mp,mp_on_use,element,faith_divisor,base_expression,source,line
+101,EnchantBlade,5,5,Metal,1500000,multiplier = (1.4 + 0.0012I + L + 0.009G) × F,Scripts/Skills/Spells/EnchantBlade.cs,127
+102,SpiritualBlade,10,10,Metal,1000000,damage = T((30 + 3I + 4S) × B × F),Scripts/Skills/Spells/SpiritualBlade.cs,79
+103,SpiritualShield,5,5,Metal,3150000,multiplier = (1.4 + 0.0012I + L + 0.01G) × F,Scripts/Skills/Spells/SpiritualShield.cs,120
+104,GoldenFlash,15,15,Metal,4000000,"multiplier = min(6, 1.5 + I/805 + (L + 0.009G) × F)",Scripts/Skills/Spells/GoldenFlash.cs,140
+105,SpiritualLance,35,35,Metal,1200000,damage = T((120 + 2.5I + 6S) × B × F),Scripts/Skills/Spells/SpiritualLance.cs,80
+106,DeadlyGlimmer,50,50,Metal,1780000,multiplier = (1.8 + 0.0035I + 0.02S × B) × F,Scripts/Skills/Spells/DeadlyGlimmer.cs,91
+107,MetallicFlash,60,60,Metal,1750000,multiplier = (1.8 + 0.0019I + 0.014S × B) × F,Scripts/Skills/Spells/MetallicFlash.cs,88
+108,MetalCrush,40,40,Metal,1200000,damage = T((800 + 14.5I + 95S) × B × F),Scripts/Skills/Spells/MetalCrush.cs,84
+109,Ares,70,70,,,Normal battle hit damage = target current HP,Scripts/Skills/Spells/Ares.cs,95
+201,TimberStrike,8,8,Wood,1000000,"Mage, Archmage and Priest branches use T((30 + 3I + 4S) × B × F). Remaining player branch uses T((30 + 3I × 1.1 + P × (0.0025 + 0.000625M)) × F).",Scripts/Skills/Spells/TimberStrike.cs,103
+202,Silence,8,8,,,"Effect roll, R(3,7) turns, stored value 0.",Scripts/Skills/Spells/Silence.cs,113
+203,DryadsBlessing,12,12,,,Clear effects on every participant. Callback cleanup references the event target.,Scripts/Skills/Spells/DryadsBlessing.cs,63
+204,PineGroove,20,20,,,"Effect roll per target, R(3,5) turns. Stored break value = clamp(10 + J/(J + I), 25, 95).",Scripts/Skills/Spells/PineGroove.cs,100
+205,ForestStrike,35,35,Wood,1000000,damage = T((2.8(130 + I) + 6S) × B × F),Scripts/Skills/Spells/ForestStrike.cs,80
+206,PineForest,40,40,,,"Effect roll per target, R(4,7) turns. Stored break value = clamp(10 + J/(J + 1.4I), 5, 95).",Scripts/Skills/Spells/PineForest.cs,99
+207,WoodenSkin,30,30,Wood,1650000,multiplier = (1.8 + 0.0019I + (L + 0.015G) × B) × F,Scripts/Skills/Spells/WoodenSkinPontifex.cs,117
+208,WoodenSkinArchmage,30,30,Wood,1650000,multiplier = (1.8 + 0.0019I + (L + 0.015G) × B) × F,Scripts/Skills/Spells/WoodenSkin.cs,121
+209,GiantMalletArchmage,70,70,Wood,1200000,damage = T((1000 + 16I + 100S) × B × F),Scripts/Skills/Spells/GiantMalletArchmage.cs,80
+210,GiantMallet,60,60,Wood,2000000,damage = T((3000 + 12I + 85S) × Q × F),Scripts/Skills/Spells/GiantMallet.cs,83
+211,ForceOfNature,50,50,Wood,8000000,multiplier = (1.1 + 0.0006I + 0.012S) × F,Scripts/Skills/Spells/ForceOfNature.cs,117
+301,HealingSpring,10,10,Water,1400000,heal = T(32 + 1.4I + 0.6S × B × F),Scripts/Skills/Spells/HealingSpring.cs,106
+302,TidalWave,8,8,Water,5000000,"multiplier = (1.4 + I/780 + skillBonus) × F. Class branches use skillBonus = 0.014S, default 0.",Scripts/Skills/Spells/TidalWave.cs,123
+303,Whirlpool,15,15 or 30,,,"Ejection probability = clamp(I / (J / I), 0.05, 90) / 100 against an eligible normal mob.",Scripts/Skills/Spells/Whirlpool.cs,107
+304,Blizzard,35,35,Water,1000000,damage = T((1.9(70 + I) + 2.2S) × B × F),Scripts/Skills/Spells/Blizzard.cs,82
+305,WaveArmor,10,10,Water,4000000,multiplier = (1.1 + 0.001I + 0.01S) × F,Scripts/Skills/Spells/WaveArmor.cs,107
+306,IceSpike,60,60,Water,1200000,damage = T((800 + 16I + 100(S - 30)) × B × F),Scripts/Skills/Spells/IceSpike.cs,84
+307,IceSpikePontifex,60,60,Water,1200000,damage = T((800 + 16I + 100S) × B × F),Scripts/Skills/Spells/IceSpikePontifex.cs,81
+308,Spellsbane,120,120,Water,3400000,multiplier = (1.5 + 0.00085I + 0.0195S) × F,Scripts/Skills/Spells/Spellsbane.cs,82
+309,IceWorm,100,100,Water,1200000,damage = T((4000 + 13I + 85S) × Q × F),Scripts/Skills/Spells/IceWorm.cs,85
+401,Combustion,5,5,Fire,4000000,multiplier = (1.5 + I/1000 + 0.009S) × F,Scripts/Skills/Spells/Combustion.cs,133
+402,BurningBlade,5,5,Fire,8000000,multiplier = (1.15 + 0.00055I + 0.009S) × F,Scripts/Skills/Spells/BurningBlade.cs,124
+403,Fireball,15,15,Fire,1000000,damage = T((0.85(45 + I) + 1.7S) × B × F),Scripts/Skills/Spells/Fireball.cs,83
+404,FlameHail,35,35,Fire,1000000,damage = T((1.5(65 + I) + 2S) × B × F),Scripts/Skills/Spells/FlameHail.cs,81
+405,Inferno,35,35,Fire,1400000,damage = T((2.5(120 + I) + 6S) × B × F),Scripts/Skills/Spells/Inferno.cs,83
+406,BloodBoil,70,70,Fire,1200000,damage = T((800 + 15I + 100(S - 30)) × B × F),Scripts/Skills/Spells/Bloodboil.cs,83
+407,FlameShield,80,80,Fire,2000000,damage = (500 + 5I + 50S) × B × F,Scripts/Skills/Spells/FlameShield.cs,105
+408,FlameBlade,60,60,Fire,7000000,multiplier = (1.3 + 0.00075I + 0.0134S) × F,Scripts/Skills/Spells/FlameBlade.cs,130
+409,Hephaestus,110,110,Fire,1200000,damage = T((3000 + 13I + 85S) × Q × F),Scripts/Skills/Spells/Hephaestus.cs,82
+410,FlameBlast,150,150,Fire,3000000,damage = T((5000 + 18I + 100S) × Q × F). Effect = (1.8 + I/500 + 0.012S × Q) × F.,Scripts/Skills/Spells/FlameBlast.cs,88
+411,MeteorBlast,250,250,Fire,1600000,damage = T((4000 + 18I + 95S) × Q × F),Scripts/Skills/Spells/MeteorBlast.cs,83
+502,RegeneratePriest,40,40,Earth,1100000,value = (70 + 1.2I + 2.2S × B) × F,Scripts/Skills/Spells/Regeneration.cs,100
+503,Avalanche,20,20,Earth,1000000,damage = T((0.7(40 + I) + 1.9S) × B × F),Scripts/Skills/Spells/Avalanche.cs,82
+504,Tunneling,15,15,,,"Escape probability = 1 at DEX ≥ 200, otherwise clamp(I / (T(average opponent INT) / I), 0.05, 0.95).",Scripts/Skills/Spells/Tunneling.cs,39
+505,WrathOfTheLand,40,40,Earth,1000000,damage = T((80 + 2.3I + 4.5S) × B × F),Scripts/Skills/Spells/WrathOfTheLand.cs,80
+507,RegenerateX,40,40,Earth,3000000,value = (1800 + 2I + (L + 17G) × B) × F,Scripts/Skills/Spells/Regeneratex.cs,94
+508,RegenParty,100,100,Earth,3000000,value = (1800 + 2I + L + 17G) × B × F,Scripts/Skills/Spells/RegenParty.cs,93
+509,RockSpike,80,80,Earth,1000000,damage = T((2000 + 19I + 120(S - 30)) × B × F),Scripts/Skills/Spells/RockSpike.cs,82
+510,Atlas,130,130,Earth,1200000,damage = T((4000 + 15I + 88S) × Q × F),Scripts/Skills/Spells/Atlas.cs,85
+601,Recovery,10,10,Light,1400000,heal = T((45 + 2.6I + 0.4S) × (1 + (B - 1) × F)),Scripts/Skills/Spells/Recovery.cs,97
+602,Bless,8,8,Light,1600000,Random hit or evasion bonus = (1.5 + I/900 + 0.009S × B) × F. Damage bonus = (1.3 + 0.0009I + 0.009S × B) × F.,Scripts/Skills/Spells/Bless.cs,80
+604,Revive,30,30,Light,1400000,heal = T(45 + 3I + 0.4S × B × F),Scripts/Skills/Spells/Revive.cs,79
+605,HolyWord,20,20,Light,1000000,damage = T((4.5(40 + I) + 6S) × B × F),Scripts/Skills/Spells/HolyWord.cs,81
+606,Guardianship,10,10,,,"Remove listed harmful effects on the target, including DeathTolled and Infested.",Scripts/Skills/Spells/Guardianship.cs,56
+608,HolyGlow,20,20,Light,1500000,heal = T(70 + 3.2I + 3.2S × B × F),Scripts/Skills/Spells/HolyGlow.cs,98
+609,HolyBlast,25,25,Light,1000000,damage = T((6(80 + I) + 8S) × B × F),Scripts/Skills/Spells/HolyBlast.cs,83
+610,Miracle,40,40,Light,1500000,heal = T(700 + 20I + 40S × B × F),Scripts/Skills/Spells/Miracle.cs,99
+611,CherobicChorus,150,150,Light,1500000,heal = T(500 + 16I + 40S × B × F),Scripts/Skills/Spells/CherobicChorus.cs,74
+612,HolyGhost,70,70,Light,9000000,"multiplier = (1.8 + 0.00045I + 0.016S) × F × R(90,110)/100",Scripts/Skills/Spells/HolyGhost.cs,89
+613,AngelCall,120,120,,,heal = target max HP - current HP,Scripts/Skills/Spells/AngelCall.cs,84
+614,HolyStar,200,200,Light,1400000,heal = T(1000 + 10I + 40S × B × F),Scripts/Skills/Spells/HolyStar.cs,84
+615,RainOfGrace,175,175,Light,2500000,damage = T((3000 + 16I + 85S) × B × F),Scripts/Skills/Spells/RainOfGrace.cs,85
+617,HolyLight,50,50,Light,1050000,multiplier = (1.5 + 0.0012I + 0.014S × B) × F,Scripts/Skills/Spells/HolyLight.cs,83
+618,BladeInFaith,70,70,Light,1280000,multiplier = (1.5 + 0.0028I + 0.016S) × F,Scripts/Skills/Spells/BladeInFaith.cs,83
+701,Curse,10,10,Dark,7500000,multiplier = (1.5 + 0.001I + 0.009S) × F,Scripts/Skills/Spells/Curse.cs,118
+702,Poison,10,10,Dark,1000000,value = T((1.2(5 + I) + 2.8S) × B × F),Scripts/Skills/Spells/Poison.cs,131
+703,Fear,35,35,Dark,4100000,multiplier = 0.45 + 0.00044I + (L + 0.0017G × B) × F,Scripts/Skills/Spells/Fear.cs,119
+704,Nightmare,35,35,Dark,2000000,multiplier = (1.5 + I/900 + S/120) × B × F,Scripts/Skills/Spells/Nightmare.cs,114
+705,DimensionDistortion,25,25,Dark,1000000,damage = T((4.5(40 + I) + 6S) × B × F),Scripts/Skills/Spells/DimensionDistortion.cs,82
+706,Vampirism,50,50,Dark,1000000,damage = T((40 + 3.5I + 5S) × B × F),Scripts/Skills/Spells/Vampirism.cs,91
+708,LifeAltar,20,20,,,"damage on hit = max(1, T(target current HP / 2))",Scripts/Skills/Spells/LifeAltar.cs,85
+709,LifeDraw,25,25,Dark,1000000,damage = T((15(40 + I) + 100S) × B × F),Scripts/Skills/Spells/LifeDraw.cs,86
+710,Paralyzing,60,60,,,"Effect roll, R(4,7) turns. Stored break value = clamp(10 + 10J/(J + 1.8I), 5, 95).",Scripts/Skills/Spells/Paralyzing.cs,105
+711,DeathToll,40,40,,,"After a successful effect roll, expiry on tick 3 removes remaining HP.",Scripts/Skills/Spells/DeathToll.cs,94
+712,SuperBurst,60,60,Dark,2000000,damage = T((3000 + 16I + 105S) × Q × F),Scripts/Skills/Spells/SuperBurst.cs,87
+713,Poisoncloud,80,80,Dark,2040000,value = T((22(2000 + I) + 120S) × B × F),Scripts/Skills/Spells/PoisonCloud.cs,133
+714,Weakness,120,120,Dark,9000000,multiplier = (1.8 + 0.0004I + 0.014S) × F,Scripts/Skills/Spells/Weakness.cs,94

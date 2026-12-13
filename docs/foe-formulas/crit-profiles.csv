@@ -1,0 +1,22 @@
+﻿profile,base_chance,luck_divisor,max_chance,critical_multiplier,default_damage_divisor,default_cap,downward_range,source_line
+BiorobotJrSummon,0.01,100,0.06,4,1400000,20,0.2,94520
+BiorobotSummon,0.01,100,0.06,4,600000,20,0.2,94521
+CellarMobs,0.01,100,0.075,4,220000,25,0.1,94522
+EccentricDoctorX,0.01,100,0.06,5,1400000,20,0.2,94523
+EccentricFinalPhase,0.01,100,0.06,4,1150000,30,0.2,94524
+EccentricPhase2,0.01,100,0.06,5,1150000,30,0.2,94525
+NewbieBosses,0.01,100,0.06,4,700000,8,0.2,94526
+Platypus2Summons,0.01,100,0.06,4,600000,8,0.2,94527
+PlatypusAncientRuins2,0.01,100,0.06,4,600000,8,0.2,94528
+PlatypusMain,0.01,100,0.06,4,650000,8,0.2,94529
+PlatypusMainSummons,0.01,100,0.06,4,1000000,8,0.2,94530
+SkySlug,0.01,100,0.07,8,650000,150,0.2,94531
+Succubus,0.01,100,0.06,2,2000000,30,0.2,94532
+Succubus2And3,0.01,100,0.06,2,2500000,30,0.2,94533
+Succubus4,0.01,100,0.06,4,75000,30,0.2,94534
+Succubus5,0.01,100,0.06,4,30000,30,0.2,94535
+SuccubusShitBomb,0.01,100,0.06,4,75000,30,0.2,94536
+TekkenGiorpicy,0.01,100,0.06,4,300000,4,0.2,94537
+TekkenGiorpicySummons,0.01,100,0.06,5,500000,4,0.2,94538
+PwarField,0.01,200,0.03,2,50000000,2,0.2,ScaledBattles.cs 13-47
+PwarBoss,0.01,200,0.03,2,50000000,2,0.2,ScaledBattles.cs 13-47

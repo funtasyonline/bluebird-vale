@@ -1,0 +1,69 @@
+script,xp_argument_or_formula,source,line
+Aire,500,Scripts/NPC/Aire.cs,194
+Amy,2000,Scripts/NPC/Amy.cs,44
+Amy,2000,Scripts/NPC/Amy.cs,349
+AngieGion,300,Scripts/NPC/AngieGion.cs,106
+ArabianNightsAladdin,5000,Scripts/NPC/ArabianNightsAladdin.cs,345
+ArabianNightsAliBaba,5000,Scripts/NPC/ArabianNightsAliBaba.cs,217
+ArabianNightsKingDiet,10000,Scripts/NPC/ArabianNightsKingDiet.cs,223
+ArabianNightsKingsNewClothes,300000,Scripts/NPC/ArabianNightsKingsNewClothes.cs,29
+ArabianNightsMemoryLoss,3000,Scripts/NPC/ArabianNightsMemoryLoss.cs,180
+ArabianNightsRoyalTailor,10000,Scripts/NPC/ArabianNightsRoyalTailor.cs,138
+ArabianNightsSinbad,1000000,Scripts/NPC/ArabianNightsSinbad.cs,683
+BeautyAndBeastQuestline,15000,Scripts/NPC/BeautyAndBeastQuestline.cs,301
+BeautyAndBeastQuestline,100000,Scripts/NPC/BeautyAndBeastQuestline.cs,665
+Bernard,2000,Scripts/NPC/Bernard.cs,45
+CandyHouseQuest,1100000,Scripts/NPC/CandyHouseQuest.cs,184
+DeputyJoe,3500,Scripts/NPC/DeputyJoe.cs,112
+DeputyJoe,2500,Scripts/NPC/DeputyJoe.cs,120
+DickPokerInfantry,100000,Scripts/NPC/DickPokerInfantry.cs,116
+TheFinancialMinisterJabba,merit_spent * character_level * 5000,Scripts/NPC/Dimension Fortress/TheFinancialMinisterJabba.cs,489
+Randa,1000,Scripts/NPC/Goldburg - NPC Inside houses/Randa.cs,96
+Reiley,3000,Scripts/NPC/Goldburg - NPC Inside houses/Reiley.cs,120
+HaminiTheWise,15000,Scripts/NPC/HaminiTheWise.cs,1169
+HaminiTheWise,15000 + rightQuestions * 5000,Scripts/NPC/HaminiTheWise.cs,1194
+HaminiTheWise,15000 + rightQuestions * 5000,Scripts/NPC/HaminiTheWise.cs,1219
+HaminiTheWise,15000 + rightQuestions * 5000,Scripts/NPC/HaminiTheWise.cs,1244
+HaminiTheWise,15000 + rightQuestions * 10000,Scripts/NPC/HaminiTheWise.cs,1269
+HaminiTheWise,15000 + rightQuestions * 10000,Scripts/NPC/HaminiTheWise.cs,1294
+Johnny,3000,Scripts/NPC/Johnny.cs,114
+Kaitra,500,Scripts/NPC/Kaitra.cs,69
+Katz,500,Scripts/NPC/Katz.cs,43
+Kawana,30000,Scripts/NPC/Kawana.cs,37
+Kendia,500,Scripts/NPC/Kendia.cs,92
+Keynes,50000,Scripts/NPC/Keynes.cs,42
+Kidy,2400,Scripts/NPC/Kidy.cs,199
+LateRabbit,5000,Scripts/NPC/LateRabbit.cs,166
+Linda,2000,Scripts/NPC/Linda.cs,44
+MadHatter,10000,Scripts/NPC/MadHatter.cs,175
+Milka,1000,Scripts/NPC/Milka.cs,185
+Milka,2000,Scripts/NPC/Milka.cs,219
+MomotaroQuestline,500000,Scripts/NPC/MomotaroQuestline.cs,264
+MomotaroQuestline,500000,Scripts/NPC/MomotaroQuestline.cs,291
+MomotaroQuestline,100000,Scripts/NPC/MomotaroQuestline.cs,1270
+MomotaroQuestline,300000,Scripts/NPC/MomotaroQuestline.cs,1291
+MouseBobo,25000,Scripts/NPC/MouseBobo.cs,177
+Mulan,3000,Scripts/NPC/Mulan.cs,262
+MysteriousGirl,10000,Scripts/NPC/MysteriousGirl.cs,290
+MysteriousOldMan,3000,Scripts/NPC/MysteriousOldMan.cs,303
+Nicky,1000,Scripts/NPC/Nicky.cs,37
+PatriciaRedhood,200000,Scripts/NPC/PatriciaRedhood.cs,138
+Potter,5000,Scripts/NPC/Potter.cs,188
+Potter,10000,Scripts/NPC/Potter.cs,275
+Rob,500,Scripts/NPC/Rob.cs,41
+Royton,2000,Scripts/NPC/Royton.cs,37
+Sepp,700,Scripts/NPC/Sepp.cs,218
+Stein,500,Scripts/NPC/Stein.cs,88
+Ted,2000,Scripts/NPC/Ted.cs,123
+TheDuchess,50000,Scripts/NPC/TheDuchess.cs,305
+TheDuchess,100000,Scripts/NPC/TheDuchess.cs,367
+ThumbelinaHeritage,350000,Scripts/NPC/ThumbelinaHeritage.cs,126
+VillageHeadOfVeggie,1000,Scripts/NPC/VillageHeadOfVeggie.cs,44
+Wevan,2000,Scripts/NPC/Wevan.cs,34
+WhiteBird,5000,Scripts/NPC/WhiteBird.cs,177
+WizardOfOzLion,30000,Scripts/NPC/WizardOfOzLion.cs,359
+WizardOfOzRobot,15000,Scripts/NPC/WizardOfOzRobot.cs,182
+WizardOfOzScarecrow,12000,Scripts/NPC/WizardOfOzScarecrow.cs,199
+WizardOfOzWitchWiki,300000,Scripts/NPC/WizardOfOzWitchWiki.cs,361
+HappyPrince,2000,Scripts/StaticObj/HappyPrince.cs,345
+OldTree,2000,Scripts/StaticObj/OldTree.cs,197

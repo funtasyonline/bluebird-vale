@@ -1,0 +1,76 @@
+﻿id,spell,display_name,school,teacher_element,skill_level,advanced,extra,menu_line,requirement_line
+503,Avalanche,Avalanche,ElementControl,Earth,12,False,,60,151
+505,WrathOfTheLand,Wrath of the Land,ElementControl,Earth,36,False,,61,152
+512,TownPortalMage,Town Portal,ElementControl,Earth,40,False,,62,153
+509,RockSpike,Rock Spike,ElementControl,Earth,65,True,,63,154
+403,Fireball,Fireball,ElementControl,Fire,12,False,,97,155
+404,FlameHail,Flame Hail,ElementControl,Fire,24,False,,98,156
+405,Inferno,Inferno,ElementControl,Fire,36,False,,99,157
+406,BloodBoil,Blood Boil,ElementControl,Fire,50,True,,100,158
+205,ForestStrike,Forest Strike,ElementControl,Wood,36,False,,86,159
+202,Silence,Silence,ElementControl,Wood,5,False,,88,160
+208,WoodenSkinArchmage,Wooden Skin,ElementControl,Wood,59,True,,89,161
+102,SpiritualBlade,Spiritual Blade,ElementControl,Metal,5,False,,79,162
+105,SpiritualLance,Spiritual Lance,ElementControl,Metal,36,False,,80,163
+104,GoldenFlash,Golden Flash,ElementControl,Metal,24,False,,78,164
+108,MetalCrush,Metal Crush,ElementControl,Metal,53,True,,81,165
+302,TidalWave,Tidal wave,ElementControl,Water,5,False,,115,166
+304,Blizzard,Blizzard,ElementControl,Water,24,False,,117,167
+303,Whirlpool,Whirlpool,ElementControl,Water,12,False,,116,168
+306,IceSpike,Ice Spike,ElementControl,Water,56,True,,118,169
+601,Recovery,Recovery,LightMagic,Light,1,False,,134,170
+602,Bless,Bless,LightMagic,Light,5,False,,135,171
+603,BridgeOfLight,Bridge of Light,LightMagic,Light,10,False,,136,172
+604,Revive,Revive,LightMagic,Light,15,False,,137,173
+617,HolyLight,Holy Light,LightMagic,Light,25,False,,139,174
+605,HolyWord,Holy Word,LightMagic,Light,20,False,,138,175
+606,Guardianship,Guardianship,LightMagic,Light,30,False,,140,176
+618,BladeInFaith,Blade in Faith,LightMagic,Light,35,False,,141,177
+607,RainbowBridge,Rainbow Bridge,LightMagic,Light,40,False,,142,178
+608,HolyGlow,Holy Glow,LightMagic,Light,45,False,,143,179
+609,HolyBlast,Holy Blast,LightMagic,Light,45,False,,144,180
+610,Miracle,Miracle,LightMagic,Light,50,True,,145,181
+611,CherobicChorus,Cherobic Chorus,LightMagic,Light,55,True,,146,182
+612,HolyGhost,Holy Ghost,LightMagic,Light,60,True,,147,183
+615,RainOfGrace,Rain of Grace,LightMagic,Light,65,True,,148,184
+701,Curse,Curse,DarkMagic,Dark,1,False,,120,186
+702,Poison,Poison,DarkMagic,Dark,5,False,,121,187
+703,Fear,Fear,DarkMagic,Dark,10,False,,122,188
+704,Nightmare,Nightmare,DarkMagic,Dark,15,False,,123,189
+705,DimensionDistortion,Dimension Distortion,DarkMagic,Dark,20,False,,124,190
+706,Vampirism,Vampirism,DarkMagic,Dark,30,False,,125,191
+707,DarkRitual,Dark ritual,DarkMagic,Dark,40,False,,126,192
+708,LifeAltar,Life altar,DarkMagic,Dark,45,False,,127,193
+709,LifeDraw,Life draw,DarkMagic,Dark,49,True,,128,194
+710,Paralyzing,Paralyzing,DarkMagic,Dark,53,True,,129,195
+711,DeathToll,Deathtoll,DarkMagic,Dark,57,True,,130,196
+712,SuperBurst,Superburst,DarkMagic,Dark,61,True,"Completed quests >= min(60, 25 + 2 * reborns)",131,197
+713,Poisoncloud,Poison cloud,DarkMagic,Dark,65,True,,132,198
+103,SpiritualShield,Spiritual Shield,DivineGuardianship,Metal,12,False,,74,201
+104,GoldenFlash,Golden Flash,DivineGuardianship,Metal,24,False,,75,202
+202,Silence,Silence,DivineGuardianship,Wood,5,False,,87,203
+203,DryadsBlessing,Dryad's Blessing,DivineGuardianship,Wood,12,False,,92,204
+204,PineGroove,Pine Groove,DivineGuardianship,Wood,24,False,,91,205
+206,PineForest,Pine Forest,DivineGuardianship,Wood,45,False,,90,206
+401,Combustion,Combustion,DivineGuardianship,Fire,1,False,,102,207
+402,BurningBlade,Burning Blade,DivineGuardianship,Fire,5,False,,103,208
+501,HomePortal,Home Portal,DivineGuardianship,Earth,1,False,,67,209
+502,RegeneratePriest,Regenerate,DivineGuardianship,Earth,5,False,,68,210
+504,Tunneling,Tunneling,DivineGuardianship,Earth,24,False,,66,211
+506,TownPortal,Town Portal,DivineGuardianship,Earth,40,False,,69,212
+301,HealingSpring,Healing Spring,DivineGuardianship,Water,1,False,,108,213
+302,TidalWave,Tidal Wave,DivineGuardianship,Water,5,False,,109,214
+303,Whirlpool,Whirlpool,DivineGuardianship,Water,12,False,,110,215
+305,WaveArmor,Wave Armor,DivineGuardianship,Water,36,False,,111,216
+101,EnchantBlade,Enchant Blade,DivineGuardianship,Metal,1,False,,73,217
+106,DeadlyGlimmer,Deadly Glimmer,DivineGuardianship,Metal,49,True,,76,218
+107,MetallicFlash,Metallic Flash,DivineGuardianship,Metal,51,True,,77,219
+207,WoodenSkin,Wooden Skin,DivineGuardianship,Wood,55,True,,93,220
+210,GiantMallet,Giant Mallet,DivineGuardianship,Wood,65,True,,94,221
+407,FlameShield,Flame Shield,DivineGuardianship,Fire,57,True,,104,222
+408,FlameBlade,Flame Blade,DivineGuardianship,Fire,59,True,,105,223
+410,FlameBlast,Flame Blast,DivineGuardianship,Fire,65,True,,106,224
+307,IceSpikePontifex,Ice Spike,DivineGuardianship,Water,47,True,,112,225
+308,Spellsbane,Spellsbane,DivineGuardianship,Water,63,True,,113,226
+507,RegenerateX,RegenerateX,DivineGuardianship,Earth,53,True,,70,227
+508,RegenParty,Regen Party,DivineGuardianship,Earth,61,True,,71,228
