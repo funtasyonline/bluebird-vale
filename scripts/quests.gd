@@ -1,7 +1,7 @@
 extends RefCounted
 ## One journal across the existing tutorial, town errands and data-driven hunts.
 ## New contracts store an objective count, or CLAIMED after the hand-in.
-## Delivery quantities come from the live pouch, never a second item counter.
+## Delivery quantities come from the inventory, never a second item counter.
 const CLAIMED := -1
 const INTRO := "first_companion"
 const NPC := {"host":"Mika","ranger":"Taro","angler":"Lio"}
@@ -29,7 +29,7 @@ const JOBS := {
 	},
 	"nets":{
 		"title":"Thread for the Nets","category":"Delivery","giver":"angler",
-		"description":"The fishing boats tore their nets. Defeat Water Spiders south of Lily Pond for two Silk Cocoons, or bring your own from the work pouch.",
+		"description":"The fishing boats tore their nets. Defeat Water Spiders south of Lily Pond for two Silk Cocoons, or bring your own from Inventory.",
 		"kind":"delivery","species":"water_spider","material":"Silk Cocoon","total":2,"goal":"Bring Silk Cocoons",
 		"xp":32,"coins":35,"item":"tide_charm",
 		"thanks":"Two good lengths of silk will hold through the season. Wear this charm on the water."
@@ -72,7 +72,7 @@ static func progress(p, id: String) -> int:
 	var job: Dictionary = JOBS[id]
 	if id not in p.contracts: return 0
 	if p.contracts[id] == CLAIMED: return job.total
-	if job.kind == "delivery": return mini(job.total,p.work_items.get(job.material,0))
+	if job.kind == "delivery": return mini(job.total,p.bag_count(job.material))
 	return p.contracts[id]
 
 static func ready(p, id: String) -> bool:
@@ -145,7 +145,10 @@ static func turn_in(p, id: String) -> Dictionary:
 		return {}
 	var previous: Dictionary = p._snapshot()
 	var job: Dictionary = JOBS[id]
-	if job.kind == "delivery": p._take_work_item(job.material,job.total)
+	if p.bag_count(job.item) + job.get("amount",1) > p.Work.MAX_ITEM_COUNT:
+		p._reject("Make room for the reward before turning in this quest.")
+		return {}
+	if job.kind == "delivery": p._take_stack(job.material,job.total,false)
 	p.contracts[id] = CLAIMED
 	if p.tracked_quest == id: p.tracked_quest = ""
 	p.gion_coins += job.coins
@@ -185,10 +188,7 @@ static func has_offer(p, key: String) -> bool:
 		if JOBS[id].giver == key and id not in p.contracts and unlocked(p,id): return true
 	return false
 
-static func _reward(p, job: Dictionary, preview := true) -> String:
-	if preview and job.item in p.Loot.GEAR and (p.quantity(job.item) > 0 or job.item in p.pending_gear):
-		var sale: int = p.Loot.DUPLICATE_VALUE[p.Loot.GEAR[job.item].rarity]
-		return "%d XP  ·  %d coins (includes spare %s)" % [job.xp,job.coins+sale,p.item_name(job.item)]
+static func _reward(p, job: Dictionary) -> String:
 	var quantity := " × %d" % job.amount if job.get("amount",1)>1 else ""
 	return "%d XP  ·  %d coins  ·  %s%s" % [job.xp,job.coins,p.item_name(job.item),quantity]
 
@@ -211,7 +211,7 @@ static func entries(p) -> Array[Dictionary]:
 		var state := "Available" if id not in p.contracts else "Completed" if p.contracts[id]==CLAIMED else "Active"
 		var giver: String = NPC[job.giver]
 		rows.append({"id":id,"title":job.title,"category":job.category,"giver":giver,
-			"description":job.description,"objective":_goal(p,id),"reward":_reward(p,job,state != "Completed"),
+			"description":job.description,"objective":_goal(p,id),"reward":_reward(p,job),
 			"count":progress(p,id),"total":job.total,"state":state,"tracked":id==selected,
 			"action":"" if state=="Completed" else "Find "+giver if state=="Available" else "Track & walk"})
 	for id in p.Errands.JOBS:
@@ -250,7 +250,7 @@ static func _change(game, id: String, claim: bool) -> void:
 		if drop.is_empty():
 			game.dialog("Quest not saved",p.error_message)
 			return
-		line += "  ·  "+_reward(p,JOBS[id],false)+"  ·  "+drop.get("note","")
+		line += "  ·  "+_reward(p,JOBS[id])+"  ·  "+drop.get("note","")
 	else:
 		if not accept(p,id):
 			game.dialog("Quest not saved",p.error_message)

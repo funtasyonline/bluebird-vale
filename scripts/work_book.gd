@@ -3,7 +3,7 @@ extends Panel
 signal closed
 signal walk(skill: String, index: int)
 signal start(skill: String, index: int)
-signal pouch
+signal inventory(item: String)
 
 const Work = preload("res://scripts/work_skills.gd")
 const Gion = preload("res://scripts/gion.gd")
@@ -89,7 +89,7 @@ func _training_list() -> void:
 		_line(b,Rect2(10,24,207,21),", ".join(names),S.PALE)
 		i+=1
 	if profile.area!="gion": S.label(frame,Rect2(15,296,420,33),"Visit Gion to learn work skills.",13,LOW)
-	S.button(frame,Rect2(533,297,166,33),"Work pouch",pouch.emit)
+	S.button(frame,Rect2(533,297,166,33),"Inventory",inventory.emit.bind(""))
 
 func _visit_teacher(id: String) -> void:
 	if id in lessons: _select(id,0,true)
@@ -282,16 +282,20 @@ func _details() -> void:
 	name_line.text = row[0]
 	var note: String = profile.item_note(row[0])
 	if note.is_empty(): note = "%d sec each" % Work.SECONDS
-	S.label(item,Rect2(3,39,234,21),"In pouch   × %d     ·     %s" % [profile.work_items.get(row[0],0),note],12,S.PALE,true)
+	var count: int = profile.bag_count(row[0])
+	var selected: String = row[0] if count > 0 else ""
+	var stock := S.label(item,Rect2(3,39,234,21),"Inventory × %d  ·  %s" % [count,note],12,S.PALE,true)
+	if stock.get_minimum_size().x > 234: stock.add_theme_font_size_override("font_size",10)
 	if gathering:
 		S.label(item,Rect2(5,65,230,20),"No materials needed",13,MINT,true)
-		S.label(item,Rect2(5,91,230,53),"Work repeats until you stop.\nItems go into your work pouch.",12,S.CREAM,true)
+		S.label(item,Rect2(5,91,230,53),"Work repeats until you stop.\nItems go into your inventory.",12,S.CREAM,true)
 	else:
 		S.label(item,Rect2(12,60,141,20),"Materials",11,S.GOLD)
 		S.label(item,Rect2(154,60,78,20),"Have / Need",11,S.GOLD,true)
 		var y := 81
 		for input in row[2]:
-			var have: int = profile.work_items.get(input,0)
+			var have: int = profile.bag_count(input)
+			if selected.is_empty() and have > 0: selected = input
 			var need: int = row[2][input]
 			var b := S.button(item,Rect2(6,y,228,24),"",_ingredient.bind(input))
 			b.accessibility_name = "Find " + input
@@ -316,8 +320,9 @@ func _details() -> void:
 	var action := S.button(panel,Rect2(9,277,236,33),"Start" if here else "Walk to site",
 		start.emit.bind(skill,index) if here else walk.emit.bind(skill,index),true)
 	action.disabled = profile.area!="gion" or (here and reason!="")
+	var left := 9
 	if not history.is_empty():
 		S.button(panel,Rect2(9,314,75,24),"‹ Back",_back)
-		S.button(panel,Rect2(88,314,157,24),"Work pouch",pouch.emit)
-	else:
-		S.button(panel,Rect2(9,314,236,24),"Work pouch",pouch.emit)
+		left = 88
+	var bag := S.button(panel,Rect2(left,314,245-left,24),"Inventory",inventory.emit.bind(selected))
+	if not selected.is_empty(): bag.tooltip_text = "Show " + selected + " in Inventory"

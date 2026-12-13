@@ -1,5 +1,6 @@
 extends "res://tests/playtest.gd"
 ## godot --headless --script res://tests/loot.gd
+const Vendor = preload("res://scripts/vendor.gd")
 ## Omit --headless and add -- --shots=path to inspect inventory and material rows.
 
 func run() -> void:
@@ -50,7 +51,7 @@ func _tables() -> void:
 		check(row.gear in Data.Loot.GEAR and row.chance > 0 and row.chance <= 100,"Wearable chance for " + id)
 		var foe := {"species":id,"hp":0,"sealed":false,"fled":false}
 		var drops := Data.Loot.award(p,[foe],rng)
-		check(drops[0].id == row.material and p.work_items[row.material] == 1,"Store material for " + id)
+		check(drops[0].id == row.material and p.stack_count(row.material) == 1 and drops[0].note=="Inventory","Store material for " + id)
 		rarities[drops[0].rarity] = true
 		rarities[Data.Loot.GEAR[row.gear].rarity] = true
 	check(rarities.size()==5 and rarities.has_all(Data.Loot.COLORS.keys()),"All five rarities reachable")
@@ -71,9 +72,9 @@ func _tables() -> void:
 		rng.seed = seed_value
 		var rewards := Data.Loot.award(p,pack,rng)
 		check(rewards.size()==2 and rewards[0].count==8 and rewards[1].count==copies,"Aggregate repeated loot by ID")
-		check(p.quantity("orchard_ring")==1 and p.gion_coins==(copies-1)*12,"Sell only extra copies")
+		check(p.quantity("orchard_ring")==copies and p.gion_coins==0 and p.stack_count("orchard_ring#1")==1,"Every drop has its own slot and no automatic sale")
 		break
-	check(p.gion_coins > 0,"Exercise duplicate accessory drops")
+	check(p.bag_count("orchard_ring") > 1,"Exercise duplicate accessory drops")
 
 func _result() -> void:
 	var p := _traveler("Defeated monsters","Journeyman")
@@ -95,7 +96,7 @@ func _result() -> void:
 		{"species":"fire_beetle","hp":0,"sealed":true,"fled":false},
 	]
 	check(Data.Loot.award(p,pack,fight.rng).is_empty(),"No drops from fleeing, surviving or captured enemies")
-	check(p.save_profile()==OK and _reload(p).work_items==p.work_items,"Save battle materials")
+	check(p.save_profile()==OK and _reload(p).stacks==p.stacks,"Save battle materials")
 
 func _storage() -> void:
 	var p := _traveler("Full bag")
@@ -103,28 +104,28 @@ func _storage() -> void:
 		if i not in p.bag_slots.values(): p.bag_slots["filler_%d"%i] = i
 	var before := p.bag_slots.duplicate()
 	var first := Data.Loot.grant(p,"sun_pendant")
-	check(first.kept==1 and p.pending_gear==["sun_pendant"] and p.bag_slots==before,"Queue full-bag loot")
+	check(first.kept==1 and p.bag_capacity()==75 and p.bag_slots.sun_pendant==60,"New loot opens an extra main inventory page")
 	var second := Data.Loot.grant(p,"sun_pendant")
-	check(second.kept==0 and second.coins==180 and p.pending_gear.size()==1,"Recognize a queued duplicate")
-	check(p.save_profile()==OK,"Save a full bag")
+	check(second.kept==1 and p.gion_coins==0 and p.bag_slots["sun_pendant#1"]==61,"Keep both wearable copies")
+	check(p.save_profile()==OK,"Save an expanded bag")
 	p = _reload(p)
-	check(p.pending_gear==["sun_pendant"] and p.bag_slots==before,"Keep pending loot across reload")
-	check(p.equip("necklace") and p.pending_gear.is_empty() and p.bag_slots.sun_pendant==before.necklace,"Deliver to first freed position")
+	check(p.bag_slots.sun_pendant==60 and p.bag_slots["sun_pendant#1"]==61,"Keep physical slots across reload")
+	check(p.equip("necklace") and p.bag_slots.size()==before.size()+1,"Free a slot by equipping the original necklace")
 	var hp := p.max_hp()
-	check(p.equip("sun_pendant") and p.max_hp()==hp+10 and p.bag_slots.necklace==before.necklace,"Swap and apply the actual bonus")
-	check(_reload(p).is_equipped("sun_pendant"),"Persist the new equipment")
-	check(Data.Loot.grant(p,"sun_pendant").kept==0 and p.quantity("sun_pendant")==1,"Recognize an equipped duplicate")
-	p.work_items.Apple = Data.Work.STACK_LIMIT-1
+	check(p.equip("sun_pendant") and p.max_hp()==hp+10 and p.bag_slots.necklace==60,"Swap and apply the actual bonus")
+	check(_reload(p).is_equipped("sun_pendant") and p.stack_count("sun_pendant")==1,"Persist a worn copy and spare")
+	check(Data.Loot.grant(p,"sun_pendant").kept==1 and p.quantity("sun_pendant")==3,"Keep an additional equipped duplicate")
+	Data.Loot.grant(p,"Apple",39)
 	var old := p.gion_coins
-	var surplus := Data.Loot.grant(p,"Apple",3)
-	check(surplus.kept==1 and p.gion_coins==old+2*Data.Work.price("Apple") and p.quantity("Apple")==Data.Work.STACK_LIMIT,"Store what fits and sell overflow at pouch price")
+	var surplus := Data.Loot.grant(p,"Apple",46)
+	check(surplus.kept==46 and p.gion_coins==old and p.stack_count("Apple")==40 and p.stack_count("Apple#1")==40 and p.stack_count("Apple#2")==5,"Fill and split material stacks without selling")
 	check(Data.Loot.grant(p,"not_a_drop").is_empty() and Data.Loot.grant(p,"Apple",-1).is_empty(),"Reject invalid grants")
 	var state := p._snapshot()
 	Data.Loot.grant(p,"tide_charm")
 	Data.Loot.grant(p,"Coal")
 	Data.Loot.grant(p,"sun_pendant")
 	Data.save_root = test_dir.path_join("unavailable")
-	check(not p._commit(state) and p._snapshot()==state,"Failed saves roll back pending items, pouch stock and coins")
+	check(not p._commit(state) and p._snapshot()==state,"Failed saves roll back bag slots, stacks and coins")
 	Data.save_root = test_dir
 
 func _inventory() -> void:
@@ -135,6 +136,8 @@ func _inventory() -> void:
 	var p := _traveler("Inventory")
 	for id in p.starter_equipment().values(): check(p.equip(id),"Equip starter " + id)
 	for id in Data.Loot.GEAR: Data.Loot.grant(p,id)
+	Data.Loot.grant(p,"Apple",84)
+	Data.Loot.grant(p,"orchard_ring")
 	for row in Data.Loot.TABLE.values(): Data.Loot.grant(p,row.material)
 	game.enter_world(p)
 	await _settle()
@@ -149,7 +152,66 @@ func _inventory() -> void:
 	check(p.is_equipped("ember_ring") and p.stats()[0]==attack+4 and p.bag_slots.has("ring"),"Wear loot and preserve the first ring")
 	check(panels._gear_buttons.ember_ring.tooltip_text.contains("Fire Beetle"),"Tooltip indicates its source")
 	await shot("loot-inventory")
-	panels.show_pouch()
-	panels.pouch._select("Copper Ore")
-	await shot("loot-work-pouch")
-	check(p.sell_work_item("Apple",1) and _reload(p).quantity("Apple")==0,"Dropped materials can be sold normally")
+	panels.show_item("Apple")
+	check(panels._item_name.text=="Apple" and not panels.item_action.visible,"Material uses the regular grid and has no remote sale button")
+	await shot("loot-materials")
+	panels.close_all()
+	await _vendors(p)
+
+func _click_sale(caption: String) -> void:
+	for node in game.modal.find_children("*","Button",true,false):
+		if (node.text==caption or node.accessibility_name==caption) and node.is_visible_in_tree() and not node.disabled:
+			await click_control(node)
+			return
+	check(false,"Missing trade control " + caption)
+
+func _vendors(p: Data) -> void:
+	var area: Areas = game.world.area
+	check(not Vendor.sell(p,area,"mark","Apple",1) and not p.trade_herb(false,area),"No remote sales")
+	game.world.relocate(area.points.mark.landing)
+	check(not Vendor.sell(p,area,"kirk","Apple",1) and not Vendor.sell(p,area,"mark","Apple",41),"Check vendor and per-slot quantity")
+	check(not Vendor.sell(p,area,"mark","ember_ring",1) and not Vendor.sell(p,area,"mark","ring",1),"Cannot sell worn or starter gear")
+	var backup := p._snapshot()
+	Data.save_root = test_dir.path_join("missing")
+	check(not Vendor.sell(p,area,"mark","Apple",40) and p._snapshot()==backup,"Rollback currency and physical stacks together")
+	Data.save_root = test_dir
+	p.errands["angie"] = 1
+	game.interact("mark")
+	await _click_sale("Sell items")
+	if not check(game.modal.get_child(0) is Vendor,"Mark still trades during the orchard errand"): return
+	var shop: Vendor = game.modal.get_child(0)
+	await _click_sale("Next vendor page")
+	await _click_sale("Apple × 40")
+	await shot("vendor")
+	await _click_sale("Sell stack  ·  40")
+	await _click_sale("Cancel")
+	check(p.bag_count("Apple")==85 and p.gion_coins==0,"Cancel before selling a stack")
+	await _click_sale("Sell stack  ·  40")
+	await shot("vendor-confirm")
+	await _click_sale("Confirm sale")
+	check(p.gion_coins==40*Data.Work.price("Apple") and _reload(p).bag_count("Apple")==45,"Sell just one stack at Mark")
+	shop._search.text = "orchard"
+	shop._search.text_changed.emit("orchard")
+	await process_frame
+	await _click_sale("Sell one")
+	await _click_sale("Confirm sale")
+	check(p.gion_coins==40*Data.Work.price("Apple")+12 and _reload(p).bag_count("orchard_ring")==1,"One accessory at a time, with the listed price")
+	await tap(KEY_ESCAPE)
+	game.interact("mark")
+	await _click_sale("Deliver")
+	check(p.errands.angie==2 and not game.world.blocked,"Mark also accepts the errand handoff")
+	p.area = "village"
+	p.spot = Areas.new("village").points.market.landing
+	game.enter_world(p)
+	await _settle()
+	game.interact("market")
+	await _click_sale("Sell items")
+	if not check(game.modal.get_child(0) is Vendor,"Sora also accepts inventory goods"): return
+	shop = game.modal.get_child(0)
+	shop._search.text = "apple"
+	shop._search.text_changed.emit("apple")
+	await process_frame
+	await _click_sale("Apple × 5")
+	await _click_sale("Sell one")
+	await _click_sale("Confirm sale")
+	check(_reload(p).bag_count("Apple")==44 and p.stack_count("Apple")==4,"Sell a single item from the selected stack at Sora")

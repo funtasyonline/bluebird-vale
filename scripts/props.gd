@@ -1,8 +1,8 @@
 extends Node2D
-## Regions of the original sprite sheets, with origins at floor level.
+## Scenery regions with origins at floor level.
 const RECT = {
 	"council":["atlas",1,0,412,416],"leaf":["atlas",434,24,392,382],
-	"deli":["atlas",831,29,423,379],"smith":["atlas",5,425,410,399],
+	"deli":["atlas",831,29,423,379],"smith":["smith",0,0,1280,1247],
 	"fish":["atlas",427,424,393,394],"healer":["atlas",832,415,418,406],
 	"apple":["atlas",0,826,416,427],"cow":["atlas",426,848,402,374],
 	"sheep":["atlas",845,856,407,354],"farm":["b",21,0,365,402],
@@ -22,7 +22,7 @@ const RECT = {
 	"fruit":["trade",0,69,605,566],"wares":["trade",609,70,645,565],
 	"bridge":["trade",5,728,686,440],"stores":["trade",694,700,541,481]
 }
-static var sheets := {}
+static var sheets := {"smith":preload("res://assets/gion/smith.png")}
 var sprite := Sprite2D.new()
 var width: float
 var height: float
@@ -55,16 +55,24 @@ func set_kind(key: String) -> void:
 	sprite.region_filter_clip_enabled = true
 	sprite.offset = Vector2(0,-r[4]*0.5)
 	sprite.scale = Vector2.ONE * (width / r[3])
+	if key == "smith":
+		# Ground the masonry at the pin, letting the baked shadow spill past it.
+		sprite.offset.y += 50.0
+		var hearth := ShaderMaterial.new()
+		hearth.shader = preload("res://assets/gion/smith.gdshader")
+		sprite.material = hearth
+	else:
+		sprite.material = null
 	if key == "table": sprite.scale.y *= 0.65
 	if key in ["inn","forge"]: sprite.scale.y *= 1.09
 	if key == "stairs": sprite.scale.y *= 1.22
-	height = sprite.region_rect.size.y * sprite.scale.y
+	height = -sprite.get_rect().position.y * sprite.scale.y
 	shade = width*0.12
 	if key=="cedar_lantern": shade *= .58
 	queue_redraw()
 
 func _draw() -> void:
-	if kind in ["flowers","bridge"]: return
+	if kind in ["flowers","bridge","smith"]: return
 	for i in 5:
 		var a := 0.50-i*0.026
 		draw_set_transform(Vector2(width*0.045,-shade*0.6),0,Vector2(1,0.27))

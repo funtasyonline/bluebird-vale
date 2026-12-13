@@ -12,6 +12,7 @@ func _legacy() -> void:
 	var cfg := ConfigFile.new()
 	cfg.load(older.file_path())
 	cfg.set_value("traveler","version",2)
+	cfg.erase_section("work")
 	for key in Data.FIELDS:
 		if key not in Data.BASE_FIELDS: cfg.erase_section_key("traveler",key)
 	cfg.save(older.file_path())

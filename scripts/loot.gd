@@ -35,7 +35,7 @@ const GEAR := {
 	"ember_ring":{"name":"Ember Signet", "slot":"ring","visual":"ring","attribute":0,"bonus":4,"rarity":"Epic"},
 	"sun_pendant":{"name":"Sun Pendant", "slot":"necklace","visual":"necklace","attribute":5,"bonus":5,"rarity":"Legendary"},
 }
-const DUPLICATE_VALUE := {"Uncommon":12,"Rare":30,"Epic":75,"Legendary":180}
+const VENDOR_PRICE := {"Uncommon":12,"Rare":30,"Epic":75,"Legendary":180}
 
 static func color(rarity: String) -> Color:
 	return COLORS.get(rarity,COLORS.Common)
@@ -60,39 +60,12 @@ static func award(p, enemies: Array, rng: RandomNumberGenerator) -> Array[Dictio
 		drops.append(grant(p,id,counts[id]))
 	return drops
 
-# Shared with quest hand-ins. Report both the total rolled and the part kept,
-# so an auto-sold duplicate is never presented as a second wearable.
+# Victory and quest rewards use the same slots, even for identical gear.
 static func grant(p, id: String, count := 1) -> Dictionary:
 	if count < 1: return {}
-	var rarity := "Common"
-	var note := "Inventory"
-	var kept := count
-	var coins := 0
-	if id in GEAR:
-		rarity = GEAR[id].rarity
-		kept = int(p.quantity(id) == 0 and id not in p.pending_gear)
-		if kept:
-			# Serve older deliveries first. The queue persists if the bag is
-			# full and is tried again by the next successful inventory action.
-			p.pending_gear.append(id)
-			p._deliver_pending_gear()
-			if id in p.pending_gear: note = "Bag full · queued"
-		coins = (count-kept) * DUPLICATE_VALUE[rarity]
-	elif id == "herb":
-		p.herbs += count
-	elif id == "stone":
-		p.stones += count
-	elif not Work.find_item(id).is_empty():
-		var before: int = p.work_items.get(id,0)
-		kept = mini(count,Work.STACK_LIMIT-before)
-		p.work_items[id] = before+kept
-		note = "Work pouch"
-		if kept < count: coins = (count-kept) * Work.price(id)
-	else:
-		return {}
-	if coins:
-		p.gion_coins += coins
-		var sold := "Sold %d · +%d coins" % [count-kept,coins]
-		note = note + " • " + sold if kept else sold
+	if id not in GEAR and id not in ["herb","stone"] and Work.find_item(id).is_empty(): return {}
+	var rarity: String = GEAR[id].rarity if id in GEAR else "Common"
+	var kept: int = p.add_stack(id,count)
+	var note := "Inventory" if kept == count else "Kept %d · limit reached" % kept
 	return {"id":id, "name":p.item_name(id), "count":count, "rarity":rarity,
-		"note":note, "coins":coins, "kept":kept}
+		"note":note, "kept":kept}

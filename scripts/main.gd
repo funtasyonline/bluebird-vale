@@ -13,6 +13,7 @@ const Work = preload("res://scripts/work_skills.gd")
 const Technique = preload("res://scripts/technique_fx.gd")
 const WorkBook = preload("res://scripts/work_book.gd")
 const WorkSession = preload("res://scripts/work_session.gd")
+const Vendor = preload("res://scripts/vendor.gd")
 const Journal = preload("res://scripts/quest_journal.gd")
 const FIELD_KEYS = ["bag","book","map","herb","egg","chat","smile","money"]
 const CTRL_KEYS = {KEY_Z:"status",KEY_X:"work",KEY_C:"book",KEY_B:"bag",KEY_N:"map"}
@@ -230,11 +231,11 @@ func _work_book(skill := "", index := 0) -> void:
 	book.closed.connect(close_modal)
 	book.walk.connect(_walk_to_work)
 	book.start.connect(_start_work)
-	book.pouch.connect(func():
+	book.inventory.connect(func(item: String):
 		close_modal()
 		hud.show()
 		world.show_tags(profile.preferences.names)
-		hud.panels.show_pouch()
+		hud.panels.show_item(item)
 	)
 	book.setup(profile,world.area,skill,index)
 
@@ -261,7 +262,7 @@ func _start_work(skill: String, index: int) -> void:
 	work_session.stopped.connect(_stop_work)
 	work_session.updated.connect(func(message: String):
 		log_line(message)
-		if hud.panels.pouch: hud.panels.pouch.refresh()
+		hud.panels.refresh_inventory()
 	)
 	work_session.setup(world,skill,index)
 	log_line("%s   ·   %s   ·   Press Stop to move." % [Work.NAMES[skill],work_session.item])
@@ -305,6 +306,13 @@ func interact(key: String) -> void:
 		"npc":
 			world.units[key].step_direction(world.hero.position-info.pos)
 			if profile.area=="gion" and Data.Quests.talk(self,key): return
+			if key == "mark":
+				if profile.errands.get("angie",0) == 1:
+					Data.Errands.talk(self,key)
+					S.button(modal.get_child(0),Rect2(18,127,111,31),"Sell items",_vendor.bind(key))
+				else:
+					_vendor(key)
+				return
 			if profile.area=="gion" and Data.Errands.talk(self,key): return
 			if key=="host":
 				dialog(info.title,Areas.TALK[key]+"  •  %d coins, %d reputation."%[profile.gion_coins,profile.reputation],"Continue",close_modal,key)
@@ -395,16 +403,30 @@ func _take_portal() -> void:
 	close_modal()
 	_travel("bluebird")
 
+func _vendor(key: String) -> void:
+	if not Vendor.in_range(profile,world.area,key): return
+	_open_modal()
+	var shop := Vendor.new()
+	S.place(modal,shop,Rect2(((modal.size - Vendor.WINDOW)*.5).round(),Vendor.WINDOW))
+	shop.set_anchors_preset(Control.PRESET_CENTER)
+	shop.setup(profile,world.area,key,hud.panels.item_icon)
+	shop.closed.connect(close_modal)
+	shop.sold.connect(func(message: String):
+		hud.panels.refresh_inventory()
+		_changed(message)
+	)
+
 func _herb_shop() -> void:
 	dialog("Sora   ·   Field herbs", "%d coins    •    %d herbs\nKeep three herbs for the road. I’ll buy any extras." % [profile.gion_coins,profile.herbs], "Close", close_modal)
 	var card := modal.get_child(0)
 	card.get_node("Dialogue").size.y = 60
+	S.button(card, Rect2(25,127,212,31),"Sell items",_vendor.bind("market"))
 	for buying in [true,false]:
 		var label := ("Buy" if buying else "Sell") + "  ·  %d coins" % profile.herb_price(buying)
 		S.button(card, Rect2(25 if buying else 251,92,212,30),label,_trade.bind(buying),buying)
 
 func _trade(buying: bool) -> void:
-	if not profile.trade_herb(buying):
+	if not profile.trade_herb(buying,world.area):
 		dialog("Field herbs",profile.error_message,"Return to Sora",_herb_shop)
 		return
 	_changed()

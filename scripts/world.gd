@@ -459,8 +459,7 @@ func _physics_process(delta: float) -> void:
 		picking_distance += walked
 		if picking_distance >= 900:
 			picking_distance -= 900
-			if randf() < .25:
-				profile.herbs += 1
+			if randf() < .25 and profile.add_stack("herb") > 0:
 				found_herb.emit()
 	travel_time += delta
 	queue_redraw()

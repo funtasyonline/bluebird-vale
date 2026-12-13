@@ -1,0 +1,177 @@
+extends Panel
+## One row per physical slot. A sale never includes worn equipment or other
+## copies in different slots, and the player can review the price first.
+signal closed
+signal sold(message: String)
+const Data = preload("res://scripts/profile.gd")
+const Areas = preload("res://scripts/areas.gd")
+const S = preload("res://scripts/skin.gd")
+const Art = preload("res://scripts/hud_art.gd")
+const Site = preload("res://scripts/work_site.gd")
+const WINDOW := Vector2(586,405)
+const ROWS := 6
+const INK := Color("#50371f")
+var _profile: Data
+var _area: Areas
+var _npc: String
+var _icon: Callable
+var _wallet: Label
+var _message: Label
+var _list: Control
+var _card: Panel
+var _search: LineEdit
+var _selected := ""
+var _page := 0
+
+static func in_range(p: Data, area: Areas, npc: String) -> bool:
+	return npc in ["mark","market"] and p.area == area.id and area.points.has(npc) \
+		and p.spot.distance_to(area.points[npc].landing) <= 15
+
+static func price(key: String) -> int:
+	var id := Data.base_id(key)
+	if id in Data.Loot.GEAR: return Data.Loot.VENDOR_PRICE[Data.Loot.GEAR[id].rarity]
+	return Data.Work.price(id)
+
+static func _coins(value: int) -> String:
+	return "1 coin" if value == 1 else "%d coins" % value
+
+static func sell(p: Data, area: Areas, npc: String, key: String, count: int) -> bool:
+	if not in_range(p,area,npc): return p._reject("Visit the vendor to sell items.")
+	var value := price(key)
+	if key not in p.bag_slots or value <= 0 or count <= 0 or count > p.stack_count(key):
+		return p._reject("That quantity is unavailable.")
+	var before := p._snapshot()
+	p._take_stack(key,count)
+	p.gion_coins += count * value
+	return p._commit(before)
+
+func setup(p: Data, area: Areas, npc: String, icon: Callable) -> void:
+	_profile = p
+	_area = area
+	_npc = npc
+	_icon = icon
+	name = "Vendor"
+	add_theme_stylebox_override("panel",S.frame("indigo"))
+	S.tex(self,Rect2(14,10,37,37),S.texture("bag"))
+	S.label(self,Rect2(58,8,281,40),Areas.NPCS[npc][0] + "  ·  Sell items",21,S.GOLD,false,true)
+	S.tex(self,Rect2(374,16,24,24),S.texture("money"))
+	_wallet = S.label(self,Rect2(404,11,131,34),"",15,S.GOLD)
+	var close := S.button(self,Rect2(545,13,27,28),"×",closed.emit)
+	close.accessibility_name = "Close vendor"
+	close.add_theme_stylebox_override("normal",S.frame("ruby"))
+	_search = Art.field(self,Rect2(15,56,285,29),"Find goods in inventory…",64)
+	_search.clear_button_enabled = true
+	_search.text_changed.connect(func(_text): _goto(0))
+	_search.text_submitted.connect(func(_text): _search.release_focus())
+	_list = Control.new()
+	S.place(self,_list,Rect2(15,92,285,262))
+	_card = S.plate(self,Rect2(311,56,260,298),"paper")
+	_message = S.label(self,Rect2(17,358,552,34),"Choose an item to check its price. Equipped items stay with you.",13,S.PALE,true)
+	_message.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_refresh()
+
+func _goto(page: int) -> void:
+	_page = page
+	_selected = ""
+	_refresh()
+
+func _clear(parent: Node) -> void:
+	for child in parent.get_children():
+		parent.remove_child(child)
+		child.queue_free()
+
+func _draw_item(parent: Control, bounds: Rect2, key: String) -> void:
+	var id := Data.base_id(key)
+	var recipe := Data.Work.find_item(id)
+	if not recipe.is_empty() and recipe[0] in Data.Work.GROUPS.Gathering and Data.Loot.sources(id).is_empty():
+		parent.draw.connect(Site.badge.bind(parent,bounds.get_center(),recipe[0],bounds.size.x/50.0))
+	else:
+		S.tex(parent,bounds,_icon.call(id))
+
+func _refresh() -> void:
+	_clear(_list)
+	_wallet.text = _coins(_profile.gion_coins)
+	var items: Array[String] = []
+	var query := _search.text.strip_edges()
+	for key in _profile.bag_slots:
+		if key in ["stone","herb","egg"] or Data.base_id(key) not in _profile.stacks: continue
+		if query.is_empty() or _profile.item_name(key).containsn(query): items.append(key)
+	items.sort_custom(func(a,b): return _profile.bag_slots[a] < _profile.bag_slots[b])
+	var pages := maxi(1,ceili(items.size()/float(ROWS)))
+	_page = clampi(_page,0,pages-1)
+	var visible_items := items.slice(_page*ROWS,(_page+1)*ROWS)
+	if _selected not in visible_items: _selected = "" if visible_items.is_empty() else visible_items[0]
+	if items.is_empty():
+		var empty := "No matching items" if query != "" else "No goods to sell"
+		S.label(_list,Rect2(0,83,285,34),empty,15,S.GOLD,true,true)
+	for i in visible_items.size():
+		var key: String = visible_items[i]
+		var row := _tab_row(key,i)
+		_draw_item(row,Rect2(6,3,30,30),key)
+	var back := S.button(_list,Rect2(0,234,40,27),"‹",_goto.bind(_page-1))
+	back.accessibility_name = "Previous vendor page"
+	back.disabled = _page == 0
+	var next := S.button(_list,Rect2(245,234,40,27),"›",_goto.bind(_page+1))
+	next.accessibility_name = "Next vendor page"
+	next.disabled = _page+1 == pages
+	S.label(_list,Rect2(42,234,201,27),"%d  /  %d" % [_page+1,pages],13,S.PALE,true)
+	_details()
+
+func _tab_row(key: String, index: int) -> Button:
+	var row := S.button(_list,Rect2(0,index*38,285,36),"",_select.bind(key))
+	var id := Data.base_id(key)
+	var item := _profile.item_name(key)
+	var count := _profile.stack_count(key)
+	row.accessibility_name = "%s × %d" % [item,count]
+	row.tooltip_text = "%s  ·  Slot %d" % [item,_profile.bag_slots[key]+1]
+	if key == _selected: row.add_theme_stylebox_override("normal",S.frame("jade"))
+	var tint := Data.Loot.color(Data.Loot.GEAR[id].rarity) if id in Data.Loot.GEAR else S.CREAM
+	var title := S.label(row,Rect2(43,0,192,36),item,13,tint)
+	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	if Data.stack_limit(key) > 1: S.label(row,Rect2(236,0,43,36),"× %d"%count,12,S.GOLD,true)
+	return row
+
+func _select(key: String) -> void:
+	_selected = key
+	_refresh()
+
+func _details(pending := 0) -> void:
+	_clear(_card)
+	if _selected.is_empty():
+		S.tex(_card,Rect2(93,49,74,74),S.texture("bag"))
+		var note := S.label(_card,Rect2(20,128,220,105),"I buy materials, crafted goods and accessories from your travels.",15,INK,true)
+		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		return
+	var count := _profile.stack_count(_selected)
+	var amount := price(_selected)
+	var tile := S.plate(_card,Rect2(95,15,70,70),"inset")
+	_draw_item(tile,Rect2(6,6,58,58),_selected)
+	var title := S.label(_card,Rect2(9,90,242,47),"",15,INK,true,true)
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	title.text = _profile.item_name(_selected)
+	if title.get_minimum_size().y > 47: title.add_theme_font_size_override("font_size",12)
+	var place: int = _profile.bag_slots[_selected] + 1
+	var detail := "Slot %d   ·   %s" % [place,_coins(amount)]
+	if count > 1: detail += " each"
+	S.label(_card,Rect2(8,137,244,24),detail,13,INK,true)
+	if pending > 0:
+		S.label(_card,Rect2(8,165,244,46),"Sell %d for %s?" % [pending,_coins(amount*pending)],14,INK,true,true)
+		# Confirmation stays clear of both initial sale buttons.
+		S.button(_card,Rect2(13,216,234,32),"Cancel",_details)
+		S.button(_card,Rect2(13,254,234,32),"Confirm sale",_sell.bind(_selected,pending),true)
+	else:
+		S.button(_card,Rect2(13,169,234,33),"Sell one",_details.bind(1),true)
+		if count > 1:
+			S.button(_card,Rect2(13,208,234,33),"Sell stack  ·  %d" % count,_details.bind(count))
+		S.label(_card,Rect2(5,252,250,30),"Review the total before selling.",12,INK,true)
+
+func _sell(key: String, count: int) -> void:
+	var caption := _profile.item_name(key)
+	var entire_slot := _profile.stack_count(key) == count
+	if not sell(_profile,_area,_npc,key,count):
+		_message.text = _profile.error_message
+	else:
+		_message.text = "Sold %d × %s for %s." % [count,caption,_coins(count*price(key))]
+		sold.emit(_message.text)
+		if entire_slot: _selected = ""
+	_refresh()

@@ -15,6 +15,14 @@ func _click(title: String) -> void:
 	if check(b != null and not b.disabled,"Button available: " + title):
 		await click_control(b)
 
+func _goods_in_bag(p: Data) -> Dictionary:
+	var counts := {}
+	for key in p.bag_slots:
+		var id := Data.base_id(key)
+		if Work.find_item(id).is_empty(): continue
+		counts[id] = counts.get(id,0) + p.stack_count(key)
+	return counts
+
 func _catalog(p: Data) -> void:
 	var area: Areas = game.world.area
 	var all := []
@@ -43,7 +51,7 @@ func _catalog(p: Data) -> void:
 		check(game.world.approach(station),"Route to "+id)
 		game.world.freeze(true)
 		game.world.freeze(false)
-	check(total==1178 and p.work_items.is_empty() and p.work_xp.is_empty(),"Complete catalog, no early rewards")
+	check(total==1178 and _goods_in_bag(p).is_empty() and p.work_xp.is_empty(),"Complete catalog, no early rewards")
 
 func _work_poses() -> void:
 	var p := Data.new()
@@ -91,24 +99,12 @@ func _work_poses() -> void:
 			hero.free()
 
 func _storage(p: Data) -> void:
-	var config := ConfigFile.new()
-	config.load(p.file_path())
-	config.erase_section("work")
-	config.save(p.file_path())
-	var old := _resume()
-	check(old.work_items.is_empty() and old.work_xp.is_empty(),"Old travelers start with an empty pouch")
-	config.set_value("work","items",{"Fish":-1})
-	config.set_value("work","xp",{})
-	config.save(p.file_path())
-	check(not old.load_profile(0) and old.work_items.is_empty(),"Reject damaged quantities")
 	check(not Work.valid_save({"Fish":1},{"unknown":1}),"Reject unknown work skills")
 	check(not Work.valid_save({},{"cooking":Work.MAX_XP+1}),"Reject invalid XP")
-	check(p.save_profile()==OK,"Restore test slot")
-	var before := p.work_items.duplicate()
-	var xp := p.work_xp.duplicate()
+	var before := p._snapshot()
 	Data.save_root = test_dir.path_join("missing")
 	check(not p.complete_work(game.world.area,"cooking",0),"Cannot write reward into missing directory")
-	check(before==p.work_items and xp==p.work_xp,"Roll back inputs, output and XP in one transaction")
+	check(before==p._snapshot(),"Roll back slots, inputs, output and XP in one transaction")
 	Data.save_root = test_dir
 
 func _goods(p: Data) -> void:
@@ -116,32 +112,72 @@ func _goods(p: Data) -> void:
 	p.hp = 1
 	p.mp = 0
 	p.satiety = 20
-	p.work_items = {"Fish Fillet":1,"Ginger Tea":1,"Rice Wine":1,"Vinegar":1}
+	for id in ["Fish Fillet","Ginger Tea","Rice Wine","Vinegar"]:
+		check(p.add_stack(id)==1 and p.bag_slots.has(id),"Receive "+id+" in Inventory")
 	check(p.consume_work_item("Fish Fillet") and p.satiety==50 and p.hp==13,"Cooked food restores food and health")
 	check(p.consume_work_item("Ginger Tea") and p.hp>13,"Remedies restore health")
 	check(p.consume_work_item("Rice Wine") and p.mp>0,"Brewing restores mana")
 	check(not p.consume_work_item("Vinegar") and p.quantity("Vinegar")==1,"Recipe-only supplies cannot be drunk")
+	check(_goods_in_bag(p)=={"Vinegar":1} and not p.bag_slots.has("Rice Wine"),"Empty stacks free their inventory slots")
 	p.rest()
-	p.work_items = {"Bronze Ingot":4,"Poplar":8,"Notebook":1}
-	p.bag_slots["weapon"] = 2
+	check(p.add_stack("Bronze Ingot",4)==4 and p.add_stack("Poplar",8)==8 and p.add_stack("Notebook")==1,"Stock workshop supplies")
+	p.bag_slots["weapon"] = p._empty_slot(p.bag_slots)
 	check(p.equip("weapon"),"Equip starter before testing swaps")
 	p.level = 10
 	check(p.promote("Swordsman"),"Choose the matching class path")
 	check(not p.equip("Notebook") and p.quantity("Notebook")==1,"Crafted offhands respect class")
 	check(p.complete_work(game.world.area,"swordmaking",0),"First workshop cycle")
-	check(p.complete_work(game.world.area,"swordmaking",0) and p.work_items=={"Newbie Sword":2,"Notebook":1},"Multiple ingredient types and spare copies")
-	panels.show_pouch()
+	check(p.complete_work(game.world.area,"swordmaking",0) and _goods_in_bag(p)=={"Newbie Sword":2,"Notebook":1,"Vinegar":1},"Multiple ingredient types and spare copies")
+	if not check(p.bag_slots.has_all(["Newbie Sword","Newbie Sword#1"]),"Each crafted weapon occupies its own slot"): return
+	var spare: int = p.bag_slots["Newbie Sword"]
+	var slot: int = p.bag_slots["Newbie Sword#1"]
+	check(spare!=slot and p.stack_count("Newbie Sword")==1 and p.stack_count("Newbie Sword#1")==1,"Crafted gear never stacks")
+	panels.show_item("Newbie Sword")
 	await process_frame
-	await click_control(_button(panels.pouch,"Newbie Sword × 2"))
-	await click_control(_button(panels.pouch,"Equip"))
-	check(p.work_items["Newbie Sword"]==1 and "weapon" in p.bag_slots,"Swap one copy from pouch into occupied slot")
+	panels._search.text = "newbie sword"
+	panels._search.text_changed.emit("newbie sword")
+	var first: String = panels.item_key
+	panels._search.text_submitted.emit("newbie sword")
+	check(first!=panels.item_key and Data.base_id(first)=="Newbie Sword" and Data.base_id(panels.item_key)=="Newbie Sword",
+		"Search distinguishes identical pieces of crafted gear")
+	await click_control(panels.bag_grid.get_child(slot%Data.BAG_PAGE_SIZE))
+	check(panels.item_action.text=="Swap","Inventory offers to swap the equipped weapon")
+	await click_control(panels.item_action)
+	check(p.bag_count("Newbie Sword")==1 and p.quantity("Newbie Sword")==2 and p.bag_slots.get("Newbie Sword")==spare
+		and p.bag_slots.get("weapon")==slot,"The displaced weapon takes the selected copy’s slot and leaves the spare in place")
 	var saved := _resume()
-	check(saved.equipment.get("weapon")=="Newbie Sword" and saved.work_items==p.work_items,"Save crafted gear alongside spare copy")
+	check(saved.equipment.get("weapon")=="Newbie Sword" and saved.stacks==p.stacks and saved.bag_slots==p.bag_slots,"Save crafted gear alongside spare copy")
 	check(saved.equipment_error("sword_skill")=="" and saved.stats()[0]==13+saved.random_growth[0],"Crafted gear counts for skills and stats")
-	await click_control(panels.page_buttons[0])
 	await click_control(panels._gear_buttons["Newbie Sword"],MOUSE_BUTTON_RIGHT)
-	check(p.work_items["Newbie Sword"]==2 and not p.is_equipped("Newbie Sword") and panels.pouch!=null,"Unequip returns to the pouch")
-	check(p.equip("Newbie Sword") and p.equip("weapon") and p.work_items["Newbie Sword"]==2,"Restore numbered gear without losing work items")
+	check(p.bag_count("Newbie Sword")==2 and not p.is_equipped("Newbie Sword") and p.bag_slots.get("Newbie Sword")==spare
+		and p.bag_slots.has("Newbie Sword#1"),"Unequip restores a separate weapon without moving its spare")
+	check(p.equip("Newbie Sword") and p.equip("weapon") and p.bag_count("Newbie Sword")==2,"Swap back without losing crafted gear")
+	panels.close_all()
+
+func _extra_pages(p: Data) -> void:
+	var panels = game.hud.panels
+	p.satiety = 20
+	check(p.add_stack("Fish Fillet",81)==81 and p.add_stack("Rice",2400)==2400,"Fill several pages with recipe ingredients and food")
+	if not check(p.bag_capacity()>Data.BAG_SIZE,"Expand Inventory for additional stacks"): return
+	panels.show_item("Fish Fillet#2")
+	await process_frame
+	var slot: int = p.bag_slots["Fish Fillet#2"]
+	await click_control(panels.bag_grid.get_child(slot%Data.BAG_PAGE_SIZE))
+	for i in 4:
+		var next := _button(panels.windows.bag,"Next inventory page")
+		if not check(next!=null and not next.disabled,"Navigate beyond the first four pages"): return
+		await click_control(next)
+	await click_control(panels.bag_grid.get_child(0))
+	check(p.bag_slots["Fish Fillet#2"]==Data.BAG_SIZE and p.bag_count("Fish Fillet")==81,"Move only the partial stack to page five")
+	panels._search.text = "fillet"
+	panels._search.text_changed.emit("fillet")
+	check(panels.bag_page==0 and panels.item_key=="Fish Fillet","Search returns to the first matching slot")
+	for i in 2: panels._search.text_submitted.emit("fillet")
+	check(panels.bag_page==4 and panels.item_key=="Fish Fillet#2","Enter cycles to additional stacks across pages")
+	await click_control(panels.bag_grid.get_child(0),MOUSE_BUTTON_RIGHT)
+	var loaded := _resume()
+	check(loaded.satiety==50 and loaded.bag_count("Fish Fillet")==80 and Data.BAG_SIZE not in loaded.bag_slots.values(),
+		"Using the last serving frees its own slot on the extended page")
 	panels.close_all()
 
 func run() -> void:
@@ -170,8 +206,8 @@ func run() -> void:
 	await tap(KEY_W)
 	await tap(KEY_F2)
 	await tap(KEY_W)
-	await _click("Work pouch")
-	check(game.hud.visible and game.world.signs.hero.visible,"Opening pouch from hidden HUD restores nameplates")
+	await _click("Inventory")
+	check(game.hud.visible and game.world.signs.hero.visible and game.hud.panels.windows.has("bag"),"Opening Inventory from hidden HUD restores nameplates")
 	await tap(KEY_I)
 	await _visit("street")
 	var w = game.world
@@ -248,17 +284,21 @@ func run() -> void:
 	await click_control(game.work_session.stop_button)
 	check(w.hero.work_motion==null and w._fishing_line==null,"Stop removes the tool and float")
 	check(w.trail[0]==w.ally.position and w.trail[-1]==w.hero.position,"Resume following from the resting spot")
-	check(p.work_items.is_empty() and p.work_xp=={"cooking":0,"fishing":0},"No partial credit")
+	check(_goods_in_bag(p).is_empty() and p.work_xp=={"cooking":0,"fishing":0},"No partial credit")
 	check(not w.blocked and not w.work_tag.visible and w.path.is_empty(),"Stop releases movement without stale route")
 	await floor_click(w.area.points.fishing.hit.get_center())
 	await until_still()
 	await _settle()
 	await _click("Start")
 	game.work_session.advance(Work.SECONDS*2)
-	check(p.work_items=={"Fish":2} and Work.level(p,"fishing")==2,"Automatic repeat, stacks, and XP")
+	check(_goods_in_bag(p)=={"Fish":2} and p.bag_slots.has("Fish") and p.quantity("Fish")==2 and Work.level(p,"fishing")==2,"Automatic repeat, inventory stack, and XP")
 	var loaded := _resume()
-	check(loaded.work_items==p.work_items and loaded.work_xp==p.work_xp,"Save each cycle before Stop")
+	check(loaded.stacks==p.stacks and loaded.work_xp==p.work_xp and loaded.bag_slots==p.bag_slots,"Save each cycle before Stop")
 	await click_control(game.work_session.stop_button)
+	await tap(KEY_W)
+	await _click("Inventory")
+	check(game.hud.panels.item_key=="Fish" and game.hud.panels.windows.has("bag"),"The fishing recipe opens its catch in Inventory")
+	await tap(KEY_I)
 	await click_control(game.hud.conversation.icons[-1])
 	await _click("Processing")
 	await _click("Cooking")
@@ -274,22 +314,31 @@ func run() -> void:
 	check(cooking==w.hero.work_motion and cooking.tool=="Ladle","Refresh preserves the active tool")
 	await shot("work-cooking")
 	game.work_session.advance(Work.SECONDS)
-	check(p.work_items=={"Fish":1,"Fish Fillet":1},"Craft exactly one")
+	check(_goods_in_bag(p)=={"Fish":1,"Fish Fillet":1},"Craft exactly one and keep the remaining ingredient")
 	await tap(KEY_I)
-	await click_control(_button(game.hud.panels.windows.bag,"Work"))
-	var pouch = game.hud.panels.pouch
-	await click_control(_button(pouch,"Fish Fillet × 1"))
-	await shot("work-pouch")
+	var panels = game.hud.panels
+	check(_button(panels.windows.bag,"Work")==null,"Only regular inventory pages")
+	var slot: int = p.bag_slots["Fish Fillet"]
+	await click_control(panels.bag_grid.get_child(slot%Data.BAG_PAGE_SIZE))
+	check(panels.item_key=="Fish Fillet","Select a crafted meal directly from Inventory")
 	game.work_session.advance(Work.SECONDS)
 	game.work_session.advance(Work.SECONDS)
-	check(_button(pouch,"Fish Fillet × 2")!=null and p.work_items=={"Fish Fillet":2},"Pouch tracks live production without overdraft")
+	await process_frame
+	check(_goods_in_bag(p)=={"Fish Fillet":2} and not p.bag_slots.has("Fish") and p.bag_slots["Fish Fillet"]==slot,"Production stacks in place and releases the spent ingredient slot")
+	check(panels.item_key=="Fish Fillet" and _button(panels.windows.bag,"Sell one")==null and _button(panels.windows.bag,"Sell stack  ·  2")==null,
+		"Live production keeps the selected stack and selling stays at the vendor")
 	check(w.blocked and game.work_session.paused,"Empty supplies wait for Stop")
 	check(w.hero.work_motion==null and w.work_tag.visible,"Pause puts away tools without releasing the work lock")
 	await click_control(game.work_session.stop_button)
-	await click_control(_button(pouch,"Sell all…"))
-	await click_control(_button(pouch,"Confirm"))
+	p.satiety = 20
+	game.hud.refresh()
+	panels.show_item("Fish Fillet")
+	await shot("work-inventory")
+	await click_control(panels.item_action)
+	check(p.satiety==50 and p.bag_count("Fish Fillet")==1 and p.bag_slots["Fish Fillet"]==slot,"Eat one meal and keep the same inventory slot")
+	await click_control(panels.bag_grid.get_child(slot%Data.BAG_PAGE_SIZE),MOUSE_BUTTON_RIGHT)
 	loaded = _resume()
-	check(loaded.gion_coins==2*Work.price("Fish Fillet") and loaded.work_items.is_empty(),"Bulk sale saves stack and coins")
+	check(loaded.satiety==80 and _goods_in_bag(loaded).is_empty() and not loaded.bag_slots.has("Fish Fillet"),"Right-clicking the last meal saves an empty slot")
 	await tap(KEY_I)
 	await _visit("gion_16")
 	await _click("Work Skills")
@@ -299,6 +348,7 @@ func run() -> void:
 	await shot("work-shop")
 	await tap(KEY_ESCAPE)
 	await _goods(p)
+	await _extra_pages(p)
 	await tap(KEY_N,true)
 	await _settle()
 	await shot("work-map")

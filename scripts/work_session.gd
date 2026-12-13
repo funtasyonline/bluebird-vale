@@ -50,7 +50,7 @@ func _status() -> void:
 	heading.text = "%s  ·  Lv. %d" % [Work.NAMES[skill],Work.level(world.profile,skill)]
 	if heading.get_minimum_size().x > 212: heading.add_theme_font_size_override("font_size",12)
 	detail.text = "+%d   %s" % [completed,item] if completed else item
-	tooltip_text = "%s  ·  %d in pouch" % [item,world.profile.work_items.get(item,0)]
+	tooltip_text = "%s  ·  %d in inventory" % [item,world.profile.bag_count(item)]
 
 func _pause(reason: String) -> void:
 	# The traveler stays put until Stop even after running out of materials.
@@ -81,7 +81,7 @@ func _complete_cycle() -> void:
 		return
 	completed += 1
 	_status()
-	var message := "%s  × 1   ·   %d in work pouch" % [item,p.work_items[item]]
+	var message := "%s  × 1   ·   %d in inventory" % [item,p.bag_count(item)]
 	var level := Work.level(p,skill)
 	if level > before: message += "   ·   %s Lv. %d" % [Work.NAMES[skill],level]
 	var reason := Work.work_error(p,world.area,skill,index)

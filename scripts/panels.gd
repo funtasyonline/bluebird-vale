@@ -46,8 +46,8 @@ const GEAR_ICONS = {
 	"shield":preload("res://assets/gear/shield.svg"),
 	"book":preload("res://assets/gear/book.svg")
 }
-const PAGE_SIZE = 15
-# Row-major 64 px cells, shared with the battle and work pouch views.
+const PAGE_SIZE = Data.BAG_PAGE_SIZE
+# Row-major 64 px cells, shared with battle rewards and vendors.
 const LOOT_ATLAS = preload("res://assets/gear/loot.svg")
 const LOOT_ICONS := [
 	"Apple","Copper Ore","Silk Cocoon","Coal","Crystal Ore","Cow Skin",
@@ -55,8 +55,7 @@ const LOOT_ICONS := [
 	"ore_ring","tide_charm","moon_charm","ember_ring","sun_pendant",
 ]
 static var _loot_icons := {}
-const POUCH_PAGE := 4
-const WorkPouch = preload("res://scripts/work_pouch.gd")
+const Site = preload("res://scripts/work_site.gd")
 const BAG_ROW_HEIGHT = 44
 const GEAR_COLUMNS = 4
 const GEAR_HEIGHT = 46
@@ -69,7 +68,12 @@ var showing_functions := false
 var item_key := ""
 var bag_held := ""
 var bag_page := 0
-var pouch: WorkPouch
+var _pages: Control
+var _bag_caption: Label
+var _balance: Label
+var _search: LineEdit
+var _query := ""
+var _worn := false
 var bag_grid: Control
 var item_action: Button
 var page_buttons: Array[Button] = []
@@ -156,8 +160,8 @@ func _close(which: String) -> void:
 	if which == "bag":
 		bag_held = ""
 		item_key = ""
-		if bag_page == POUCH_PAGE: bag_page = 0
-		pouch = null
+		_query = ""
+		_worn = false
 
 func close_top() -> bool:
 	if windows.is_empty():
@@ -178,7 +182,7 @@ func _clear(node: Node) -> void:
 		node.remove_child(child)
 		child.queue_free()
 
-func _tab(f: Panel, r: Rect2, text: String, callback: Callable) -> Button:
+func _tab(f: Control, r: Rect2, text: String, callback: Callable) -> Button:
 	var b := S.button(f, r, text, callback)
 	b.add_theme_stylebox_override("disabled", S.frame("amber"))
 	b.add_theme_color_override("font_disabled_color", S.CREAM)
@@ -186,21 +190,13 @@ func _tab(f: Panel, r: Rect2, text: String, callback: Callable) -> Button:
 
 func _render(key: String) -> void:
 	var f: Panel = windows[key]
-	if key == "bag" and pouch and pouch.size.x == f.size.x-20:
-		pouch.refresh()
-		return
 	if key == "work" and skill_book:
 		skill_book.refresh()
 		return
 	_clear(f)
 	var caption: String = TITLES[key]
-	if key == "bag" and bag_page == POUCH_PAGE:
-		caption += "   ·   Work pouch"
-	elif key == "bag":
-		var count := 0
-		for item in profile.bag_slots:
-			count += int(profile.quantity(item) > 0)
-		caption += "   ·   %d / %d" % [count, Data.BAG_SIZE]
+	if key == "bag":
+		caption = ""
 	elif key == "status":
 		f.size.y = 278
 	elif key in ["book", "collection"] and not profile.roster.is_empty():
@@ -470,7 +466,8 @@ func choose_pet(id: String) -> void:
 	refresh()
 	changed.emit("%s is following you." % Data.PETS[id].name)
 
-func item_icon(id: String) -> Texture2D:
+func item_icon(key: String) -> Texture2D:
+	var id := Data.base_id(key)
 	var cell := LOOT_ICONS.find(id)
 	if cell >= 0:
 		if not _loot_icons.has(id):
@@ -484,26 +481,31 @@ func item_icon(id: String) -> Texture2D:
 	var visual: String = Data.gear_item(id,profile.job).get("visual","")
 	if visual in GEAR_ICONS: return GEAR_ICONS[visual]
 	if id in ["egg","herb","stone"]: return S.texture(id)
+	var where := Data.Work.find_item(id)
+	if not where.is_empty():
+		match where[0]:
+			"cooking": return Art.texture("eat")
+			"apothecary": return S.texture("herb")
+			"brewing": return S.texture("stone")
+			_: return Art.texture("work")
 	return S.texture("bag")
 
 func _inventory(f: Panel) -> void:
 	var w := f.size.x
-	page_buttons.clear()
-	var step := (w-24)/5.0
-	for i in range(5):
-		var tab := _tab(f, Rect2(13+i*step,29,step-2,24), ["I","II","III","IV","Work"][i],change_page.bind(i))
-		tab.disabled = i == bag_page
-		page_buttons.append(tab)
-	page_buttons[POUCH_PAGE].tooltip_text = "Work pouch · Gathered materials and crafted items"
-	if bag_page == POUCH_PAGE:
-		pouch = WorkPouch.new()
-		S.place(f,pouch,Rect2(10,58,w-20,f.size.y-68))
-		pouch.setup(profile,item_icon)
-		pouch.changed.connect(func(message: String):
-			refresh()
-			changed.emit(message)
-		)
-		return
+	_bag_caption = S.label(f,Rect2(11,2,w-105,22),"",13,S.CREAM,false,true)
+	S.tex(f,Rect2(w-99,4,18,18),S.texture("money"))
+	_balance = S.label(f,Rect2(w-79,2,50,22),"",12,S.GOLD)
+	_balance.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_pages = Control.new()
+	S.place(f,_pages,Rect2(13,29,130,24))
+	_search = Art.field(f,Rect2(148,28,w-161,26),"Find item…",64)
+	_search.clear_button_enabled = true
+	_search.accessibility_name = "Find in inventory"
+	_search.tooltip_text = "Find an item on any page. Press Enter for the next match."
+	_search.text = _query
+	_search.text_changed.connect(_find_item)
+	_search.text_submitted.connect(_find_item.bind(true))
+	bag_page = clampi(bag_page,0,_page_count()-1)
 	var sheet := S.plate(f, Rect2(10,58,w-20,_sheet_height()), "inset")
 	var doll := Actor.new()
 	sheet.add_child(doll)
@@ -527,8 +529,10 @@ func _inventory(f: Panel) -> void:
 	_item_name = S.label(details, Rect2(8,5,w-112,24), "", 14, S.GOLD, false, true)
 	_item_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_item_note = S.label(details, Rect2(8,29,w-36,23), "", 12, S.CREAM)
-	item_action = S.button(details, Rect2(w-108,5,80,25), "", func(): use_item(item_key), true)
-	select_item(item_key)
+	_item_note.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	for label in [_item_name,_item_note]: label.mouse_filter = Control.MOUSE_FILTER_PASS
+	item_action = S.button(details, Rect2(w-108,5,80,25), "", func(): use_item(item_key,_worn), true)
+	refresh_inventory()
 
 func _equipment_grid(sheet: Panel, step: float) -> void:
 	_gear_buttons.clear()
@@ -540,7 +544,7 @@ func _equipment_grid(sheet: Panel, step: float) -> void:
 		var id: String = profile.equipment.get(slot,defaults.get(slot,""))
 		var x := GEAR_LEFT + i%GEAR_COLUMNS*step
 		var y := 55 + floori(i/float(GEAR_COLUMNS))*GEAR_HEIGHT
-		var b := S.button(sheet, Rect2(x,y,step-2,GEAR_HEIGHT-2), "", select_item.bind(id))
+		var b := S.button(sheet, Rect2(x,y,step-2,GEAR_HEIGHT-2), "", select_item.bind(id,true))
 		b.add_theme_stylebox_override("normal", S.frame("slot"))
 		var icon := item_icon(id) if id != "" else GEAR_ICONS.shield
 		S.tex(b,Rect2((b.size.x-28)*.5,2,28,28),icon).modulate.a = 1.0 if equipped else .35
@@ -548,7 +552,7 @@ func _equipment_grid(sheet: Panel, step: float) -> void:
 		if equipped:
 			b.accessibility_name = "%s equipped" % profile.item_name(id)
 			_gear_buttons[id] = b
-			_bind_use(b, id)
+			_bind_use(b,id,true)
 			b.tooltip_text = title + "  ·  " + b.tooltip_text
 		else:
 			b.accessibility_name = "Empty %s slot" % title
@@ -557,35 +561,91 @@ func _equipment_grid(sheet: Panel, step: float) -> void:
 			b.mouse_default_cursor_shape = Control.CURSOR_ARROW
 			b.disabled = true
 
-func _bind_use(b: Button, id: String) -> void:
-	b.tooltip_text = profile.item_name(id) + "\n" + profile.item_note(id)
+func _bind_use(b: Button, key: String, worn := false) -> void:
+	var id := Data.base_id(key)
+	var note := profile.item_note(id)
+	b.tooltip_text = profile.item_name(id)
+	if note != "": b.tooltip_text += "\n" + note
 	if id in Data.Loot.GEAR:
 		b.tooltip_text += "\n" + Data.Loot.GEAR[id].rarity + "  ·  " + Data.Loot.sources(id)
+	elif id in profile.stacks:
+		b.tooltip_text += "\n" + Data.Work.source(id)
+		var sources := Data.Loot.sources(id)
+		if not sources.is_empty(): b.tooltip_text += "  ·  " + sources
+	if not worn and id in profile.stacks: b.tooltip_text += "\nSell to Mark in Gion or Sora in Bluebird Village."
+	if not worn and Data.stack_limit(id) > 1:
+		b.tooltip_text += "\nStack %d / %d  ·  %d in inventory" % [profile.stack_count(key),Data.STACK_SIZE,profile.bag_count(id)]
 	b.gui_input.connect(func(e):
 		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_RIGHT:
 			b.accept_event()
-			use_item(id)
+			use_item(key,worn)
 	)
 
-func show_pouch() -> void:
-	if not windows.has("bag"): toggle("bag")
-	windows.bag.move_to_front()
-	change_page(POUCH_PAGE)
+func _page_count() -> int:
+	return ceili(profile.bag_capacity() / float(PAGE_SIZE))
+
+func _update_pages() -> void:
+	_clear(_pages)
+	page_buttons.clear()
+	var total := _page_count()
+	if total <= 4:
+		for i in total:
+			var tab := _tab(_pages,Rect2(i*33,0,31,24),["I","II","III","IV"][i],change_page.bind(i))
+			tab.disabled = i == bag_page
+			page_buttons.append(tab)
+	else:
+		var back := S.button(_pages,Rect2(0,0,27,24),"‹",change_page.bind(bag_page-1))
+		back.accessibility_name = "Previous inventory page"
+		back.disabled = bag_page == 0
+		var next := S.button(_pages,Rect2(103,0,27,24),"›",change_page.bind(bag_page+1))
+		next.accessibility_name = "Next inventory page"
+		next.disabled = bag_page == total-1
+		var number := S.label(_pages,Rect2(28,0,74,24),"%d / %d" % [bag_page+1,total],12,S.GOLD,true)
+		if total > 999: number.add_theme_font_size_override("font_size",10)
+		page_buttons.assign([back,next])
 
 func change_page(which: int) -> void:
-	if not windows.has("bag") or which not in range(page_buttons.size()):
-		return
-	if which == POUCH_PAGE or bag_page == POUCH_PAGE:
-		bag_held = ""
-		item_key = ""
-		bag_page = which
-		pouch = null
-		_render("bag")
-		return
+	if not windows.has("bag") or which < 0 or which >= _page_count(): return
 	bag_page = which
-	for i in range(4):
-		page_buttons[i].disabled = i == which
+	_update_pages()
 	_refresh_grid()
+
+# Search jumps to real positions. Moving an item always targets its physical
+# slot, even when a query matches only a few items across many pages.
+func _find_item(text: String, advance := false) -> void:
+	_query = text.strip_edges()
+	bag_held = ""
+	var first := -1
+	var following := -1
+	var current: int = profile.bag_slots.get(item_key,-1) if advance else -1
+	if not _query.is_empty():
+		for key in profile.bag_slots:
+			if profile.stack_count(key) < 1 or not profile.item_name(key).containsn(_query): continue
+			var pos: int = profile.bag_slots[key]
+			if first < 0 or pos < first: first = pos
+			if pos > current and (following < 0 or pos < following): following = pos
+	var match_at := first if following < 0 else following
+	if match_at >= 0:
+		bag_page = floori(match_at / float(PAGE_SIZE))
+		_update_pages()
+		select_item(profile.bag_slots.find_key(match_at))
+	else:
+		select_item("")
+		if not _query.is_empty():
+			_item_name.text = "No matching items"
+			_item_note.text = "Try another name or clear the search."
+
+func refresh_inventory() -> void:
+	if not windows.has("bag"): return
+	if not bag_held.is_empty() and profile.stack_count(bag_held) == 0: bag_held = ""
+	if not _worn and profile.stack_count(item_key) == 0: item_key = ""
+	var occupied := profile.bag_slots.size()
+	_bag_caption.text = "Inventory   ·   %d / %d" % [occupied,profile.bag_capacity()]
+	_balance.text = str(profile.gion_coins)
+	_balance.mouse_filter = Control.MOUSE_FILTER_PASS
+	_balance.tooltip_text = "%d coins" % profile.gion_coins
+	_update_pages()
+	select_item(item_key,_worn)
 
 func _slot_frame(id: String, selected: bool) -> StyleBoxFlat:
 	if selected: return S.frame("amber")
@@ -598,33 +658,46 @@ func _slot_frame(id: String, selected: bool) -> StyleBoxFlat:
 
 func _refresh_grid() -> void:
 	_clear(bag_grid)
-	for i in range(PAGE_SIZE):
-		var index := bag_page * PAGE_SIZE + i
-		var id: String = profile.bag_slots.find_key(index) if index in profile.bag_slots.values() else ""
-		var count := profile.quantity(id)
-		if count == 0:
-			id = ""
+	var slots := {}
+	var start := bag_page * PAGE_SIZE
+	for key in profile.bag_slots:
+		var pos: int = profile.bag_slots[key]
+		if pos >= start and pos < start + PAGE_SIZE: slots[pos] = key
+	for i in PAGE_SIZE:
+		var index := start + i
+		var key: String = slots.get(index,"")
+		var count := profile.stack_count(key)
+		if count == 0: key = ""
 		var bounds := Rect2(i % 5 * _cell, floori(i / 5.0) * BAG_ROW_HEIGHT, _cell - 1, BAG_ROW_HEIGHT - 1)
-		var b := S.button(bag_grid, bounds, "", bag_click.bind(index, id))
-		b.accessibility_name = profile.item_name(id) if id != "" else "Empty slot %d" % (index + 1)
-		b.add_theme_stylebox_override("normal", _slot_frame(id, id != "" and id == item_key))
-		if id.is_empty():
+		var b := S.button(bag_grid, bounds, "", bag_click.bind(index,key))
+		var id := Data.base_id(key)
+		b.accessibility_name = profile.item_name(id) if key != "" else "Empty slot %d" % (index + 1)
+		b.add_theme_stylebox_override("normal", _slot_frame(id, key != "" and key == item_key and not _worn))
+		if key.is_empty():
 			if bag_held.is_empty():
 				b.add_theme_stylebox_override("hover", S.frame("slot"))
 			continue
-		S.tex(b, Rect2(4,4,_cell-9,BAG_ROW_HEIGHT-9), item_icon(id))
+		if not _query.is_empty() and not profile.item_name(id).containsn(_query): b.modulate.a = .45
+		var where := Data.Work.find_item(id)
+		if id not in LOOT_ICONS and not where.is_empty() and where[0] in Data.Work.GROUPS.Gathering:
+			b.draw.connect(Site.badge.bind(b,Vector2(_cell*.5,BAG_ROW_HEIGHT*.5),where[0],.70))
+		else:
+			S.tex(b, Rect2(4,4,_cell-9,BAG_ROW_HEIGHT-9), item_icon(id))
 		if count > 1:
-			S.label(b, Rect2(_cell-27,BAG_ROW_HEIGHT-22,23,19), str(count), 12, S.CREAM, true, true)
-		_bind_use(b, id)
+			var number := S.label(b, Rect2(_cell-25,BAG_ROW_HEIGHT-20,21,17), str(count), 12, S.CREAM, true, true)
+			number.add_theme_constant_override("outline_size",3)
+			b.accessibility_name += " × %d" % count
+		_bind_use(b,key)
 
-func show_item(id: String) -> void:
-	if not windows.has("bag"):
-		toggle("bag")
+func show_item(key: String) -> void:
+	if not windows.has("bag"): toggle("bag")
 	windows.bag.move_to_front()
 	bag_held = ""
-	if profile.bag_slots.has(id):
-		change_page(floori(profile.bag_slots[id] / float(PAGE_SIZE)))
-	select_item(id)
+	_query = ""
+	_search.text = ""
+	if profile.bag_slots.has(key):
+		change_page(floori(profile.bag_slots[key] / float(PAGE_SIZE)))
+	select_item(key,not profile.bag_slots.has(key) and profile.is_equipped(key))
 
 func bag_click(index: int, key: String) -> void:
 	if bag_held.is_empty():
@@ -632,48 +705,56 @@ func bag_click(index: int, key: String) -> void:
 			bag_held = key
 			select_item(key)
 		return
-	if not profile.move_item(bag_held, index):
+	if not profile.move_item(bag_held,index):
 		changed.emit(profile.error_message)
 	else:
 		changed.emit("")
 	bag_held = ""
 	select_item(item_key)
 
-func select_item(id: String) -> void:
-	if not windows.has("bag"):
-		return
-	if bag_page == POUCH_PAGE: change_page(0)
-	item_key = id
-	if profile.is_equipped(id):
-		bag_held = ""
+func select_item(key: String, worn := false) -> void:
+	if not windows.has("bag"): return
+	item_key = key
+	_worn = worn
+	if worn: bag_held = ""
+	var id := Data.base_id(key)
 	for gear in _gear_buttons:
-		_gear_buttons[gear].add_theme_stylebox_override("normal", _slot_frame(gear, gear == id))
+		_gear_buttons[gear].add_theme_stylebox_override("normal", _slot_frame(gear, worn and gear == id))
 	_refresh_grid()
 	_item_name.add_theme_color_override("font_color",S.GOLD)
+	_item_name.tooltip_text = ""
+	_item_name.size.x = _item_name.get_parent().size.x - 16
+	item_action.hide()
 	if id.is_empty():
 		_item_name.text = "Select an item"
 		_item_note.text = "Click to move  •  Right-click to use"
-		item_action.hide()
 		return
 	_item_name.text = profile.item_name(id)
+	_item_name.tooltip_text = _item_name.text
 	var note := profile.item_note(id)
+	var gear := Data.gear_item(id,profile.job)
+	var effect := Data.Work.effect(id)
 	if id in Data.Loot.GEAR:
 		var rarity: String = Data.Loot.GEAR[id].rarity
 		_item_name.add_theme_color_override("font_color",Data.Loot.color(rarity))
 		note = rarity + "  ·  " + note
-	if bag_held == id:
-		note += "  •  Pick a slot"
+	elif note.is_empty() and id in profile.stacks:
+		note = "%s  ·  %d in inventory" % [Data.Work.source(id),profile.bag_count(id)]
+	if bag_held == key: note += "  •  Pick a slot"
 	_item_note.text = note
-	item_action.show()
+	_item_note.tooltip_text = note
 	item_action.disabled = false
 	item_action.tooltip_text = ""
-	var gear := Data.gear_item(id,profile.job)
-	if profile.quantity(id) == 0:
+	if not worn and profile.stack_count(key) == 0:
 		item_action.text = "None"
 		item_action.disabled = true
 	elif not gear.is_empty():
-		if profile.is_equipped(id):
+		if worn:
 			item_action.text = "Unequip"
+		elif profile.is_equipped(id):
+			item_action.text = "Wearing"
+			item_action.disabled = true
+			item_action.tooltip_text = "A matching piece is already equipped."
 		elif not profile.can_equip(id):
 			item_action.text = "Restricted"
 			item_action.disabled = true
@@ -688,17 +769,20 @@ func select_item(id: String) -> void:
 	elif id == "herb":
 		item_action.text = "Use"
 		item_action.disabled = profile.hp >= profile.max_hp()
-	elif id == "stone" and not profile.can_capture():
-		item_action.text = "Restricted"
-		item_action.tooltip_text = "Requires Beastmaster"
+	elif id == "stone":
+		item_action.text = "In battle" if profile.can_capture() else "Restricted"
+		item_action.tooltip_text = note
 		item_action.disabled = true
+	elif not effect.is_empty():
+		item_action.text = "Eat" if effect.has("food") else "Use"
 	else:
-		item_action.text = "In battle"
-		item_action.disabled = true
-
-func use_item(id: String) -> void:
-	if not windows.has("bag"):
 		return
+	_item_name.size.x -= 87
+	item_action.show()
+
+func use_item(key: String, worn := false) -> void:
+	if not windows.has("bag"): return
+	var id := Data.base_id(key)
 	var ok := false
 	var message := ""
 	bag_held = ""
@@ -706,30 +790,33 @@ func use_item(id: String) -> void:
 		ok = profile.hatch()
 		if ok:
 			message = "%s hatched and is following you!" % Data.PETS[profile.hatched_species].name
-			if not windows.has("book") and not windows.has("collection"):
-				toggle("book")
+			if not windows.has("book") and not windows.has("collection"): toggle("book")
 	elif id == "herb":
 		var before := profile.hp
-		ok = profile.field_herb()
+		ok = profile.field_herb(key)
 		message = "Recovered %d HP." % (profile.hp - before)
+	elif not Data.Work.effect(id).is_empty():
+		ok = profile.consume_work_item(key)
+		message = "Used %s." % profile.item_name(id)
 	elif not Data.gear_item(id,profile.job).is_empty():
-		if profile.is_equipped(id):
+		if worn:
+			var extra := profile.bag_count(id)
 			ok = profile.unequip(id)
-			if ok and id in profile.work_items:
-				show_pouch()
-				pouch.selected = id
-				refresh()
-				changed.emit("%s returned to the work pouch." % profile.item_name(id))
-				return
-			elif ok:
-				bag_page = floori(profile.bag_slots[id] / float(PAGE_SIZE))
+			if ok:
+				key = id if extra == 0 else "%s#%d" % [id,extra]
+				bag_page = floori(profile.bag_slots[key] / float(PAGE_SIZE))
 			message = "Unequipped %s." % profile.item_name(id)
+		elif profile.is_equipped(id):
+			select_item(key)
+			return
 		else:
-			ok = profile.equip(id)
+			ok = profile.equip(key)
+			if ok: key = id
 			message = "Equipped %s." % profile.item_name(id)
 	else:
-		select_item(id)
+		select_item(key)
 		return
-	item_key = id if profile.quantity(id) > 0 else ""
+	_worn = profile.is_equipped(id) and (ok or worn)
+	item_key = key if _worn or profile.stack_count(key)>0 else ""
 	refresh()
 	changed.emit(message if ok else profile.error_message)

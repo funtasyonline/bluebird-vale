@@ -78,7 +78,9 @@ const DIVINER_HATS = [
 ]
 const RANGE := 72.0
 const SECONDS := 4.0
-const STACK_LIMIT := 999999
+# Total per recipe across all slots, including stock in legacy saves.
+# The profile handles the smaller per-slot limit and assigns overflow.
+const MAX_ITEM_COUNT := 999999
 const XP_PER_LEVEL := 20
 const MAX_LEVEL := 200
 const MAX_XP := (MAX_LEVEL - 1) * XP_PER_LEVEL
@@ -134,9 +136,9 @@ static func work_error(profile, area, skill: String, index: int) -> String:
 	if not at_station(profile,area,skill): return "Go to the work site in Gion."
 	var row: Array = RECIPES[skill][index]
 	if level(profile,skill) < row[1]: return "Requires level %d." % row[1]
-	if profile.work_items.get(row[0],0) >= STACK_LIMIT: return "That stack is full."
+	if profile.bag_count(row[0]) >= MAX_ITEM_COUNT: return "Item quantity limit reached."
 	for item in row[2]:
-		if profile.work_items.get(item,0) < row[2][item]: return "Need %d × %s" % [row[2][item],item]
+		if profile.bag_count(item) < row[2][item]: return "Need %d × %s" % [row[2][item],item]
 	return ""
 
 static func find_item(item: String) -> Array:
@@ -204,7 +206,7 @@ static func valid_save(stock, xp) -> bool:
 	if not stock is Dictionary or not xp is Dictionary: return false
 	for item in stock:
 		if not item is String or find_item(item).is_empty(): return false
-		if not stock[item] is int or stock[item] <= 0 or stock[item] > STACK_LIMIT: return false
+		if not stock[item] is int or stock[item] <= 0 or stock[item] > MAX_ITEM_COUNT: return false
 	for skill in xp:
 		if skill not in RECIPES or not xp[skill] is int or xp[skill] < 0 or xp[skill] > MAX_XP: return false
 	return true

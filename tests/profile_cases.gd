@@ -38,6 +38,7 @@ func run(t) -> void:
 	_gate_and_isolation(t)
 	_failures(t)
 	_gear_migration(t)
+	_inventory_migration(t)
 	_wardrobe(t)
 	_class_restrictions(t)
 	_legacy_weapon(t)
@@ -110,10 +111,111 @@ func _failures(t) -> void:
 	Data.save_root = root
 	t.check(p.report() and p.quest == "complete", "Retry turn-in")
 
+func _legacy_inventory(cfg: ConfigFile, version: int) -> void:
+	# Old saves kept only supplies and individual gear in numbered slots.
+	var layout: Dictionary = cfg.get_value("traveler","bag_slots")
+	var stock: Dictionary = cfg.get_value("traveler","stacks")
+	for key in layout.keys():
+		if Data.base_id(key) in stock: layout.erase(key)
+	cfg.set_value("traveler","bag_slots",layout)
+	cfg.set_value("traveler","version",version)
+	cfg.erase_section_key("traveler","stacks")
+	cfg.erase_section_key("traveler","bag_size")
+	if not stock.is_empty() or cfg.has_section("work"):
+		cfg.set_value("work","items",stock)
+		cfg.set_value("work","xp",cfg.get_value("work","xp",{}))
+
+func _inventory_migration(t) -> void:
+	var p := _fresh("Old inventory")
+	var cfg := ConfigFile.new()
+	t.check(p.save_profile()==OK and cfg.load(p.file_path())==OK,"Prepare older inventory")
+	_legacy_inventory(cfg,7)
+	if cfg.has_section("work"): cfg.erase_section("work")
+	t.check(cfg.save(p.file_path())==OK,"Write traveler from before Work Skills")
+	p = _resume(t,p)
+	t.check(p.stacks.is_empty() and p.work_xp.is_empty() and p.bag_capacity()==Data.BAG_SIZE,"No extra items or pages for an empty legacy inventory")
+
+	# Fill every old slot and migrate enough goods to require several pages.
+	# Moved supplies retain their original positions when splitting.
+	var layout := {"herb":59,"stone":17,"orchard_ring":8}
+	for index in Data.BAG_SIZE:
+		if index not in layout.values(): layout["occupied%d" % index] = index
+	cfg.set_value("traveler","bag_slots",layout)
+	cfg.set_value("traveler","equipment",{"necklace":"tide_charm"})
+	cfg.set_value("work","xp",{"fishing":80})
+	cfg.set_value("work","items",{"Fish":-1})
+	t.check(cfg.save(p.file_path())==OK and not p.load_profile(0) and p.stacks.is_empty(),"Reject damaged legacy quantities")
+	var stock := {"Fish":97,"Rice":1200,"Newbie Sword":3}
+	cfg.set_value("traveler","herbs",96)
+	cfg.set_value("traveler","stones",73)
+	cfg.set_value("work","items",stock)
+	t.check(cfg.save(p.file_path())==OK,"Write full legacy inventory")
+	p = _resume(t,p)
+	var expected := stock.duplicate()
+	expected.orchard_ring = 1
+	var preserved := p.stacks==expected and p.work_xp=={"fishing":80}
+	for item in layout:
+		if p.bag_slots.get(item)!=layout[item]: preserved = false
+	var sizes := {}
+	for key in p.bag_slots:
+		var id := Data.base_id(key)
+		if id not in stock and id not in ["herb","stone"]: continue
+		if id not in sizes: sizes[id] = []
+		sizes[id].append(p.stack_count(key))
+		var index: int = p.bag_slots[key]
+		if index<0 or index>=p.bag_capacity() or p.bag_slots.find_key(index)!=key: preserved = false
+	for id in sizes: sizes[id].sort()
+	# 3 fish stacks, 30 rice stacks, 3 weapons, 2 extra herb stacks and 1 extra stone stack.
+	t.check(preserved and p.bag_slots.size()==layout.size()+39,"Migrate every legacy stack once without moving other items")
+	t.check(sizes.get("Fish",[])==[17,40,40] and sizes.get("herb",[])==[16,40,40] and sizes.get("stone",[])==[33,40],"Split old goods and travel supplies at forty")
+	t.check(sizes.get("Newbie Sword",[])==[1,1,1] and p.quantity("Newbie Sword")==3,"Each legacy piece of crafted gear gets a slot")
+	t.check(p.quantity("orchard_ring")==1 and p.bag_count("tide_charm")==0 and p.is_equipped("tide_charm"),
+		"Legacy loot stays in its original slot or on the traveler")
+	t.check(p.bag_capacity()>=p.bag_slots.size() and p.bag_capacity()%Data.BAG_PAGE_SIZE==0,"Enough inventory pages for all migrated stacks")
+	if not t.check(p.bag_slots.has("Fish#1"),"Second fish stack exists"): return
+	var old_fish: int = p.bag_slots["Fish#1"]
+	t.check(p.move_item("Fish#1",17) and p.bag_slots.stone==old_fish,"Move a numbered stack across pages and swap it with a supply")
+	var moved := p.bag_slots.duplicate()
+	p = _resume(t,p)
+	t.check(p.bag_slots==moved and p.stacks==expected and p.quantity("Fish")==97 and p.bag_count("herb")==96
+		and p.bag_count("stone")==73,"Reload moved stacks without duplicate copies")
+	cfg.clear()
+	t.check(cfg.load(p.file_path())==OK and cfg.get_value("traveler","version")==Data.SAVE_VERSION
+		and cfg.get_value("traveler","stacks")==expected and not cfg.has_section_key("work","items"),"Save only one set of item counts")
+	var missing := moved.duplicate()
+	missing.erase("Fish#1")
+	var collision := moved.duplicate()
+	collision.Fish = collision.herb
+	var orphan := expected.duplicate()
+	orphan.erase("Fish")
+	for invalid in [{"bag_slots":missing},{"bag_slots":collision},{"stacks":orphan},{"bag_size":Data.BAG_SIZE}]:
+		var key: String = invalid.keys()[0]
+		var before = cfg.get_value("traveler",key)
+		cfg.set_value("traveler",key,invalid[key])
+		t.check(cfg.save(p.file_path())==OK and not p.load_profile(0) and p.bag_slots==moved and p.stacks==expected,
+			"Reject invalid inventory without damaging the current traveler: "+key)
+		cfg.set_value("traveler",key,before)
+	t.check(p.save_profile()==OK,"Restore a valid inventory")
+	p._take_stack("Fish",81,false)
+	t.check(p.bag_count("Fish")==16 and p.bag_slots.size()==moved.size()-2,"Consuming across stacks returns two slots")
+	t.check(p.add_stack("Fish",24)==24 and p.bag_slots.size()==moved.size()-2,"Adding to an existing stack fills it to forty")
+	t.check(p.add_stack("Fish",1)==1 and p.bag_slots.size()==moved.size()-1 and p.quantity("Fish")==41,"The forty-first item opens a new stack")
+	var split := p.bag_slots.duplicate()
+	p._take_stack("Fish",1)
+	t.check(p.quantity("Fish")==40 and p.stack_count("Fish")==39 and p.stack_count("Fish#1")==1,
+		"Taking from the selected stack leaves the other slot untouched")
+	t.check(p.save_profile()==OK,"Save two partial stacks")
+	p = _resume(t,p)
+	t.check(p.bag_slots==split and p.quantity("Fish")==40 and p.stack_count("Fish")==39 and p.stack_count("Fish#1")==1,
+		"Remember the quantity and position of each partial stack")
+	t.check(p.add_stack("Fish",1)==1 and p.stack_count("Fish")==40 and p.stack_count("Fish#1")==1,
+		"Top up partial stacks in order")
+	t.check(p.save_profile()==OK and _resume(t,p).bag_slots==split,"Persist split and refilled stacks")
+
 func _write_v4(t, p: Data, old_equipment: Dictionary) -> void:
 	var cfg := ConfigFile.new()
 	t.check(p.save_profile() == OK and cfg.load(p.file_path()) == OK, "Prepare v4 traveler")
-	cfg.set_value("traveler","version",4)
+	_legacy_inventory(cfg,4)
 	cfg.erase_section_key("traveler","pending_gear")
 	cfg.set_value("traveler","equipment",old_equipment)
 	t.check(cfg.save(p.file_path()) == OK, "Write v4 equipment layout")
@@ -250,21 +352,21 @@ func _class_restrictions(t) -> void:
 			if extra: p.bag_slots.erase(id)
 		for item in ["Woolen Gloves","Cloth Shoes"]:
 			var slot := "gloves" if item == "Woolen Gloves" else "boots"
-			p.work_items[item] = 1
+			t.check(p.add_stack(item)==1 and p.bag_slots.has(item),"Store " + item + " in Inventory")
 			t.check(p.equip(item) and Data.gear_visual(item,job)==Data.gear_visual(slot,job),
 				job + " wears " + item + " in the matching style")
 			p = _resume(t,p)
-			t.check(p.stats()[1]==starting_stats[1]+1 and p.unequip(item) and p.work_items[item]==1,
-				"Ordinary crafted gloves and shoes retain their bonus and return to the work pouch")
+			t.check(p.stats()[1]==starting_stats[1]+1 and p.unequip(item) and p.bag_count(item)==1 and p.bag_slots.has(item),
+				"Ordinary crafted gloves and shoes retain their bonus and return to Inventory")
 		# Class requirements belong to the crafted product, not its viewer.
 		var samples := {"Mage Cap":"Diviner","Wool Cap":"Journeyman","Newbie Fighting Gloves":"Journeyman"}
 		for id in samples:
-			p.work_items[id] = 1
+			t.check(p.add_stack(id)==1,"Store " + id)
 			var allowed: bool = samples[id] == job
 			t.check(Data.gear_item(id,job).job == samples[id] and p.equip(id) == allowed,
 				job + " respects the fixed class for " + id)
-			if allowed: t.check(p.unequip(id),"Return " + id + " to the work pouch")
-			t.check(p.work_items.get(id)==1 and p.equipment.is_empty(),"Keep one copy of " + id)
+			if allowed: t.check(p.unequip(id),"Return " + id + " to Inventory")
+			t.check(p.bag_count(id)==1 and p.bag_slots.has(id) and p.equipment.is_empty(),"Keep one copy of " + id)
 		for skill in Data.Work.GROUPS["Weapons"]:
 			var first: String = Data.Work.RECIPES[skill][0][0]
 			var owner: String = Data.gear_item(first,job).job
@@ -272,11 +374,12 @@ func _class_restrictions(t) -> void:
 		if job == "Diviner":
 			var cfg := ConfigFile.new()
 			t.check(p.save_profile()==OK and cfg.load(p.file_path())==OK,"Prepare a crafted outfit")
+			_legacy_inventory(cfg,7)
 			cfg.set_value("traveler","equipment",{"head":"Wool Cap","hands":"Newbie Fighting Gloves"})
 			t.check(cfg.save(p.file_path())==OK,"Write old crafted equipment")
 			p = _resume(t,p)
-			t.check(p.equipment.is_empty() and p.work_items["Wool Cap"]==2 and p.work_items["Newbie Fighting Gloves"]==2,
-				"Put previously shared crafted items back into the correct stacks")
+			t.check(p.equipment.is_empty() and p.bag_count("Wool Cap")==2 and p.bag_count("Newbie Fighting Gloves")==2
+				and p.bag_slots.has_all(p.stacks.keys()),"Return previously shared crafted items to the correct inventory stacks")
 
 func _legacy_weapon(t) -> void:
 	# Before job restrictions a traveler could swap their starter for any weapon.
@@ -294,7 +397,7 @@ func _legacy_weapon(t) -> void:
 		var layout := p.bag_slots.duplicate()
 		var cfg := ConfigFile.new()
 		t.check(p.save_profile()==OK and cfg.load(p.file_path())==OK, "Prepare pre-restriction save")
-		cfg.set_value("traveler","version",6)
+		_legacy_inventory(cfg,6)
 		cfg.set_value("traveler","equipment",{"weapon":"oak_sword"})
 		t.check(cfg.save(p.file_path())==OK, "Write v6 weapon swap")
 		p = _resume(t,p)
@@ -382,7 +485,7 @@ func _pet_progress(t, p: Data) -> void:
 	t.check(p.recruit("fox") and p.choose_pet("fox"), "Save a second companion")
 	var cfg := ConfigFile.new()
 	cfg.load(p.file_path())
-	cfg.set_value("traveler","version",3)
+	_legacy_inventory(cfg,3)
 	cfg.erase_section_key("traveler","pet_progress")
 	t.check(cfg.save(p.file_path()) == OK, "Write version 3 fixture")
 	p = _resume(t,p)

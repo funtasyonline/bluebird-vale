@@ -46,9 +46,9 @@ func _rules() -> void:
 		var fight := Combat.new(p,"water_spider")
 		fight.enemy_hp = 1
 		check(fight.resolve("attack","guard") and fight.quest_updates.size()==1,"Silk comes from battle")
-		check(Journal.progress(p,"nets")==i+1,"Pouch quantity drives progress")
+		check(Journal.progress(p,"nets")==i+1,"Inventory quantity drives progress")
 	check(Journal.ready(p,"nets") and Areas.objective(p)=="angler","Ready to deliver")
-	p._take_work_item("Silk Cocoon",1)
+	p._take_stack("Silk Cocoon",1)
 	check(not Journal.ready(p,"nets") and Journal.turn_in(p,"nets").is_empty(),"Spent items cannot be delivered")
 	Data.Loot.grant(p,"Silk Cocoon")
 	var backup := p._snapshot()
@@ -188,8 +188,10 @@ func _journey() -> void:
 	game.world.relocate(game.world.area.points.host.landing)
 	game.interact("host")
 	await shot("report")
+	var rings := p.quantity("orchard_ring")
+	var coins := p.gion_coins
 	press(game.modal,"Collect reward")
-	check(_resume().contracts.get("orchard")==Journal.CLAIMED and p.quantity("orchard_ring")==1,"Collect unique ring")
+	check(_resume().contracts.get("orchard")==Journal.CLAIMED and p.quantity("orchard_ring")==rings+1 and p.gion_coins==coins+45,"Collect a second ring without selling it")
 	await tap(KEY_J)
 	press(game.modal,"Completed")
 	await _settle()

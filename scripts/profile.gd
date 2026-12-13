@@ -6,7 +6,6 @@ const Skills = preload("res://scripts/class_skills.gd")
 const Profession = preload("res://scripts/profession.gd")
 const Work = preload("res://scripts/work_skills.gd")
 const Loot = preload("res://scripts/loot.gd")
-var work_items := {}
 var work_xp := {}
 var errands := {}
 var contracts := {}
@@ -27,7 +26,7 @@ const PetStats = preload("res://scripts/pet_stats.gd")
 const PETS = PetStats.SPECIES
 const PET_ROLES = PetStats.ROLES
 const START = Vector2(768, 540)
-const SAVE_VERSION = 7
+const SAVE_VERSION = 8
 const CHESTS = ["armory", "storeroom", "hatchery"]
 # Slots are stable save keys. Different item IDs can share a slot or a visual.
 # Resolve starter gear by the base job so promotions and older saves keep the same pieces.
@@ -85,12 +84,15 @@ const BASE_FIELDS = [
 const V3_FIELDS = BASE_FIELDS + ["growth","satiety","meals","minutes","preferences","bindings","friends","inbox","dolls"]
 const V5_FIELDS = V3_FIELDS + ["pet_progress","pet_roles","pending_gear"]
 const CLASS_FIELDS = ["specialization","advanced","trials","sealed_count","waypoints","encounter_charm","charm_until","prayer_ticks"]
-const FIELDS = V5_FIELDS + CLASS_FIELDS
+const V7_FIELDS = V5_FIELDS + CLASS_FIELDS
+const FIELDS = V7_FIELDS + ["stacks", "bag_size"]
 const CHANNELS = ["Local","Whisper","Party","Guild"]
 const REQUESTS = ["Party","Trade","PvP"]
 const HERO_ACTIONS = ["skill","strike","guard","herb","stone","eat","wave","map","bag"]
 const PET_ACTIONS = ["Assist","Guard","pet_skill","pet_spell","book"] + PetStats.LEGACY + PetStats.GION
 const BAG_SIZE = 60
+const BAG_PAGE_SIZE := 15
+const STACK_SIZE := 40
 static var save_root := "user://"
 
 var hero_name := "Robin"
@@ -122,8 +124,20 @@ var level: int:
 var xp := 0
 var hp := 40
 var mp := 16
-var herbs := 3
-var stones := 5
+var _herbs := 3
+var _stones := 5
+var herbs: int:
+	get: return _herbs
+	set(value):
+		value = clampi(value,0,Work.MAX_ITEM_COUNT)
+		_resize_stacks("herb",_herbs,value)
+		_herbs = value
+var stones: int:
+	get: return _stones
+	set(value):
+		value = clampi(value,0,Work.MAX_ITEM_COUNT)
+		_resize_stacks("stone",_stones,value)
+		_stones = value
 var egg := false
 var roster: Array[String] = []
 var pet_progress := {}
@@ -132,6 +146,13 @@ var pet_roles := {}
 var pet := ""
 var area := "town"
 var bag_slots := {"herb":0, "stone":1}
+var bag_size := BAG_SIZE
+# Unequipped totals for materials, consumables, crafted gear and monster drops.
+# Each physical copy of gear and each stack of supplies has its own bag slot.
+var stacks := {}
+# Only nonstandard distributions need storing, e.g. selling one from
+# the first of two full stacks leaves 39 and 40 in those exact cells.
+var split_counts := {}
 var equipment := {}
 # Old chest rewards and unique monster drops wait here if the bag is full.
 var pending_gear := []
@@ -257,8 +278,12 @@ func herb_price(buying: bool) -> int:
 	if buying: return 16 if knows("bargaining") else 20
 	return 12 if knows("bargaining") else 10
 
-func trade_herb(buying: bool) -> bool:
+func trade_herb(buying: bool, area_data) -> bool:
+	if area != "village" or not area_data or area_data.id != area or not area_data.points.has("market") \
+			or spot.distance_to(area_data.points.market.landing) > 15:
+		return _reject("Visit Sora at the Bluebird Village market.")
 	var price := herb_price(buying)
+	if buying and herbs >= Work.MAX_ITEM_COUNT: return _reject("You cannot carry any more herbs.")
 	if buying and gion_coins < price: return _reject("Not enough coins.")
 	if not buying and herbs <= 3: return _reject("Keep the three herbs supplied by the healer.")
 	var previous := _snapshot()
@@ -282,35 +307,23 @@ func complete_work(area_data, skill: String, index: int) -> bool:
 	var previous := _snapshot()
 	var row: Array = Work.RECIPES[skill][index]
 	for input in row[2]:
-		_take_work_item(input,row[2][input])
-	work_items[row[0]] = work_items.get(row[0],0) + 1
+		_take_stack(input,row[2][input],false)
+	add_stack(row[0])
 	work_xp[skill] = mini(Work.MAX_XP,work_xp.get(skill,0) + Work.gain(skill))
 	return _commit(previous)
 
-func _take_work_item(item: String, count := 1) -> void:
-	work_items[item] -= count
-	if work_items[item] == 0: work_items.erase(item)
-
-func consume_work_item(item: String) -> bool:
-	var effect := Work.effect(item)
-	if effect.is_empty() or work_items.get(item,0) < 1: return _reject("That item is unavailable.")
+func consume_work_item(key: String) -> bool:
+	var effect := Work.effect(base_id(key))
+	if effect.is_empty() or stack_count(key) < 1: return _reject("That item is unavailable.")
 	var health := mini(max_hp(),hp+effect.get("hp",0))
 	var mana := mini(max_mp(),mp+effect.get("mp",0))
 	var food := mini(100,satiety+effect.get("food",0))
 	if health==hp and mana==mp and food==satiety: return _reject("Nothing to restore.")
 	var previous := _snapshot()
-	_take_work_item(item)
+	_take_stack(key)
 	hp = health
 	mp = mana
 	satiety = food
-	return _commit(previous)
-
-func sell_work_item(item: String, count: int) -> bool:
-	if count < 1 or work_items.get(item,0) < count or Work.find_item(item).is_empty():
-		return _reject("Check the quantity in your work pouch.")
-	var previous := _snapshot()
-	_take_work_item(item,count)
-	gion_coins += Work.price(item) * count
 	return _commit(previous)
 
 func unspent_points() -> int:
@@ -438,6 +451,7 @@ func objective() -> String:
 	return "Return to the Village Head"
 
 static func gear_item(id: String, profession: String) -> Dictionary:
+	id = base_id(id)
 	if id in CLASS_OUTFITS: id = CLASS_OUTFITS[id].get(profession,"")
 	if id in GEAR_ITEMS: return GEAR_ITEMS[id]
 	if id in Loot.GEAR: return Loot.GEAR[id]
@@ -470,20 +484,133 @@ func starter_equipment() -> Dictionary:
 func is_equipped(id: String) -> bool:
 	return equipment.find_key(id) != null
 
-func quantity(id: String) -> int:
+func bag_capacity() -> int:
+	return bag_size
+
+static func base_id(key: String) -> String:
+	return key.get_slice("#",0)
+
+static func stack_limit(key: String) -> int:
+	var id := base_id(key)
+	if id in ["herb","stone"]: return STACK_SIZE
+	var recipe := Work.find_item(id)
+	return STACK_SIZE if not recipe.is_empty() and recipe[0] not in Work.PATTERNS else 1
+
+static func _stack_key(id: String, index: int) -> String:
+	return id if index == 0 else id + "#" + str(index)
+
+static func _stack_slots(id: String, count: int) -> int:
+	return ceili(float(count) / stack_limit(id))
+
+func bag_count(key: String) -> int:
+	var id := base_id(key)
 	match id:
 		"egg": return int(egg)
 		"herb": return herbs
 		"stone": return stones
-	return work_items.get(id,0) + int(bag_slots.has(id) or is_equipped(id))
+	return stacks.get(id,int(bag_slots.has(id)))
 
-func item_name(id: String) -> String:
+func quantity(key: String) -> int:
+	return bag_count(key) + int(is_equipped(base_id(key)))
+
+func stack_count(key: String) -> int:
+	if key not in bag_slots: return 0
+	var index := key.get_slice("#",1).to_int()
+	var id := base_id(key)
+	if id in split_counts: return split_counts[id][index]
+	var limit := stack_limit(key)
+	return clampi(bag_count(key) - index * limit,0,limit)
+
+# Normally only the final stack is partially full. Keep other partial stacks
+# in place after a vendor sale, then top them up before opening new slots.
+func _resize_split(id: String, before: int, delta: int, selected: int) -> int:
+	var sizes: Array = split_counts.get(id,[])
+	if sizes.is_empty():
+		sizes.resize(_stack_slots(id,before))
+		sizes.fill(STACK_SIZE)
+		if before % STACK_SIZE: sizes[-1] = before % STACK_SIZE
+	if delta > 0:
+		for i in sizes.size():
+			var added := mini(delta,STACK_SIZE-sizes[i])
+			sizes[i] += added
+			delta -= added
+			if delta == 0: break
+		while delta > 0:
+			sizes.append(mini(delta,STACK_SIZE))
+			delta -= sizes[-1]
+	else:
+		while delta < 0:
+			var index := selected if selected >= 0 else sizes.size()-1
+			var taken := mini(-delta,sizes[index])
+			sizes[index] -= taken
+			delta += taken
+			if sizes[index] == 0:
+				sizes[index] = sizes[-1]
+				sizes.pop_back()
+			selected = -1
+	split_counts.erase(id)
+	for i in range(sizes.size()-1):
+		if sizes[i] != STACK_SIZE:
+			split_counts[id] = sizes
+			break
+	return sizes.size()
+
+# Keep the original key for the first stack. Positions are independent of
+# key order, so renaming the last key can free the exact slot just sold.
+func _resize_stacks(id: String, before: int, after: int, key := "") -> void:
+	var start: int = split_counts[id].size() if id in split_counts else _stack_slots(id,before)
+	var end := _stack_slots(id,after)
+	var selected := key.get_slice("#",1).to_int() if key != "" else -1
+	if id in split_counts or (selected >= 0 and selected < start-1 and stack_limit(id) > 1):
+		end = _resize_split(id,before,after-before,selected)
+	if start == end: return
+	if end < start:
+		if selected >= 0 and selected < end: bag_slots[key] = bag_slots[_stack_key(id,start-1)]
+		for i in range(end,start): bag_slots.erase(_stack_key(id,i))
+		return
+	var used := {}
+	for pos in bag_slots.values(): used[pos] = true
+	var index := 0
+	for i in range(start,end):
+		while index in used: index += 1
+		if index == bag_size: bag_size += BAG_PAGE_SIZE
+		bag_slots[_stack_key(id,i)] = index
+		index += 1
+
+func add_stack(id: String, count := 1) -> int:
+	if count <= 0 or (id not in Loot.GEAR and id not in ["herb","stone"] and Work.find_item(id).is_empty()):
+		return 0
+	var before := bag_count(id)
+	var kept := mini(count,Work.MAX_ITEM_COUNT - before)
+	if kept <= 0: return 0
+	if id == "herb": herbs += kept
+	elif id == "stone": stones += kept
+	else:
+		_resize_stacks(id,before,before+kept)
+		stacks[id] = before + kept
+	return kept
+
+func _take_stack(key: String, count := 1, exact := true) -> void:
+	var id := base_id(key)
+	var before := bag_count(id)
+	if key not in bag_slots or count < 1 or count > before or (exact and count > stack_count(key)): return
+	var after := before - count
+	_resize_stacks(id,before,after,key if exact else "")
+	if id == "herb": _herbs = after
+	elif id == "stone": _stones = after
+	elif after > 0: stacks[id] = after
+	else: stacks.erase(id)
+
+func item_name(key: String) -> String:
+	var id := base_id(key)
+	if id in stacks and id not in Loot.GEAR: return id
 	if id == "weapon" and specialization in Profession.WEAPONS: return Profession.WEAPONS[specialization]
 	var item := gear_item(id,job)
 	if not item.is_empty(): return item.name
 	return {"egg":"Beast Egg", "herb":"Field Herb", "stone":"Seal Stone"}.get(id, id.capitalize())
 
-func item_note(id: String) -> String:
+func item_note(key: String) -> String:
+	var id := base_id(key)
 	var item := gear_item(id,job)
 	if item.get("job",job) != job: return "Requires %s" % item.job
 	if item.has("note"): return item.note
@@ -501,10 +628,14 @@ func _snapshot() -> Dictionary:
 	var state := {"errands":errands,"gion_coins":gion_coins,"reputation":reputation}
 	state.contracts = contracts
 	state.tracked_quest = tracked_quest
-	state.work_items = work_items
 	state.work_xp = work_xp
 	for key in FIELDS:
-		state[key] = get(key)
+		# Restoring a snapshot also restores its slots. Skip the supply
+		# setters so a rollback cannot resize the old layout mid-restore.
+		if key == "herbs": state._herbs = herbs
+		elif key == "stones": state._stones = stones
+		else: state[key] = get(key)
+	state.split_counts = split_counts
 	state.random_growth = random_growth
 	return state.duplicate(true)
 
@@ -541,14 +672,18 @@ func prepare_skill_test() -> void:
 	quest = "complete"
 
 func _empty_slot(layout: Dictionary) -> int:
-	var used := layout.values()
-	for i in range(BAG_SIZE):
+	var used := {}
+	for index in layout.values(): used[index] = true
+	for i in bag_size:
 		if i not in used:
 			return i
 	return -1
 
 func _deliver_pending_gear() -> void:
 	while not pending_gear.is_empty():
+		if pending_gear.front() in Loot.GEAR:
+			add_stack(pending_gear.pop_front())
+			continue
 		var index := _empty_slot(bag_slots)
 		if index < 0: return
 		bag_slots[pending_gear.pop_front()] = index
@@ -641,28 +776,30 @@ func report() -> bool:
 	quest = "complete"
 	return _commit(previous)
 
-func equip(id: String) -> bool:
+func equip(key: String) -> bool:
+	var id := base_id(key)
 	var item := gear_item(id,job)
-	if item.is_empty() or (not bag_slots.has(id) and not work_items.has(id)) or is_equipped(id):
+	if item.is_empty() or key not in bag_slots or is_equipped(id):
 		return _reject("That item cannot be equipped.")
 	if not can_equip(id):
 		return _reject("%s requires the %s class." % [item.name,item.job])
 	var previous := _snapshot()
-	# Each displaced item goes back to its own storage. Reuse the incoming
-	# slot for a regular swap even when all numbered slots are occupied.
+	# Equipment always occupies one whole slot, including duplicate copies.
 	if equipment.has(item.slot):
-		if not _store_gear(equipment[item.slot],bag_slots.get(id,-1)): return false
-	if work_items.has(id): _take_work_item(id)
-	else: bag_slots.erase(id)
+		if not _store_gear(equipment[item.slot],bag_slots[key]): return false
+	_take_stack(key)
 	equipment[item.slot] = id
 	hp = mini(max_hp(), hp)
 	mp = mini(max_mp(), mp)
 	return _commit(previous)
 
 func _store_gear(id: String, index := -1) -> bool:
-	if not Work.find_item(id).is_empty():
-		if work_items.get(id,0) >= Work.STACK_LIMIT: return _reject("Free space in that work stack first.")
-		work_items[id] = work_items.get(id,0)+1
+	if id in Loot.GEAR or not Work.find_item(id).is_empty():
+		var before: int = stacks.get(id,0)
+		if before >= Work.MAX_ITEM_COUNT: return _reject("Free some inventory space first.")
+		if index < 0: return add_stack(id) == 1
+		bag_slots[_stack_key(id,before)] = index
+		stacks[id] = before + 1
 		return true
 	if index < 0: index = _empty_slot(bag_slots)
 	if index < 0:
@@ -681,7 +818,7 @@ func unequip(id: String) -> bool:
 	return _commit(previous)
 
 func move_item(id: String, index: int) -> bool:
-	if not bag_slots.has(id) or quantity(id) <= 0 or index < 0 or index >= BAG_SIZE:
+	if stack_count(id) <= 0 or index < 0 or index >= bag_size:
 		return _reject("That move is unavailable.")
 	var previous := _snapshot()
 	var other = bag_slots.find_key(index)
@@ -729,9 +866,9 @@ func set_pet_role(id: String, role: String, persist := true) -> bool:
 	_assign_pet(id,role)
 	return _commit(previous)
 
-func field_herb() -> bool:
+func field_herb(key := "herb") -> bool:
 	var previous := _snapshot()
-	if use_herb() == 0:
+	if use_herb(key) == 0:
 		return _reject("You need a field herb and missing HP.")
 	return _commit(previous)
 
@@ -759,10 +896,10 @@ func reward_pet(id: String, amount: int) -> bool:
 	if id not in pet_progress: return false
 	return PetStats.reward(pet_progress[id], amount)
 
-func use_herb() -> int:
-	if herbs <= 0 or hp >= max_hp():
+func use_herb(key := "herb") -> int:
+	if base_id(key) != "herb" or stack_count(key) <= 0 or hp >= max_hp():
 		return 0
-	herbs -= 1
+	_take_stack(key)
 	var before := hp
 	hp = mini(max_hp(), hp + 18)
 	return hp - before
@@ -835,8 +972,8 @@ func save_profile() -> Error:
 	cfg.set_value("journal","tracked",tracked_quest)
 	cfg.set_value("gion","coins",gion_coins)
 	cfg.set_value("gion","reputation",reputation)
-	cfg.set_value("work","items",work_items)
 	cfg.set_value("work","xp",work_xp)
+	if not split_counts.is_empty(): cfg.set_value("traveler","split_counts",split_counts)
 	cfg.set_value("traveler","random_growth",random_growth)
 	for key in FIELDS:
 		cfg.set_value("traveler", key, get(key))
@@ -911,6 +1048,86 @@ func load_profile(which: int) -> bool:
 		error_message = "Damaged or unsupported save. The original file has been kept."
 	return false
 
+func _read_inventory(cfg: ConfigFile, version: int) -> bool:
+	var old := version < 8
+	var progress = cfg.get_value("work","xp",{})
+	if cfg.has_section("work") and (not cfg.has_section_key("work","xp") or cfg.has_section_key("work","items") != old):
+		return false
+	var stock = cfg.get_value("work","items",{}) if old else cfg.get_value("traveler","stacks")
+	if not stock is Dictionary: return false
+	# The work catalog validates recipe outputs. Dropped equipment has its
+	# own catalog and used to be limited to a single copy in a numbered slot.
+	var goods: Dictionary = stock.duplicate()
+	if not old:
+		for id in Loot.GEAR:
+			if id not in goods: continue
+			if not goods[id] is int or goods[id] < 1 or goods[id] > Work.MAX_ITEM_COUNT: return false
+			goods.erase(id)
+	if not Work.valid_save(goods,progress): return false
+	stacks = stock
+	work_xp = progress
+	bag_size = BAG_SIZE if old else cfg.get_value("traveler","bag_size")
+	if bag_size < BAG_SIZE or bag_size % BAG_PAGE_SIZE != 0 or bag_size > 2147483647: return false
+	var saved_herbs: int = cfg.get_value("traveler","herbs",3)
+	var saved_stones: int = cfg.get_value("traveler","stones",5)
+	if mini(saved_herbs,saved_stones) < 0 or maxi(saved_herbs,saved_stones) > Work.MAX_ITEM_COUNT: return false
+	_herbs = saved_herbs
+	_stones = saved_stones
+	bag_slots = cfg.get_value("traveler","bag_slots",{"egg":0,"herb":1,"stone":2})
+	for id in RETIRED_GEAR: bag_slots.erase(id)
+	if version == 0 and not egg: bag_slots.erase("egg")
+	if bag_slots.has("egg") != egg: return false
+	if old:
+		if not bag_slots.has_all(["herb","stone"]): return false
+		if not herbs: bag_slots.erase("herb")
+		if not stones: bag_slots.erase("stone")
+		for id in Loot.GEAR:
+			if id in bag_slots: stacks[id] = 1
+
+	# Validate the original layout before assigning any imported stacks.
+	# For current saves the expected keys and the physical slots must match.
+	var totals := stacks.duplicate()
+	totals.herb = herbs
+	totals.stone = stones
+	var splits = cfg.get_value("traveler","split_counts",{})
+	if not splits is Dictionary or (old and not splits.is_empty()): return false
+	for id in splits:
+		if id not in totals or stack_limit(id) == 1 or not splits[id] is Array: return false
+		var sum := 0
+		for n in splits[id]:
+			if not n is int or n < 1 or n > STACK_SIZE: return false
+			sum += n
+		if sum != totals[id] or sum == 0: return false
+	split_counts = splits
+	var positions := {}
+	var linked := 0
+	for key in bag_slots:
+		if not key is String or key.is_empty(): return false
+		var index = bag_slots[key]
+		if not index is int or index < 0 or index >= bag_size or index in positions: return false
+		positions[index] = true
+		var id := base_id(key)
+		if old and (id != key or not Work.find_item(id).is_empty()): return false
+		if id in totals:
+			linked += 1
+		elif id != key or id in Loot.GEAR or not Work.find_item(id).is_empty():
+			return false
+	var next := 0
+	for id in totals:
+		var cells: int = splits[id].size() if id in splits else _stack_slots(id,totals[id])
+		for i in cells:
+			var key := _stack_key(id,i)
+			if key in bag_slots:
+				linked -= 1
+				continue
+			if not old: return false
+			# One pass over empty slots, even for a large pre-v8 stockpile.
+			while next in positions: next += 1
+			if next == bag_size: bag_size += BAG_PAGE_SIZE
+			bag_slots[key] = next
+			next += 1
+	return linked == 0
+
 func _read_equipment(saved: Dictionary, version: int) -> bool:
 	equipment = {}
 	pending_gear = []
@@ -919,6 +1136,8 @@ func _read_equipment(saved: Dictionary, version: int) -> bool:
 		if not old_key is String or not id is String: return false
 		# Retire the old cosmetic without automatically equipping bag armour.
 		if id in RETIRED_GEAR and (old_key in RETIRED_GEAR or old_key == "chest"): continue
+		if base_id(id) != id: return false
+		if id in bag_slots and (id not in stacks or (version < 8 and id in Loot.GEAR)): return false
 		if not can_equip(id):
 			# Up to v6 the three named weapons could be worn by any class.
 			# Return these to the bag once its saved layout has been read.
@@ -926,9 +1145,9 @@ func _read_equipment(saved: Dictionary, version: int) -> bool:
 				pending_gear.append(id)
 				continue
 			# Early crafted caps and fighting gloves could be worn across
-			# classes. Move those back to their original work stacks.
+			# classes. Return them to the newly merged inventory.
 			var recipe := Work.find_item(id)
-			if not recipe.is_empty():
+			if version < 8 and not recipe.is_empty():
 				var old_hat: bool = recipe[0]=="hatmaking" and old_key=="head" and job in ["Diviner","Journeyman"]
 				var old_gloves: bool = recipe[0]=="fightinggloves" and old_key=="hands"
 				if old_hat or old_gloves:
@@ -984,12 +1203,6 @@ func _read_traveler(cfg: ConfigFile) -> bool:
 	errands=stages
 	gion_coins=coins
 	reputation=fame
-	var stock = cfg.get_value("work","items",{})
-	var progress = cfg.get_value("work","xp",{})
-	if cfg.has_section("work") and (not cfg.has_section_key("work","items") or not cfg.has_section_key("work","xp")): return false
-	if not Work.valid_save(stock,progress): return false
-	work_items = stock
-	work_xp = progress
 	var unversioned := not cfg.has_section_key("traveler", "version")
 	var version = data.call("version",0)
 	if unversioned:
@@ -1003,10 +1216,11 @@ func _read_traveler(cfg: ConfigFile) -> bool:
 				return false
 		if data.call("area","village") not in ["basement","village"]:
 			return false
-	elif not version is int or version not in [2,3,4,5,6,SAVE_VERSION]:
+	elif not version is int or version not in [2,3,4,5,6,7,SAVE_VERSION]:
 		return false
 	else:
-		var required: Array = {2:BASE_FIELDS, 3:V3_FIELDS, 4:V3_FIELDS + ["pet_progress"], 5:V5_FIELDS, 6:FIELDS, SAVE_VERSION:FIELDS}[version]
+		var required: Array = {2:BASE_FIELDS, 3:V3_FIELDS, 4:V3_FIELDS + ["pet_progress"], 5:V5_FIELDS,
+			6:V7_FIELDS, 7:V7_FIELDS, SAVE_VERSION:FIELDS}[version]
 		for key in required:
 			if not cfg.has_section_key("traveler", key):
 				return false
@@ -1028,6 +1242,8 @@ func _read_traveler(cfg: ConfigFile) -> bool:
 				return false
 			bonus[i] = clampi(int(saved_bonus[i]),0,pool)
 			pool -= bonus[i]
+	egg = data.call("egg",false)
+	if not _read_inventory(cfg,version): return false
 	if not _read_equipment(data.call("equipment", {}),version): return false
 	_level = clampi(int(data.call("level",1)),1,999)
 	var defaults = get_script().new()
@@ -1039,9 +1255,6 @@ func _read_traveler(cfg: ConfigFile) -> bool:
 	xp = clampi(int(data.call("xp",0)),0,level*24-1)
 	hp = clampi(int(data.call("hp",max_hp())),1,max_hp())
 	mp = clampi(int(data.call("mp",max_mp())),0,max_mp())
-	herbs = maxi(0,int(data.call("herbs",3)))
-	stones = maxi(0,int(data.call("stones",5)))
-	egg = data.call("egg",false)
 	roster.clear()
 	for item in data.call("roster",[]):
 		if not PETS.has(item):
@@ -1054,21 +1267,6 @@ func _read_traveler(cfg: ConfigFile) -> bool:
 	elif pet not in roster:
 		pet = "" if roster.is_empty() else roster[0]
 	area = data.call("area","village")
-	bag_slots = data.call("bag_slots",{"egg":0,"herb":1,"stone":2})
-	for id in RETIRED_GEAR:
-		bag_slots.erase(id)
-	if unversioned and not egg:
-		bag_slots.erase("egg")
-	var positions := {}
-	for key in bag_slots:
-		if not key is String or key.is_empty() or not Work.find_item(key).is_empty():
-			return false
-		var dest = bag_slots[key]
-		if not dest is int or dest < 0 or dest >= BAG_SIZE or positions.has(dest) or is_equipped(key):
-			return false
-		positions[dest] = true
-	if not bag_slots.has_all(["herb","stone"]) or bag_slots.has("egg") != egg:
-		return false
 	nickname = str(data.call("nickname","")).left(16)
 	feminine = bool(data.call("feminine",false))
 	look = clampi(int(data.call("look",0)),0,look_count()-1)

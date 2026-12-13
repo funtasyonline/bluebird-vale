@@ -16,7 +16,9 @@ A playable, offline Godot 4.8 prototype. Create a traveler, take Elder Nori’s 
 
 Press **J** or click the book beside the objective to open the [Quest Journal](docs/funtasy/milestone2/journal.png). After Elder Nori opens Gion, choose **Available → Trouble in the Orchard → Find Mika**. Accept the quest, follow the objective to the Wood Rats, then report back to Mika. Taro offers companion training and Lio needs silk for fishing nets.
 
-After the last action, [Battle rewards](docs/funtasy/milestone2/rewards.png) shows XP, coins, loot, quest progress and companion gains. Materials go to the Work pouch. Open [Inventory](docs/funtasy/milestone2/loot.png) to equip rings and necklaces. [See the quests and drop rules](project.md#milestone-2-quests-and-loot).
+After the last action, [Battle rewards](docs/funtasy/milestone2/rewards.png) shows XP, coins, loot, quest progress and companion gains. Open [Inventory](docs/funtasy/milestone2/loot.png) with **I** to find materials alongside equipment, supplies and crafted goods. Stackable goods fill slots in groups of 40. Each piece of gear gets its own slot, including duplicates. [See the quests and drop rules](project.md#milestone-2-quests-and-loot).
+
+To sell goods, visit **Mark in Gion** or choose **Sell items** at **Sora’s stall in Bluebird Village**. Select an item [at the vendor](docs/funtasy/milestone2/vendor.png), choose one item or the current stack and confirm the price. Equipped gear stays with you.
 
 ## Gion companions
 
@@ -38,15 +40,15 @@ Left-click to move or interact. Click the objective at the top of the screen for
 
 ## Gather and craft in Gion
 
-Press **W** or click the hammer beside the whisper box. In **Teachers**, choose **#18 Fish Market**. On arrival, select **Fishing** and click **Learn Fishing**. The lesson is free. The book only lists recipes your learned trades can make at their current levels. Choose **Fishing → Fish → Walk to site**. At Lily Pond, click **Start**. Each four-second cycle adds a fish to your pouch. The **Working** title stays above your traveler until you press **Stop** to move again.
+Press **W** or click the hammer beside the whisper box. In **Teachers**, choose **#18 Fish Market**. On arrival, select **Fishing** and click **Learn Fishing**. The lesson is free. The book only lists recipes your learned trades can make at their current levels. Choose **Fishing → Fish → Walk to site**. At Lily Pond, click **Start**. Each four-second cycle adds a fish to your inventory. The **Working** title stays above your traveler until you press **Stop** to move again.
 
-Learn **Cooking** at **#11 Deli**. Try **Processing → Cooking → Fish Fillet** next. Walk to the Deli, then start cooking. Open **I → Work** to eat a fillet, equip crafted gear or sell goods. Click any ingredient in a recipe to find its source. The [work map](docs/funtasy/work-map.png) shows all six gathering sites.
+Learn **Cooking** at **#11 Deli**. Try **Processing → Cooking → Fish Fillet** next. Walk to the Deli, then start cooking. Press **I** to search your inventory, eat a fillet or equip crafted gear. The **Inventory** button in a recipe takes you to the finished item or an ingredient you already have. Click an ingredient to find its source. The [work map](docs/funtasy/work-map.png) shows all six gathering sites.
 
 [Watch all 30 trades in action](docs/funtasy/work-animations.mp4). Each site provides the tool shown in the recipe. Pick apples with scissors or till rice with a hoe. Your usual gear reappears when work pauses or you press **Stop**.
 
 | [Fishing at Lily Pond](docs/funtasy/working.png) | [Cooking at the Deli](docs/funtasy/work-recipe.png) |
 | --- | --- |
-| ![A traveler fishing with the Working title and Stop button visible](docs/funtasy/working.png) | ![A Fish Fillet recipe with two fish in the pouch](docs/funtasy/work-recipe.png) |
+| ![A traveler fishing with the Working title and Stop button visible](docs/funtasy/working.png) | ![A Fish Fillet recipe with two fish in inventory](docs/funtasy/work-recipe.png) |
 
 ## Choose a class
 

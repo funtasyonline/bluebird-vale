@@ -58,6 +58,7 @@ When adding a technique, assign its effect to an animation family and run [the r
 
 ![The Gion field in Godot](docs/funtasy/Gion-street.webp)
 
+- **Blacksmith (16)** uses a [Blender exterior with an animated forge](docs/gion-smith/README.md). Click the arched door to open the workshop and choose **Work Skills**.
 - **Start directly** with Play Gion.cmd or F6 on scenes/Gion.tscn. A new Rowan starts with a random Gion companion and uses the gion_preview subfolder of the project save directory. The preview resumes separately from normal slots. Saving and switching travelers restores access to the regular slots. Use F5 for the complete character and quest flow.
 - **Navigate** with the existing field controls. Ctrl+N opens the [numbered overview](docs/funtasy/Gion-guide.webp). Click a pin or its entry in the legend. Use the NPC Guide for the nine residents. The gold objective points to the tracked quest or suggests a first stop. F2 hides the HUD.
 - **Test the field** at the healer (12), in the southwest meadow and on the grassy outskirts in every direction. Press **Ctrl+N** and click gold grass to walk there, or select an orange pet marker for a direct challenge. Cows and sheep are scenery. Defeat returns the traveler to the Town Center steps.
@@ -77,7 +78,7 @@ Open the [Quest Journal](docs/funtasy/milestone2/journal.png) with **J** or the 
 | Taro | A Second Companion | After training, seal a wild pet and finish the battle as a Beastmaster or Beastlord | 24 XP, 25 coins, 3 Seal Stones |
 | Mika | A Lantern for Home | After Sparks, Nets and Better Together, deliver 2 Coal | 72 XP, 100 coins, Moon Charm |
 
-Bring materials already in the Work pouch or follow the journal to their source. Delivery removes only the requested quantity at hand-in. The [quest definitions](scripts/quests.gd) specify prerequisites, objectives and payouts. The capture quest is optional for the entire story.
+Bring materials already in your inventory or follow the journal to their source. Delivery removes only the requested quantity at hand-in. The [quest definitions](scripts/quests.gd) specify prerequisites, objectives and payouts. The capture quest is optional for the entire story.
 
 [Battle rewards](docs/funtasy/milestone2/rewards.png) opens after the final action. Each defeated enemy in a cleared pack grants a material and rolls separately for an accessory. Sealed enemies grant XP and coins. Sealed or fleeing enemies give no drops or hunt credit. Escape and defeat give no battle payout. The game saves victories while the panel is open. **Retry save** keeps the same payout if writing fails.
 
@@ -94,7 +95,7 @@ Bring materials already in the Work pouch or follow the journal to their source.
 | Cinder Fox | Meat | Ember Signet | 3% |
 | Clover Hare | Peach | Clover Loop | 15% |
 
-The [loot table](scripts/loot.gd) also defines bonuses and prices. Any class can wear these rings and necklaces. A first copy waits for inventory space if the bag is full. Extra copies convert to 12 coins for Uncommon, 30 for Rare, 75 for Epic or 180 for Legendary. Excess materials sell at their Work price. The coin total includes these sales.
+Any class can wear the rings and necklaces in the [loot table](scripts/loot.gd). Every copy goes into inventory. To check prices and sell goods, visit **Mark in Gion** or **Sora in Bluebird Village**. Vendors pay 12 coins for an Uncommon accessory, 30 for Rare, 75 for Epic or 180 for Legendary. Crafted goods are worth the value of their ingredients plus a bonus based on recipe level. Only vendors handle sales.
 
 ### Work Skills
 
@@ -127,7 +128,9 @@ Use **Walk to site** from inside Gion or choose a symbol on the [overview](docs/
 
 Every four seconds, a successful cycle turns the listed materials into one item. Gathering gives 10 work XP and production gives 20. Each skill levels independently at 20 XP per level up to 200. A cycle saves the ingredients, new item and work XP together. **Stop** cancels an unfinished cycle without charging materials. Running out of materials or failing a save pauses production until you stop. Closing the game preserves completed cycles. Loading a traveler always starts idle.
 
-**I → Work** opens the searchable pouch. Work stacks stay separate from the 60 regular slots. Use cooked meals for HP and food, remedies for HP and drinks for MP. Vinegar is a crafting ingredient. Crafted equipment uses the existing class models and slots. Unequipping it returns it to the pouch. Sale values include the value of the ingredients and a bonus based on the recipe level.
+Press **I** to search Inventory. Gathered materials, battle drops and crafted items share the same bag as equipment and supplies. The bag starts with four pages of 15 slots and gains another page when needed. Each stack holds up to 40 units of the same item. The 41st goes into another slot. Each piece of gear, including a second copy of a crafted item, occupies a separate slot.
+
+Recipes count ingredients across all slots. Choose **Inventory** on a recipe to find the finished item or the first ingredient you have. Select a slot to eat cooked meals for HP and food, use remedies for HP or drink brews for MP. Vinegar is a crafting ingredient. Equip crafted gear directly from its slot. Unequipping returns it to inventory.
 
 ### Layout and verification
 
@@ -257,7 +260,7 @@ If a regular traveler appears in test mode before you have made a test copy, the
 | J | Open or close the Quest Journal. |
 | Level or Ctrl+Z | Open attributes to spend saved points. |
 | 1 through 8 | Activate the selected traveler or pet bar. |
-| I or Ctrl+B | Inventory on the right. Left-click an item and another slot to move or swap. Use the Roman numerals to change page. Right-click to use or equip. Right-click equipped gear to remove it. |
+| I or Ctrl+B | Open Inventory on the right. Search by name or change pages. Left-click an item and another slot to move or swap. Right-click to use or equip. Right-click equipped gear to remove it. |
 | Ctrl+Z, Ctrl+X, Ctrl+C or P | Switch the left window between Player Status, Class skills and Pet List. The Collection tab shows numbered species discoveries. |
 | W | Find teachers, search unlocked recipes and walk to work sites in Gion. Press Stop to move again. |
 | M, Ctrl+N | M toggles map visibility. Ctrl+N cycles compact, overview and hidden. Select a pin in overview to walk there. Gold rings indicate objectives. Red doors are locked. |
@@ -319,9 +322,11 @@ Capturing removes only the selected enemy and spends one stone. A pet whose targ
 
 [Character selection](scripts/entry.gd) offers deletion only for readable saves. The [profile code](scripts/profile.gd) checks the source path and SHA-256 digest again before removing a file. If it changed, the screen reloads the slots. Deletion never removes another mode's save. When automatic import would refill a cleared slot, a zero-byte `.empty` file blocks that fallback until the slot is reused. The [character slot tests](tests/character_slots.gd) use a temporary folder and exercise deletion, cancellation, save isolation, changed files, damaged saves and slot reuse.
 
+Version 8 keeps all items in the main inventory. Loading an older traveler preserves existing slot positions and quantities, splits large stocks into stacks of up to 40 and gives each piece of gear its own slot. The bag adds pages as needed. Moving an item or stack saves its new position.
+
 The journal and random level gains are optional fields in version 7. Older saves keep previous errands, pets and allocated points. Missing random bonuses are calculated once per earned level using a stable seed for that traveler. Reloading before the first save gives the same results. Subsequent saves store the actual totals and tracked quest.
 
-Version 7 enforces class requirements for equipment and weapons. Existing starter headgear, chest pieces, gloves and boots take on the appearance of the traveler's starting class. A previously equipped weapon from another class returns to the bag, waiting for room if necessary. Previously shared crafted gear that no longer fits the class returns to the Work pouch. No replacement is automatically equipped.
+Version 7 enforces class requirements for equipment and weapons. Existing starter headgear, chest pieces, gloves and boots take on the appearance of the traveler's starting class. Previously equipped weapons and crafted gear that no longer fit the class return to inventory, waiting for room if necessary. No replacement is automatically equipped.
 
 Version 6 saves the chosen specialization, advanced promotion, class quests, capture count, travel marks, encounter charms and Prayer progress. Older travelers keep their starting class and can choose any eligible path with **Ctrl+X**. Named skill shortcuts share the existing traveler bar.
 
@@ -346,8 +351,9 @@ The Blender scale study uses a 1.78 m human in boots and 44 world units per metr
 | [landscape.gd](scripts/landscape.gd), [props.gd](scripts/props.gd), [breeze.gd](scripts/breeze.gd) | Walls, prop origins, water, textured floors and drifting petals |
 | [entry.gd](scripts/entry.gd), [main.gd](scripts/main.gd) | Character selection, dialogue, transitions, checkpointing and scene orchestration |
 | [profile.gd](scripts/profile.gd) | Save schema, validation, transactional quest and gear actions, progression and roster |
+| [vendor.gd](scripts/vendor.gd) | Vendor location checks, slot selection, price confirmation and sales |
 | [work_skills.gd](scripts/work_skills.gd), [work_recipes.gd](scripts/work_recipes.gd) | Station requirements, recipe catalog, item values and effects |
-| [work_book.gd](scripts/work_book.gd), [work_session.gd](scripts/work_session.gd), [work_pouch.gd](scripts/work_pouch.gd) | Search, ingredient links, work timer, Stop control and storage |
+| [work_book.gd](scripts/work_book.gd), [work_session.gd](scripts/work_session.gd) | Recipe search, ingredient and inventory links, work timer and Stop control |
 | [work_motion.gd](scripts/work_motion.gd), [work_preview.gd](tests/work_preview.gd) | Four-second poses, hand placement and a render of all 30 trades |
 | [work_gathering.gd](scripts/work_gathering.gd), [fishing_line.gd](scripts/fishing_line.gd), [work_processing.gd](scripts/work_processing.gd), [work_crafts.gd](scripts/work_crafts.gd) | Tools, workbenches, materials and fishing float |
 | [pet_stats.gd](scripts/pet_stats.gd) | Species attributes, growth, Bond, move values, elemental matchups and function thresholds |

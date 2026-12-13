@@ -10,7 +10,7 @@ const NPCS = {
 	"stein":["Stein","Wainwright","gion",Vector2(35,198)*Gion.TILE,"resident","human",1],
 	"kirk":["Kirk","Carpenter","gion",Vector2(35,375)*Gion.TILE,"resident","dwarf",2],
 	"angie":["Angie","Orchardist","gion",Vector2(48,275)*Gion.TILE,"merchant","elf",0],
-	"mark":["Mark","Grower","gion",Vector2(46,167)*Gion.TILE,"resident","human",1],
+	"mark":["Mark","Vendor","gion",Vector2(46,167)*Gion.TILE,"resident","human",1],
 	"katz":["Katz","Cook","gion",Vector2(67,190)*Gion.TILE,"merchant","dwarf",2],
 	"lars":["Lars","Lookout","gion",Vector2(15,27)*Gion.TILE,"guide","human",0],
 	"host":["Mika", "Town guide", "gion", Vector2(41,192)*Gion.TILE, "guide", "human", 2],

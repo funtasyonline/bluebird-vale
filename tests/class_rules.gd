@@ -81,6 +81,8 @@ func _migration(folder: String) -> void:
 	cfg.load(p.file_path())
 	for key in Data.CLASS_FIELDS: cfg.erase_section_key("traveler",key)
 	cfg.set_value("traveler","version",5)
+	cfg.erase_section("work")
+	for key in ["stacks","bag_size"]: cfg.erase_section_key("traveler",key)
 	cfg.save(p.file_path())
 	var loaded := player("Soldier","Axeman")
 	check(loaded.load_profile(0) and loaded.current_class()=="Diviner" and loaded.mp==50,"v5 resets class fields but keeps progress")
