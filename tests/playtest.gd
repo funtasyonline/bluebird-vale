@@ -273,6 +273,21 @@ func _controls() -> void:
 	check(panels.windows.is_empty(),"No shortcuts during chat")
 	game.hud.chat.release_focus()
 
+func login_for_test(account := "Guest", key := "local test fixture") -> void:
+	check(game.entry.stage=="login","Open with account and password")
+	game.entry.name_edit.text = account
+	game.entry.password.text = key
+	press(game.entry,"Sign in")
+	await wait_for_login()
+	check(game.entry.stage=="realm","Login opens server selection")
+
+func wait_for_login() -> void:
+	var deadline := Time.get_ticks_msec()+30000
+	while game.entry.working.is_started() and Time.get_ticks_msec()<deadline:
+		OS.delay_msec(12)
+		await process_frame
+	check(not game.entry.working.is_started(),"Account job finished")
+
 func run() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--shots="): shots=arg.trim_prefix("--shots=")
@@ -286,13 +301,13 @@ func run() -> void:
 	game = preload("res://scenes/Main.tscn").instantiate()
 	root.add_child(game)
 	await process_frame
+	await shot("00-login")
+	await login_for_test()
 	await shot("00-realm")
 	if game.entry.test_all_skills: press(game.entry,"On")
 	check(not game.entry.test_all_skills,"Exercise regular character progression")
 	press(game.entry,"SnowWhite")
-	check(game.entry.stage=="login","Realm leads to local sign-in")
-	press(game.entry,"Sign in")
-	press(game.entry,"Create")
+	check(game.entry.stage=="create","Empty account goes directly to creation")
 	var viewer = game.entry.preview
 	var facing: int = viewer.facing
 	game.entry._turn(-2)

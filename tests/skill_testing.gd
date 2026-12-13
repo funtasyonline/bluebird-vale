@@ -5,7 +5,6 @@ const Post = preload("res://scripts/post.gd")
 
 func _sign_in() -> void:
 	press(game.entry,"SnowWhite")
-	press(game.entry,"Sign in")
 
 func _seed(slot: int, hero: String) -> Data:
 	var p := Data.new()
@@ -78,7 +77,6 @@ func _check_fork() -> void:
 	check(copy.waypoints.has("1") and copy.encounter_charm == "magnet" and copy.prayer_ticks > 0,"Test effects survive a reload")
 	check(game.entry.pages[1].inbox.size() == 1,"Test recipient can see test mail")
 	press(game.entry,"Back")
-	press(game.entry,"Back")
 	press(game.entry,"On")
 	check(not game.entry.test_all_skills,"Switch off testing")
 	await shot("realm-off")
@@ -141,6 +139,8 @@ func run() -> void:
 	game = preload("res://scenes/Main.tscn").instantiate()
 	root.add_child(game)
 	await process_frame
+	game.entry.layout = 1
+	await login_for_test()
 	await _check_fork()
 	await _check_creation()
 	_check_partial_quest()

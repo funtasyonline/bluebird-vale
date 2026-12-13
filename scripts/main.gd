@@ -19,6 +19,7 @@ var ui := CanvasLayer.new()
 var battle_fade := preload("res://scripts/battle_fade.gd").new()
 var display := preload("res://scripts/display_settings.gd").new()
 var entry: Entry
+var signed_in_as := ""
 var test_all_skills: bool = ProjectSettings.get_setting("testing/all_class_skills",false)
 var profile: Data
 var world: World
@@ -67,6 +68,8 @@ func to_entry() -> void:
 	_clear_area()
 	profile = null
 	entry = Entry.new()
+	entry.local_profile = signed_in_as
+	entry.authenticated = not signed_in_as.is_empty()
 	entry.test_all_skills = test_all_skills
 	ui.add_child(entry)
 	entry.enter_world.connect(enter_world)
@@ -88,6 +91,7 @@ func _clear_area() -> void:
 func enter_world(traveler: Data) -> void:
 	if is_instance_valid(entry):
 		test_all_skills = entry.test_all_skills
+		signed_in_as = entry.local_profile if entry.authenticated else ""
 		entry.hide()
 		entry.queue_free()
 		entry = null
@@ -601,7 +605,7 @@ func dispatch(key: String) -> void:
 		"Assist","Guard","pet_skill","pet_spell":
 			log_line("Use this during your pet’s action in battle.")
 		"chat": hud.chat.grab_focus()
-		"switch": dialog("Traveler","Return to the realm and choose a different traveler?","Save and switch travelers",to_entry)
+		"switch": dialog("Traveler","Return to server selection and choose a different traveler?","Save and switch travelers",to_entry)
 
 func start_battle(species: String) -> void:
 	if arena or battle_fade.visible or work_session: return

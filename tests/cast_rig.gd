@@ -44,7 +44,13 @@ func _poses(model: Figure) -> void:
 	_check(model.eyes.scale.y < 0.2, model.kind + " blinks")
 	model.pose(PI * 0.5, true, 0.3, 1.0)
 	_check(model.eyes.scale.y > 0.9 and model.body.position.z > 0, model.kind + " moves on impact")
-	if model.kind == "slime":
+	if model.local_pet:
+		var creature := model.local_pet
+		if creature.legs.is_empty():
+			_check(model.body.position.y > 0,model.kind + " bobs on its stride")
+		else:
+			_check(absf(creature.legs[0].rotation.x) > .1, model.kind + " moves its legs")
+	elif model.kind == "slime":
 		_check(model.body.position.y > 0 and model.body.scale.y < 1, "Slime bounces and squashes")
 	else:
 		_check(absf(model.legs[0].rotation.x) > 0.2 and absf(model.legs[-1].rotation.x) > 0.2, model.kind + " moves its legs")
@@ -107,7 +113,9 @@ func _run() -> void:
 		var pet := Actor.new()
 		root.add_child(pet)
 		pet.setup(id, Actor.field_height(id))
-		_palette(pet.figure, true)
+		if pet.figure.local_pet:
+			_check(not pet.figure.local_pet.find_children("*","MeshInstance3D",true,false).is_empty(), id + " has modeled parts")
+		else: _palette(pet.figure,true)
 		_poses(pet.figure)
 		pet.free()
 

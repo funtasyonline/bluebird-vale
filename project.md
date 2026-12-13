@@ -8,6 +8,32 @@ FUNTASY ONLINE is a 2.5D, class-based pet RPG in Godot 4.8. This offline prototy
 
 Merge completed FUNTASY ONLINE updates into `main` after testing. Verify that `main` includes the changes and share the [latest project ZIP](https://github.com/funtasyonline/bluebird-vale/archive/refs/heads/main.zip).
 
+## Login and character creation
+
+Use **Play.cmd** or **F5** for the complete sequence. **Play Gion.cmd** and F6 on the Gion scene still start the isolated preview.
+
+1. Choose one of the three layouts on the login screen. They share the same account, saves and game rules. The choice lasts for this session. [Compare the rendered screens](docs/funtasy/arrival/compare.webp).
+2. Enter a local account name and a game-only password. The first login sets a password for that name on this computer. Existing players should use their previous local profile name, including Guest if they used that default. The password field clears on submission.
+3. Select **SnowWhite**. It is the only local server. **Test all skills** selects the separate testing slots. Turn it off for normal progression. With no characters, the game opens creation directly. Damaged saves still appear as unavailable.
+4. Use the race arrows, **Male** or **Female**, and model **1** or **2**. Turn the character or preview a walk while choosing colors, class and starting attributes. **Start** saves the traveler. **Exit** returns to the slots. [View the creator](docs/funtasy/arrival/creator.webp).
+5. **Save and switch traveler** returns to the server screen under the same account. Choose **Sign out** to change accounts.
+
+| Layout | Login | Character selection |
+| --- | --- | --- |
+| [1 · Open valley](docs/funtasy/arrival/layout-1.webp) | Mascot logo with separate fields over the landscape | Single traveler with numbered tabs and arrows |
+| [2 · Three travelers](docs/funtasy/arrival/layout-2.webp) | Wordmark and parchment panel | All three slots together |
+| [3 · Portrait roster](docs/funtasy/arrival/layout-3.webp) | Mascot and navy panel | Name list and enlarged preview |
+
+The [account gate](scripts/local_account.gd) runs in a thread. A local account file stores a random 16-byte salt and a 32-byte PBKDF2-HMAC-SHA256 verifier with 600,000 rounds. Character saves keep their original profile keys. This offline prototype has no online authentication service, email recovery or server authority. Local files are editable by anyone with filesystem access. Keep using a separate game-only password.
+
+[Review all twelve playable models](docs/funtasy/arrival/lineup.webp). The [model definitions](scripts/traveler_models.gd) use the shared articulated skeleton, with different heads, hair, proportions and starter clothing based on the supplied references. Equipped items use the existing attachment points. The original ZIPs are outside the project. The login uses the supplied transparent logo files and a separate landscape adapted from the supplied banner.
+
+| Race | Male 1 | Male 2 | Female 1 | Female 2 |
+| --- | --- | --- | --- | --- |
+| Human | Tobi | Kale | Rose | Faith |
+| Elf | Tarano | Elias | Lucee | Hazel |
+| Dwarf | Kilroy | Teddy | Faye | Ariel |
+
 ## Gion companions and abilities
 
 [See the seven miniature models](docs/funtasy/Gion-companions.png). The species list in [pet_stats.gd](scripts/pet_stats.gd) drives egg rolls, new preview companions and skill testing. New eggs roll once with a 1 in 7 chance per species. An egg already recorded in a save keeps its result. Earlier companions keep their stats, progress and collection entries.
@@ -153,7 +179,7 @@ Mail, whispers, friends and invitations use the other two save slots on the same
 
 ### Field and encounter features
 
-- The [realm screen](docs/funtasy/title.webp) and Godot window use the new name. The [character creator](docs/funtasy/creator.webp) shows the live model, the class skill and the selected dye. Drag across the traveler or use the arrows to turn. Toggle **Walk** and **Stand** to check the gait. Returning travelers appear with their level, class and active pet.
+- The [login screen](docs/funtasy/arrival/login-1.webp) and Godot window use the new name. The [character creator](docs/funtasy/arrival/creator.webp) shows the live model, the class skill and the selected dye. Drag across the traveler or use the arrows to turn. Toggle **Walk** and **Stand** to check the gait. Returning travelers appear with their level, class and active pet.
 - Town Center has a jade registry desk, arched windows and warm herringbone paving. The [dungeon](docs/funtasy/dungeon.webp) uses slate, stone foundations and pools of lamplight. The blue and gold interface leaves the field visible around small parchment conversations.
 - A click ends on the selected ground point. The minimap traces the current path. Hold the left button over open ground to steer as the camera follows. The pet retraces turns at a fixed distance.
 - Hover over a wild pet to see its element, health and capture threshold. Use **Item → Seal stone** or **F9** and [confirm the target](docs/funtasy/battle.webp). Press **Esc** to cancel targeting or undo the traveler’s queued action.
@@ -164,11 +190,11 @@ Mail, whispers, friends and invitations use the other two save slots on the same
 
 On Windows, double-click [Play.cmd](Play.cmd). It imports the assets and launches the game. The launcher looks for `GODOT_BIN`, Godot on PATH, and the extracted Godot 4.8 Windows build in Downloads or Desktop. Alternatively open [project.godot](project.godot) in Godot 4.8 and press **F5**.
 
-Select **SnowWhite**, use a local profile name and pick **Create** in an empty slot. The profile name selects local files and has no network login. Each profile holds three independent travelers. Use a new traveler to play the first errand. Existing prototype travelers keep their village access.
+Sign in to your local account, then select **SnowWhite**. Existing accounts can pick **Create** in an empty slot. Each profile holds three independent travelers. Use a new traveler to play the first errand. Existing prototype travelers keep their village access.
 
 ### Delete a character
 
-From the field, use **Settings → Save and switch traveler**. On the realm screen, turn **Test all skills** off to manage regular characters, or leave it on to manage test copies. Choose **SnowWhite** and sign in to the same local profile.
+From the field, use **Settings → Save and switch traveler**. On the server screen, turn **Test all skills** off to manage regular characters, or leave it on to manage test copies. Choose **SnowWhite** to manage this account’s slots.
 
 1. Click **Delete** next to **Continue** on the character's card.
 2. Check the name, level, class, save mode and slot. **Cancel** has focus by default. Press **Esc** to go back.
@@ -313,6 +339,8 @@ if ($LASTEXITCODE) { throw "Import failed" }
 if ($LASTEXITCODE) { throw "Display test failed" }
 & $godot --headless --fixed-fps 60 --script res://tests/resize.gd
 if ($LASTEXITCODE) { throw "Resize test failed" }
+& $godot --headless --fixed-fps 60 --script res://tests/arrival.gd
+if ($LASTEXITCODE) { throw "Login flow test failed" }
 & $godot --headless --fixed-fps 60 --script res://tests/character_slots.gd
 if ($LASTEXITCODE) { throw "Character slot test failed" }
 & $godot --headless --fixed-fps 60 --script res://tests/playtest.gd

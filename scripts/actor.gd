@@ -185,6 +185,8 @@ func setup(key: String, height: float, dye: int = -1, p = null) -> void:
 			suit = p.suit_color
 		if p.hair_color.a > 0:
 			hair = p.hair_color
+		elif key in Figure.Models.LOOKS:
+			hair = Figure.Models.default_hair(key,p.feminine,p.look)
 		skin = p.skin_color
 		look = p.look
 		feminine = p.feminine

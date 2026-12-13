@@ -9,6 +9,8 @@ const PETS = {
 	"hare": preload("res://assets/cast/hare.glb"),
 	"slime": preload("res://assets/cast/slime.glb"),
 }
+const Models = preload("res://scripts/traveler_models.gd")
+var model_id := ""
 const Gear = preload("res://scripts/traveler_gear.gd")
 const IVORY := Color("#f4e5c8")
 const BRASS := Color("#d49a42")
@@ -263,7 +265,7 @@ func _features(skin: Color, hair: Color, feminine: bool) -> void:
 		oval(head, side * 0.164, 0.113, 0.224, 0.082, 0.029, 0.025, blush).rotation.y = side * 0.56
 	oval(head, 0, 0.135, 0.293, 0.091 if role != "head" else 0.138, 0.084, 0.111, skin)
 	oval(head, 0, 0.059, 0.277, 0.092, 0.021, 0.032, Color("#804131"))
-	if role == "head" or (kind == "dwarf" and not feminine):
+	if role == "head" or (kind == "dwarf" and not feminine and not traveler):
 		oval(head, 0, 0.009, 0.149, 0.523, 0.355, 0.381, hair.darkened(0.15))
 		for i in range(-2, 3):
 			var strand := taper(head, Vector3(i * 0.072, -0.072 + abs(i) * 0.032, 0.287), Vector3(0.197, 0.357, 0.214), 0.51, 0.03, hair.lightened((i + 2) % 2 * 0.16))
@@ -375,7 +377,7 @@ func _traveler(coat: Color, hair: Color, skin: Color, look: int, feminine: bool,
 		head.scale = Vector3(1.02,1.03,1.02)
 		oval(head,0,-.029,-.009,.239,.231,.208,skin)
 		_features(skin,hair,feminine)
-		_hair(hair,look,feminine)
+	model_id = Models.variant(kind,feminine,look)[0]
 	for side in ["L", "R"]:
 		var leg := body.get_node("Leg" + side)
 		var knee := leg.get_node("Knee" + side)
@@ -386,6 +388,7 @@ func _traveler(coat: Color, hair: Color, skin: Color, look: int, feminine: bool,
 		arms.append(arm)
 		elbows.append(arm.get_node("Elbow" + side))
 	Gear.apply(self,equipment,job,dyes)
+	Models.new().build(self,model_id,hair,skin,coat,equipment)
 
 func _pet() -> void:
 	body = _model(PETS[kind])

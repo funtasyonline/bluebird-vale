@@ -2,7 +2,7 @@
 
 ## Testing all skills
 
-**Test all skills** starts **On** at the realm screen in this build. Choose **SnowWhite** and create or continue a traveler. All 180 entries across 23 classes are available at level one, including quest techniques. Browsing leaves your class unchanged. Passives apply automatically.
+**Test all skills** starts **On** at server selection in this build. Sign in to a local account, then choose **SnowWhite** and create or continue a traveler. All 180 entries across 23 classes are available at level one, including quest techniques. Browsing leaves your class unchanged. Passives apply automatically.
 
 1. Press **Ctrl+X** in the field. Select **Diviner → Mage** and drag **Fireball** or **Blizzard** to a traveler slot at the bottom right. You can also click an empty slot and search **Class skills** by skill or class name.
 2. In Gion or Bluebird Village, select **Diviner → Acolyte of Dark → Dark Ritual → Use in field** to start a battle. Use keys **1–8** or search the **Skill** and **Spell** menus. Choose a target and give your pet an order. There is no turn timer in test mode.

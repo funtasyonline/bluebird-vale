@@ -4,7 +4,6 @@ signal display_requested
 const Data = preload("res://scripts/profile.gd")
 const S = preload("res://scripts/skin.gd")
 const BASE := Vector2(800, 600)
-const TITLE := preload("res://assets/vale/funtasy.webp")
 const HILLS := preload("res://assets/creation.webp")
 const NAVY := Color("#101e36")
 const BRASS := Color("#d8b56b")
@@ -32,20 +31,34 @@ var plus_buttons: Array[Button] = []
 var minus_buttons: Array[Button] = []
 var points_left: Label
 var option_labels: Dictionary = {}
-var local_profile := "Guest"
+var local_profile := ""
 var page: Control
 var left_wing: Control
 var right_wing: Control
-var menu: Panel
-var display_button: Button
+
+var password: LineEdit
+var sign_button: Button
+var working := Thread.new()
+var authenticated := false
+var style_keys: Array[Button] = []
+var model_keys := {}
+var focus_card: Control
+const Account = preload("res://scripts/local_account.gd")
+const MASCOT = preload("res://assets/arrival/mascot.webp")
+const WORD = preload("res://assets/arrival/word.webp")
+const LANDSCAPE = preload("res://assets/arrival/valley.webp")
+const OCEAN := Color("#063b55")
+const SUN := Color("#ffcd28")
+const MILK := Color("#fff9e6")
+const NAMES := ["Open valley","Three travelers","Portrait roster"]
+static var layout := 0
 
 func _ready() -> void:
 	texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	get_viewport().size_changed.connect(_center)
-	realm()
+	if authenticated: realm()
+	else: sign_in()
 
-# Use one transform for controls, the drag surface and the live actors.
-# Reposition the columns in place so a resize preserves focus and edits.
 func _center() -> void:
 	var viewport := get_viewport_rect().size
 	var factor := minf(viewport.x / BASE.x, viewport.y / BASE.y)
@@ -54,53 +67,27 @@ func _center() -> void:
 	size = viewport / factor
 	var extra := size - BASE
 	page.position = extra * 0.5
-	if is_instance_valid(menu):
-		# Slide out of the river and into the right margin as it opens up.
-		var wide := smoothstep(825.0, 1050.0, size.x)
-		var x := minf(size.x - 200, (BASE.x + size.x) * 0.5)
-		var y := size.y * 0.5 + lerpf(148, 0, wide)
-		var gap := 14.0
-		var stack := menu.size + Vector2(0, display_button.size.y + gap)
-		menu.position = Vector2(x, y) - stack * 0.5
-		display_button.position = Vector2(x - display_button.size.x * 0.5, menu.get_rect().end.y + gap)
-	else:
-		var spread := minf(extra.x * 0.32, 164)
-		left_wing.position.x = -spread
-		right_wing.position.x = spread
+	var spread := minf(extra.x * 0.32, 164)
+	left_wing.position.x = -spread
+	right_wing.position.x = spread
 	queue_redraw()
 
 func _draw() -> void:
-	if is_instance_valid(menu):
-		# The painted wordmark sits close to the upper left corner. Keep
-		# that corner intact and fade the river into the menu on wide screens.
-		draw_rect(Rect2(Vector2.ZERO, size), NAVY)
-		var width := minf(size.x, BASE.x + 64)
-		var art := Rect2(0, page.position.y, width, width * BASE.y / BASE.x)
-		draw_texture_rect(TITLE, art, false)
-		var extra := size.x - BASE.x
-		var fade := minf(207, extra * 1.4)
-		if fade > 0:
-			var edge := Rect2(width - fade, art.position.y, fade, art.size.y)
-			_gradient(edge, Color(NAVY, 0), Color(NAVY, minf(extra / 64, 1)))
-		if size.x >= 1000:
-			var x := menu.get_rect().get_center().x
-			_rule(Vector2(x, menu.position.y - 29), 110)
-			_rule(Vector2(x, display_button.get_rect().end.y + 29), 110)
-	else:
-		# Hold the painted compass at its original height under the preview.
-		var cover := maxf(size.x / BASE.x, size.y / BASE.y)
-		var art_size := BASE * cover
-		var y := clampf(page.position.y + 428 * (1 - cover), size.y - art_size.y, 0)
-		var origin := Vector2((size.x - art_size.x) * 0.5, y)
-		draw_texture_rect(HILLS, Rect2(origin, art_size), false)
-		var center := page.position + Vector2(400, 40)
-		for side in [-1, 1]:
-			_rule(center + Vector2(193 * side, 0), 50)
-
-func _gradient(rect: Rect2, start: Color, end: Color) -> void:
-	var across := Vector2(rect.size.x, 0)
-	draw_polygon(PackedVector2Array([rect.position, rect.position + across, rect.end, rect.end - across]),
-			PackedColorArray([start, end, end, start]))
+	var center := size * .5
+	if stage in ["login","realm"]:
+		var art: Texture2D = LANDSCAPE
+		var extent := art.get_size() * (size.y / art.get_height())
+		# Keep both mascot groups visible on wider displays.
+		extent.x = maxf(extent.x,size.x)
+		draw_texture_rect(art,Rect2(center - extent * .5,extent),false)
+		return
+	var cover := maxf(size.x / BASE.x, size.y / BASE.y)
+	var art_size := BASE * cover
+	var y := clampf(page.position.y + 428 * (1 - cover), size.y - art_size.y, 0)
+	var origin := Vector2((size.x - art_size.x) * 0.5, y)
+	draw_texture_rect(HILLS, Rect2(origin, art_size), false, Color("#a69fcf") if layout==2 and stage=="slots" else Color.WHITE)
+	for side in [-1, 1]:
+		_rule(page.position + Vector2(400 + 193 * side, 40), 50)
 
 func _rule(center: Vector2, radius: float) -> void:
 	for side in [-1, 1]:
@@ -114,7 +101,6 @@ func _rule(center: Vector2, radius: float) -> void:
 	draw_set_transform(Vector2.ZERO, 0)
 
 func clean() -> void:
-	menu = null
 	for child in get_children():
 		remove_child(child)
 		child.queue_free()
@@ -125,24 +111,198 @@ func clean() -> void:
 	plus_buttons.clear()
 	minus_buttons.clear()
 	option_labels.clear()
+	style_keys.clear()
+	model_keys.clear()
+	focus_card = null
 
-func backdrop(title: bool) -> void:
+func backdrop() -> void:
 	page = Control.new()
 	page.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	S.place(self, page, Rect2(Vector2.ZERO, BASE))
-	if title:
-		var extent := Vector2(325, 193) if stage == "realm" else Vector2(360, 215)
-		menu = S.plate(self, Rect2(Vector2.ZERO, extent), "indigo")
-		display_button = S.button(self, Rect2(0, 0, 146, 36), "Display", display_requested.emit)
-		display_button.tooltip_text = "Display settings"
-		display_button.add_theme_font_size_override("font_size", 15)
-	else:
-		left_wing = Control.new()
-		right_wing = Control.new()
-		for wing in [left_wing, right_wing]:
-			wing.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			S.place(page, wing, Rect2(Vector2.ZERO, BASE))
+	left_wing = Control.new()
+	right_wing = Control.new()
+	for wing in [left_wing, right_wing]:
+		wing.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		S.place(page, wing, Rect2(Vector2.ZERO, BASE))
 	_center()
+
+func _surface(parent: Node, rect: Rect2, fill: Color, edge: Color, radius := 22) -> Panel:
+	var panel := Panel.new()
+	var type := S.box(fill,edge,radius,3)
+	type.shadow_size = 6
+	type.shadow_color = Color("#08243766")
+	type.shadow_offset = Vector2(0,4)
+	panel.add_theme_stylebox_override("panel",type)
+	S.place(parent,panel,rect)
+	return panel
+
+func _button(parent: Node, rect: Rect2, caption: String, callback: Callable, primary := false) -> Button:
+	var b := S.button(parent,rect,caption,callback)
+	b.focus_mode = Control.FOCUS_ALL
+	var gold := SUN if primary else OCEAN
+	var ink := OCEAN if primary else MILK
+	var edge := Color("#062b42") if primary else Color("#3984a1")
+	for state in ["normal","hover","pressed","disabled"]:
+		var fill := gold.lightened(.14) if state=="hover" else gold.darkened(.14) if state=="pressed" else gold
+		var style := S.box(fill,edge,14,2)
+		style.border_width_bottom = 2 if state=="pressed" else 4
+		b.add_theme_stylebox_override(state,style)
+		b.add_theme_color_override("font_color" if state=="normal" else "font_"+state+"_color",ink)
+	b.add_theme_stylebox_override("focus",S.box(Color.TRANSPARENT,Color("#75dfff"),14,2))
+	b.add_theme_constant_override("outline_size",0)
+	b.add_theme_font_size_override("font_size",16 if primary else 14)
+	return b
+
+func _logo(mascot: bool) -> void:
+	var logo := TextureRect.new()
+	logo.texture = MASCOT if mascot else WORD
+	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var extent := 285 if mascot else 330
+	S.place(page,logo,Rect2(400 - extent * .5, -6 if mascot else -42, extent,extent))
+
+func _utilities() -> void:
+	_button(right_wing,Rect2(686,548,96,36),"Display",display_requested.emit)
+	if stage != "login": return
+	var strip := _surface(left_wing,Rect2(17,546,195,41),OCEAN,Color("#3984a1"),16)
+	S.label(strip,Rect2(5,0,68,40),"Layout",13,MILK,true)
+	for i in 3:
+		var b := _button(strip,Rect2(71+i*39,4,35,33),str(i+1),_switch_layout.bind(i),layout==i)
+		b.tooltip_text = NAMES[i]
+		b.accessibility_name = "Preview " + NAMES[i]
+		style_keys.append(b)
+
+func _switch_layout(choice: int) -> void:
+	if working.is_started() or choice==layout: return
+	var account := name_edit.text
+	var secret := password.text
+	layout = choice
+	sign_in()
+	name_edit.text = account
+	password.text = secret
+
+func _field(panel: Panel, y: float, hint: String) -> LineEdit:
+	var field := input_box(panel,Rect2(22,y,264,42),"",32 if hint=="Account" else 128)
+	field.placeholder_text = hint
+	field.accessibility_name = hint
+	field.add_theme_color_override("font_placeholder_color",Color("#517183"))
+	field.add_theme_color_override("font_color",OCEAN)
+	field.add_theme_color_override("caret_color",OCEAN)
+	for state in ["normal","focus"]:
+		var box := S.box(MILK,SUN if state=="focus" else Color("#20718a"),13,2)
+		box.content_margin_left = 16
+		box.content_margin_right = 14
+		field.add_theme_stylebox_override(state,box)
+	return field
+
+func sign_in() -> void:
+	clean()
+	authenticated = false
+	stage = "login"
+	backdrop()
+	var fill: Color = [Color("#063c56ef"),Color("#ffe5aced"),Color("#031d39d6")][layout]
+	var border: Color = [Color("#50b5d5"),Color("#925022"),Color("#6db8d7")][layout]
+	var panel := _surface(page,Rect2(246,194 if layout==1 else 216,308,269),fill,border,22)
+	if layout==0:
+		panel.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
+		_surface(panel,Rect2(12,211,284,47),Color("#073349d9"),Color.TRANSPARENT,15)
+	_logo(layout!=1)
+	name_edit = _field(panel,53,"Account")
+	name_edit.text = local_profile
+	password = _field(panel,104,"Password")
+	password.secret = true
+	name_edit.text_submitted.connect(func(_s): password.grab_focus())
+	password.text_submitted.connect(func(_s): accept_profile())
+	sign_button = _button(panel,Rect2(46,159,216,46),"Sign in",accept_profile,true)
+	slot_note = S.label(panel,Rect2(9,208,290,50),"",13,S.INK if layout==1 else MILK,true)
+	slot_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	slot_note.text = "First login sets a local password.\nUse a game-only password."
+	_utilities()
+	if name_edit.text.is_empty(): name_edit.grab_focus()
+	else: password.grab_focus()
+
+func accept_profile() -> void:
+	if stage!="login" or working.is_started(): return
+	var chosen := name_edit.text.strip_edges()
+	if chosen.is_empty() or password.text.is_empty():
+		slot_note.text = "Enter your account and password."
+		return
+	local_profile = chosen
+	var err := working.start(Account.login.bind(Account.location(chosen),password.text))
+	password.clear()
+	if err != OK:
+		slot_note.text = "Could not start sign-in. Try again."
+		return
+	slot_note.text = "Opening local account…"
+	name_edit.editable = false
+	password.editable = false
+	sign_button.disabled = true
+	for b in style_keys: b.disabled = true
+
+func _process(_dt: float) -> void:
+	if not working.is_started() or working.is_alive(): return
+	var result: Variant = working.wait_to_finish()
+	if result is String and result.is_empty():
+		authenticated = true
+		realm()
+	else:
+		slot_note.text = result if result is String else "Sign-in failed. Try again."
+		name_edit.editable = true
+		password.editable = true
+		sign_button.disabled = false
+		for b in style_keys: b.disabled = false
+		password.grab_focus()
+
+func _exit_tree() -> void:
+	if working.is_started(): working.wait_to_finish()
+
+func realm() -> void:
+	if not authenticated: return
+	clean()
+	stage = "realm"
+	backdrop()
+	_logo(false)
+	var width: int = [378,394,306][layout]
+	var pale := layout==1
+	var ink := S.INK if pale else MILK
+	var accent := OCEAN if pale else S.GOLD
+	var fill: Color = [Color("#063550f2"),Color("#ffedc9f7"),Color("#031d39e8")][layout]
+	var border: Color = [Color("#62b4c7"),Color("#a35b30"),Color("#6db8d7")][layout]
+	var f := _surface(page,Rect2(400-width*.5,207,width,271),fill,border)
+	S.label(f,Rect2(0,10,width,34),"Choose a server",21,ink,true,true)
+	var row := _surface(f,Rect2(18,53,width-36,79),OCEAN if pale else Color("#fff3d7"),SUN,16)
+	if layout==0:
+		var pet := Actor.new()
+		row.add_child(pet)
+		pet.preview = true
+		pet.position = Vector2(38,59)
+		pet.setup("light_bull",43)
+		_button(row,Rect2(68,17,134,44),"SnowWhite",_open_server,true)
+		S.label(row,Rect2(204,12,129,27),"Gion",16,S.INK,true,true)
+		S.label(row,Rect2(204,38,129,24),"Local play",13,S.INK,true)
+	elif pale:
+		S.label(row,Rect2(12,10,149,27),"Gion",18,S.GOLD,true,true)
+		S.label(row,Rect2(12,39,149,24),"Local play",14,MILK,true)
+		_button(row,Rect2(170,16,167,47),"SnowWhite",_open_server,true)
+	else:
+		row.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
+		_button(row,Rect2(15,0,240,44),"SnowWhite",_open_server,true)
+		S.label(row,Rect2(0,45,270,28),"Gion    ·    Local play",14,MILK,true)
+	S.label(f,Rect2(24,146,width-120,26),"Test all skills",16,accent,false,true)
+	S.label(f,Rect2(24,171,width-120,24),"Separate test saves" if test_all_skills else "Regular characters",13,ink)
+	_button(f,Rect2(width-98,151,72,37),"On" if test_all_skills else "Off",_toggle_testing)
+	var account_label := S.label(f,Rect2(24,211,width-162,37),"",14,ink)
+	account_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	account_label.text = local_profile
+	_button(f,Rect2(width-126,211,105,37),"Sign out",sign_in)
+	_utilities()
+
+func _toggle_testing() -> void:
+	test_all_skills = not test_all_skills
+	realm()
+
+func _open_server() -> void:
+	slots("",true)
 
 func plaque(title: String) -> void:
 	var p := S.plate(page, Rect2(267, 16, 266, 49), "indigo")
@@ -158,68 +318,73 @@ func input_box(parent: Node, r: Rect2, value: String, limit: int) -> LineEdit:
 	S.place(parent, input, r)
 	return input
 
-func realm() -> void:
-	clean()
-	stage = "realm"
-	backdrop(true)
-	var f := menu
-	S.label(f, Rect2(8, 10, 309, 32), "Choose a realm", 21, S.CREAM, true, true)
-	var row := S.plate(f, Rect2(17, 51, 291, 69), "paper")
-	S.tex(row, Rect2(15, 12, 45, 45), preload("res://scripts/hud_art.gd").texture("mail"))
-	S.button(row, Rect2(68, 16, 121, 37), "SnowWhite", sign_in, true)
-	S.label(row, Rect2(190, 14, 91, 41), "Local play", 13, S.INK, true)
-	S.label(f, Rect2(24, 126, 198, 24), "Test all skills", 16, S.GOLD, false, true)
-	var note := "Separate test saves" if test_all_skills else "Normal saves and progression"
-	S.label(f, Rect2(24, 150, 204, 22), note, 13, S.CREAM)
-	var toggle := S.button(f, Rect2(231, 133, 70, 34), "On" if test_all_skills else "Off", _toggle_testing)
-	if test_all_skills: toggle.add_theme_stylebox_override("normal", S.frame("jade"))
-	toggle.tooltip_text = "Try every class on a separate copy of each traveler. Switch off for your usual saves."
+func _focus_slot(i: int) -> void:
+	selected = posmod(i,3)
+	if focus_card:
+		page.remove_child(focus_card)
+		focus_card.queue_free()
+	focus_card = Control.new()
+	focus_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	S.place(page,focus_card,Rect2(Vector2.ZERO,BASE))
+	var side := layout == 2
+	var x := 529 if side else 400
+	var selector := _surface(focus_card,Rect2(26,173,237,235) if side else Rect2(39,87,192,96),OCEAN,Color("#55a9ba"),17)
+	S.label(selector,Rect2(5,6,227 if side else 182,33),"SnowWhite",17,S.GOLD,true,true)
+	for j in 3:
+		var caption := str(j+1) if pages[j] else "?"
+		var label: String = pages[j].hero_name if pages[j] else ("Unavailable" if j in blocked_slots else "Create")
+		if side: caption = "%d    %s" % [j+1,label]
+		var rect := Rect2(14,46+j*58,209,48) if side else Rect2(14+56*j,43,49,41)
+		var tab := _button(selector,rect,caption,_focus_slot.bind(j),j==selected)
+		tab.clip_text = true
+		tab.tooltip_text = label
+		tab.accessibility_name = "Slot %d, %s" % [j+1,label]
+	var t: Data = pages[selected]
+	if t:
+		_slot_model(focus_card,Vector2(x,403),t,0,1.45 if side else 1.27)
+	else:
+		var token := _surface(focus_card,Rect2(x-45,280,90,90),Color("#063550c5"),SUN,45)
+		S.label(token,Rect2(0,0,90,89),"?" if selected in blocked_slots else "+",44,MILK,true,true)
+	for step in [-1,1]:
+		var b := _button(focus_card,Rect2(x+step*155-22,305,44,44),"<" if step<0 else ">",_focus_slot.bind(selected+step))
+		b.tooltip_text = "Previous slot" if step<0 else "Next slot"
+	var card := _surface(focus_card,Rect2(x-182,423,364,110),OCEAN,Color("#58adbf"),19)
+	var title := "Slot %d" % (selected+1)
+	var info := "Create your next character"
+	if t:
+		title = t.hero_name
+		info = "Lv %d   ·   %s   ·   %s" % [t.level,t.race,t.current_class()]
+	elif selected in blocked_slots: info = "Unreadable save"
+	S.label(card,Rect2(6,3,352,27),title,18,MILK,true,true)
+	S.label(card,Rect2(8,31,348,21),info,14,S.GOLD,true)
+	var play := _button(card,Rect2(37 if t else 102,59,160,39),"Continue" if t else "Create",choose_slot.bind(selected),true)
+	if selected in blocked_slots:
+		play.text = "Unavailable"
+		play.disabled = true
+	elif t:
+		var remove := _button(card,Rect2(208,59,119,39),"Clear" if t.test_preview else "Delete",_ask_delete.bind(selected))
+		remove.add_theme_stylebox_override("normal",S.frame("ruby"))
+		remove.tooltip_text = "Clear this test slot and keep the regular character." if t.test_preview else "Review deletion"
 
-func _toggle_testing() -> void:
-	test_all_skills = not test_all_skills
-	realm()
-
-func sign_in() -> void:
-	clean()
-	stage = "login"
-	backdrop(true)
-	var f := menu
-	S.titlebar(f, "SnowWhite", realm, false)
-	S.label(f, Rect2(20, 44, 320, 31), "Local profile", 18, S.CREAM, true, true)
-	name_edit = input_box(f, Rect2(53, 85, 254, 33), local_profile, 32)
-	var note := "All skills unlocked · Separate test saves" if test_all_skills else "Progress is saved on this computer."
-	slot_note = S.label(f, Rect2(10, 125, 340, 25), note, 13, S.CREAM, true)
-	S.button(f, Rect2(53, 163, 103, 32), "Back", realm)
-	S.button(f, Rect2(203, 163, 103, 32), "Sign in", accept_profile, true)
-	name_edit.text_submitted.connect(func(_value): accept_profile())
-
-func accept_profile() -> void:
-	var chosen := name_edit.text.strip_edges()
-	if chosen.is_empty():
-		slot_note.text = "Enter a local profile name."
-		return
-	local_profile = chosen
-	slots()
-
-func _slot_model(column: Control, at: Vector2, t: Data, direction: int) -> void:
+func _slot_model(column: Control, at: Vector2, t: Data, direction: int, magnify := 1.0) -> void:
 	var doll := Actor.new()
 	column.add_child(doll)
 	doll.position = at - Vector2(0 if t.pet.is_empty() else 16, 0)
 	doll.preview = true
 	doll.facing = direction
-	doll.setup(t.race.to_lower(), 166 if t.race != "Dwarf" else 146, t.dye, t)
+	doll.setup(t.race.to_lower(), (166 if t.race != "Dwarf" else 146) * magnify, t.dye, t)
 	if not t.pet.is_empty():
 		var companion := Actor.new()
 		column.add_child(companion)
-		companion.position = at + Vector2(60, 1)
+		companion.position = at + Vector2(60 * magnify, 1)
 		companion.preview = true
 		companion.facing = 7
-		companion.setup(t.pet, 53)
+		companion.setup(t.pet, 53 * magnify)
 
-func slots(notice := "") -> void:
+func slots(notice := "", from_server := false) -> void:
 	clean()
 	stage = "slots"
-	backdrop(false)
+	backdrop()
 	plaque("TEST TRAVELER" if test_all_skills else "SELECT CHARACTER")
 	pages.clear()
 	blocked_slots.clear()
@@ -230,6 +395,7 @@ func slots(notice := "") -> void:
 		if not exists and not t.error_message.is_empty():
 			blocked_slots.append(i)
 		pages.append(t if exists else null)
+		if layout != 1: continue
 		var column: Control = [left_wing, page, right_wing][i]
 		var x := 184 + i * 216
 		var base := S.plate(column, Rect2(x - 102, 389, 204, 92), "indigo")
@@ -260,19 +426,29 @@ func slots(notice := "") -> void:
 		if exists: button.tooltip_text = "Continue as " + title
 		S.label(base, Rect2(7, 28, 190, 20), details, 12, S.GOLD, true).clip_text = true
 		slot_buttons.append(button)
+	if from_server:
+		selected = 0
+		for i in 3:
+			if pages[i] != null:
+				selected = i
+				break
+		if pages[selected] == null and blocked_slots.is_empty():
+			choose_slot(0)
+			return
+	if layout != 1: _focus_slot(selected)
 	if notice.is_empty() and not blocked_slots.is_empty():
 		notice = "Unreadable saves are protected."
 	if not notice.is_empty():
-		var strip := S.plate(page, Rect2(122, 488, 556, 29), "indigo")
+		var strip := S.plate(page, Rect2(122, 488 if layout==1 else 552, 556, 29), "indigo")
 		S.label(strip, Rect2(5, 0, 546, 29), notice, 14, S.CREAM, true)
-	S.button(page, Rect2(337, 524, 126, 36), "Back", sign_in)
+	_button(page, Rect2(337, 524, 126, 36) if layout==1 else Rect2(16, 545, 99, 37), "Back", realm)
 
 func _ask_delete(index: int) -> void:
 	if stage != "slots" or pages[index] == null: return
 	var t: Data = pages[index]
 	clean()
 	stage = "delete"
-	backdrop(false)
+	backdrop()
 	plaque("Clear test slot?" if t.test_preview else "Delete character?")
 	_slot_model(page, Vector2(400, 311), t, 0)
 	var card := S.plate(page, Rect2(163, 324, 474, 220), "indigo")
@@ -324,8 +500,8 @@ func choose_slot(index: int) -> void:
 func create_traveler() -> void:
 	clean()
 	stage = "create"
-	backdrop(false)
-	plaque("New traveler")
+	backdrop()
+	plaque("New character")
 	var skill_card := S.plate(page, Rect2(259, 80, 282, 72), "paper")
 	skill_note = S.label(skill_card, Rect2(16, 7, 250, 58), "", 13, S.INK, true)
 	skill_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -347,7 +523,15 @@ func create_traveler() -> void:
 	for i in range(5):
 		var key: String = ["Race", "Sex", "Looks", "Apprenticeship", "Trim dye"][i]
 		var row := _strip(looks, Rect2(7, 261 if i == 4 else 10 + i * 35, 224, 34), i)
-		S.label(row, Rect2(5, 1, 65, 33), ["RACE", "SEX", "LOOKS", "CLASS", "DYE"][i], 13, S.INK, true, true)
+		S.label(row, Rect2(5, 1, 65, 33), ["RACE", "SEX", "MODEL", "CLASS", "DYE"][i], 13, S.INK, true, true)
+		if i in [1,2]:
+			model_keys[key] = []
+			for choice in 2:
+				var label: String = (["Male","Female"] if i==1 else ["1","2"])[choice]
+				var b := S.button(row,Rect2(74+choice*75,3,72,28),label,_set_variant.bind(key,choice))
+				b.accessibility_name = "Model " + label if i==2 else label
+				model_keys[key].append(b)
+			continue
 		S.button(row, Rect2(74, 6, 24, 23), "‹", cycle.bind(key, -1))
 		option_labels[key] = S.label(row, Rect2(99, 0, 97, 35), "", 14, S.INK, true)
 		S.button(row, Rect2(198, 6, 24, 23), "›", cycle.bind(key, 1), true)
@@ -366,6 +550,7 @@ func create_traveler() -> void:
 		slider.value_changed.connect(change_tint)
 	preview = Actor.new()
 	preview.preview = true
+	preview.facing = 0
 	page.add_child(preview)
 	preview.position = Vector2(400, 409)
 	turn_drag = 0
@@ -425,7 +610,7 @@ func select_tint(key: String) -> void:
 	if key == "Suit":
 		c = draft.suit_color if draft.suit_color.a else Actor.SUITS[draft.dye]
 	if key == "Hair":
-		c = draft.hair_color if draft.hair_color.a else Actor.HAIR[draft.race.to_lower()]
+		c = draft.hair_color if draft.hair_color.a else Actor.Figure.Models.default_hair(draft.race.to_lower(),draft.feminine,draft.look)
 	swatch.color = c
 	for i in range(3):
 		sliders[i].set_value_no_signal(c[i] * 255)
@@ -434,6 +619,11 @@ func change_tint(_v: float) -> void:
 	swatch.color = Color.from_rgba8(int(sliders[0].value), int(sliders[1].value), int(sliders[2].value))
 	draft.set(tint_key.to_lower() + "_color", swatch.color)
 	_show_model()
+
+func _set_variant(key: String, choice: int) -> void:
+	if key=="Looks": draft.look = choice
+	else: draft.feminine = choice==1
+	update_preview()
 
 func cycle(key: String, direction: int) -> void:
 	match key:
@@ -463,8 +653,10 @@ func update_preview() -> void:
 	select_tint(tint_key)
 	option_labels["Race"].text = draft.race
 	option_labels["Apprenticeship"].text = draft.job
-	option_labels.Sex.text = "Female" if draft.feminine else "Male"
-	option_labels.Looks.text = "II" if draft.look else "I"
+	for key in model_keys:
+		var active: int = draft.look if key=="Looks" else int(draft.feminine)
+		for j in 2:
+			model_keys[key][j].add_theme_stylebox_override("normal",S.frame("amber" if j==active else "key"))
 	var values := draft.stats()
 	var remaining := 3 - int(draft.bonus.reduce(func(a, b): return a + b, 0))
 	points_left.text = "%d points left" % remaining
