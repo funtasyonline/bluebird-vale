@@ -1,6 +1,6 @@
 extends Node2D
 const Plan = preload("res://scripts/gion.gd")
-const Prop = preload("res://scripts/props.gd")
+const Prop = preload("res://scripts/gion_prop.gd")
 const RATIO := 2.0
 static var mask: ImageTexture
 
@@ -34,9 +34,10 @@ func _init(area):
 	land.material=mat
 	add_child(land)
 	for y in range(int(Plan.ORCHARD.position.y)+3,int(Plan.ORCHARD.end.y),4):
-		for x in range(int(Plan.ORCHARD.position.x)+1,int(Plan.ORCHARD.end.x),3):
-			var plant := Prop.new("bush",Vector2(x,y)*Plan.UNIT,36)
-			plant.modulate=Color(1.2,1.07,.75)
+		for x in range(int(Plan.ORCHARD.position.x)+2,int(Plan.ORCHARD.end.x)-1,3):
+			if Plan.on_road(Vector2(x,y),1.6): continue
+			var plant := Prop.new("hedge",Vector2(x,y)*Plan.UNIT,30 + (x * 7 + y) % 8, x % 2 == 0)
+			plant.modulate=Color(1.03,1.02,.8)
 			add_child(plant)
 	var approach:=Node2D.new()
 	approach.position=Vector2(432,16)*Plan.UNIT

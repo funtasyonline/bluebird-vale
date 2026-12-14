@@ -147,7 +147,9 @@ func _init(area: String):
 			_point(key,n[0] + " · " + n[1],n[3],Vector2(48,74 if n[5]=="dwarf" else 84),Vector2(-60,24) if key in ["head","guide","keeper","wayfinder","porter"] else Vector2(0,48),"npc")
 			if key=="tree": points[key].hit=Rect2(n[3]-Vector2(96,233),Vector2(192,235))
 			_block(n[3],Vector2(72,36) if key=="tree" else Vector2(34,24))
-	if id == "gion": Gion.prepare_wilds(points)
+	if id == "gion":
+		Gion.scatter(self)
+		Gion.prepare_wilds(points)
 
 func wild_at(position: Vector2) -> bool:
 	if id == "gion": return Gion.wild_at(position)

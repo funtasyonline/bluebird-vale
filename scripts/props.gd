@@ -1,15 +1,23 @@
 extends Node2D
 ## Scenery regions with origins at floor level.
 const RECT = {
-	"council":["atlas",1,0,412,416],"leaf":["atlas",434,24,392,382],
-	"deli":["atlas",831,29,423,379],"smith":["smith",0,0,1280,1247],
-	"fish":["atlas",427,424,393,394],"healer":["atlas",832,415,418,406],
-	"apple":["atlas",0,826,416,427],"cow":["atlas",426,848,402,374],
-	"sheep":["atlas",845,856,407,354],"farm":["b",21,0,365,402],
-	"tailor":["b",425,23,374,373],"butcher":["b",833,0,421,397],
-	"tavern":["b",4,410,403,385],"carpenter":["b",414,405,400,394],
-	"armorer":["b",866,400,366,397],"crown":["b",20,803,378,450],
+	# Each rendered building occupies a 768 × 896 cell with its floor at y=864.
+	"leaf":["homes",10,120,748,764],"rose":["homes",778,80,748,804],
+	"moss":["homes",1546,136,748,748],"acorn":["homes",2314,156,748,728],
+	"council":["square",10,160,748,724],"deli":["square",778,184,748,700],
+	"healer":["square",1546,136,748,748],"stall":["square",2314,236,748,648],
+	"butcher":["market",10,200,748,684],"farm":["market",778,164,748,720],
+	"tailor":["market",1546,136,748,748],"tavern":["market",2314,80,748,804],
+	"carpenter":["craft",10,208,748,676],"armorer":["craft",778,184,748,700],
+	"fish":["craft",1546,208,748,676],"willow":["craft",2314,112,748,772],
+	"smith":["smith",0,0,1280,1247],
+	"cow":["atlas",426,848,402,374],"sheep":["atlas",845,856,407,354],
 	"spring":["b",444,801,371,430],"portal":["b",843,803,402,433],
+	"old_oak":["woodland",26,31,524,514],"apple":["woodland",602,51,524,474],
+	"fir":["woodland",1241,26,398,524],"sakura":["woodland",26,655,524,418],
+	"crown":["woodland",602,610,524,508],"elm":["woodland",1178,603,524,522],
+	"azalea":["woodland",26,1290,524,300],"hedge":["woodland",602,1296,524,288],
+	"daisy":["woodland",1178,1291,524,298],
 	"cedar_lantern":["cedar_lantern",0,0,240,480],
 	"hall":["roofs",3,4,665,604],"inn":["roofs",668,29,586,579],
 	"forge":["roofs",0,619,675,600],"cottage":["roofs",682,680,572,540],
@@ -22,7 +30,8 @@ const RECT = {
 	"fruit":["trade",0,69,605,566],"wares":["trade",609,70,645,565],
 	"bridge":["trade",5,728,686,440],"stores":["trade",694,700,541,481]
 }
-static var sheets := {"smith":preload("res://assets/gion/smith.png")}
+const GION_BUILDINGS := ["homes","square","market","craft"]
+static var sheets := {}
 var sprite := Sprite2D.new()
 var width: float
 var height: float
@@ -45,10 +54,14 @@ func _init(key: String, at: Vector2, w: float, flipped := false) -> void:
 func set_kind(key: String) -> void:
 	kind = key
 	var r: Array = RECT[key]
-	if r[0] in ["atlas","b"] and not sheets.has(r[0]):
-		sheets[r[0]] = preload("res://assets/gion/atlas.webp") if r[0]=="atlas" else preload("res://assets/gion/b.webp")
 	if not sheets.has(r[0]):
-		sheets[r[0]] = preload("res://assets/vale/registry.webp") if key == "desk" else load("res://assets/vale/%s.png" % r[0])
+		# Load the larger renders only when their street is visited.
+		if r[0] in GION_BUILDINGS or r[0] in ["woodland","smith"]:
+			sheets[r[0]] = load("res://assets/gion/%s.png" % r[0])
+		elif r[0] in ["atlas","b"]:
+			sheets[r[0]] = load("res://assets/gion/%s.webp" % r[0])
+		else:
+			sheets[r[0]] = preload("res://assets/vale/registry.webp") if key == "desk" else load("res://assets/vale/%s.png" % r[0])
 	sprite.texture = sheets[r[0]]
 	sprite.region_enabled = true
 	sprite.region_rect = Rect2(r[1],r[2],r[3],r[4])

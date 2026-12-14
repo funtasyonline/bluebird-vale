@@ -51,9 +51,13 @@ void fragment(){
 		float bud=length(mod(p,vec2(19.,11.))-vec2(9.,5.)-d*.54);
 		col=mix(col,vec3(1.,.82,.21),flowers*(1.-smoothstep(1.,3.1,bud)));
 	}
-	if(all(greaterThan(uv,field.xy)) && all(lessThan(uv,field.xy+field.zw))){
-		float row=sin((uv.y-1.)*1.5708);
-		col=vec3(.51,.31,.16)*(.9+row*.15+grain*.12);
+	// Blend the ends of the furrows into the turf. Leave the farm aisle clear.
+	vec2 edge=min(uv-field.xy,field.xy+field.zw-uv);
+	if(min(edge.x,edge.y)>-1.){
+		float row=sin((uv.y-1.+.24*grass)*1.5708);
+		float soil=smoothstep(-.6,1.,min(edge.x,edge.y)+patch+.65*grass-.85);
+		vec3 earth=vec3(.51,.31,.16)*(.75+row*.16+grain*.18+patch*.17+grass*.10);
+		col=mix(col,earth,soil*(1.-smoothstep(.0,.58,road.r)));
 	}
 	if(road.g>.0){
 		vec2 flow=p*vec2(.024,.163);

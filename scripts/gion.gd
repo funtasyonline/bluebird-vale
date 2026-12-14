@@ -21,27 +21,26 @@ const WORK_SITES := {
 }
 const PINS := [
 	# Pin x/y, label, model, width, approach in town coordinates where known.
-	# Door openings occupy different fractions of each drawing. These widths
-	# give ~92–100 units of headroom for the 76-unit standing traveler.
+	# Widths keep door openings in scale with the 76-unit standing traveler.
 	[158,107,"Ahmi's House","leaf",371],
-	[213,118,"Cloudie's House","leaf",371],
+	[213,118,"Cloudie's House","rose",371],
 	[270,115,"Butcher","butcher",434,55,102],
 	[303,127,"Farmhouse","farm",364,61,114],
 	[327,141,"Tailor","tailor",343,67,126],
-	[351,159,"Cukaroo's House","leaf",371],
-	[162,155,"Kemmy's House","leaf",371],
+	[351,159,"Cukaroo's House","acorn",371],
+	[162,155,"Kemmy's House","moss",371],
 	[205,165,"Tavern","tavern",391,43,142],
-	[114,225,"Store","wares",202,24,194],
+	[114,225,"Store","stall",232,24,194],
 	[177,222,"Town Center","council",484,37,194],
 	[301,226,"Deli","deli",379,63,194],
 	[336,226,"Healer","healer",377,70,194],
-	[369,226,"Ravel's House","leaf",371],
+	[369,226,"Ravel's House","willow",371],
 	[147,277,"Carpenter","carpenter",411,32,237],
 	[170,301,"Armory","armorer",358,35,257],
 	[202,317,"Blacksmith","smith",390,41,271],
-	[286,281,"Seth's House","leaf",371],
+	[286,281,"Seth's House","acorn",371],
 	[345,314,"Fish Market","fish",356,72,265],
-	[367,271,"Turkey's House","leaf",371],
+	[367,271,"Turkey's House","rose",371],
 	[151,460,"Southern Grassland","sign",86,34,388],
 	[31,19,"Northern Grassland","sign",86,10,30],
 	[444,442,"Frog Swamp","sign",86,94,373],
@@ -76,21 +75,34 @@ const ROADS := [
 	[7, 35,40, 26,66, 55,71, 71,80, 91,76, 105,61, 103,49], [12, 54,54, 89,58], [10, 39,55, 57,64],
 	[5, 76,77, 51,92, 30,108, 50,132, 78,131, 97,145],
 	[5, 24,162, 44,171, 52,191, 76,214, 84,238],
-	[5, 240,107, 273,125, 304,144, 347,166, 374,185],
+	[5, 240,109, 253,119, 268,124, 304,144, 347,166, 374,185],
 	[4, 239,153, 259,152, 289,133],
-	[5, 240,182, 203,165, 170,147, 152,137],
-	[3, 239,214, 214,205, 180,186, 148,166],
+	[5, 240,182, 206,172, 191,171, 185,157, 184,144, 168,136, 151,133],
+	[3, 239,214, 214,205, 180,186, 151,166, 142,157, 143,141, 151,133],
 	[5, 240,290, 128,239],
-	[4, 117,309, 153,290, 183,310, 204,325, 239,351], [4, 154,290, 167,278, 191,270],
+	[4, 117,309, 150,290, 154,302, 160,307, 168,308, 184,315, 197,325, 239,351],
+	[4, 150,290, 167,278, 191,270, 218,280],
 	[5, 240,239, 266,250, 372,293],
-	[5, 241,353, 299,329, 343,317, 376,295, 395,283, 389,265, 404,250, 422,240],
+	[5, 241,353, 299,329, 345,319, 356,320, 365,313, 376,295, 395,283, 389,265, 404,250, 422,240],
 	[6, 244,398, 251,404, 228,418, 209,439, 180,453, 163,466, 149,478],
 	[5, 211,436, 237,441, 262,461, 312,458], [3, 42,265, 21,281, 28,302, 42,305],
 	[5, 451,452, 432,426, 426,401, 439,384, 440,363, 423,345, 429,321, 399,298, 389,272],
 	[4, 434,17, 419,40, 430,54, 435,75],
-	[3, 118,238, 118,224], [4, 178,240, 178,221], [3, 301,238, 301,225],
-	[3, 336,238, 336,225], [3, 368,238, 368,227], [3, 240,119, 212,122],
-	[3, 294,261, 286,286], [3, 365,272, 381,298], [4, 270,119, 293,105, 323,103, 364,88]
+	# Front walks start just under the visible steps and join the street
+	# through the arrival point. The door is often well off the pin center.
+	[3, 157,106, 158,114, 156,125, 151,133], [3, 216,117, 215,125, 193,136, 184,144],
+	[3, 215,125, 230,123, 240,119], [3, 270,114, 264,123],
+	[3, 301,126, 293,137], [3, 327,140, 322,151, 321,153],
+	[3, 344,158, 348,166], [3, 161,154, 162,162, 157,170],
+	[3, 206,160, 206,172], [3, 268,184, 261,190, 240,191],
+	[3, 370,132, 370,151, 364,164, 355,172], [2, 370,132, 370,121, 360,120],
+	[3, 114,224, 115,238], [4, 177,221, 178,232, 178,240],
+	[3, 303,225, 302,233, 301,238], [3, 337,225, 336,233, 336,238],
+	[3, 367,225, 369,233, 370,238],
+	[3, 148,275, 154,284, 150,290], [3, 169,300, 168,308],
+	[3, 209,315, 206,322, 197,325],
+	[3, 287,280, 288,288, 298,288, 308,281, 315,270],
+	[3, 353,312, 353,315, 346,319], [3, 365,270, 367,278, 376,295]
 ]
 const SHORE := [299,370,310,357,326,353,332,337,348,335,358,343,358,351,375,359,367,366,372,373,357,382,334,380,320,373]
 const GLADE := Rect2(43,389,141,51)
@@ -102,15 +114,29 @@ const ROAD_MARGIN := 3.0
 const LANDING_RADIUS := 8.0
 static var _wild: Image
 static var wild_overlay: ImageTexture
+const MIRRORED := [1,6,7,13,14,19]
+# Offset the building, collision and click area together. Keep the map pin
+# and arrival coordinates fixed, including on the return trip from a room.
+const FRONT_OFFSETS := {
+	1:Vector2(6,0), 2:Vector2(-4,0), 7:Vector2(5,0), 8:Vector2(0,-4),
+	10:Vector2(-2,0), 11:Vector2(-4,0), 12:Vector2(-4,0), 13:Vector2(5,0),
+	17:Vector2(-6,0), 18:Vector2(1,0), 19:Vector2(5,0)
+}
+# Trunks stand on the verge, with room for the canopy above each one.
 const CANOPIES := [
-	[73,18],[190,106],[307,100],[114,151],[139,175],[171,150],[194,189],
-	[365,182],[270,156],[306,176],[267,216],[320,201],[143,228],
-	[108,260],[110,282],[138,295],[127,323],[158,331],[120,357],[141,363],
-	[171,370],[190,353],[216,368],[263,267],[262,301],[296,314],[320,290],[346,258],[264,376]
+	[90,25,"fir"], [186,110,"crown"], [322,104,"elm"], [125,154,"old_oak"],
+	[133,181,"crown"], [180,130,"sakura"], [205,192,"elm"], [384,176,"elm"],
+	[280,155,"old_oak"], [303,178,"crown"], [267,215,"sakura"], [326,197,"elm"],
+	[140,224,"sakura"], [108,260,"elm"], [110,282,"fir"], [123,289,"crown"],
+	[127,331,"old_oak"], [158,337,"elm"], [117,358,"fir"], [144,363,"crown"],
+	[171,370,"old_oak"], [190,353,"crown"], [216,369,"fir"], [258,270,"crown"],
+	[262,301,"elm"], [293,313,"sakura"], [321,292,"crown"], [341,260,"elm"],
+	[264,376,"old_oak"], [265,331,"sakura"]
 ]
+const SHRUBS := ["hedge", "azalea", "daisy"]
 const APPLES := [[69,112],[66,167],[67,285],[84,368],[72,410],[150,65],[189,51],
 	[283,63],[317,78],[346,36],[393,89],[419,137],[408,195],[413,290],
-	[414,363],[410,389],[376,408],[328,413],[272,440],[169,437]]
+	[414,363],[410,389],[376,408],[334,413],[272,440],[169,437]]
 const FIELDS := [[114,143],[101,118],[141,126],[90,150],[127,102],[103,160]]
 const BOUNDARY := [20,37,28,13,48,14,54,23,142,21,214,14,287,22,360,23,423,14,445,13,459,63,455,148,462,197,450,272,460,329,453,395,461,444,438,454,383,451,311,463,257,465,206,452,173,467,135,467,108,452,56,455,22,447,16,363,22,309,15,253,20,198,13,164,24,129,16,79]
 
@@ -178,22 +204,20 @@ static func build(a) -> void:
 		var landing := pin+Vector2(0,92)
 		if row.size()>5: landing = Vector2(row[5],row[6])*TILE
 		var building := number<=19
+		var front: Vector2 = pin + FRONT_OFFSETS.get(number,Vector2.ZERO)*UNIT
 		if building:
-			for side in [-1,1]:
-				a._add("bush",pin.x+side*width*.44,pin.y+7,82,Vector2.ZERO,side<0)
-				a._add("flowers",pin.x+side*width*.35,pin.y+23,64)
-			if number in [8,9,10,11,18]:
-				a._add("cedar_lantern",pin.x-width*.53,pin.y+26,68.2,Vector2(30,20))
-				if number==10:
-					a._add("cedar_lantern",pin.x+width*.53,pin.y+26,68.2,Vector2(30,20))
+			_front_garden(a,number,front,width)
 		var kind := "door" if number in [10,23] else "site"
 		if number==24:
 			for x in range(402,480,2):
 				if x>426 and x<438: continue
 				a._block(Vector2(x,11.+.38*(x-432))*UNIT,Vector2(2.1,13.6)*UNIT)
 		else:
-			a._add(row[3],pin.x,pin.y,width,Vector2(width*.83,width*.57) if building else Vector2(width*.7,width*.25),number in [2,6,13,19])
+			a._add(row[3],front.x,front.y,width,Vector2(width*.83,width*.57) if building else Vector2(width*.7,width*.25),number in MIRRORED)
 		a._point(key(number),row[2],pin,Vector2(width*.79,width*.79),landing-pin,kind)
+		if building:
+			a.points[key(number)].front = front
+			a.points[key(number)].hit.position += front-pin
 		a.points[key(number)].number=number
 		# Outer signposts lead through encounter territory.
 		if not building and kind == "site": a.points[key(number)].overland = true
@@ -224,26 +248,25 @@ static func build(a) -> void:
 	rng.seed=42107
 	for at in CANOPIES:
 		var p := Vector2(at[0],at[1])*UNIT
-		a._add("crown",p.x,p.y,rng.randf_range(230,286),Vector2(68,46),rng.randf()>.5)
-		a._add("flowers",p.x-66,p.y+6,48)
+		var w := rng.randf_range(230,286)
+		var flip := rng.randf()>.5
+		a._add(at[2],p.x,p.y,w,Vector2(68,46),flip)
+		var verge := p+Vector2((-1 if flip else 1)*w*.27,10)
+		if not on_road(verge/UNIT,3):
+			a._add(SHRUBS[at[0]%3],verge.x,verge.y,74,Vector2.ZERO,flip)
+			a._add("flowers",verge.x+38,verge.y+9,46)
 	for at in APPLES:
 		for offset in [Vector2(-8,1),Vector2(7,2),Vector2(0,-5)]:
 			var p: Vector2 = (Vector2(at[0],at[1])+offset)*UNIT
+			if on_road(p/UNIT,3): continue
 			a._add("apple",p.x,p.y,rng.randf_range(188,225),Vector2(53,39),rng.randf()>.5)
 	for i in FIELDS.size():
 		var at: Array=FIELDS[i]
 		a._add("cow" if i%2==0 else "sheep",at[0]*UNIT,at[1]*UNIT,78 if i%2==0 else 52,Vector2(58,27),i%3==1)
-	for p in [Vector2(270,185),Vector2(265,331),Vector2(144,219)]:
-		a._add("farm" if p.y==185 else "cherry",p.x*UNIT,p.y*UNIT,236,Vector2(111,81))
-	for p in [Vector2(175,264),Vector2(211,266),Vector2(224,283),Vector2(191,282)]:
+	a._add("farm",270*UNIT,185*UNIT,336,Vector2(279,192))
+	a._add("azalea",281*UNIT,186*UNIT,91)
+	for p in [Vector2(175,264),Vector2(211,266),Vector2(224,274),Vector2(191,282)]:
 		a._add("sign",p.x*UNIT,p.y*UNIT,67,Vector2(37,21))
-	for i in bank.size():
-		var here:=bank[i]
-		var prev:=bank[i-1]
-		for j in 6:
-			var side:=Vector2.from_angle(rng.randf()*TAU)*rng.randf_range(5,28)
-			var at:=here.lerp(prev,j/6.0)+side
-			a._add("stones" if j%3 else "bush",at.x,at.y,rng.randf_range(43,86))
 	for x in range(99,391,6):
 		if x<224 or x>255:
 			for y in [94,387]:
@@ -257,21 +280,78 @@ static func build(a) -> void:
 				if i>=2: v.y=479-v.y+12
 				if i%2: v=Vector2(v.y,v.x)
 				if v.distance_to(Vector2(432,16))<22 or v.distance_to(Vector2(31,19))<21 or v.distance_to(Vector2(151,460))<25 or v.distance_to(Vector2(444,442))<20 or v.distance_to(Vector2(26,169))<21: continue
-				a._add(["oak","pine","apple"][rng.randi_range(0,2)],v.x*UNIT,v.y*UNIT,rng.randf_range(240,308),Vector2.ZERO,i%2==0)
+				if on_road(v,3): continue
+				a._add(["old_oak","fir","elm"][rng.randi_range(0,2)],v.x*UNIT,v.y*UNIT,rng.randf_range(240,308),Vector2.ZERO,i%2==0)
+
+# Place the low, non-blocking greenery last, once residents and their
+# approaches are known. Even a small bush can hide a puppy or a work sign.
+static func scatter(a) -> void:
+	var reserved: Array[Rect2] = []
+	for point: Dictionary in a.points.values():
+		reserved.append(Rect2(point.landing,Vector2.ZERO).grow(70))
+		if not point.has("front"): reserved.append(point.hit.grow(44))
+	# Keep stray plants from appearing to sprout out of roofs or treetops.
+	# Exclude the two dense rows of background trees outside the play area.
+	var interior := Rect2(Vector2.ZERO,a.bounds).grow(-19*UNIT)
+	for prop: Dictionary in a.scenery:
+		if prop.width < 170 or not interior.has_point(prop.pos): continue
+		var extent: Vector2 = Vector2.ONE * prop.width
+		reserved.append(Rect2(prop.pos-extent*Vector2(.5,1),extent).grow(48))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 42108
+	var bank := vertices(SHORE)
+	for i in bank.size():
+		var here:=bank[i]
+		var prev:=bank[i-1]
+		# Let stones break the waterline, but plant shrubs on the dry bank.
+		var outward := prev.direction_to(here).orthogonal()
+		for j in 6:
+			var at := prev.lerp(here,(j+.5)/6.0)
+			if j%3:
+				at += outward*rng.randf_range(-14,16)
+				if _clear(at,reserved):
+					a._add("stones",at.x,at.y,rng.randf_range(43,86))
+			else:
+				at += outward*rng.randf_range(28,44)
+				if _clear(at,reserved) and not Geometry2D.is_point_in_polygon(at,bank):
+					a._add(SHRUBS[(i+j/3)%3],at.x,at.y,rng.randf_range(66,102))
 	for i in 90:
 		var p := Vector2(rng.randf_range(22,456),rng.randf_range(22,455))
 		if p.x>78 and p.x<391 and p.y>77 and p.y<395: continue
-		if on_road(p) or GLADE.has_point(p): continue
-		a._add("bush",p.x*UNIT,p.y*UNIT,rng.randf_range(55,105))
-	for i in 1450:
+		if on_road(p,4) or GLADE.has_point(p) or not _clear(p*UNIT,reserved): continue
+		a._add(SHRUBS[i%3],p.x*UNIT,p.y*UNIT,rng.randf_range(72,112))
+	for i in 1080:
 		var p := Vector2(rng.randf_range(21,453),rng.randf_range(22,452))
 		if p.distance_to(Vector2(432,16))<13 or p.distance_to(FOUNTAIN)<24 or ORCHARD.has_point(p) or Geometry2D.is_point_in_polygon(p*UNIT,bank): continue
-		if on_road(p): continue
-		a._add(["bush","stones","flowers","flowers"][i%4],p.x*UNIT,p.y*UNIT,rng.randf_range(34,72))
+		if on_road(p,2.5) or not _clear(p*UNIT,reserved): continue
+		if i%4==0:
+			a._add(SHRUBS[i%3],p.x*UNIT,p.y*UNIT,rng.randf_range(49,76))
+		else:
+			a._add("stones" if i%4==1 else "flowers",p.x*UNIT,p.y*UNIT,rng.randf_range(34,66))
 
-static func on_road(p: Vector2) -> bool:
+static func _clear(at: Vector2, reserved: Array[Rect2]) -> bool:
+	for rect in reserved:
+		if rect.has_point(at): return false
+	return true
+
+static func _front_garden(a,number:int,pin:Vector2,width:float) -> void:
+	for side: int in [-1,1]:
+		var lamp := (side<0 and number in [9,11,18]) or (side>0 and number==8) or number==10
+		if lamp:
+			var distance := width*(.65 if number==18 else .55)
+			a._add("cedar_lantern",pin.x+side*distance,pin.y+26,68.2,Vector2(30,20))
+		var corner := pin + Vector2(side*width*(.39 if lamp else .44),8)
+		if on_road(corner/UNIT,3.5): continue
+		var flowering := (side<0) == (number%2==0)
+		var bush: String = SHRUBS[1+number%2] if flowering else "hedge"
+		a._add(bush,corner.x,corner.y,92 if flowering else 76,Vector2.ZERO,side<0)
+		var accent := corner+Vector2(-side*48,12)
+		if not on_road(accent/UNIT,2.5):
+			a._add("hedge" if flowering else "flowers",accent.x,accent.y,62)
+
+static func on_road(p: Vector2, margin := 1.0) -> bool:
 	for road in ROADS:
 		for j in range(3,road.size(),2):
 			var closest := Geometry2D.get_closest_point_to_segment(p,Vector2(road[j-2],road[j-1]),Vector2(road[j],road[j+1]))
-			if p.distance_to(closest)<road[0]+1: return true
+			if p.distance_to(closest)<road[0]+margin: return true
 	return false

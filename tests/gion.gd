@@ -41,6 +41,12 @@ func run() -> void:
 		check(point.pos.distance_to(Vector2(pin[0],pin[1])*Areas.Gion.UNIT)<.01,"Pin %d" % (i+1))
 		if pin.size()>5:
 			check(point.landing.distance_to(Vector2(pin[5],pin[6])*Areas.Gion.TILE)<.01,"Landing %d" % (i+1))
+		if i<19:
+			check(Areas.Gion.on_road(point.landing/Areas.Gion.UNIT,0),"Paved arrival at "+point.title)
+			check(not w.walkable(point.front) and w._at(point.front)==Areas.Gion.key(i+1),"Solid, clickable entrance at "+point.title)
+	_check_planting(w.area)
+	if DisplayServer.get_name() != "headless":
+		_check_ground_contact(w)
 	await shot("gion")
 	if shots!="" and DisplayServer.get_name()!="headless":
 		var im:=root.get_texture().get_image()
@@ -153,3 +159,35 @@ func run() -> void:
 	DirAccess.remove_absolute(preview_file)
 	DirAccess.remove_absolute(preview_dir)
 	finish()
+
+func _check_planting(area: Areas) -> void:
+	var pond := Areas.Gion.vertices(Areas.Gion.SHORE)
+	var misplaced: Array[String] = []
+	for prop in area.scenery:
+		var tree: bool = prop.kind in preload("res://scripts/gion_prop.gd").TRUNK
+		if not tree and prop.kind not in Areas.Gion.SHRUBS: continue
+		var at: Vector2 = prop.pos / Areas.Gion.UNIT
+		if Areas.Gion.on_road(at, 2.0 if tree else 1.0) or Geometry2D.is_point_in_polygon(prop.pos,pond):
+			misplaced.append("%s at %s" % [prop.kind,at])
+	check(misplaced.is_empty(),"Trees and shrubs clear of paving and water %s" % [misplaced])
+
+# Measure the actual imported silhouettes. Transparent padding can otherwise
+# leave a gap above the collision point even when the map coordinates agree.
+func _check_ground_contact(w) -> void:
+	const Prop = preload("res://scripts/gion_prop.gd")
+	var images := {}
+	var seen := {}
+	for prop in w.depth.get_children():
+		if not prop is Prop or seen.has(prop.kind): continue
+		var sheet: String = Prop.RECT[prop.kind][0]
+		if sheet not in Prop.GION_BUILDINGS and sheet != "woodland": continue
+		seen[prop.kind] = true
+		var sprite: Sprite2D = prop.sprite
+		if not images.has(sheet): images[sheet] = sprite.texture.get_image()
+		var rect := Rect2i(sprite.region_rect)
+		var art: Rect2i = images[sheet].get_region(rect).get_used_rect()
+		var padding := rect.size - art.end
+		check(art.has_area() and art.position.x > 0 and art.position.y > 0 and padding.x > 0 and padding.y > 0,
+			"Unclipped edges on " + prop.kind)
+		var floor_y := sprite.get_rect().end.y - padding.y
+		check(floor_y >= -4 and floor_y <= 14, "Ground contact on %s (%s px)" % [prop.kind,floor_y])

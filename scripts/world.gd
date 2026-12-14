@@ -8,6 +8,7 @@ const Areas = preload("res://scripts/areas.gd")
 const Landscape = preload("res://scripts/landscape.gd")
 const Actor = preload("res://scripts/actor.gd")
 const Prop = preload("res://scripts/props.gd")
+const GionProp = preload("res://scripts/gion_prop.gd")
 const S = preload("res://scripts/skin.gd")
 const CELL = 12
 const SPEED = 212.0
@@ -61,6 +62,7 @@ func _ready() -> void:
 	if area.id in ["gion","village"]: add_child(preload("res://scripts/breeze.gd").new())
 	add_child(depth)
 	depth.y_sort_enabled = true
+	var scenery := GionProp if area.id == "gion" else Prop
 	for s in area.scenery:
 		if s.kind=="bed":
 			depth.add_child(preload("res://scripts/gion_bed.gd").new(s.pos,s.width))
@@ -71,7 +73,7 @@ func _ready() -> void:
 			depth.add_child(fountain)
 			large.append(fountain)
 			continue
-		var prop := Prop.new(s.kind,s.pos,s.width,s.flip)
+		var prop: Prop = scenery.new(s.kind,s.pos,s.width,s.flip)
 		depth.add_child(prop)
 		if prop.height > 112: large.append(prop)
 	for key in area.points:
@@ -79,7 +81,7 @@ func _ready() -> void:
 		match t.kind:
 			"npc","wild":
 				if key=="tree":
-					var oak:=Prop.new("oak",t.pos,282)
+					var oak:=GionProp.new("old_oak",t.pos,282)
 					units[key]=oak
 					depth.add_child(oak)
 					large.append(oak)
@@ -123,7 +125,8 @@ func _ready() -> void:
 		if key==area.id: above=87
 		if key == "street": above = 44
 		if area.id=="gion" and t.has("number"): above=84 if t.number==24 else 22
-		var label := S.label(self,Rect2(t.pos-Vector2(127,above+16),Vector2(254,22)),"",12,S.CREAM,true,true)
+		var label_at: Vector2 = t.get("front",t.pos)
+		var label := S.label(self,Rect2(label_at-Vector2(127,above+16),Vector2(254,22)),"",12,S.CREAM,true,true)
 		label.z_index = 4
 		label.add_theme_constant_override("outline_size",4)
 		signs[key] = label
@@ -580,6 +583,7 @@ func _process(delta: float) -> void:
 func _fade_scenery(step: float) -> void:
 	for prop in large:
 		var offset := prop.position-hero.position
+		if prop is GionProp: offset.x += prop.sprite.position.x
 		var covers: bool = offset.y>0 and offset.y<prop.height-8 and absf(offset.x)<prop.width*0.5
 		prop.modulate.a = move_toward(prop.modulate.a,0.34 if covers else 1.0,step)
 
