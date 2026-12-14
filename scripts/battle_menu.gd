@@ -57,9 +57,9 @@ func show_list(key: String, fight: Combat, pet: String) -> void:
 			var move: String = sheet.moves[int(spell)]
 			var effect := "%d damage and 1 protection." % sheet.skill
 			if spell:
-				effect = "%d %s damage. +%d%% vs %s." % [sheet.magic,Data.PETS[pet].element,Data.PetStats.ELEMENT_BONUS,sheet.strong_against]
+				effect = "%d %s damage. +%d%% vs %s." % [sheet.magic,Data.PETS[p.pet_species(pet)].element,Data.PetStats.ELEMENT_BONUS,sheet.strong_against]
 			row(32,id,move,"Free" if p.testing_skills() else "3 MP",effect,fight.pet_error(pet,id))
-			hint(110,"%s   ·   %d / %d MP" % [Data.PETS[pet].name,fight.pet_mana[pet],sheet.max_mp],S.GOLD)
+			hint(110,"%s   ·   %d / %d MP" % [p.pet_name(pet),fight.pet_mana[pet],sheet.max_mp],S.GOLD)
 		"bag":
 			row(32,"herb","Field herb","× %d"%p.herbs,"Restore up to 18 HP.",fight.unavailable("herb"))
 			if p.can_capture():
@@ -78,12 +78,14 @@ func show_list(key: String, fight: Combat, pet: String) -> void:
 				scroll.add_child(rows)
 				for i in p.roster.size():
 					var id: String = p.roster[i]
-					var b := choice(Rect2(12,33+41*i,226,35),Data.PETS[id].name+("   ·   Active" if id==p.pet else "   ·   Call"),"call:"+id)
+					var b := choice(Rect2(12,33+41*i,226,35),p.pet_name(id)+("   ·   Active" if id==p.pet else "   ·   Call"),"call:"+id)
 					b.reparent(rows,false)
+					b.clip_text = true
 					b.custom_minimum_size=Vector2(216,30)
 					var sheet: Dictionary = fight.pet_sheets[id]
-					b.tooltip_text = "Lv. %d   ·   %s   ·   %d HP   ·   %d MP\nAttack %d   ·   Guard %d   ·   Spell %d" % [
-						sheet.level,Data.PETS[id].element,fight.pet_health[id],fight.pet_mana[id],sheet.attack,sheet.guard,sheet.magic]
+					var species: Dictionary = Data.PETS[p.pet_species(id)]
+					b.tooltip_text = "%s   ·   %s\nLv. %d   ·   %s   ·   %d HP   ·   %d MP\nAttack %d   ·   Guard %d   ·   Spell %d" % [
+						p.pet_name(id),species.name,sheet.level,species.element,fight.pet_health[id],fight.pet_mana[id],sheet.attack,sheet.guard,sheet.magic]
 					if id in p.pet_roles.values():
 						b.tooltip_text += "\nCalling ends the %s function." % p.pet_role(id).capitalize()
 					b.disabled=id==p.pet
@@ -104,7 +106,7 @@ func _traveler_list(key: String, fight: Combat) -> void:
 			detail = "Send a bolt of fire at one enemy." if starter else ("Cast your Magic pet’s spell." if testing else "Cast your Magic pet’s spell using your own MP.")
 			var support := fight.active_support(p,"magic")
 			if support!="":
-				detail += " %s adds %d %s damage." % [Data.PETS[support].name,p.pet_effect(support,"magic"),Data.PETS[support].element]
+				detail += " %s adds %d %s damage." % [p.pet_name(support),p.pet_effect(support,"magic"),p.pet_element("magic")]
 		moves.push_front({"action":action,"name":fight.action_name(action),"target":"enemy",
 			"mp":Combat.SKILL_COST,"hp":0,"coins":0,"element":"","description":detail})
 		if testing and starter: moves[0].job = p.job

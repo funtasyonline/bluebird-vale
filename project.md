@@ -324,9 +324,9 @@ Press **P** and select **Stats** for an owned pet. Inspecting another companion 
 | Magic | 60 | Boost a Diviner’s Fire Bolt. Soldiers and Journeymen can cast the assigned pet’s spell from **Spell** for 3 traveler MP. |
 | Soul | 80 | Reduce incoming spells for the first three rounds of every encounter. Matching the incoming element increases protection by 50%. |
 
-**Bond** measures intimacy. A hatchling begins at 10 and a capture begins at 0. Clearing a pack grants each participating Combat pet and active support pet the traveler’s combat XP and 3 Bond per win. Each earns one share even if called several times. Bond caps at 100. The next level costs 24 × the pet’s level, up to level 99. Capturing a known species keeps its progress. An unequipped weapon or armor pauses its assigned pet’s bonus until the gear is worn again.
+**Bond** measures intimacy. A hatchling begins at 10 and a capture begins at 0. Clearing a pack grants each participating Combat pet and active support pet the traveler’s combat XP and 3 Bond per win. Each earns one share even if called several times. Bond caps at 100. The next level costs 24 × the pet’s level, up to level 99. Each capture adds a separate individual. All earlier companions keep their progress. An unequipped weapon or armor pauses its assigned pet’s bonus until the gear is worn again.
 
-The [stat sheet](docs/funtasy/pet-stats.png) highlights each species’ strongest growth. See [Gion companions](#gion-companions-and-abilities) for each pair of growth attributes. Each level adds two points to the first attribute and one to the second. Other attributes gain a point every two levels.
+Open **Care** to name a pet, mark a favorite or feed a packed meal or cooked dish. **Compare** shows current attributes and each companion's gains per six-level cycle. Every new level adds five points. An individual's growth favors the two [species attributes](#gion-companions-and-abilities). See [individual ownership, Bond and growth](docs/pet-system.md) for the formulas and test results.
 
 | Attribute | What it changes |
 | --- | --- |
@@ -337,7 +337,7 @@ The [stat sheet](docs/funtasy/pet-stats.png) highlights each species’ stronges
 | LUK | Critical hit chance up to 25%. Critical hits deal 50% more damage. |
 | CON | HP and Armor |
 
-Water beats Fire, Fire beats Metal, Metal beats Wood, Wood beats Earth and Earth beats Water. Light and Dark each have an advantage against the other. Older companions keep their previous bonuses. Favorable matchups add 25% to pet spells and to the elemental portion of Arms and Magic. Hover over an enemy to see its level, element, HP and next move. The seven Gion species use physical attacks in the wild. Dew Slimes, Cinder Foxes and Clover Hares alternate physical hits and spells. The [battle display](docs/funtasy/pet-magic.png) shows support effects and Soul’s remaining rounds.
+Water beats Fire, Fire beats Metal, Metal beats Wood, Wood beats Earth and Earth beats Water. Light and Dark each have an advantage against the other. Older companions keep their previous bonuses. Favorable matchups add 25% to pet spells and the basic Magic bonus. Arms uses the [physical element multipliers](scripts/foe_formulas.gd). Hover over an enemy to see its level, element, HP and next move. The seven Gion species use physical attacks in the wild. Dew Slimes, Cinder Foxes and Clover Hares alternate physical hits and spells. The [battle display](docs/funtasy/pet-magic.png) shows support effects and Soul’s remaining rounds.
 
 ### Battles
 
@@ -362,6 +362,8 @@ A seal attempt spends one stone. Success removes only the selected enemy. A resi
 ## Saves and migration
 
 [Character selection](scripts/entry.gd) offers deletion only for readable saves. The [profile code](scripts/profile.gd) checks the source path and SHA-256 digest again before removing a file. If it changed, the screen reloads the slots. Deletion never removes another mode's save. When automatic import would refill a cleared slot, a zero-byte `.empty` file blocks that fallback until the slot is reused. The [character slot tests](tests/character_slots.gd) use a temporary folder and exercise deletion, cancellation, save isolation, changed files, damaged saves and slot reuse.
+
+Version 9 assigns each pet a stable ID, preserves its earlier attributes and training, and maps support roles and shortcuts to individuals. Old slots gain the new records on save. [Migration tests](tests/profile_cases.gd) cover normal and Test all skills travelers.
 
 Version 8 keeps all items in the main inventory. Loading an older traveler preserves existing slot positions and quantities, splits large stocks into stacks of up to 40 and gives each piece of gear its own slot. The bag adds pages as needed. Moving an item or stack saves its new position.
 

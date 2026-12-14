@@ -113,10 +113,10 @@ func _breakdown(fight: Combat, icon: Callable) -> void:
 	if not fight.quest_updates.is_empty():
 		_section("Quest progress")
 		for line in fight.quest_updates: _line(line,MINT)
-	if not fight.captures.is_empty() or not fight.pet_rewards.is_empty():
+	if not fight.captured_ids.is_empty() or not fight.pet_rewards.is_empty():
 		_section("Companions")
 		var captured := PackedStringArray()
-		for id in fight.captures: captured.append(Data.PETS[id].name)
+		for id in fight.captured_ids: captured.append(fight.profile.pet_name(id))
 		if not captured.is_empty(): _line("Sealed    " + ", ".join(captured),MINT)
 		for line in fight.pet_rewards: _line(line,S.CREAM)
 	if not fight.discoveries.is_empty():

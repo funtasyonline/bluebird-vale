@@ -89,7 +89,7 @@ func refresh() -> void:
 				if initials.length()==1: initials = row.name.left(3)
 				S.label(b,Rect2(0,22,42,15),initials.left(4),10,S.GOLD,true)
 		elif id!="":
-			S.tex(b,Rect2(6,3,31,31),Art.texture("book" if id in Data.PETS else ICONS.get(id,id)))
+			S.tex(b,Rect2(6,3,31,31),Art.texture("book" if id in profile.pet_progress else ICONS.get(id,id)))
 		var number := S.label(b,Rect2(4,1,13,13),str(i+1),10,Color("#f7e2ae") if id else Color("#b2c2d3"))
 		if icon: number.add_theme_constant_override("outline_size",3)
 		var side := "Pet" if bar else "Traveler"
@@ -119,7 +119,7 @@ func _name(id: String) -> String:
 		if row.id == "prayer": return "Prayer · %d HP" % profile.prayer_cost()
 		return "%s · %d MP" % [row.name,Data.Skills.mana(profile,row,not battle)]
 	if id=="skill": return Data.SKILL[profile.job]
-	if id in Data.PETS: return "Call "+Data.PETS[id].name
+	if id in profile.pet_progress: return "Call "+profile.pet_name(id)
 	return NAMES.get(id,id.capitalize())
 
 func switch(index: int) -> void:
@@ -163,21 +163,37 @@ func configure(index: int) -> void:
 	# Both drawing and hit testing must put the picker above open field windows.
 	move_to_front()
 	editing = index
-	var commands := Data.HERO_ACTIONS.duplicate() if bar==0 else ["Assist","Guard","pet_skill","pet_spell","book"] + Array(profile.roster)
+	var commands := Data.HERO_ACTIONS.duplicate() if bar==0 else Data.PET_ACTIONS + Array(profile.roster)
 	if not profile.can_capture(): commands.erase("stone")
 	if bar == 0 and (profile.testing_skills() or not (battle and profile.job == "Diviner" and profile.specialization == "")):
 		commands.append("Class skills")
-	var height := 63 + 27 * ceili(commands.size()/2.0)
+	var rows := ceili(commands.size()/2.0)
+	var height := 63 + 27 * mini(rows,10)
 	picker = S.plate(self,Rect2(59,-height-41,304,height),"indigo")
 	picker.z_index = 3
 	S.titlebar(picker,"%s slot %d" % ["Pet" if bar else "Traveler",index+1],close_picker,false)
+	var list: Control = picker
+	var offset := Vector2(8,29)
+	if rows > 10:
+		var scroll := ScrollContainer.new()
+		S.place(picker,scroll,Rect2(2,29,301,270))
+		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		scroll.follow_focus = true
+		list = Control.new()
+		list.custom_minimum_size = Vector2(286,rows*27)
+		scroll.add_child(list)
+		offset = Vector2.ZERO
 	for i in commands.size():
 		var id: String = commands[i]
 		if id == "Class skills":
 			S.button(picker,Rect2(8+i%2*145,29+floori(i/2.)*27,142,25),id,_class_picker,true)
 			continue
-		var b := S.button(picker,Rect2(8+i%2*145,29+floori(i/2.)*27,142,25),_name(id),assign.bind(id))
+		var b := S.button(list,Rect2(offset.x+i%2*143,offset.y+floori(i/2.)*27,141,25),_name(id),assign.bind(id))
 		b.add_theme_font_size_override("font_size",12)
+		if id in profile.pet_progress:
+			b.clip_text = true
+			b.tooltip_text = b.text
+			b.focus_mode = FOCUS_ALL
 		if id == "skill": SkillDrag.attach(b,profile,{"action":id,"name":_name(id)})
 		if id in ["skill","guard","strike","stone"]: b.tooltip_text = "Battle command"
 	S.button(picker,Rect2(83,height-30,138,24),"Clear slot",assign.bind(""),true)

@@ -14,10 +14,10 @@ func _mage() -> Data:
 	p.equipment = p.starter_equipment()
 	for id in Data.PETS:
 		p.recruit(id)
-		p.pet_progress[id].bond = 80
+		p.pet_progress[p.roster.back()].bond = 80
 	p.set_pet_role(p.pet,"rest",false)
-	p.set_pet_role("wood_rat","armor",false)
-	p.set_pet_role("dark_sheep","magic",false)
+	p.set_pet_role(p.first_pet("wood_rat"),"armor",false)
+	p.set_pet_role(p.first_pet("dark_sheep"),"magic",false)
 	p.rest()
 	return p
 
@@ -28,7 +28,7 @@ func _lineup_orbs() -> void:
 	var orbs := []
 	for i in Data.PETS.size():
 		var id: String = Data.PETS.keys()[i]
-		check(p.set_pet_role(id,"magic",false),"Assign " + id)
+		check(p.set_pet_role(p.first_pet(id),"magic",false),"Assign " + id)
 		var orb := Actor.MagicOrb.new()
 		studio.add_child(orb)
 		orb.setup(id,Data.PetStats.TINTS[p.pet_element("magic")],Actor.HEIGHTS[id],grid.x * 1.8)
@@ -59,9 +59,9 @@ func _examples() -> void:
 			p.job = "Soldier"
 			p.specialization = ""
 			p.equipment = p.starter_equipment()
-			p.set_pet_role("wood_rat","rest",false)
-			p.set_pet_role("dark_sheep","rest",false)
-			p.set_pet_role("fire_beetle","arms",false)
+			p.set_pet_role(p.first_pet("wood_rat"),"rest",false)
+			p.set_pet_role(p.first_pet("dark_sheep"),"rest",false)
+			p.set_pet_role(p.first_pet("fire_beetle"),"arms",false)
 		var x := center + (-145 if i == 0 else 145)
 		var actor := Actor.new()
 		studio.add_child(actor)
@@ -87,7 +87,7 @@ func _party() -> void:
 		var p: Data = team[i]
 		p.hero_name = ["Renn","Sora","Win"][i]
 		p.race = Data.RACES[i]
-		p.set_pet_role(["water_spider","light_bull","fox"][i],"combat",false)
+		p.set_pet_role(p.first_pet(["water_spider","light_bull","fox"][i]),"combat",false)
 	var fight := Combat.new(team[0],"metal_slug",8,team.slice(1))
 	stage.build(fight)
 	stage.choose("hero")
@@ -101,10 +101,12 @@ func _party() -> void:
 
 func _live() -> void:
 	var p := _mage()
-	p.set_pet_role("fire_beetle","arms",false)
+	p.set_pet_role(p.first_pet("fire_beetle"),"arms",false)
+	var sheep := p.first_pet("dark_sheep")
+	var beetle := p.first_pet("fire_beetle")
 	check(p.save_profile() == OK,"Save equipped companions")
 	p = Data.new()
-	check(p.load_profile(0) and p.active_pet("magic") == "dark_sheep","Restore Magic from the traveler save")
+	check(p.load_profile(0) and p.active_pet("magic") == sheep,"Restore Magic from the traveler save")
 	game = preload("res://scenes/Main.tscn").instantiate()
 	root.add_child(game)
 	game.enter_world(p)
@@ -121,11 +123,11 @@ func _live() -> void:
 	game.world.refresh()
 	check(hero.figure == body and hero.magic_orb == orb,"A field refresh preserves both models")
 	await shot("orb-field")
-	check(p.set_pet_role("metal_slug","magic"),"Swap Magic")
+	check(p.set_pet_role(p.first_pet("metal_slug"),"magic"),"Swap Magic")
 	game.world.refresh()
 	await process_frame
 	check(not is_instance_valid(orb) and hero.magic_orb.species == "metal_slug" and hero.figure == body,"Changing Magic only replaces the previous orb")
-	check(p.set_pet_role("dark_sheep","magic"),"Restore Dark Sheep")
+	check(p.set_pet_role(sheep,"magic"),"Restore Dark Sheep")
 	game.world.refresh()
 	game.encounter_size = 2
 	await game.start_battle("fox")
@@ -134,19 +136,19 @@ func _live() -> void:
 	var actor: Actor = a.actors.hero
 	check(actor.magic_orb.species == "dark_sheep" and a.stage.indicator.position.y < actor.position.y - actor.overhead_height(),"Turn marker clears the orb")
 	await shot("orb-battle")
-	a.select_action("call:dark_sheep")
-	check(not actor.magic_orb and a.actors.pet.visible and p.active_pet("magic") == "dark_sheep","Hide a Magic pet while previewing a call")
+	a.select_action("call:"+sheep)
+	check(not actor.magic_orb and a.actors.pet.visible and p.active_pet("magic") == sheep,"Hide a Magic pet while previewing a call")
 	await tap(KEY_ESCAPE)
 	check(actor.magic_orb != null and actor.magic_orb.species == "dark_sheep" and not a.actors.pet.visible,"Undo restores the orb")
-	a.select_action("call:fire_beetle")
+	a.select_action("call:"+beetle)
 	check(not actor.appearance.back().has("arms") and actor.magic_orb != null,"Calling Arms suspends the blade tint alone")
 	await tap(KEY_ESCAPE)
 	check(actor.appearance.back().get("arms") == Data.PetStats.TINTS.Fire,"Undo restores Arms")
 	a.pace = .06
-	a.select_action("call:dark_sheep")
+	a.select_action("call:"+sheep)
 	await tap(KEY_F7)
 	await until_acted()
-	check(actor.magic_orb == null and p.active_pet("magic") == "" and p.pet == "dark_sheep","A committed call clears Magic")
+	check(actor.magic_orb == null and p.active_pet("magic") == "" and p.pet == sheep,"A committed call clears Magic")
 	run_roll(a.fight,true)
 	await tap(KEY_F11)
 	await tap(KEY_F7)

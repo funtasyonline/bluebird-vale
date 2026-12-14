@@ -237,6 +237,7 @@ func _create_map() -> void:
 		map_panel.queue_free()
 	var rect := Rect2(7,76,_map_width(),132) if mode!=1 else Rect2((size.x-624)/2,100,624,344)
 	map_panel = S.plate(self,rect,"azure")
+	if mode == 0 and panels.is_inside_tree(): move_child(map_panel,panels.get_index())
 	var map_title := S.titlebar(map_panel,"",set_map.bind(2))
 	map_title.clip_text = true
 	map_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS

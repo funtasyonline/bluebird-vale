@@ -16,14 +16,14 @@ const JOBS := {
 	},
 	"companion":{
 		"title":"Better Together","category":"Companion","giver":"ranger",
-		"description":"Call a companion from your Pet List. Win a battle together anywhere in Gion. Even a well-timed guard can turn the tide.",
+		"description":"Call a companion from your Pet List and win a battle in Gion. Each participating pet gains 2 extra Bond for this quest.",
 		"kind":"train","species":"earth_slime","total":1,"goal":"Win with a pet",
 		"xp":24,"coins":25,"item":"herb","amount":3,
 		"thanks":"Your companion knows it can trust you. Take these herbs for the next stretch of road."
 	},
 	"beastlore":{
 		"title":"A Second Companion","category":"Beastlore","giver":"ranger","requires":["companion"],
-		"description":"Seal a wild pet in Gion and finish the battle. Check the target’s capture limit, use a Seal Stone and have your pet defend.",
+		"description":"Use a Seal Stone on a weakened pet in Gion and win the battle. The first pet you seal gains 2 extra Bond for this quest.",
 		"kind":"capture","species":"earth_slime","total":1,"goal":"Seal a wild pet",
 		"xp":24,"coins":25,"item":"stone","amount":3,
 		"thanks":"A gentle hand goes a long way. Take these stones for the companions you’ll meet on the road."
@@ -248,8 +248,9 @@ static func battle_counts(p) -> Dictionary:
 			if id in JOBS and p.contracts[id] != CLAIMED: counts[id] = progress(p,id)
 	return counts
 
-static func cleared(p, enemies: Array, before: Dictionary, participants: Array) -> Array[String]:
+static func cleared(p, enemies: Array, before: Dictionary, participants: Array, captures: Array) -> Dictionary:
 	var lines: Array[String] = []
+	var pet_credit := {}
 	for id in before:
 		var job: Dictionary = JOBS[id]
 		if job.kind == "train":
@@ -262,7 +263,12 @@ static func cleared(p, enemies: Array, before: Dictionary, participants: Array) 
 					p.contracts[id] += 1
 		if progress(p,id) > before[id]:
 			lines.append(job.title+"  ·  "+_goal(p,id))
-	return lines
+			if ready(p,id):
+				if job.kind == "train":
+					for pet in participants: pet_credit[pet] = job.title
+				elif job.kind == "capture":
+					pet_credit[captures.front()] = job.title
+	return {"lines":lines,"pet_credit":pet_credit}
 
 static func has_offer(p, key: String) -> bool:
 	if key in p.Areas.CustomNPCs.npcs:

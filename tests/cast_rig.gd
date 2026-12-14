@@ -52,10 +52,10 @@ func _poses(model: Figure) -> void:
 	model.pose(0.0, false, 3.72, 0.0)
 	_check(model.eyes.scale.y < 0.2, label + " blinks")
 	if model.painted_face:
-		_check(model.painted_face.get_shader_parameter("blink"),label + " closes the painted eyes")
+		_check(model.painted_face.get_shader_parameter("blink") > 0.9,label + " closes the painted eyes")
 	model.pose(PI * 0.5, true, 0.3, 1.0)
 	if model.painted_face:
-		_check(not model.painted_face.get_shader_parameter("blink"),label + " opens the painted eyes")
+		_check(model.painted_face.get_shader_parameter("blink") < 0.1,label + " opens the painted eyes")
 	_check(model.eyes.scale.y > 0.9 and model.body.position.z > 0, label + " opens eyes and moves on impact")
 	if model.local_pet:
 		var creature := model.local_pet
@@ -78,6 +78,45 @@ func _footwear(foot: Node3D) -> Array:
 		if part.is_visible_in_tree():
 			pieces.append([part.mesh.resource_name, part.get_aabb(), part.transform])
 	return pieces
+
+func _locomotion(actor: Actor) -> void:
+	var rig := actor.figure
+	var label := rig.model_id
+	rig.pose(0, false, 0, 0)
+	var left := rig.feet[0].global_transform
+	var right := rig.feet[1].global_transform
+	var hips := rig.body.position
+	rig.pose(0, false, 1.6, 0)
+	_check(absf(rig.body.position.x - hips.x) > 0.01, label + " shifts weight at rest")
+	_check(rig.feet[0].global_transform.is_equal_approx(left) and rig.feet[1].global_transform.is_equal_approx(right),
+		label + " keeps both feet planted through the idle")
+	rig.pose(0, false, 3.655, 0)
+	var blink: float = rig.painted_face.get_shader_parameter("blink") if rig.painted_face else 1.0 - rig.eyes.scale.y
+	_check(blink > 0.2 and blink < 0.8, label + " eases the eyelids shut")
+
+	var lift := Vector2.ZERO
+	var support_error := 0.0
+	for sample in 24:
+		rig.pose(TAU * sample / 24.0, true, 0, 0)
+		var a := rig.feet[0].to_global(Vector3(0, -0.14, 0.08)).y
+		var b := rig.feet[1].to_global(Vector3(0, -0.14, 0.08)).y
+		support_error = maxf(support_error, absf(minf(a, b)))
+		lift = lift.max(Vector2(a, b))
+	_check(support_error < 0.01 and lift.x > 0.07 and lift.y > 0.07, label + " lifts each foot with the other on the ground")
+
+	actor.walk = true
+	actor._process(1.0 / 60.0)
+	_check(rig.feet[0].global_position.distance_to(left.origin) < 0.03 and rig.feet[1].global_position.distance_to(right.origin) < 0.03,
+		label + " eases into the first step")
+	actor._process(0.25)
+	var moving := rig.feet[0].global_position
+	_check(moving.distance_to(left.origin) > 0.05, label + " reaches a full stride")
+	actor.walk = false
+	actor._process(1.0 / 60.0)
+	_check(rig.feet[0].global_position.distance_to(moving) < 0.13, label + " eases out of a step")
+	actor._process(0.25)
+	_check(rig.feet[0].global_transform.is_equal_approx(left) and rig.feet[1].global_transform.is_equal_approx(right),
+		label + " settles back into the idle stance")
 
 func _fitting(plain: Actor, equipped: Actor, p: Data) -> void:
 	var kind := p.race.to_lower()
@@ -110,6 +149,7 @@ func _fitting(plain: Actor, equipped: Actor, p: Data) -> void:
 			_check(is_equal_approx(dressed.legs[side].position.x, base.legs[side].position.x), label + " keeps leg spacing")
 			_check(not shoes.is_empty() and _footwear(dressed.feet[side]) == shoes, label + " keeps footwear")
 		_poses(dressed)
+	_locomotion(plain)
 
 func _grip(rig: Figure, side: String, tool: String) -> void:
 	var index := 0 if side == "L" else 1

@@ -60,11 +60,12 @@ func _ratings() -> void:
 	p = _traveler(true)
 	_check(Physical.rating(p,"Advanced Blade") - Physical.rating(p,"Fist") == 32,"Preview uses the correct weapon school")
 	p.equipment.weapon = "weapon"
-	p.pet_progress.slime.bond = 30
-	p.pet_progress.slime.level = 81
+	p.pet_progress[p.pet].bond = 30
+	p.pet_progress[p.pet].level = 81
+	p.pet_progress[p.pet].attributes = [45,45,170,47,46,89]
 	var hit := Physical.hit_rating(p,"Axe")
 	base = Physical.rating(p,"Axe") - 66
-	_check(p.set_pet_role("slime","arms",false),"Assign bonded arms pet")
+	_check(p.set_pet_role(p.pet,"arms",false),"Assign bonded arms pet")
 	_check(Physical.rating(p,"Axe") == base + int(base * 45 * 0.0028) + 94,"Pet STR scales base damage and INT scales training")
 	_check(Physical.hit_rating(p,"Axe") == hit + int(hit * 45 * 0.002) + 1,"Pet DEX augments base and weapon hit")
 	var c := _arena(p)
@@ -148,11 +149,11 @@ func _costs() -> void:
 	c.statuses.clear()
 	Physical.strike(c,Skills.get_skill("cash"),0,[0])
 	_check(p.gion_coins == 400 and c.enemy_hp < c.enemy_max,"Cash charges 100 coins once on a hit")
-	c.pet_health.slime = 600
+	c.pet_health[p.pet] = 600
 	Physical.strike(c,Skills.get_skill("merge"),-1,[0,1,2])
-	_check(c.pet_health.slime == 100 and c.events[-1].pet_hp == 100,"Merge costs 500 pet HP once per cast")
+	_check(c.pet_health[p.pet] == 100 and c.events[-1].pet_hp == 100,"Merge costs 500 pet HP once per cast")
 	Physical.strike(c,Skills.get_skill("merge"),-1,[0])
-	_check(c.pet_health.slime == 1,"Merge keeps the pet alive")
+	_check(c.pet_health[p.pet] == 1,"Merge keeps the pet alive")
 
 func _catalog() -> void:
 	for id in Physical.EFFECTS:
@@ -160,7 +161,7 @@ func _catalog() -> void:
 		p.mp = 0
 		p.gion_coins = 0
 		var c := _arena(p)
-		var hp: int = c.pet_health.slime
+		var hp: int = c.pet_health[p.pet]
 		var row := Skills.get_skill(id)
 		var target := -1 if row.target == "all" else 1
 		if not c.resolve("cast:" + id,"guard",target):

@@ -23,6 +23,7 @@ var route := Route.new()
 var gathering := false
 var time := 0.
 var stride := 0.
+var walk_progress := 0.
 var facing := 1
 var frozen := false
 var help: Label
@@ -89,6 +90,7 @@ func reset() -> void:
 	gathering = false
 	time = 0.
 	stride = 0.
+	walk_progress = 0.
 	anchor = Vector2.ZERO
 	for i in cast.size(): _place(i,START[i])
 	orient(1)
@@ -103,7 +105,7 @@ func orient(direction: int) -> void:
 
 func _animate(i: int, walking: bool) -> void:
 	var figure := figures[i]
-	figure.pose(stride,walking,time+(1.62 if i in [1,2] else 0.),0.)
+	figure.pose(stride,walking,time+(1.62 if i in [1,2] else 0.),0.,walk_progress)
 	# Keep the original resting gaze relative to the viewer as the camera rises.
 	if figure.head:
 		figure.head.rotation.x -= deg_to_rad(elevation-24.)*.82
@@ -120,7 +122,7 @@ func _update_contacts() -> void:
 			soles.append(Vector4(pos.x,pos.z,.442,softness))
 			continue
 		for foot in (figure.feet if i==0 else figure.legs):
-			var point := foot.to_global(Vector3(0,-.14,.09) if i==0 else Vector3(0,-.48,.12))
+			var point := foot.to_global(Figure.BOOT_SOLE if i==0 else Vector3(0,-.48,.12))
 			var weight := 1.-smoothstep(.015,.157,point.y-Land.path_height(Vector2(point.x,point.z)))
 			soles.append(Vector4(point.x,point.z,.225 if i==0 else .144,weight))
 	for material in land.finishes:
@@ -182,7 +184,9 @@ func _process(delta: float) -> void:
 	input += Vector2(int(Input.is_key_pressed(KEY_D))-int(Input.is_key_pressed(KEY_A)),int(Input.is_key_pressed(KEY_S))-int(Input.is_key_pressed(KEY_W)))
 	var next := route.step(p,input,2.85*minf(delta,.05))
 	var shift := next-p
-	if shift.length()>.0001:
+	var moving := shift.length()>.0001
+	walk_progress = move_toward(walk_progress, float(moving), delta / Actor.WALK_BLEND_SECONDS)
+	if moving:
 		route.record(p)
 		stride += shift.length()*STEP_CYCLE
 		facing = posmod(roundi(atan2(shift.x,shift.y)*4/PI),8)

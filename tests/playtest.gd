@@ -431,12 +431,12 @@ func run() -> void:
 	panels=game.hud.panels
 	await shot("10-inventory-egg")
 	await click_control(panels.item_action)
-	check(not p.egg and p.pet=="hare" and game.world.ally.visible and game.world.ally.model=="hare" and p.quest=="ready","Hatch uses saved species")
+	check(not p.egg and p.pet_species(p.pet)=="hare" and game.world.ally.visible and game.world.ally.model=="hare" and p.quest=="ready","Hatch uses saved species")
 	check(not p.hatch() and not Areas.can_travel(p,"street"),"No duplicate or early exit")
 	await shot("11-hatched")
 	panels.close_all()
 	var resumed:=_resume()
-	check(resumed.equipment==p.equipment and resumed.bag_slots.herb==17 and resumed.quest=="ready" and resumed.pet=="hare","Ready saved")
+	check(resumed.equipment==p.equipment and resumed.bag_slots.herb==17 and resumed.quest=="ready" and resumed.pet==p.pet and resumed.pet_species(resumed.pet)=="hare","Ready saved")
 	check(resumed.nickname=="Finch" and resumed.look==1 and resumed.feminine and resumed.hair_color==p.hair_color and resumed.bonus==p.bonus,"Appearance and bonus survive")
 	await _visit("street")
 	check(game.modal!=null and p.area=="town","Report mandatory")
@@ -493,7 +493,7 @@ func _village(p: Data) -> void:
 	await _visit("fox",true)
 	if not check(is_instance_valid(game.arena),"Visible encounter"): return
 	await BattleCases.new().run(self)
-	check(p.pet=="hare" and _resume().pet=="hare","Diviner retains the hatched companion")
+	check(p.pet_species(p.pet)=="hare" and _resume().pet==p.pet,"Diviner retains the hatched companion")
 	game.dispatch("collection")
 	game.world.roaming=12
 	check(game.world.navigate(Vector2(3504,1080)),"Walk in meadow")
@@ -539,7 +539,7 @@ func _village(p: Data) -> void:
 	game.to_entry()
 	game.entry.slots()
 	press(game.entry,"Continue")
-	check(game.profile.hero_name=="Rowan" and game.profile.pet=="hare" and game.profile.quest=="complete","Resume from traveler picker")
+	check(game.profile.hero_name=="Rowan" and game.profile.pet==p.pet and game.profile.pet_species(p.pet)=="hare" and game.profile.quest=="complete","Resume from traveler picker")
 	await process_frame
 
 func _beastmaster_capture() -> void:
@@ -571,9 +571,10 @@ func _beastmaster_capture() -> void:
 	await game.start_battle("fox")
 	await BattleCases.new().capture(self)
 	await tap(KEY_P)
-	game.hud.panels.choose_pet("fox")
+	var captured := p.first_pet("fox")
+	game.hud.panels.choose_pet(captured)
 	var loaded := Data.new()
-	check(p.pet=="fox" and loaded.load_profile(1) and loaded.pet=="fox" and loaded.sealed_count==1,"New active follower persists")
+	check(p.pet==captured and loaded.load_profile(1) and loaded.pet==captured and loaded.pet_species(captured)=="fox" and loaded.sealed_count==1,"New active follower persists")
 	game.dispatch("collection")
 	await shot("28-collection")
 

@@ -98,7 +98,7 @@ func rules_for_packs(p: Data) -> void:
 	tired.pet_mana[p.pet]=0
 	check(not tired.resolve("guard","magic") and tired.round_no==1,"Exhausted pet cannot cast")
 	p.hp=p.max_hp()
-	var duplicate:=Combat.new(p,p.pet,2)
+	var duplicate:=Combat.new(p,p.pet_species(p.pet),2)
 	duplicate.pet_mana[p.pet]=3
 	duplicate.enemy_hp=1
 	duplicate.rng.seed=13
@@ -109,7 +109,7 @@ func rules_for_packs(p: Data) -> void:
 	resisted.enemy_hp=resisted.seal_limit()
 	resisted.rng.seed=14 # First roll 0.996, above the chance at the HP limit.
 	stones=p.stones
-	check(resisted.resolve("seal","guard") and resisted.captures.is_empty() and resisted.enemy_hp>0
+	check(resisted.resolve("seal","guard") and resisted.captured_ids.is_empty() and resisted.enemy_hp>0
 		and p.stones==stones-1 and resisted.round_no==2,"A resisted seal spends a stone and a turn")
 
 func capture_in_pack() -> void:
@@ -154,7 +154,8 @@ func capture_in_pack() -> void:
 	c.rng.seed=13
 	await tap(KEY_F7)
 	await until_acted()
-	if not check(c.captures==["fox"] and c.pet_mana.get("fox")==Combat.PET_MP,"Mid-pack capture adds a full MP pool"):
+	var fox := p.first_pet("fox")
+	if not check(c.captured_ids==[fox] and c.pet_mana.get(fox)==Combat.PET_MP,"Mid-pack capture adds a full MP pool"):
 		return
 	await tap(KEY_F10)
 	press(a.command_menu,"Cinder Fox   ·   Call")
@@ -162,7 +163,7 @@ func capture_in_pack() -> void:
 	press(a.command_menu,"Pounce")
 	await click_control(a.stage.targets[1])
 	await until_acted()
-	check(p.pet=="fox" and c.pet_mana.fox==Combat.PET_MP-Combat.SKILL_COST,"Newly caught companion can act immediately")
+	check(p.pet==fox and c.pet_mana[fox]==Combat.PET_MP-Combat.SKILL_COST,"Newly caught companion can act immediately")
 	run_roll(c,true)
 	await tap(KEY_F11)
 	await tap(KEY_F7)
@@ -180,6 +181,8 @@ func run() -> void:
 	rules_for_packs(beastmaster())
 	var p:=traveler(0,"fox")
 	p.recruit("slime")
+	var fox := p.first_pet("fox")
+	var slime := p.first_pet("slime")
 	p.save_profile()
 	var elf:=traveler(1,"hare")
 	var dwarf:=traveler(2,"slime")
@@ -245,7 +248,7 @@ func run() -> void:
 	await point(stage_point(a,Vector2(420,124)),true)
 	check(a.pending=="" and a.hero_order=="" and a.mouse_default_cursor_shape==Control.CURSOR_ARROW,"Click ground to put the sword away")
 	await point(stage_point(a,a.stage.home.foe1),true)
-	check(a.companion=="fox" and a.hero_target==1 and c.round_no==1 and not a.busy,"First click stages traveler order")
+	check(a.companion==fox and a.hero_target==1 and c.round_no==1 and not a.busy,"First click stages traveler order")
 	await point(stage_point(a,a.stage.home.foe2))
 	await shot("pet-turn")
 	await point(stage_point(a,a.stage.home.foe2),true)
@@ -256,21 +259,21 @@ func run() -> void:
 	check(a.chat.text.is_empty() and a.quick.bar==0,"Fresh traveler bar after pet turn")
 	await click_control(a.commands[5])
 	press(a.command_menu,"Dew Slime   ·   Call")
-	check(p.pet=="fox" and a.companion=="slime" and a.actors.pet.model=="slime","Preview replacement without saving early")
+	check(p.pet==fox and a.companion==slime and a.actors.pet.model=="slime","Preview replacement without saving early")
 	await tap(KEY_ESCAPE)
-	check(p.pet=="fox" and a.actors.pet.model=="fox" and a.hero_order=="","Undo switches")
+	check(p.pet==fox and a.actors.pet.model=="fox" and a.hero_order=="","Undo switches")
 	await tap(KEY_F10)
 	press(a.command_menu,"Dew Slime   ·   Call")
 	await click_control(a.commands[2])
 	press(a.command_menu,"Tidal Bell")
 	await click_control(a.stage.targets[c.first_alive()])
-	check(a.busy and p.pet=="slime" and c.pet_mana.slime==6,"Switch companion and use its spell")
+	check(a.busy and p.pet==slime and c.pet_mana[slime]==6,"Switch companion and use its spell")
 	await until_acted()
 	await tap(KEY_F7)
 	await click_control(a.commands[3])
 	press(a.command_menu,"Bounce")
 	await click_control(a.stage.targets[c.first_alive()])
-	check(c.pet_mana.slime==3,"Pet physical skill")
+	check(c.pet_mana[slime]==3,"Pet physical skill")
 	await until_acted()
 	check(a.fight.outcome=="","Pack still active")
 	run_roll(c,true)
@@ -281,7 +284,7 @@ func run() -> void:
 	press(a,"Return to field")
 	await until_revealed()
 	var saved:=Data.new()
-	check(saved.load_profile(0) and saved.pet=="slime" and h.conversation.get_parent()==h,"Store chosen pet and restore dock")
+	check(saved.load_profile(0) and saved.pet==slime and h.conversation.get_parent()==h,"Store chosen pet and restore dock")
 	check(h.conversation.get_index()==chat_index and h.conversation.get_index()<h.panels.get_index(),"Returning chat is behind field windows")
 	check(saved.load_profile(1) and saved.hp==elf.hp and saved.load_profile(2) and saved.hp==dwarf.hp,"Ally saves untouched")
 	var solo:=traveler(0,"")

@@ -107,6 +107,7 @@ func _pose(actor: Actor, heading: int, stride := -1.0) -> void:
 	actor.set_process(false)
 	actor.facing = heading
 	actor.walk = stride >= 0.0
+	actor._walk_progress = float(actor.walk)
 	actor._stride = maxf(stride,0.0)
 	actor._pose()
 
@@ -190,7 +191,7 @@ func _market(p: Data) -> void:
 	await _capture("06-market-clean",actors)
 	await _market_detail(actors)
 	await tap(KEY_F2)
-	check(game.hud.visible and p.roster == ["fox"],"Restore HUD and keep the original party")
+	check(game.hud.visible and p.roster == [p.pet] and p.pet_species(p.pet) == "fox","Restore HUD and keep the original party")
 
 func _market_detail(actors: Array[Actor]) -> void:
 	var w = game.world

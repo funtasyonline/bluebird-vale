@@ -109,6 +109,7 @@ func _build_vitals() -> void:
 	for label in [round_text,time_label,hp_text,mp_text]: label.add_theme_constant_override("outline_size",3)
 	pet_panel=Art.plate(self,Rect2(4,75,168,44),"glass")
 	pet_name=S.label(pet_panel,Rect2(4,2,160,19),"",12,S.GOLD,true,true)
+	pet_name.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	pet_vitals=S.label(pet_panel,Rect2(4,21,160,19),"",11,S.CREAM,true)
 	support_panel=Art.plate(self,Rect2(4,120,168,26),"glass")
 	support_text=S.label(support_panel,Rect2(4,2,160,22),"",11,S.GOLD,true)
@@ -196,7 +197,7 @@ func _shortcut(key: String) -> void:
 	if quick.bar!=int(companion!=""):
 		message.emit("Choose the current actor’s action first.")
 		return
-	if key in Data.PETS:
+	if key in fight.profile.roster:
 		message.emit("Use that shortcut in the field.")
 		return
 	if key.begins_with("cast:"):
@@ -250,7 +251,7 @@ func _support_status(preview: String) -> void:
 					text = "%s Soul  ·  +%d  (%d left)" % [element,amount,fight.soul_rounds_left()]
 					note = "Reduces spell damage for the first %d rounds." % Data.PetStats.SOUL_ROUNDS
 		lines.append(text)
-		tips.append("%s  ·  %s\n%s" % [role.capitalize(),Data.PETS[id].name,note])
+		tips.append("%s  ·  %s\n%s" % [role.capitalize(),p.pet_name(id),note])
 	support_panel.visible = not lines.is_empty()
 	support_panel.position.y = 120 if pet_panel.visible else 75
 	support_panel.size.y = 8 + 18 * lines.size()
@@ -262,7 +263,7 @@ func _pet_vitals(id: String, hp: int, mp: int) -> void:
 	pet_panel.visible = id != ""
 	if id == "": return
 	var sheet: Dictionary = fight.pet_sheets[id]
-	pet_name.text = "%s   ·   Lv. %d" % [Data.PETS[id].name,sheet.level]
+	pet_name.text = "%s   ·   Lv. %d" % [fight.profile.pet_name(id),sheet.level]
 	pet_vitals.text = "HP %d/%d    MP %d/%d" % [hp,sheet.max_hp,mp,sheet.max_mp]
 	pet_panel.tooltip_text = "Attack %d   ·   Crit %d%%\nDefend to take up to %d damage per hit for your traveler.\nYour pet always keeps 1 HP." % [
 		sheet.attack,sheet.crit,sheet.guard]
@@ -341,14 +342,16 @@ func _set_controls(enabled: bool) -> void:
 
 func _show_plan() -> void:
 	var pet := companion!=""
-	var name_of_actor: String = Data.PETS[companion].name if pet else fight.profile.hero_name
+	var name_of_actor := fight.profile.pet_name(companion) if pet else fight.profile.hero_name
 	var step := "2 / 2" if pet else ("1 / 2" if fight.profile.pet!="" else "1 / 1")
 	turn_name.text="%s   ·   %s"%[name_of_actor,step]
-	if pet: portrait.setup(companion,27 if companion=="slime" else 31)
+	if pet:
+		var species := fight.profile.pet_species(companion)
+		portrait.setup(species,27 if species=="slime" else 31)
 	else: portrait.setup(fight.profile.race.to_lower(),38,fight.profile.dye,fight.profile)
 	var move := "Attack"
 	if not pet and pending!="": move=fight.action_name(pending)
-	elif pending in ["skill","magic"]: move=Data.PETS[companion].moves[int(pending=="magic")]
+	elif pending in ["skill","magic"]: move=fight.pet_sheets[companion].moves[int(pending=="magic")]
 	prompt.text="%s   ·   Click an enemy"%move
 	if panel_key=="targets":
 		prompt.text="Choose an ally or enemy" if fight.target_mode(pending)=="any" else "Choose a target from the list"

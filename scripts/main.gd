@@ -125,6 +125,9 @@ func _build_area() -> void:
 	_apply_display()
 	world.interact.connect(interact)
 	world.encounter.connect(start_battle)
+	world.pet_bond.connect(func(message: String):
+		log_line(message)
+		hud.panels.refresh())
 	world.found_herb.connect(func():
 		_changed("Picking · Found a field herb.")
 		hud.panels.refresh())
@@ -137,6 +140,8 @@ func _build_area() -> void:
 	hud.action.connect(dispatch)
 	hud.route.connect(_route)
 	hud.panels.changed.connect(_changed)
+	hud.panels.pet_fed.connect(func(id: String):
+		if id == profile.pet: world.ally.perform("Heart"))
 	hud.panels.field_skill.connect(_field_skill)
 	hud.conversation.submitted.connect(_say)
 	world.show_tags(profile.preferences.names)
@@ -165,6 +170,7 @@ func log_line(message: String,channel := "System") -> void:
 	if is_instance_valid(hud): hud.conversation.render(logs)
 
 func _changed(message: String = "") -> void:
+	if hud.bar.bar == 1: hud.bar.refresh()
 	world.refresh()
 	world.show_tags(hud.visible and profile.preferences.names)
 	hud.refresh()
@@ -693,7 +699,7 @@ func dispatch(key: String) -> void:
 	if arena:
 		arena.dispatch(key)
 		return
-	if key in Data.PETS:
+	if key in profile.pet_progress:
 		if not work_session: hud.panels.choose_pet(key)
 		return
 	if work_session and (key in ["work_skills","switch","objective","journal"] or key.begins_with("show:")):
@@ -790,7 +796,7 @@ func _show_field() -> void:
 	hud.bar.bar = int(profile.preferences.pet_bar)
 	hud.bar.refresh()
 	_changed(fight.outcome+" · Back in the village.")
-	for id in fight.captures: log_line("%s joined the Pet Collection." % Data.PETS[id].name)
+	for id in fight.captured_ids: log_line("%s joined your companions." % profile.pet_name(id))
 	for line in fight.quest_updates: log_line(line)
 	if fight.free_awarded: notify_level(fight.start_level)
 	save()
@@ -812,7 +818,9 @@ func _unhandled_key_input(e: InputEvent) -> void:
 		elif e.keycode==KEY_J and modal.get_child(0) is Journal: close_modal()
 		else: return
 	elif e.keycode>=KEY_1 and e.keycode<=KEY_8: hud.bar.activate(e.keycode-KEY_1)
-	elif e.keycode==KEY_ENTER: hud.chat.grab_focus()
+	elif e.keycode == KEY_ENTER:
+		if focus is Button and hud.panels.is_ancestor_of(focus): return
+		hud.chat.grab_focus()
 	elif e.ctrl_pressed and CTRL_KEYS.has(e.keycode): dispatch(CTRL_KEYS[e.keycode])
 	elif e.keycode>=KEY_F5 and e.keycode<=KEY_F12:
 		dispatch("quick_map" if e.keycode==KEY_F7 else FIELD_KEYS[e.keycode-KEY_F5])

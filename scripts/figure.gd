@@ -4,6 +4,7 @@ extends "res://scripts/miniature.gd"
 const LocalPets = preload("res://scripts/gion_pet.gd")
 var local_pet: LocalPets
 const ROWAN = preload("res://assets/cast/rowan.glb")
+const BOOT_SOLE := Vector3(0, -0.14, 0.08)
 const PETS = {
 	"fox": preload("res://assets/cast/fox.glb"),
 	"hare": preload("res://assets/cast/hare.glb"),
@@ -409,14 +410,19 @@ func _pet() -> void:
 	for i in 4:
 		legs.append(body.get_node("Leg%d" % i))
 
-func pose(stride: float, walking: bool, time: float, hit: float) -> void:
+func pose(stride: float, walking: bool, time: float, hit: float, walk_progress := float(walking)) -> void:
 	if local_pet:
 		local_pet.pose(stride,walking,time,hit)
 		return
-	var blink := fmod(time + 0.47, 4.17)
-	eyes.scale.y = 0.106 if blink < 0.122 else 1.0
-	if painted_face:
-		painted_face.set_shader_parameter("blink",blink < 0.122)
+	if traveler:
+		var blink_time := fmod(time + 0.55, 4.17)
+		var blink := smoothstep(0.0, 0.07, blink_time) * (1.0 - smoothstep(0.14, 0.25, blink_time))
+		eyes.scale.y = lerpf(1.0, 0.106, blink)
+		if painted_face:
+			painted_face.set_shader_parameter("blink", blink)
+		_traveler_pose(stride, smoothstep(0.0, 1.0, walk_progress), time, hit)
+		return
+	eyes.scale.y = 0.106 if fmod(time + 0.47, 4.17) < 0.122 else 1.0
 	if kind == "slime":
 		var bounce := maxf(0, sin(stride)) if walking else pow(maxf(0, sin(time * 2.18)), 4.0) * 0.32
 		var squash := maxf(0, -sin(stride)) if walking else sin(time * 3.3) * 0.31
@@ -427,7 +433,7 @@ func pose(stride: float, walking: bool, time: float, hit: float) -> void:
 	elif kind in ["fox", "hare"]:
 		_pet_pose(stride, walking, time, hit)
 	else:
-		_traveler_pose(stride, walking, time, hit)
+		_villager_pose(stride, walking, time, hit)
 
 func _pet_pose(stride: float, walking: bool, time: float, hit: float) -> void:
 	var fox := kind == "fox"
@@ -450,13 +456,83 @@ func _pet_pose(stride: float, walking: bool, time: float, hit: float) -> void:
 		legs[i].rotation.x = direction * wave * 0.643
 		legs[i].position.y = 0.483 + maxf(0, direction * cos(stride)) * 0.118 if walking else 0.483
 
-func _traveler_pose(stride: float, walking: bool, time: float, hit: float) -> void:
+func _place_foot(i: int, offset: Vector3, pitch: float, yaw: float) -> void:
+	var thigh := -knees[i].position.y
+	var shin := -feet[i].position.y
+	var cos_knee := (offset.length_squared() - thigh * thigh - shin * shin) / (2.0 * thigh * shin)
+	var bend := acos(clampf(cos_knee, -1.0, 1.0))
+	var forward := atan2(offset.z, Vector2(offset.x, offset.y).length())
+	var flex := atan2(shin * sin(bend), thigh + shin * cos(bend))
+	legs[i].basis = Basis(Vector3.BACK, atan2(offset.x, -offset.y)) * Basis(Vector3.RIGHT, -forward - flex)
+	knees[i].rotation.x = bend
+	feet[i].basis = (legs[i].basis * knees[i].basis).transposed() * Basis.from_euler(Vector3(pitch, yaw, 0))
+
+func _traveler_pose(stride: float, walk: float, time: float, hit: float) -> void:
+	var idle := 1.0 - walk
+	var wave := sin(stride) * walk
+	var passing := cos(stride)
+	var breath_phase := time * 2.02 + 0.26 * sin(time * 0.73)
+	var breath := sin(breath_phase) * idle
+	var shift := sin(time * 0.93) * idle
+	var glance := sin(time * 0.81 + 0.33 * sin(time * 0.52))
+	glance *= smoothstep(0.55, 0.97, absf(glance)) * idle
+	var sway := 0.0 if using_tool else 0.044 * shift - 0.042 * passing * walk
+	var travel := wave * (1.0 - 0.26 * passing * passing)
+	var drop := 0.018 + 0.104 * travel * travel
+	body.position = Vector3(sway * body.scale.x, -drop * body.scale.y, hit * 0.116)
+	var turn := 0.106 * wave + 0.049 * shift - 0.005
+	var windup := hit * (0.28 if carry_hand == 1 else -0.28)
+	chest.position.y = 1.1 + 0.018 * breath
+	chest.rotation = Vector3(0.078 * walk - 0.022 * breath + hit * 0.337, turn + windup, 0.42 * sway)
+	var nod := 0.037 * sin(breath_phase - 0.42) * idle + 0.018 * wave * wave
+	head.rotation = Vector3(-0.15 - 0.051 * walk + nod, 0.134 * idle - turn * 0.77 + 0.24 * glance,
+			-0.28 * sway - 0.047 * glance)
+	if robe_hem:
+		robe_hem.rotation.x = -chest.rotation.x * 0.88
+		robe_hem.rotation.y = -chest.rotation.y * 0.82
+		robe_hem.rotation.z = -chest.rotation.z * 0.85
+	var arm_swing := sin(stride - 0.19) * walk
+	for i in 2:
+		var side := i * 2 - 1
+		var lift := maxf(0.0, side * passing)
+		lift *= lift * walk
+		var offset := Vector3(
+			side * 0.09 * idle - sway,
+			drop - legs[i].position.y - BOOT_SOLE.y + lift * (0.129 - 0.031 * side * wave),
+			side * (0.405 * travel - 0.055 * idle) - lift * 0.046
+		)
+		var toe_roll := lift * (0.11 - 0.29 * side * wave)
+		_place_foot(i, offset, toe_roll, (-0.64 if i == 0 else 0.36) * idle)
+		if robe_hem:
+			robe_hem.set_blend_shape_value(i, clampf(side * wave + 0.62 * lift, 0.0, 1.0))
+
+		var swing := side * arm_swing
+		var rest := sin(breath_phase - 0.64 + side * 0.24) * idle
+		var arm := arms[i]
+		var elbow := elbows[i]
+		if armed and i == carry_hand:
+			var carry := -0.118 if i == 1 else 0.0
+			arm.rotation = Vector3(carry + 0.092 * swing + 0.018 * rest, 0, side * (0.168 + 0.012 * rest))
+			elbow.rotation = Vector3(-0.717 if i == 1 else -0.572, 0, 0)
+		elif i == off_hand and holds_book:
+			arm.rotation = Vector3(-0.12 + 0.045 * swing, 0, side * 0.21)
+			elbow.rotation = Vector3(-0.895 - 0.18 * maxf(hit, 0.0), 0, 0)
+		elif i == off_hand:
+			arm.rotation = Vector3(-0.085 + 0.072 * swing, 0, side * 0.225)
+			elbow.rotation = Vector3(-0.65, 0, 0)
+		else:
+			arm.rotation = Vector3(0.074 * idle + 0.39 * swing + 0.028 * rest, 0,
+					side * (0.118 + 0.047 * walk + 0.022 * rest))
+			elbow.rotation = Vector3(-0.31 + 0.12 * swing - 0.035 * rest, 0, 0)
+		if i == carry_hand:
+			arm.rotation.x -= maxf(0, hit) * 1.08
+
+func _villager_pose(stride: float, walking: bool, time: float, hit: float) -> void:
 	var wave := sin(stride) if walking else 0.0
 	var breath := sin(time * 2.57)
 	var gesture := pow(maxf(0, sin(time * 1.31)), 4)
 	var twist := wave * 0.12 if walking else sin(time * 1.07) * 0.076
 	var hip_swing := wave * 0.543
-	# Follow the actual leg lengths so the shorter Rowan stride stays planted.
 	var reach := absf(knees[0].position.y) + absf(feet[0].position.y)
 	body.position.y = (cos(hip_swing) - 1.0) * reach * body.scale.y
 	body.position.z = hit * 0.116
@@ -465,20 +541,9 @@ func _traveler_pose(stride: float, walking: bool, time: float, hit: float) -> vo
 	var windup := hit * (0.28 if carry_hand == 1 else -0.28)
 	chest.rotation = Vector3(0.072 if walking else 0.0, -twist + windup, 0.015 * breath)
 	chest.rotation.x += hit * 0.337
-	if robe_hem:
-		# The skirt hangs from the waist while the upper body leans into a cast.
-		robe_hem.rotation.x = -chest.rotation.x * .88
-		robe_hem.rotation.y = -chest.rotation.y * .82
-		robe_hem.rotation.z = -.027 * wave + .011 * breath
-		robe_hem.set_blend_shape_value(0, maxf(-wave,0.0))
-		robe_hem.set_blend_shape_value(1, maxf(wave,0.0))
 	head.rotation.y = -twist if walking else 0.167 * sin(time * 1.21)
 	head.rotation.x = -0.235 + breath * 0.025
 	head.rotation.z = 0
-	if traveler:
-		chest.rotation.y -= .005
-		head.rotation.y += .134
-		head.rotation.x = -.15 + breath * .025
 	for i in range(2):
 		var side := i * 2 - 1
 		var swing := side * wave
@@ -488,35 +553,10 @@ func _traveler_pose(stride: float, walking: bool, time: float, hit: float) -> vo
 		legs[i].rotation.x = -side * hip_swing - lift * 0.33
 		knees[i].rotation.x = lift * 0.679
 		feet[i].rotation.x = -legs[i].rotation.x - knees[i].rotation.x + lift * 0.231
-		if traveler:
-			# Weight on the front boot at rest, straight tracking on a stride.
-			var stance := 0.0 if walking else 1.0
-			legs[i].rotation.x += side * .068 * stance
-			legs[i].rotation.z = side * .129 * stance
-			feet[i].rotation.x -= side * .068 * stance
-			feet[i].rotation.z = -legs[i].rotation.z
-			feet[i].rotation.y = (-.70 if i == 0 else .38) * stance
 		var carry := armed and i == carry_hand
 		arms[i].rotation = Vector3(swing * (0.132 if carry else 0.467), 0, side * (0.157 + 0.028 * breath))
 		elbows[i].rotation = Vector3(-0.572 if carry else -0.205 - 0.19 * absf(wave), 0, 0)
-		if carry and carry_hand == 1:
-			arms[i].rotation.x -= .118
-			elbows[i].rotation.x = -.717
-		elif traveler and not walking and not carry:
-			arms[i].rotation.z = side * .113
-			arms[i].rotation.x = .075
-			elbows[i].rotation.x = -.31
-		if i == off_hand and holds_book:
-			# Cradle the lower edge in the palm, with a small lift on casting.
-			arms[i].rotation.z = side * .21
-			arms[i].rotation.x = -.12 + .045 * swing
-			elbows[i].rotation.x = -.895 - .18 * maxf(hit,0.0)
-		elif i == off_hand:
-			# Keep the shield clear of the thigh on a stride.
-			arms[i].rotation.z = side * .225
-			arms[i].rotation.x = -.085 + .072 * swing
-			elbows[i].rotation.x = -.65
-		elif i == carry_hand:
+		if i == carry_hand:
 			arms[i].rotation.x -= maxf(0, hit) * 1.08
 	if walking:
 		return

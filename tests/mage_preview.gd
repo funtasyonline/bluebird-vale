@@ -55,7 +55,7 @@ func _mage() -> Data:
 	p.egg_roll = "slime"
 	p.hatched_species = p.egg_roll
 	p.recruit(p.hatched_species)
-	p.set_pet_role(p.hatched_species,"rest",false)
+	p.set_pet_role(p.pet,"rest",false)
 	p.area = "village"
 	p.spot = Vector2(3396,924)
 	for i in SPELLS.size():

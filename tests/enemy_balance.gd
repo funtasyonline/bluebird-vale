@@ -30,7 +30,10 @@ func traveler(job: String, level: int) -> Data:
 	p.hatched_species = "metal_slug"
 	p.egg_roll = p.hatched_species
 	p.recruit(p.hatched_species)
-	p.pet_progress.metal_slug.level = mini(level,Data.PetStats.MAX_LEVEL)
+	var rank := mini(level,Data.PetStats.MAX_LEVEL)
+	p.pet_progress[p.pet].seed = 32111
+	p.reward_pet(p.pet,12 * rank * (rank-1))
+	p.pet_progress[p.pet].bond = 10
 	p.rest()
 	return p
 

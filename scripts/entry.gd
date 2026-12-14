@@ -361,7 +361,7 @@ func _slot_model(column: Control, at: Vector2, t: Data, direction: int, magnify 
 		companion.position = at + Vector2(60 * magnify, 1)
 		companion.preview = true
 		companion.facing = 7
-		companion.setup(t.pet, 53 * magnify)
+		companion.setup(t.pet_species(t.pet), 53 * magnify)
 
 func slots(notice := "", from_server := false) -> void:
 	clean()

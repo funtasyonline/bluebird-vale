@@ -74,7 +74,7 @@ func _shortcuts() -> void:
 			check(button.get_child_count() == 0,"Ordinary picker row keeps its text layout")
 			await click_control(button)
 			var fallback: TextureRect = bar.slots[slot].get_child(0)
-			check(fallback.texture is AtlasTexture,"Other spells retain the shared wand icon")
+			check(fallback.texture == preload("res://scripts/town_icons.gd").icon("magic"),"Other spells retain the shared wand icon")
 		check(bar.slots[slot].tooltip_text.contains(row.description),"Slot describes " + id)
 		slot += 1
 	check(_resume().bindings[0].slice(0,3) == ["cast:blizzard","cast:fireball","cast:whirlpool"],"Icon choices persist by skill ID")

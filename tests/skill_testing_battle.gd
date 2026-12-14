@@ -83,22 +83,23 @@ func _limits() -> void:
 	c = _fight()
 	c.profile.gion_coins = 2000
 	c.profile.mp = 15
-	c.pet_mana.slime = 3
+	c.pet_mana[c.profile.pet] = 3
 	_check(c.resolve("cast:cash","skill") and c.profile.gion_coins == 2000 and c.profile.mp == 15
-		and c.pet_mana.slime == 3,"A free cast leaves existing balances intact")
+		and c.pet_mana[c.profile.pet] == 3,"A free cast leaves existing balances intact")
 	for job in ["Soldier","Journeyman","Diviner"]:
 		c = _fight()
 		c.profile.job = job
-		_check(c.resolve("skill","skill") and c.profile.mp == 0 and c.pet_mana.slime == 0,"Free starter for " + job)
+		_check(c.resolve("skill","skill") and c.profile.mp == 0 and c.pet_mana[c.profile.pet] == 0,"Free starter for " + job)
 	c = _fight()
 	c.profile.recruit("hare")
-	c.profile.pet_progress.hare.bond = 100
-	_check(c.profile.set_pet_role("hare","magic",false) and c.resolve("magic","guard") and c.profile.mp == 0,"Free borrowed spell")
+	var hare := c.profile.first_pet("hare")
+	c.profile.pet_progress[hare].bond = 100
+	_check(c.profile.set_pet_role(hare,"magic",false) and c.resolve("magic","guard") and c.profile.mp == 0,"Free borrowed spell")
 	c = _fight(false)
-	_check(not c.allowed("skill") and not c.allowed("cast:fireball") and c.pet_error("slime","magic") != "","Normal costs and class locks")
+	_check(not c.allowed("skill") and not c.allowed("cast:fireball") and c.pet_error(c.profile.pet,"magic") != "","Normal costs and class locks")
 	c.profile.mp = 10
-	c.pet_mana.slime = 3
-	_check(c.resolve("skill","magic") and c.profile.mp == 0 and c.pet_mana.slime == 0,"Normal MP deductions")
+	c.pet_mana[c.profile.pet] = 3
+	_check(c.resolve("skill","magic") and c.profile.mp == 0 and c.pet_mana[c.profile.pet] == 0,"Normal MP deductions")
 	c = _fight(false)
 	c.profile.job = "Diviner"
 	c.profile.specialization = "Acolyte of Light"

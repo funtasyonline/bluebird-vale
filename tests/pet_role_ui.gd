@@ -7,6 +7,7 @@ func _has_label(parent: Node, fragment: String) -> bool:
 	return false
 
 func _gear(p: Data) -> void:
+	var slime := p.first_pet("slime")
 	await tap(KEY_I)
 	await tap(KEY_P)
 	var panels = game.hud.panels
@@ -14,7 +15,7 @@ func _gear(p: Data) -> void:
 	await click_control(_button(book,"Functions"))
 	check(_has_label(book,"Water weapon") and _has_label(book,"Water armor") and _has_label(book,"Water orb"),"Preview the selected pet in each role")
 	await click_control(_button(book,"Magic"))
-	check(p.active_pet("magic")=="slime" and p.pet=="","Assign the follower to Magic")
+	check(p.active_pet("magic")==slime and p.pet=="","Assign the follower to Magic")
 	var preview = panels._gear_buttons.weapon.get_parent()
 	check("Water orb" in preview.tooltip_text and "Dew Slime" in preview.tooltip_text,"Explain the orb on the equipment sheet")
 	check(preview.get_child(0).magic_orb.species=="slime","Rebuild the inventory portrait on assignment")
@@ -35,13 +36,13 @@ func _gear(p: Data) -> void:
 		await click_control(panels.item_action)
 		check(p.pet_element(role)==element and _has_label(panels._gear_buttons[item],element),"Reequip restores "+element)
 		check("Paused" not in panels._gear_buttons[item].tooltip_text and not _has_label(book,"Paused"),"Clear paused indicators")
-	var level: int = p.pet_progress.slime.level
-	p.pet_progress.slime.level = Data.PetStats.MAX_LEVEL
-	panels._inspect_pet("slime","book",true)
+	var before: Dictionary = p.pet_progress[slime].duplicate(true)
+	p.reward_pet(slime,200000)
+	panels._inspect_pet(slime,"book",true)
 	for label in book.find_children("*","Label",true,false):
 		if label.text.begins_with("Water ") and "·" in label.text and "Lv." not in label.text:
 			check(label.get_combined_minimum_size().x <= label.size.x and label.get_rect().end.x <= label.get_parent().size.x,"Fit high-level role caption "+label.text)
-	p.pet_progress.slime.level = level
+	p.pet_progress[slime] = before
 	var race := p.race
 	p.equipment.head = "scout_helm"
 	for variant in Data.RACES:
@@ -75,8 +76,9 @@ func _targeting(p: Data) -> void:
 	a.select_action("magic")
 	a._inspect(0)
 	check("Water orb" in a.details.text and "weapon" not in a.details.text,"Borrowed magic uses orb support")
-	a.select_action("call:fox")
-	check("Fire weapon" not in a.support_text.text and p.active_pet("arms")=="fox","Preview a call without changing the binding")
+	var fox := p.first_pet("fox")
+	a.select_action("call:"+fox)
+	check("Fire weapon" not in a.support_text.text and p.active_pet("arms")==fox,"Preview a call without changing the binding")
 	await tap(KEY_ESCAPE)
 	check("Fire weapon" in a.support_text.text,"Cancel restores the support display")
 
@@ -96,9 +98,9 @@ func run() -> void:
 	root.add_child(game)
 	await process_frame
 	var p := _traveler()
-	p.set_pet_role("fox","arms")
-	p.set_pet_role("hare","armor")
-	p.set_pet_role("light_bull","soul")
+	p.set_pet_role(p.first_pet("fox"),"arms")
+	p.set_pet_role(p.first_pet("hare"),"armor")
+	p.set_pet_role(p.first_pet("light_bull"),"soul")
 	game.enter_world(p)
 	await process_frame
 	await _gear(p)

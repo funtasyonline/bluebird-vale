@@ -98,7 +98,7 @@ func _check_creation() -> void:
 	await process_frame
 	var p: Data = game.profile
 	check(p.testing_skills() and p.slot == 2 and p.quest == "complete","Create a new test-only traveler")
-	check(p.pet in Data.PetStats.GION and p.can_recruit() and p.knows("fireball") and p.knows("haymaker"),"New traveler has a starter and multiple skill trees")
+	check(p.pet_species(p.pet) in Data.PetStats.GION and p.can_recruit() and p.knows("fireball") and p.knows("haymaker"),"New traveler has a starter and multiple skill trees")
 	await _return_to_title()
 	var test_copy := Data.new(true)
 	check(test_copy.load_profile(2) and test_copy.pet == p.pet and test_copy.area == "gion","New traveler test save is valid")
@@ -124,8 +124,9 @@ func _check_partial_quest() -> void:
 	source.local_profile = copy.local_profile
 	check(source.save_profile() == OK and copy.load_profile(2),"Read an unhatched egg from the regular slot")
 	copy.prepare_skill_test()
-	check(copy.pet == "fox" and not copy.egg and copy.quest == "complete","Use existing egg roll in test copy")
-	check(copy.save_profile() == OK and copy.load_profile(2) and copy.pet == "fox","Existing tutorial equipment and hatched pet reload")
+	var starter := copy.pet
+	check(copy.pet_species(starter) == "fox" and not copy.egg and copy.quest == "complete","Use existing egg roll in test copy")
+	check(copy.save_profile() == OK and copy.load_profile(2) and copy.pet == starter and copy.pet_species(starter) == "fox","Existing tutorial equipment and hatched pet reload")
 	check(source.load_profile(2) and source.egg and source.quest == "active","Original retains tutorial progress")
 
 func run() -> void:

@@ -117,7 +117,7 @@ func run() -> void:
 	p.area = "dungeon"
 	p.starter_pool = ["slime"]
 	for chest in Data.CHESTS: check(p.claim(chest),"Collect "+chest)
-	check(p.hatch() and "slime" in p.dolls and "slime" in p.roster,"Hatch unlocks card and doll")
+	check(p.hatch() and "slime" in p.dolls and "slime" in p.owned_species(),"Hatch unlocks card and doll")
 	p.area = "town"
 	check(p.report(),"Unlock village")
 	p.area = "village"

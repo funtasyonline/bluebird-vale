@@ -89,7 +89,7 @@ func _cast(id: String, row: Array[int]) -> void:
 	c.rng.seed = 42
 	arena.select_action("cast:"+id)
 	arena.commit_target(row[0])
-	check(arena.companion=="slime" and casts==0 and p.mp==displayed_mp,"Wait for the companion before casting")
+	check(arena.companion==p.pet and p.pet_species(p.pet)=="slime" and casts==0 and p.mp==displayed_mp,"Wait for the companion before casting")
 	arena.select_action("guard")
 	check(arena.busy and casts==1 and releases==0 and impacts.is_empty(),"Start one delayed animation")
 	check(arena.prompt.text.contains(skill.name),"Name the active spell while it plays")

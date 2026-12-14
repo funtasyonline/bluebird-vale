@@ -16,8 +16,9 @@ var pet_mana := {}
 var pet_health := {}
 var pet_sheets := {}
 var participants: Array[String] = []
+var trained_pets := {}
 var pet_rewards: Array[String] = []
-var captures: Array[String] = []
+var captured_ids: Array[String] = []
 var round_no := 1
 var outcome := ""
 var bull_trial := false
@@ -80,8 +81,6 @@ func _init(traveler: Data, opponent: String, count := 1, allies: Array = [], ext
 		enemies.append(enemy)
 
 func _prepare_pet(id: String) -> void:
-	# A switch or duplicate seal must not replenish an existing pool.
-	if pet_health.has(id): return
 	var sheet := profile.pet_stats(id)
 	pet_sheets[id] = sheet
 	pet_health[id] = sheet.max_hp
@@ -163,7 +162,7 @@ func friendly_targets(action: String) -> Dictionary:
 		if (member.hp <= 0) != (row.target in ["fallen","fallen_party"]): continue
 		if row.effect in Data.Profession.HEALS and not profile.testing_skills() and member.hp >= member.max_hp(): continue
 		if row.target in ["any_pet","pets"]:
-			if member.pet != "": targets[-2-i] = "%s · %s" % [member.hero_name,Data.PETS[member.pet].name]
+			if member.pet != "": targets[-2-i] = "%s · %s" % [member.hero_name,member.pet_name(member.pet)]
 		else:
 			targets[-2-i] = "%s · %d/%d HP" % [member.hero_name,member.hp,member.max_hp()]
 	return targets
@@ -247,7 +246,7 @@ func support_bonus(owner: Data, role: String, foe: int) -> int:
 	# Arms already sets the attack's FOE multiplier. Its flat bonus does
 	# not get an additional bonus from the legacy pet spell chart.
 	if role == "arms": return amount
-	var element: String = Data.PETS[id].element
+	var element := owner.pet_element(role)
 	var opposing: String = Data.PETS[enemies[foe].species].element
 	if role == "magic":
 		if owner.pet_stats(id).strong_against == opposing:
@@ -262,7 +261,7 @@ func wild_casts(id: int) -> bool:
 
 func borrowed_spell() -> String:
 	var id := active_support(profile,"magic")
-	return Data.PETS[id].moves[1] if id != "" and profile.job != "Diviner" else ""
+	return Data.PETS[profile.pet_species(id)].moves[1] if id != "" and profile.job != "Diviner" else ""
 
 func unavailable(action: String, target := -1) -> String:
 	if outcome!="": return "The battle has ended."
@@ -407,7 +406,7 @@ func resolve(action: String, pet_action := "", target := 0, pet_target := 0) -> 
 	if action.begins_with("call:"):
 		if not profile.set_pet_role(companion,"combat",false): return false
 		statuses.erase("pet")
-		note("hero","hero","Called %s."%Data.PETS[companion].name,"Switch","swap")
+		note("hero","hero","Called %s."%profile.pet_name(companion),"Switch","swap")
 	match action:
 		"timeout": note("hero","hero","Time is up. Both orders were cancelled.","Time up","timeout")
 		"flee":
@@ -421,11 +420,12 @@ func resolve(action: String, pet_action := "", target := 0, pet_target := 0) -> 
 			var e := enemies[target]
 			if F.chance(rng,capture_chance(target)):
 				if not profile.recruit(e.species): return false
-				_prepare_pet(e.species)
+				var captured: String = profile.roster.back()
+				_prepare_pet(captured)
+				captured_ids.append(captured)
 				profile.sealed_count += 1
 				e.sealed = true
 				e.hp = 0
-				captures.append(e.species)
 				note("hero",e.key,"Captured %s."%name_of(target),"Sealed","seal")
 			else:
 				note("hero",e.key,name_of(target) + " broke free.","Resisted","miss")
@@ -462,7 +462,7 @@ func resolve(action: String, pet_action := "", target := 0, pet_target := 0) -> 
 	if action!="timeout" and companion!="" and live_count()>0:
 		if pet_action=="guard":
 			intercept = pet_sheets[companion].guard
-			note("pet","pet","%s defended."%Data.PETS[companion].name,"Defend","guard")
+			note("pet","pet","%s defended."%profile.pet_name(companion),"Defend","guard")
 		else:
 			if not living(pet_target): pet_target = first_alive()
 			if pet_action in ["skill","magic"]:
@@ -480,12 +480,12 @@ func _pet_attack(owner: Data, actor: String, target: int, action: String) -> voi
 	var sheet: Dictionary = pet_sheets[owner.pet] if owner == profile else owner.pet_stats(owner.pet)
 	var power: int = sheet[action]
 	if action != "magic" and _dodged(actor,target):
-		if action=="skill": _pet_fx(owner.pet,false)
+		if action=="skill": _pet_fx(owner.pet_species(owner.pet),false)
 		return
 	if action != "magic":
 		power = int(power * F.factor(self,actor,"attack"))
 		power = int(power * F.factor(self,enemies[target].key,"sundered"))
-	var verb: String = Data.PETS[owner.pet].name
+	var verb := owner.pet_name(owner.pet)
 	if action != "attack":
 		verb = sheet.moves[int(action == "magic")]
 	if action == "magic" and Data.PETS[enemies[target].species].element == sheet.strong_against:
@@ -495,12 +495,12 @@ func _pet_attack(owner: Data, actor: String, target: int, action: String) -> voi
 		power = roundi(power * 1.5)
 		verb += " (critical)"
 	hurt(actor,target,power,verb,false,"magic" if action=="magic" else "")
-	if action in ["skill","magic"]: _pet_fx(owner.pet,action=="magic")
+	if action in ["skill","magic"]: _pet_fx(owner.pet_species(owner.pet),action=="magic")
 
-func _pet_fx(id: String, spell: bool) -> void:
-	events[-1].pet_move=id
+func _pet_fx(model: String, spell: bool) -> void:
+	events[-1].pet_move=model
 	events[-1].pet_magic=spell
-	events[-1].element=Data.PETS[id].element
+	events[-1].element=Data.PETS[model].element
 
 func _party_attacks() -> void:
 	for i in party.size():
@@ -617,7 +617,7 @@ func _counter(protection: int, intercept: int) -> void:
 					pet_health[profile.pet] -= taken
 				else: cover += " Pet evaded the redirected hit."
 				damage -= taken
-				cover += " %s guarded %d." % [Data.PETS[profile.pet].name,taken]
+				cover += " %s guarded %d." % [profile.pet_name(profile.pet),taken]
 		recipient.hp = maxi(0,recipient.hp-damage)
 		var attack := name_of(e.id)
 		if spell: attack += "'s " + Data.PETS[e.species].moves[1]
@@ -635,7 +635,7 @@ func _counter(protection: int, intercept: int) -> void:
 
 func _reward() -> void:
 	if not outcome.is_empty(): return
-	outcome = "Victory" if captures.is_empty() else "Sealed"
+	outcome = "Victory" if captured_ids.is_empty() else "Sealed"
 	if bull_trial: Data.Stories.bull_result(profile,outcome)
 	var before_coins := profile.gion_coins
 	var before_growth := profile.random_growth.duplicate()
@@ -682,23 +682,41 @@ func _reward() -> void:
 		drops.append(Data.Loot.grant(profile,"herb"))
 		note("hero","hero","Found a field herb in the clover.")
 	coins_awarded = profile.gion_coins - before_coins
-	quest_updates.append_array(Data.Quests.cleared(profile,enemies,counts,participants))
+	var journal := Data.Quests.cleared(profile,enemies,counts,participants,captured_ids)
+	quest_updates.append_array(journal.lines)
 	note("hero","hero","Gained %d XP and %d coins."%[player_xp,coins_awarded] + (" Level %d reached!"%profile.level if profile.level>start_level else ""))
 	for required in profile.class_options().values():
 		if start_level < required and profile.level >= required:
 			quest_updates.append("Class advancement available  ·  Ctrl+X")
 			note("hero","hero","Class advancement ready · Press Ctrl+X in the field.")
 			break
-	for id in participants:
+	_reward_pets(journal.pet_credit)
+
+func _reward_pets(quest_credit: Dictionary) -> void:
+	var recipients := participants.duplicate()
+	for id in quest_credit:
+		if id not in recipients: recipients.append(id)
+	for id in recipients:
 		var old: Dictionary = profile.pet_progress[id].duplicate()
-		var leveled := profile.reward_pet(id,xp_awarded)
+		var leveled: bool = id in participants and profile.reward_pet(id,xp_awarded)
 		var trained: Dictionary = profile.pet_progress[id]
-		var line: String = Data.PETS[id].name
+		var sources := PackedStringArray()
+		if id in trained_pets and Data.PetStats.add_bond(trained,1,"Training") > 0:
+			sources.append("Training")
+		if id in quest_credit and Data.PetStats.add_bond(trained,2,quest_credit[id]) > 0:
+			sources.append(quest_credit[id])
+		var line := profile.pet_name(id)
 		var trained_xp: int = trained.xp - old.xp
 		for rank in range(old.level,trained.level): trained_xp += Data.PetStats.threshold(rank)
 		if trained_xp > 0: line += "  +%d XP" % trained_xp
-		if leveled: line += "  Lv. %d" % trained.level
-		if trained.bond > old.bond: line += "  +%d Bond" % (trained.bond - old.bond)
-		if trained != old:
-			pet_rewards.append(line)
+		if leveled: line += "  Lv. %d → %d" % [old.level,trained.level]
+		if trained.bond > old.bond:
+			line += "  +%d Bond" % (trained.bond - old.bond)
+			if not sources.is_empty(): line += "  ·  " + " · ".join(sources)
+			var unlocked := Data.PetStats.unlocks(old.bond,trained.bond)
+			if not unlocked.is_empty(): line += "  ·  Unlocked " + unlocked
+		if trained_xp > 0 or trained.bond > old.bond:
 			note("hero","hero",line)
+			if leveled:
+				line += "\n" + Data.PetStats.gains(pet_sheets[id],profile.pet_stats(id))
+			pet_rewards.append(line)

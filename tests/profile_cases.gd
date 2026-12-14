@@ -42,6 +42,7 @@ func run(t) -> void:
 	_wardrobe(t)
 	_class_restrictions(t)
 	_legacy_weapon(t)
+	_version_eight_companions(t)
 	for i in range(3):
 		_starter(t, i, ["slime","fox","hare"][i])
 		_legacy(t, i)
@@ -104,7 +105,7 @@ func _failures(t) -> void:
 	t.check(not p.hatch() and p.egg and p.quest == "active" and p.roster.is_empty() and p.egg_roll == roll, "Failed hatch keeps the same egg")
 	t.check(p.pet_progress.is_empty() and p.pet_stats(roll).is_empty(), "Failed hatch grants no pet stats")
 	Data.save_root = root
-	t.check(p.hatch() and p.pet == roll, "Hatch retry grants exactly one pet")
+	t.check(p.hatch() and p.pet_species(p.pet) == roll and p.roster == [p.pet], "Hatch retry grants exactly one pet")
 	p.area = "town"
 	Data.save_root = unwritable
 	t.check(not p.report() and p.quest == "ready", "Failed turn-in keeps the door locked")
@@ -119,6 +120,7 @@ func _legacy_inventory(cfg: ConfigFile, version: int) -> void:
 		if Data.base_id(key) in stock: layout.erase(key)
 	cfg.set_value("traveler","bag_slots",layout)
 	cfg.set_value("traveler","version",version)
+	cfg.erase_section_key("traveler","pet_key")
 	cfg.erase_section_key("traveler","stacks")
 	cfg.erase_section_key("traveler","bag_size")
 	if not stock.is_empty() or cfg.has_section("work"):
@@ -464,15 +466,17 @@ func _starter(t, i: int, species: String) -> void:
 		p.area = "town"
 	t.check(p.hatch() and not p.hatch(), "Consume one egg")
 	p = _resume(t,p)
-	t.check(p.quest == "ready" and p.hatched_species == species and p.pet == species, "Resume with correct follower")
-	t.check(not p.egg and not p.bag_slots.has("egg") and p.roster == [species], "Discovery stored once")
+	var starter := p.pet
+	t.check(p.quest == "ready" and p.hatched_species == species and p.pet_species(starter) == species, "Resume with correct follower")
+	t.check(not p.egg and not p.bag_slots.has("egg") and p.roster == [starter], "Discovery stored once")
 	if p.area == "dungeon":
 		t.check(not p.report(), "Must return to the hall")
 	p.area = "town"
 	t.check(p.report() and not p.report(), "Report once")
 	p = _resume(t,p)
-	t.check(p.quest == "complete" and p.hatched_species == species and p.pet == species, "Turn-in persists")
-	t.check(p.pet_progress == {species:{"level":1,"xp":0,"bond":10}}, "Hatched pet starts with a bond")
+	t.check(p.quest == "complete" and p.hatched_species == species and p.pet == starter, "Turn-in persists")
+	var stats := p.pet_stats(starter)
+	t.check(p.pet_progress.size() == 1 and stats.level == 1 and stats.xp == 0 and stats.bond == 10, "Hatched pet starts with a bond")
 	if species == "slime":
 		_pet_progress(t,p)
 
@@ -482,35 +486,108 @@ func _pet_progress(t, p: Data) -> void:
 	p.preferences.pet_bar = true
 	p.bindings[1][0] = "Guard"
 	p.dolls.append("hare")
-	t.check(p.recruit("fox") and p.choose_pet("fox"), "Save a second companion")
+	t.check(p.recruit("fox") and p.choose_pet(p.first_pet("fox")), "Save a second companion")
 	var cfg := ConfigFile.new()
 	cfg.load(p.file_path())
 	_legacy_inventory(cfg,3)
+	cfg.set_value("traveler","roster",["slime","fox"])
+	cfg.set_value("traveler","pet","fox")
 	cfg.erase_section_key("traveler","pet_progress")
+	cfg.erase_section_key("traveler","pet_roles")
 	t.check(cfg.save(p.file_path()) == OK, "Write version 3 fixture")
 	p = _resume(t,p)
 	t.check(p.growth[1] == 2 and p.preferences.pet_bar and p.bindings[1][0] == "Guard" and p.dolls == ["slime","hare"], "Version 3 retains growth, HUD and dolls")
-	t.check(p.pet == "fox" and p.roster == ["slime","fox"] and p.pet_stats("hare").is_empty(), "Only roster members gain stats")
-	var starter := {"level":1,"xp":0,"bond":10}
-	t.check(p.pet_progress == {"slime":starter,"fox":{"level":1,"xp":0,"bond":0}}, "Migration distinguishes starter and captured pets")
-	t.check(p.reward_pet("fox",36) and p.recruit("fox"), "Train and recapture the fox")
-	t.check(p.choose_pet("slime"), "Switch away from trained pet")
+	var slime := p.first_pet("slime")
+	var fox := p.first_pet("fox")
+	t.check(p.pet == fox and p.roster == [slime,fox] and p.first_pet("hare").is_empty() and p.pet_progress.size() == 2, "Only roster members gain stats")
+	var starter := p.pet_stats(slime)
+	var captured := p.pet_stats(fox)
+	t.check(starter.level == 1 and starter.xp == 0 and starter.bond == 10
+		and captured.level == 1 and captured.xp == 0 and captured.bond == 0, "Migration distinguishes starter and captured pets")
+	t.check(p.reward_pet(fox,36) and p.recruit("fox"), "Train and recapture the fox")
+	var second: String = p.roster.back()
+	t.check(p.choose_pet(slime), "Switch away from trained pet")
 	p = _resume(t,p)
-	var trained := {"level":2,"xp":12,"bond":3}
-	t.check(p.pet_progress == {"slime":starter,"fox":trained} and p.roster.size() == 2, "Individual level, XP and bond survive recapture and switching")
+	var trained := p.pet_stats(fox)
+	t.check(p.pet == slime and p.pet_stats(slime) == starter and p.roster == [slime,fox,second]
+		and trained.level == 2 and trained.xp == 12 and trained.bond == 3, "Individual level, XP and bond survive recapture and switching")
+	t.check(second != fox and p.pet_species(second) == "fox" and p.pet_stats(second).level == 1
+		and p.pet_stats(second).xp == 0 and p.pet_stats(second).bond == 0, "Second capture gets an independent record")
 	cfg.load(p.file_path())
 	t.check(cfg.get_value("traveler","version") == Data.SAVE_VERSION, "Save migrated progress in the current version")
-	# A rejected load must preserve both the file and the in-memory traveler.
-	for bad in [{"slime":starter}, {"slime":starter,"fox":trained,"hare":starter},
-			{"slime":starter,"fox":{"level":100,"xp":0,"bond":0}},
-			{"slime":starter,"fox":{"level":1,"xp":24,"bond":0}},
-			{"slime":starter,"fox":{"level":1,"xp":0,"bond":101}},
-			{"slime":starter,"fox":{"level":"1","xp":0,"bond":0}}]:
+	var before := p.pet_progress.duplicate(true)
+	for invalid in ["missing","extra",{"level":100},{"xp":24},{"bond":101},{"level":"1"},{"species":"unknown"},{"attributes":[1,2]}]:
+		var bad := before.duplicate(true)
+		match invalid:
+			"missing": bad.erase(second)
+			"extra": bad["absent"] = bad[second]
+			_: bad[second].merge(invalid,true)
 		cfg.set_value("traveler","pet_progress",bad)
 		cfg.save(p.file_path())
 		var original := FileAccess.get_file_as_string(p.file_path())
-		t.check(not p.load_profile(p.slot) and p.pet_progress == {"slime":starter,"fox":trained}
-			and FileAccess.get_file_as_string(p.file_path()) == original, "Reject malformed pet progress %s" % [bad])
+		t.check(not p.load_profile(p.slot) and p.pet_progress == before
+			and FileAccess.get_file_as_string(p.file_path()) == original, "Reject malformed pet progress %s" % [invalid])
+
+func _version_eight_companions(t) -> void:
+	var p := _fresh("Version eight pets")
+	p.legacy = true
+	p.quest = "complete"
+	p.claimed.assign(Data.CHESTS)
+	p.hatched_species = "slime"
+	p.egg_roll = "slime"
+	p.dolls = ["slime","hare"]
+	var cfg := ConfigFile.new()
+	t.check(p.save_profile() == OK and cfg.load(p.file_path()) == OK, "Prepare old traveler")
+	cfg.set_value("traveler","version",8)
+	cfg.erase_section_key("traveler","pet_key")
+	cfg.set_value("traveler","roster",["slime","fox"])
+	cfg.set_value("traveler","pet","fox")
+	cfg.set_value("traveler","pet_roles",{"magic":"slime"})
+	cfg.set_value("traveler","pet_progress",{"slime":{"level":6,"xp":77,"bond":80},"fox":{"level":4,"xp":3,"bond":25}})
+	cfg.set_value("traveler","bindings",[p.bindings[0],["slime","fox","Guard","","","","",""]])
+	var records: Dictionary = cfg.get_value("traveler","pet_progress")
+	for invalid in [{"species":"unknown"},{"attributes":[]},{"nickname":12}]:
+		var broken := records.duplicate(true)
+		broken.fox.merge(invalid)
+		cfg.set_value("traveler","pet_progress",broken)
+		t.check(cfg.save(p.file_path()) == OK and not p.load_profile(p.slot),"Block malformed historical record " + str(invalid))
+	records.fox.nickname = "Pip"
+	cfg.set_value("traveler","pet_progress",records)
+	t.check(cfg.save(p.file_path()) == OK, "Write version 8 species assignments")
+	p = _resume(t,p)
+	var slime := p.first_pet("slime")
+	var fox := p.first_pet("fox")
+	t.check(p.roster == [slime,fox] and p.pet == fox and p.active_pet("magic") == slime
+		and p.bindings[1].slice(0,3) == [slime,fox,"Guard"] and p.dolls == ["slime","hare"], "Migrate follower, support, calls and collection")
+	var sheet := p.pet_stats(slime)
+	t.check(sheet.level == 6 and sheet.xp == 77 and sheet.bond == 80 and sheet.attributes == [7,7,20,9,8,14]
+		and sheet.max_hp == 50 and sheet.max_mp == 24, "Retain exact level-six stats and pools")
+	sheet = p.pet_stats(fox)
+	t.check(p.pet_name(fox) == "Pip" and sheet.level == 4 and sheet.xp == 3 and sheet.bond == 25 and sheet.attributes == [16,8,7,11,6,7], "Retain exact odd number of level gains")
+	var before := p.pet_progress.duplicate(true)
+	t.check(_resume(t,p).pet_progress == before, "Reading the historical slot twice gives identical IDs and growth")
+	var test_copy := Data.new(true)
+	test_copy.local_profile = p.local_profile
+	cfg.set_value("traveler","pet","")
+	t.check(cfg.save(test_copy.file_path()) == OK and test_copy.load_profile(p.slot)
+		and test_copy.pet.is_empty() and test_copy.pet_species(test_copy.active_pet("magic")) == "slime",
+		"Version 8 test mode keeps an intentionally empty Combat slot and active support")
+	var test_fox := test_copy.first_pet("fox")
+	t.check(test_copy.reward_pet(test_fox,100) and test_copy.save_profile() == OK and test_copy.load_profile(p.slot)
+		and test_copy.pet_stats(test_fox).level == 5 and _resume(t,p).pet_progress == before,
+		"Training a migrated test companion leaves the regular slot untouched")
+	t.check(p.save_profile() == OK and p.load_profile(p.slot) and p.pet_progress == before and p.pet == fox
+		and p.pet_for_role("magic") == slime and p.bindings[1][0] == slime, "Current save preserves migrated assignments")
+	cfg.load(p.file_path())
+	var missing_call := p.bindings.duplicate(true)
+	missing_call[1][0] = "missing"
+	for invalid in [{"pet":"missing"},{"pet_roles":{"magic":"missing"}},{"roster":[slime,slime]},{"bindings":missing_call}]:
+		var key: String = invalid.keys()[0]
+		var saved = cfg.get_value("traveler",key)
+		cfg.set_value("traveler",key,invalid[key])
+		t.check(cfg.save(p.file_path()) == OK and not p.load_profile(p.slot) and p.pet_progress == before
+			and p.pet == fox and p.pet_for_role("magic") == slime, "Reject invalid reference without replacing roster " + key)
+		cfg.set_value("traveler",key,saved)
 
 func _legacy(t, i: int) -> void:
 	var p := _fresh("Prototype", i)
@@ -527,12 +604,13 @@ func _legacy(t, i: int) -> void:
 	p = _resume(t,p)
 	t.check(p.legacy and p.quest == "complete" and p.claimed.size() == 3 and p.quantity("weapon") == 0, "Old access without a second starter set")
 	t.check((p.area == "town" and p.spot == Data.START) if i == 0 else (p.area == "village" and p.spot == Vector2(680,864)), "Legacy safe landing")
-	t.check(p.level == 4 and p.xp == 12 and p.herbs == 8 and p.stones == 2 and p.pet == "hare", "Preserve progress and roster")
-	t.check(p.pet_progress == {"hare":{"level":1,"xp":0,"bond":0}}, "Prototype companion receives starting stats")
+	t.check(p.level == 4 and p.xp == 12 and p.herbs == 8 and p.stones == 2 and p.pet_species(p.pet) == "hare", "Preserve progress and roster")
+	var stats := p.pet_stats(p.pet)
+	t.check(p.pet_progress.size() == 1 and stats.level == 1 and stats.xp == 0 and stats.bond == 0, "Prototype companion receives starting stats")
 	if i != 2:
 		t.check(p.bag_slots.herb == 49 and p.bag_slots.stone == 12 and p.feminine and p.hair_color == old.hair_color, "Preserve layout and appearance")
 	var q := _resume(t,p)
-	t.check(q.egg_roll == p.egg_roll and q.egg == (i == 1) and q.legacy, "Only migrate a prototype once")
+	t.check(q.egg_roll == p.egg_roll and q.egg == (i == 1) and q.legacy and q.pet == p.pet and q.pet_progress == p.pet_progress, "Only migrate a prototype once")
 	if q.egg:
 		t.check(q.bag_slots.egg == 38 and q.hatch() and q.quest == "complete", "Existing egg works without repeating quest")
 

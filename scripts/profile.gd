@@ -32,7 +32,7 @@ const PetStats = preload("res://scripts/pet_stats.gd")
 const PETS = PetStats.SPECIES
 const PET_ROLES = PetStats.ROLES
 const START = Vector2(768, 540)
-const SAVE_VERSION = 8
+const SAVE_VERSION = 9
 const CHESTS = ["armory", "storeroom", "hatchery"]
 # Slots are stable save keys. Different item IDs can share a slot or a visual.
 # Resolve starter gear by the base job so promotions and older saves keep the same pieces.
@@ -68,11 +68,12 @@ const V3_FIELDS = BASE_FIELDS + ["growth","satiety","meals","minutes","preferenc
 const V5_FIELDS = V3_FIELDS + ["pet_progress","pet_roles","pending_gear"]
 const CLASS_FIELDS = ["specialization","advanced","trials","sealed_count","waypoints","encounter_charm","charm_until","prayer_ticks"]
 const V7_FIELDS = V5_FIELDS + CLASS_FIELDS
-const FIELDS = V7_FIELDS + ["stacks", "bag_size"]
+const V8_FIELDS = V7_FIELDS + ["stacks", "bag_size"]
+const FIELDS = V8_FIELDS + ["pet_key"]
 const CHANNELS = ["Local","Whisper","Party","Guild"]
 const REQUESTS = ["Party","Trade","PvP"]
 const HERO_ACTIONS = ["skill","strike","guard","herb","stone","eat","wave","map","bag"]
-const PET_ACTIONS = ["Assist","Guard","pet_skill","pet_spell","book"] + PetStats.LEGACY + PetStats.GION
+const PET_ACTIONS = ["Assist","Guard","pet_skill","pet_spell","book"]
 const BAG_SIZE = 60
 const BAG_PAGE_SIZE := 15
 const STACK_SIZE := 40
@@ -122,6 +123,7 @@ var stones: int:
 		_resize_stacks("stone",_stones,value)
 		_stones = value
 var egg := false
+var pet_key := Crypto.new().generate_random_bytes(16).hex_encode()
 var roster: Array[String] = []
 var pet_progress := {}
 # Support slots only. The combat slot is 'pet', and an unassigned pet rests.
@@ -344,7 +346,7 @@ func toggle_preference(key: String) -> bool:
 
 func can_bind(bar: int, id: String) -> bool:
 	if id == "": return true
-	if bar == 1: return id in PET_ACTIONS
+	if bar == 1: return id in PET_ACTIONS or id in pet_progress
 	if id.begins_with("cast:"):
 		var key := id.substr(5)
 		return knows(key) and Skills.get_skill(key).kind != "passive"
@@ -353,7 +355,6 @@ func can_bind(bar: int, id: String) -> bool:
 func assign_slot(bar: int,index: int,id: String,persist := true) -> bool:
 	if bar not in [0,1] or index not in range(8): return false
 	if not can_bind(bar,id): return _reject("This shortcut is unavailable.")
-	if id in PETS and id not in roster: return false
 	var previous := _snapshot()
 	bindings[bar][index] = id
 	return _commit(previous) if persist else true
@@ -778,11 +779,11 @@ func _hatch_starter() -> void:
 	bag_slots.erase("egg")
 	hatched_species = egg_roll
 	if hatched_species not in dolls: dolls.append(hatched_species)
-	recruit(hatched_species)
-	_assign_pet(hatched_species,"combat")
+	recruit(hatched_species, "Hatched")
+	_assign_pet(roster.back(),"combat")
 
 func report() -> bool:
-	if area != "town" or quest != "ready" or hatched_species not in roster or claimed.size() != CHESTS.size():
+	if area != "town" or quest != "ready" or first_pet(hatched_species).is_empty() or claimed.size() != CHESTS.size():
 		return _reject("Hatch your Beast Egg, then speak to the Village Head.")
 	var previous := _snapshot()
 	quest = "complete"
@@ -853,7 +854,7 @@ func active_pet(role: String) -> String:
 
 func pet_element(role: String) -> String:
 	var id := active_pet(role)
-	return PETS[id].element if id != "" else ""
+	return PETS[pet_species(id)].element if id != "" else ""
 
 func pet_role(id: String) -> String:
 	if id == pet and id != "": return "combat"
@@ -901,22 +902,130 @@ func can_capture() -> bool:
 	# Beastlords retain Beastlore. The all-skills preview alone grants no pets.
 	return job == "Journeyman" and specialization == "Beastmaster" and level >= 10
 
-func recruit(species: String) -> bool:
-	if not can_recruit() or not PETS.has(species):
-		return false
-	if not roster.has(species):
-		roster.append(species)
-		pet_progress[species] = PetStats.starter(species == hatched_species)
-		if roster.size() == 1: pet = species
+func pet_species(id: String) -> String:
+	return pet_progress[id].species if id in pet_progress else ""
+
+func first_pet(species: String) -> String:
+	for id in roster:
+		if pet_species(id) == species: return id
+	return ""
+
+func owned_species() -> Array:
+	var found := {}
+	for id in roster: found[pet_species(id)] = true
+	return found.keys()
+
+func pet_name(id: String) -> String:
+	if id not in pet_progress: return ""
+	var record: Dictionary = pet_progress[id]
+	if not record.nickname.is_empty(): return record.nickname
+	var title: String = PETS[record.species].name
+	var reserved := {}
+	for other in pet_progress.values():
+		if other.nickname != "": reserved[other.nickname.to_lower()] = true
+	var number := 0
+	for other in roster:
+		if pet_species(other) != record.species: continue
+		number += 1
+		if pet_progress[other].nickname != "": continue
+		var candidate := title if number == 1 else "%s %d" % [title,number]
+		while reserved.has(candidate.to_lower()):
+			number += 1
+			candidate = "%s %d" % [title,number]
+		if other == id: return candidate
+	return ""
+
+func _add_pet(species: String, origin: String, location: String, progress: Dictionary) -> String:
+	var serial := roster.size()
+	var id := ""
+	while id.is_empty() or id in pet_progress:
+		var key := "%s/%d/%s" % [pet_key,serial,species]
+		id = "pet_" + key.sha256_text().left(24)
+		serial += 1
+	roster.append(id)
+	pet_progress[id] = PetStats.individual(species,origin,location,hero_name,id,progress)
+	return id
+
+func recruit(species: String, origin := "Captured") -> bool:
+	if not can_recruit() or species not in PETS: return false
+	var id := _add_pet(species,origin,area,PetStats.starter(origin == "Hatched"))
+	if roster.size() == 1: pet = id
 	return true
 
 func pet_stats(id: String) -> Dictionary:
 	if id not in pet_progress: return {}
-	return PetStats.sheet(id, pet_progress[id], stats()[3])
+	return PetStats.sheet(pet_species(id), pet_progress[id], stats()[3])
 
 func reward_pet(id: String, amount: int) -> bool:
 	if id not in pet_progress: return false
 	return PetStats.reward(pet_progress[id], amount)
+
+func rename_pet(id: String, text: String) -> bool:
+	if id not in pet_progress: return _reject("Select a companion.")
+	var title := text.strip_edges()
+	if title.length() > PetStats.NAME_LIMIT or title != title.strip_escapes():
+		return _reject("Use up to %d characters." % PetStats.NAME_LIMIT)
+	for other in roster:
+		if other != id and title.nocasecmp_to(pet_name(other)) == 0:
+			return _reject("Another companion has that name.")
+	var previous := _snapshot()
+	pet_progress[id].nickname = title
+	return _commit(previous)
+
+func favorite_pet(id: String) -> bool:
+	if id not in pet_progress: return _reject("Select a companion.")
+	var previous := _snapshot()
+	pet_progress[id].favorite = not pet_progress[id].favorite
+	return _commit(previous)
+
+func walk_pet(distance: float) -> String:
+	if pet.is_empty() or distance <= 0.0: return ""
+	var record: Dictionary = pet_progress[pet]
+	if record.bond >= PetStats.MAX_BOND: return ""
+	record.travel += distance
+	if record.travel < PetStats.WALK_DISTANCE: return ""
+	record.travel = fmod(record.travel,PetStats.WALK_DISTANCE)
+	record.fed = false
+	PetStats.add_bond(record,1,"Travel")
+	return bond_message(pet,record.bond - 1)
+
+func bond_message(id: String, before: int) -> String:
+	var bond: int = pet_progress[id].bond
+	var message := "%s gained %d Bond." % [pet_name(id),bond-before]
+	var roles := PetStats.unlocks(before,bond)
+	if roles != "": message += " Unlocked %s." % roles
+	if bond == PetStats.MAX_BOND: message += " Inseparable!"
+	return message
+
+func pet_foods() -> Array[String]:
+	var foods: Array[String] = ["meal"]
+	for key in bag_slots:
+		if item_effect(base_id(key)).get("food",0) > 0: foods.append(key)
+	return foods
+
+func feeding(id: String, key: String) -> Dictionary:
+	var meal := key == "meal"
+	var count := meals if meal else stack_count(key)
+	var reason := ""
+	var bonus := 2 if meal else 3
+	if id not in pet_progress: reason = "Select a companion."
+	elif not meal and item_effect(base_id(key)).get("food",0) <= 0: reason = "Choose a meal or cooked food."
+	elif count < 1: reason = "No servings left."
+	elif pet_progress[id].bond >= PetStats.MAX_BOND: reason = "Bond is at maximum."
+	elif pet_progress[id].fed: reason = "Full until a win or a long walk."
+	else: bonus = mini(bonus,PetStats.MAX_BOND - pet_progress[id].bond)
+	return {"name":"Packed meal" if meal else item_name(key),"count":count,"gain":bonus if reason.is_empty() else 0,"reason":reason}
+
+func feed_pet(id: String, key: String) -> bool:
+	var plan := feeding(id,key)
+	if plan.reason != "": return _reject(plan.reason)
+	var previous := _snapshot()
+	if key == "meal": meals -= 1
+	else: _take_stack(key)
+	var record: Dictionary = pet_progress[id]
+	record.fed = true
+	PetStats.add_bond(record,plan.gain,"Food")
+	return _commit(previous)
 
 func use_herb(key := "herb") -> int:
 	if base_id(key) != "herb" or stack_count(key) <= 0 or hp >= max_hp():
@@ -1245,11 +1354,11 @@ func _read_traveler(cfg: ConfigFile) -> bool:
 				return false
 		if data.call("area","village") not in ["basement","village"]:
 			return false
-	elif not version is int or version not in [2,3,4,5,6,7,SAVE_VERSION]:
+	elif not version is int or version not in [2,3,4,5,6,7,8,SAVE_VERSION]:
 		return false
 	else:
 		var required: Array = {2:BASE_FIELDS, 3:V3_FIELDS, 4:V3_FIELDS + ["pet_progress"], 5:V5_FIELDS,
-			6:V7_FIELDS, 7:V7_FIELDS, SAVE_VERSION:FIELDS}[version]
+			6:V7_FIELDS, 7:V7_FIELDS, 8:V8_FIELDS, SAVE_VERSION:FIELDS}[version]
 		for key in required:
 			if not cfg.has_section_key("traveler", key):
 				return false
@@ -1284,22 +1393,13 @@ func _read_traveler(cfg: ConfigFile) -> bool:
 		if point is Dictionary and point.get("area") is String and point.area.begins_with("map_") and point.area not in Areas.HOME:
 			waypoints.erase(key)
 	if not Profession.valid(self): return false
-	if not _load_hud(cfg, version >= 3): return false
+	hatched_species = data.call("hatched_species","")
+	if not _read_pets(cfg,version): return false
+	if not _load_hud(cfg,version): return false
 	if not _read_random_growth(cfg): return false
 	xp = clampi(int(data.call("xp",0)),0,level*24-1)
 	hp = clampi(int(data.call("hp",max_hp())),1,max_hp())
 	mp = clampi(int(data.call("mp",max_mp())),0,max_mp())
-	roster.clear()
-	for item in data.call("roster",[]):
-		if not PETS.has(item):
-			return false
-		if item not in roster:
-			roster.append(item)
-	pet = str(data.call("pet",""))
-	if version >= 4:
-		if pet != "" and pet not in roster: return false
-	elif pet not in roster:
-		pet = "" if roster.is_empty() else roster[0]
 	area = data.call("area","village")
 	nickname = str(data.call("nickname","")).left(16)
 	feminine = bool(data.call("feminine",false))
@@ -1327,32 +1427,10 @@ func _read_traveler(cfg: ConfigFile) -> bool:
 		if id not in CHESTS or id in claimed:
 			return false
 		claimed.append(id)
-	hatched_species = data.call("hatched_species","")
 	egg_roll = _roll() if unversioned and egg else data.call("egg_roll","")
 	if not _read_pending_gear(cfg,version) or not _valid_quest(): return false
 	if version < 3 and not hatched_species.is_empty():
 		dolls.append(hatched_species)
-	pet_progress = {}
-	pet_roles = {}
-	if version >= 4:
-		var saved_pets: Dictionary = data.call("pet_progress", {})
-		if saved_pets.size() != roster.size(): return false
-		for id in roster:
-			if not PetStats.valid(saved_pets.get(id)): return false
-		pet_progress = saved_pets
-		# The first v4 saves predate support functions. An empty combat slot
-		# now deliberately means that no companion should follow the traveler.
-		var saved_roles: Dictionary = data.call("pet_roles", {})
-		for role in saved_roles:
-			var id = saved_roles[role]
-			if role not in PET_ROLES or role in ["combat","rest"]: return false
-			if not id is String or id not in roster or pet_role(id) != "rest": return false
-			if pet_progress[id].bond < PET_ROLES[role]: return false
-			# Equipment can be removed after assignment, pausing the bonus.
-			pet_roles[role] = id
-	else:
-		for id in roster:
-			pet_progress[id] = PetStats.starter(id == hatched_species)
 	if unversioned:
 		area = "town" if area == "basement" else "village"
 		spot = START if area == "town" else Vector2(680,864)
@@ -1363,10 +1441,59 @@ func _read_traveler(cfg: ConfigFile) -> bool:
 		spot = START
 	return true
 
+func _read_pets(cfg: ConfigFile, version: int) -> bool:
+	var ids = cfg.get_value("traveler","roster")
+	var active = cfg.get_value("traveler","pet","")
+	var records = cfg.get_value("traveler","pet_progress",{})
+	var roles = cfg.get_value("traveler","pet_roles",{})
+	if not ids is Array or not active is String or not records is Dictionary or not roles is Dictionary: return false
+	if version >= 4 and records.size() != ids.size(): return false
+	roster.clear()
+	pet_progress = {}
+	pet_roles = {}
+	if version < 9:
+		pet_key = ("%s/%d/%s" % [local_profile.strip_edges().to_lower(),slot,hero_name]).sha256_text().left(32)
+	else:
+		pet_key = cfg.get_value("traveler","pet_key")
+		if pet_key.length() != 32 or not pet_key.is_valid_hex_number(): return false
+	for id in ids:
+		if not id is String: return false
+		if version >= 9:
+			if id in pet_progress or not id.begins_with("pet_") or id.length() != 28 or not id.substr(4).is_valid_hex_number(): return false
+			if not PetStats.valid(records.get(id)): return false
+			roster.append(id)
+			pet_progress[id] = records[id]
+		else:
+			if id not in PETS: return false
+			if not first_pet(id).is_empty():
+				if version >= 4: return false
+				continue
+			var hatched: bool = id == hatched_species
+			var progress = records.get(id) if version >= 4 else PetStats.starter(hatched)
+			if not PetStats.valid_progress(progress): return false
+			for key in progress:
+				if key not in ["level","xp","bond","nickname","attributes"]: return false
+			var migrated := _add_pet(id,"Hatched" if hatched else "Captured","Unknown",progress)
+			if not PetStats.valid(pet_progress[migrated]): return false
+	if version < 9:
+		if version >= 4 and active != "" and first_pet(active).is_empty(): return false
+		active = first_pet(active)
+		if version < 4 and active == "" and not roster.is_empty(): active = roster[0]
+	if active != "" and active not in pet_progress: return false
+	pet = active
+	for role in roles:
+		var id = roles[role]
+		if role not in PET_ROLES or role in ["combat","rest"] or not id is String: return false
+		if version < 9: id = first_pet(id)
+		if id not in pet_progress or pet_role(id) != "rest": return false
+		if pet_progress[id].bond < PET_ROLES[role]: return false
+		pet_roles[role] = id
+	return true
+
 func _valid_quest() -> bool:
 	if egg and (egg_roll not in PETS or not hatched_species.is_empty()):
 		return false
-	if not hatched_species.is_empty() and (hatched_species != egg_roll or hatched_species not in roster):
+	if not hatched_species.is_empty() and (hatched_species != egg_roll or first_pet(hatched_species).is_empty()):
 		return false
 	if legacy:
 		return quest == "complete" and claimed.size() == CHESTS.size()
@@ -1399,7 +1526,8 @@ func _read_random_growth(cfg: ConfigFile) -> bool:
 	random_growth = gains
 	return true
 
-func _load_hud(cfg: ConfigFile,current: bool) -> bool:
+func _load_hud(cfg: ConfigFile,version: int) -> bool:
+	var current := version >= 3
 	var defaults = get_script().new()
 	for key in V3_FIELDS:
 		if key in BASE_FIELDS: continue
@@ -1416,8 +1544,13 @@ func _load_hud(cfg: ConfigFile,current: bool) -> bool:
 	if remaining_points()<0 or bindings.size()!=2: return false
 	for bar in 2:
 		if not bindings[bar] is Array or bindings[bar].size()!=8: return false
-		for id in bindings[bar]:
-			if not id is String or not can_bind(bar,id): return false
+		for i in 8:
+			var id = bindings[bar][i]
+			if not id is String: return false
+			if version < 9 and bar == 1 and id in PETS:
+				id = first_pet(id)
+				bindings[bar][i] = id
+			if not can_bind(bar,id): return false
 	for i in friends:
 		if i not in range(3): return false
 	for species in dolls:

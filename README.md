@@ -72,7 +72,9 @@ Press **F6** in battle to see your learned actions. [Drag a skill or spell](docs
 
 ## Train a companion
 
-Press **P**, choose a pet’s **Stats**, then open **Functions**. Combat makes the pet follow you and take its own turn. Wins build Bond and unlock Arms at 30, Armor at 50, Magic at 60 and Soul at 80. **Rest** clears an assignment. **Call** puts that pet back into Combat.
+Each hatch and successful capture adds an individual companion. Press **P** and select **Stats** to inspect one without changing your follower. **Care** lets you rename a pet, mark a favorite and share a meal. **Compare** shows today's attributes beside each companion's growth over six levels. See the [progression and Bond guide](docs/pet-system.md).
+
+Open **Functions** to assign a companion. Combat makes the pet follow you and take its own turn. Wins build Bond and unlock Arms at 30, Armor at 50, Magic at 60 and Soul at 80. **Rest** clears an assignment. **Call** puts that pet back into Combat.
 
 | Function | What changes when you assign a pet |
 | --- | --- |
@@ -82,9 +84,9 @@ Press **P**, choose a pet’s **Stats**, then open **Functions**. Combat makes t
 
 Removing a weapon or chest piece pauses its pet’s effect. Equipping a replacement restores it. Moving the pet to another function restores the gear’s usual colors. [Preview the three functions](docs/funtasy/pet-bindings.png) or [compare all seven elements](docs/funtasy/pet-elements.png).
 
-| [Pet stats](docs/funtasy/pet-stats.png) | [Pet functions](docs/funtasy/pet-functions.png) |
+| [Pet stats](docs/pet-phase1/after/journey/pet-list.png) | [Pet functions](docs/pet-phase1/after/journey/pet-functions.png) |
 | --- | --- |
-| ![Dew Slime's growth and abilities](docs/funtasy/pet-stats.png) | ![Assigning roles in the Pet List](docs/funtasy/pet-functions.png) |
+| ![Maple’s growth and abilities](docs/pet-phase1/after/journey/pet-list.png) | ![Assigning roles in the Pet List](docs/pet-phase1/after/journey/pet-functions.png) |
 
 ## Adjust the display
 

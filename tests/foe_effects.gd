@@ -74,9 +74,10 @@ func _healing() -> void:
 	c.party[1].hp = 0
 	_cast(c,"holy_star")
 	_check(c.events.size() == 2 and c.party[0].hp >= 3900 and c.party[1].hp >= 3900 and p.hp == 4591,"Holy Star revives only fallen allies")
-	p.pet_progress.slime.bond = 100
-	_check(p.set_pet_role("slime","magic",false),"Assign magic pet")
-	var pet_int: int = p.pet_stats("slime").attributes[2]
+	var slime := p.pet
+	p.pet_progress[slime].bond = 100
+	_check(p.set_pet_role(slime,"magic",false),"Assign magic pet")
+	var pet_int: int = p.pet_stats(slime).attributes[2]
 	var b := F.pet_multiplier(pet_int,F.Pets.SPECIES.slime.element == "Light")
 	_check(Effects.healing(p,"recovery") == int(335 * b),"Recovery boosts the full combat base")
 	_check(Effects.healing(p,"recovery",true) == int(305 + 30 * b),"Recovery boosts just the field skill term")

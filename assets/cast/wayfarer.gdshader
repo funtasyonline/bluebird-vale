@@ -6,7 +6,7 @@ render_mode unshaded;
 uniform sampler2D atlas : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform bool portrait = false;
 uniform bool dye_locks = false;
-uniform bool blink = false;
+uniform float blink : hint_range(0., 1.) = 0.;
 uniform vec4 skin : source_color;
 uniform vec4 hair : source_color;
 uniform vec4 staff_jewel : source_color = vec4(0.);
@@ -47,11 +47,14 @@ void fragment() {
 		// the eyelashes and the brow even with a deep complexion.
 		float eye_paint = 1.-smoothstep(.025,.135,ink.r-ink.b);
 		ink = mix(mix(complexion,fiber,locks),ink,mask*eye_paint);
-		if (blink && mask > 0.) {
-			float lash = abs(eye.y+.021-2.35*eye.x*eye.x);
+		if (blink > 0. && mask > 0.) {
+			float height = eye.y+.021-2.35*eye.x*eye.x;
+			float upper = height-(1.-blink)*(.112-6.*eye.x*eye.x);
+			float lower = -height-(1.-blink)*.076;
+			float covered = smoothstep(-.006,0.,max(upper,lower));
+			float lash = (1.-smoothstep(.003,.012,abs(upper)))*(1.-smoothstep(.058,.08,abs(eye.x)));
 			vec3 lid = srgb(skin.rgb)*vec3(1.063,.95,.96);
-			ink = mix(ink,mix(lid,vec3(.17,.075,.06),
-					(1.-smoothstep(.003,.012,lash))*(1.-smoothstep(.058,.08,abs(eye.x)))),mask);
+			ink = mix(ink,mix(lid,vec3(.17,.075,.06),lash),mask*max(covered,lash));
 		}
 	} else if (staff_jewel.a > 0. && local.y > .72) {
 		// Only the jade is cool in the painted crown. Preserve its white

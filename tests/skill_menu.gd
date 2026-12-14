@@ -118,7 +118,7 @@ func _spell_list() -> void:
 	await tap(KEY_F6)
 	press(menu,"Healing Spring")
 	await click_control(menu.choices[1])
-	check(a.hero_order=="cast:healing_spring" and a.hero_target==-3 and a.companion=="slime","Ally choice waits for pet")
+	check(a.hero_order=="cast:healing_spring" and a.hero_target==-3 and a.companion==a.fight.profile.pet and a.companion!="","Ally choice waits for pet")
 	check(a.stage.rings.ally0.width>2,"Mark the queued ally during pet selection")
 	check(c.profile.mp==mp and c.party[0].hp==1,"Staging spends no resources")
 	await tap(KEY_F7)
@@ -147,7 +147,7 @@ func _observe() -> void:
 	var a := await _battle("Journeyman","Beastmaster")
 	await tap(KEY_F6)
 	press(a.command_menu,"Observe")
-	check(a.hero_order=="cast:observe" and a.hero_target==-1 and a.companion=="slime","Pack effect needs no target")
+	check(a.hero_order=="cast:observe" and a.hero_target==-1 and a.companion==a.fight.profile.pet and a.companion!="","Pack effect needs no target")
 	await tap(KEY_F7)
 	await until_acted()
 	for foe in a.fight.enemies:

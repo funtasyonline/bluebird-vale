@@ -36,7 +36,7 @@ static func pet_multiplier(intel: int, matching: bool, coefficient := 0.0025) ->
 static func school(p, row: Dictionary) -> Dictionary:
 	var id := support(p,"magic")
 	var pet: int = p.pet_stats(id).attributes[2] if id != "" else 0
-	var matching: bool = id != "" and Pets.SPECIES[id].element == row.element
+	var matching: bool = id != "" and p.pet_element("magic") == row.element
 	# Current gear grants flat stats already included in stats(). Vale has
 	# no separate school affixes or faith points. Their neutral values apply.
 	return {"intel":p.stats()[2],"level":rank(p),"gear":0,"pet":pet,"matching":matching,

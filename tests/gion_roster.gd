@@ -45,9 +45,10 @@ func run() -> void:
 		var saved:=Data.new()
 		saved.local_profile=id
 		check(saved.load_profile(0) and saved.egg_roll==id,"Save rolled egg")
-		check(saved.hatch() and saved.pet==id and saved.pet_progress[id].bond==10,"Hatch "+id)
-		check(p.recruit(id) and p.choose_pet(id),"Follow "+id)
-		check(p.assign_slot(1,i,id),"Bind "+id)
+		check(saved.hatch() and saved.pet_species(saved.pet)==id and saved.pet_progress[saved.pet].bond==10,"Hatch "+id)
+		check(p.recruit(id) and p.choose_pet(p.first_pet(id)),"Follow "+id)
+		var first:=p.pet
+		check(p.assign_slot(1,i,first),"Bind "+id)
 		for action in ["skill","magic"]:
 			p.rest()
 			var fight:=Combat.new(p,id,8)
@@ -58,10 +59,15 @@ func run() -> void:
 		var capture:=Combat.new(p,id)
 		capture.enemy_hp=1
 		capture.rng.seed=13
-		check(capture.resolve("seal","guard") and id in capture.captures,"Seal "+id)
-	check(p.save_profile()==OK,"Save all seven")
+		check(capture.resolve("seal","guard") and capture.captured_ids == [p.roster.back()] and p.pet_species(p.roster.back()) == id,"Seal "+id)
+		var second:String=p.roster.back()
+		check(first!=second and p.pet_species(second)==id and p.pet==first,"Separate individuals for "+id)
+		check(p.bindings[1][i]==first and p.pet_progress[second].xp==0 and p.pet_progress[second].bond==0,"Keep original shortcut and rewards for "+id)
+	check(p.roster.size()==14 and p.owned_species().size()==7,"Count each species only once in Collection")
+	check(p.save_profile()==OK,"Save both sets of seven")
 	var resumed:=Data.new()
-	check(resumed.load_profile(0) and resumed.roster==p.roster and resumed.bindings==p.bindings,"Resume all seven")
+	check(resumed.load_profile(0) and resumed.roster==p.roster and resumed.bindings==p.bindings
+		and resumed.pet_progress==p.pet_progress and resumed.pet==p.pet,"Resume all fourteen with independent progress")
 	var area:=Areas.new("gion")
 	for id in Work.NAMES:
 		if not Work.local_trade(id):
@@ -97,7 +103,7 @@ func _roster_ui(p: Data) -> void:
 	var panel=game.hud.panels.windows.book
 	var initial:=p.pet
 	var before:=p._snapshot()
-	await click_control(panel.find_child("Inspect_dark_sheep",true,false))
+	await click_control(panel.find_child("Inspect_"+initial,true,false))
 	await _settle()
 	var detail=panel.get_node_or_null("PetCloseup")
 	if check(detail!=null,"Open a collected miniature"):
@@ -116,7 +122,7 @@ func _roster_ui(p: Data) -> void:
 	for species in Data.PetStats.GION:
 		# Let Godot retire the previous viewport before opening the next one.
 		await process_frame
-		game.hud.panels._closeup(species,"book")
+		game.hud.panels._closeup(p.first_pet(species),"book")
 		var view=panel.get_node_or_null("PetCloseup")
 		check(view!=null and view.model.model==species,"Correct model in "+species+" closeup")
 		if view: game.hud.panels.close_top()
@@ -134,7 +140,7 @@ func _roster_ui(p: Data) -> void:
 	await _settle()
 	await shot("gion-battle-pets")
 	a.show_panel("pets")
-	check(a.command_menu.choices.size()==7,"Switch menu reaches all seven")
+	check(a.command_menu.choices.size()==14,"Switch menu reaches both members of each species")
 	await shot("companions-swap")
 	a.close_panel()
 	a.fight.outcome="Escaped"
@@ -210,7 +216,7 @@ func _catalog_fx() -> void:
 
 func _timeline(p: Data) -> void:
 	p.rest()
-	p.choose_pet("water_spider")
+	p.choose_pet(p.first_pet("water_spider"))
 	var arena:=Control.new()
 	root.add_child(arena)
 	arena.size=Vector2(800,600)

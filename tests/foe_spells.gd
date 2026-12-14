@@ -208,7 +208,7 @@ func _healing() -> void:
 	p.hp = 1
 	c.party[0].hp = 1
 	c.party[1].hp = 0
-	c.pet_health.slime = 1
+	c.pet_health[p.pet] = 1
 	_cast(c,"rain_of_grace",false)
 	check(p.hp == p.max_hp() and c.party[0].hp == c.party[0].max_hp(),"Rain of Grace heals even on misses")
-	check(c.party[1].hp == 0 and c.pet_health.slime == c.pet_sheets.slime.max_hp,"Rain heals living combat pets without reviving")
+	check(c.party[1].hp == 0 and c.pet_health[p.pet] == c.pet_sheets[p.pet].max_hp,"Rain heals living combat pets without reviving")

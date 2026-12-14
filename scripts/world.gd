@@ -3,6 +3,7 @@ signal interact(key: String)
 signal encounter(species: String)
 signal invalid_ground
 signal found_herb
+signal pet_bond(message: String)
 const Data = preload("res://scripts/profile.gd")
 const Areas = preload("res://scripts/areas.gd")
 const Landscape = preload("res://scripts/landscape.gd")
@@ -185,7 +186,8 @@ func refresh() -> void:
 	work_tag.position.y = signs["hero"].position.y - 23
 	ally.visible = not profile.pet.is_empty()
 	if ally.visible:
-		ally.setup(profile.pet,Actor.field_height(profile.pet))
+		var species := profile.pet_species(profile.pet)
+		ally.setup(species,Actor.field_height(species))
 	for key in chests:
 		chests[key].set_kind("open" if key in profile.claimed else "closed")
 	var target := Areas.objective(profile)
@@ -396,6 +398,10 @@ func _physics_process(delta: float) -> void:
 	hero.step_direction(hero.position-previous)
 	profile.spot = hero.position
 	var walked := hero.position.distance_to(previous)
+	var message := profile.walk_pet(walked)
+	if message != "":
+		ally.perform("Heart")
+		pet_bond.emit(message)
 	travel_time += delta
 	queue_redraw()
 	# Explicit pet challenges, quests and service routes keep their destination.

@@ -20,6 +20,8 @@ const FRUSTUM := 4.04
 const ELEVATION := 0.42
 const FOCUS := 1.15
 const ACTION_SECONDS := 0.24
+const WALK_BLEND_SECONDS := 0.15
+const WALK_RATE := TAU * 2.1
 
 var walk := false
 var work_skill := ""
@@ -46,10 +48,10 @@ var appearance: Array = []
 var _height := 0.0
 var _age := 0.0
 var _stride := 0.0
+var _walk_progress := 0.0
 var _hit := 0.0
 var _frame := -1
 var _heading := -1
-var _moving := false
 var _gesture := ""
 var _gesture_time := 0.0
 var _bubble: Label
@@ -168,7 +170,7 @@ func _draw() -> void:
 		_contact_at(figure.body.global_position, Vector2(1.35, 0.41), pixels)
 		return
 	var pet := model in ["hare", "fox"]
-	var sole := Vector3(0, -0.483 if pet else -0.14, 0.08)
+	var sole := Vector3(0, -0.483, 0.08) if pet else Figure.BOOT_SOLE
 	var size := Vector2(0.51, 0.22) if pet else Vector2(0.68, 0.30)
 	for pivot in (figure.legs if pet else figure.feet):
 		_contact_at(pivot.global_transform * sole, size, pixels)
@@ -213,9 +215,11 @@ func setup(key: String, height: float, dye: int = -1, p = null, calling := "") -
 			if role == "arms" and not equipment.has("weapon"): continue
 			var id: String = p.active_pet(role)
 			if id != "" and id != calling:
-				dyes[role] = PetStats.TINTS[PetStats.SPECIES[id].element]
-		if show_magic_orb: magic = p.active_pet("magic")
-	_sync_orb("" if magic == calling else magic,height)
+				dyes[role] = PetStats.TINTS[p.pet_element(role)]
+		if show_magic_orb:
+			var orb_id: String = p.active_pet("magic")
+			if orb_id != "" and orb_id != calling: magic = p.pet_species(orb_id)
+	_sync_orb(magic,height)
 	if magic_orb:
 		# Leave room for the plume and the tip of the mage's hat.
 		var top := height
@@ -293,13 +297,21 @@ func _process(delta: float) -> void:
 	if not figure or not is_visible_in_tree():
 		return
 	_age += delta
-	if walk:
-		_stride = fmod(_stride + delta * 15.5, TAU)
+	var blending := _walk_progress != float(walk)
+	_walk_progress = move_toward(_walk_progress, float(walk), delta / WALK_BLEND_SECONDS) if figure.traveler else float(walk)
+	if _walk_progress > 0.0:
+		var rate := 15.5
+		if figure.traveler:
+			rate = TAU * 1.75 if preview else WALK_RATE / figure.body.scale.z
+		_stride = fmod(_stride + delta * rate * _walk_progress, TAU)
 	var changing := _hit != 0.0 or _gesture_time>0.0 or prayer_pose > 0. or cast_weight>0.
 	_gesture_time = maxf(0.,_gesture_time-delta)
 	_hit = move_toward(_hit, 0.0, delta / ACTION_SECONDS)
-	var frame := floori((_age + phase) * (24.0 if walk or work_motion or changing else 12.0 if preview else 7.0))
-	if frame == _frame and facing == _heading and walk == _moving and not changing:
+	var fps := 24.0 if walk or work_motion or changing else 12.0 if preview else 7.0
+	if figure.traveler and not work_motion:
+		fps = 30.0 if walk or changing else 15.0
+	var frame := floori((_age + phase) * fps)
+	if frame == _frame and facing == _heading and not blending and not changing:
 		return
 	# Hidden villagers outside the camera should not render idle frames.
 	var screen := get_global_transform_with_canvas().origin
@@ -312,9 +324,9 @@ func _pose() -> void:
 	if not figure:
 		return
 	_heading = facing
-	_moving = walk
 	figure.rotation.y = facing * PI / 4 + preview_yaw
-	figure.pose(_stride, walk, (_age + phase) * (1.35 if preview else 1.0), _hit)
+	var time := (_age + phase) * (1.35 if preview and not figure.traveler else 1.0)
+	figure.pose(_stride, walk, time, _hit, _walk_progress)
 	if work_motion:
 		work_motion.pose(work_time)
 	elif prayer_pose > 0.:

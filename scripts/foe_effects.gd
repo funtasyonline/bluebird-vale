@@ -91,8 +91,9 @@ static func cast(c, row: Dictionary, target: int, hits: Array[int]) -> void:
 			c.Techniques.heal(c,i,_battle_heal(c,row.effect,member),row.name)
 			continue
 		var key: String = c.Techniques.friend_key(i,pet)
-		var subject: String = F.Pets.SPECIES[member.pet].name if pet else member.hero_name
+		var subject: String = member.pet_name(member.pet) if pet else member.hero_name
 		if _support(c,row,key,ghost_roll):
+			if pet and i == 0: c.trained_pets[member.pet] = true
 			c.note("hero",key,"%s · %s" % [row.name,subject],row.name,"guard")
 		else:
 			_missed(c,row,key,subject)

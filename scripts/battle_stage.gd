@@ -102,7 +102,8 @@ func build(combat: Combat) -> void:
 		var model := p.race.to_lower()
 		_spawn(key,model,HEROES[i],_height(model),p.max_hp(),p)
 		if p.pet!="":
-			_spawn("pet" if i==0 else "buddy%d"%(i-1),p.pet,pet_places[i],_height(p.pet))
+			var species := p.pet_species(p.pet)
+			_spawn("pet" if i==0 else "buddy%d"%(i-1),species,pet_places[i],_height(species))
 		if i!=0:
 			S.label(actors[key],Rect2(-65,23,130,19),p.hero_name,11,S.CREAM,true).clip_text=true
 	add_child(indicator)
@@ -165,10 +166,11 @@ func preview_pet(id: String) -> void:
 			actors.pet.hide()
 			pads.pet.hide()
 		return
-	if not actors.has("pet"): _spawn("pet",id,pet_places[0],_height(id))
+	var species := p.pet_species(id)
+	if not actors.has("pet"): _spawn("pet",species,pet_places[0],_height(species))
 	actors.pet.show()
 	pads.pet.show()
-	actors.pet.setup(id,_height(id))
+	actors.pet.setup(species,_height(species))
 
 func choose(actor: String, previous := -1, friend := "") -> void:
 	active = actor

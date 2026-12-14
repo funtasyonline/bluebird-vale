@@ -12,14 +12,14 @@ func check(ok: bool, message: String) -> void:
 		failures += 1
 		push_error("FAIL: " + message)
 
-func _owner(id: String, level := 1, testing := false) -> Data:
+func _owner(species: String, level := 1, testing := false) -> Data:
 	var p := Data.new(testing)
 	p.level = level
 	p.legacy = true
 	p.equipment = {"weapon":"weapon","chest":"armour"}
-	p.recruit(id)
-	p.pet_progress[id].bond = 80
-	p.set_pet_role(id,"arms",false)
+	p.recruit(species)
+	p.pet_progress[p.pet].bond = 80
+	p.set_pet_role(p.pet,"arms",false)
 	return p
 
 func _fight(p: Data, species: String, party := []) -> Combat:
@@ -74,9 +74,9 @@ func _skills() -> void:
 	check(c.resolve("guard") and c.events[1].actor == "ally0" and c.events[1].element == "Wood"
 		and c.enemy_max - c.enemy_hp == int(c.basic_power(ally) * 1.5) + 3,"Ally uses its own Arms pet")
 	p.recruit("fox")
-	p.set_pet_role("fox","combat",false)
+	p.set_pet_role(p.first_pet("fox"),"combat",false)
 	ally.recruit("metal_slug")
-	ally.set_pet_role("metal_slug","combat",false)
+	ally.set_pet_role(ally.first_pet("metal_slug"),"combat",false)
 	c = _fight(p,"earth_slime",[ally])
 	check(c.resolve("cast:unleash","guard") and c.events[1].element == "Fire" and c.events[2].element == "Metal","Unleash uses the attacking combat pets")
 
@@ -88,14 +88,14 @@ func _spells() -> void:
 	c = _fight(p,"metal_slug")
 	check(c.resolve("cast:fireball") and c.events[0].element == "Fire" and c.enemy_hp < c.enemy_max,"Spell keeps its own element")
 	var hp := c.enemy_hp
-	p.set_pet_role("slime","rest",false)
+	p.set_pet_role(p.first_pet("slime"),"rest",false)
 	c = _fight(p,"metal_slug")
 	check(c.resolve("cast:fireball") and hp == c.enemy_hp,"Removing Arms does not affect spell damage")
 	p.job = "Journeyman"
-	p.set_pet_role("slime","arms",false)
+	p.set_pet_role(p.first_pet("slime"),"arms",false)
 	p.recruit("earth_slime")
-	p.pet_progress.earth_slime.bond = 60
-	p.set_pet_role("earth_slime","magic",false)
+	p.pet_progress[p.roster.back()].bond = 60
+	p.set_pet_role(p.first_pet("earth_slime"),"magic",false)
 	c = _fight(p,"metal_slug")
 	check(c.resolve("magic") and c.events[0].element == "Earth","Borrowed spells take Magic, independent of Arms")
 	c = _fight(Data.new(),"metal_slug",[p])
@@ -104,7 +104,7 @@ func _spells() -> void:
 
 func _armor() -> void:
 	var p := _owner("slime")
-	p.set_pet_role("slime","armor",false)
+	p.set_pet_role(p.first_pet("slime"),"armor",false)
 	var c := _fight(p,"fire_beetle")
 	var foe := c.enemies[0]
 	foe.damage = 95 # 100 power before Water resistance and the front row modifier.
@@ -123,7 +123,7 @@ func _armor() -> void:
 		and c.events[-1].element_multiplier == 0.5,"Incoming attacks check the actual recipient's armor")
 	c = _fight(p,"fox")
 	var magic := Combat.EnemyCombat.incoming(c,c.enemies[0],p,"hero",true)
-	p.set_pet_role("slime","rest",false)
+	p.set_pet_role(p.first_pet("slime"),"rest",false)
 	check(magic == Combat.EnemyCombat.incoming(c,c.enemies[0],p,"hero",true),"Armor's elemental resistance is melee only")
 
 func _initialize() -> void:

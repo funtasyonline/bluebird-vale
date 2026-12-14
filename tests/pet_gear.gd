@@ -24,7 +24,7 @@ func _wearer(kit: String) -> Data:
 	p.hatched_species = "fox"
 	for id in Data.PetStats.GION + ["fox","hare"]:
 		p.recruit(id)
-		p.pet_progress[id].bond = 100
+		p.pet_progress[p.roster.back()].bond = 100
 	return p
 
 # Compare visible surface overrides, including swatches shared by multiple
@@ -48,7 +48,7 @@ func _colors(actor: Actor) -> Dictionary:
 	return colors
 
 func _assign(p: Data, actor: Actor, arms: String, armor: String) -> Dictionary:
-	check(p.set_pet_role(arms,"arms",false) and p.set_pet_role(armor,"armor",false),"Assign both pets")
+	check(p.set_pet_role(p.first_pet(arms),"arms",false) and p.set_pet_role(p.first_pet(armor),"armor",false),"Assign both pets")
 	actor.setup("human",actor._height,p.dye,p)
 	return _colors(actor)
 
@@ -80,7 +80,7 @@ func _inspect(kit: String, p: Data, normal: Actor, active: Actor) -> void:
 			"Chest_Art/Skin","Head_Art/Hair","Necklace_Art/Jade","Diadem_Art/Pigment_44377c",
 			"Diviner_Boot_Art/Pigment_44377c","Soldier_Gloves_Art/Pigment_98b6c2","Trail_Gloves_Art/Honey"]:
 			check(combined.get(key) == initial[key],kit + " keeps " + key)
-	active.setup("human",active._height,p.dye,p,"hare")
+	active.setup("human",active._height,p.dye,p,p.first_pet("hare"))
 	var arms_only := _colors(active)
 	check(arms_only[weapon] == combined[weapon] and arms_only[chest] == initial[chest],
 		"Calling the armor pet restores just the clothing")
@@ -91,11 +91,11 @@ func _inspect(kit: String, p: Data, normal: Actor, active: Actor) -> void:
 	active.prayer_pose = 0.
 	active.setup("human",active._height,p.dye,p)
 	check(_colors(active) == combined,"Restore pet colors after Prayer")
-	p.set_pet_role("fox","rest",false)
+	p.set_pet_role(p.first_pet("fox"),"rest",false)
 	active.setup("human",active._height,p.dye,p)
 	var coat_only := _colors(active)
 	check(coat_only[weapon] == initial[weapon] and coat_only[chest] == combined[chest],"Restore just the weapon")
-	p.set_pet_role("hare","rest",false)
+	p.set_pet_role(p.first_pet("hare"),"rest",false)
 	active.setup("human",active._height,p.dye,p)
 	check(_colors(active) == initial,"Restore the entire original " + kit + " palette")
 	_assign(p,active,"fox","hare")
@@ -112,7 +112,7 @@ func _element_sheet() -> void:
 		S.label(studio,Rect2(column,cell.y-14,cell.x,28),Data.PETS[id].element,12,S.INK,true,true)
 		for row in 2:
 			var p := _wearer("Soldier" if row == 0 else "Diviner")
-			check(p.set_pet_role(id,"arms" if row == 0 else "armor",false),"Show " + id)
+			check(p.set_pet_role(p.first_pet(id),"arms" if row == 0 else "armor",false),"Show " + id)
 			# Leave room on the left for the drawn sword.
 			var at := Vector2(column+cell.x*(.59 if row == 0 else .5),cell.y*(.59 if row == 0 else 1.45)+height*.44)
 			var actor := _actor(studio,"human",at,height,p)

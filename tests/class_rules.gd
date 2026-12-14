@@ -89,7 +89,7 @@ func _migration(folder: String) -> void:
 	for key in Data.CLASS_FIELDS: cfg.erase_section_key("traveler",key)
 	cfg.set_value("traveler","version",5)
 	cfg.erase_section("work")
-	for key in ["stacks","bag_size"]: cfg.erase_section_key("traveler",key)
+	for key in ["stacks","bag_size","pet_key"]: cfg.erase_section_key("traveler",key)
 	cfg.save(p.file_path())
 	var loaded := player("Soldier","Axeman")
 	check(loaded.load_profile(0) and loaded.current_class()=="Diviner" and loaded.mp==50,"v5 resets class fields but keeps progress")
@@ -155,7 +155,7 @@ func _journeyman() -> void:
 	check(c.seal_limit()>floori(c.enemy_max*.5),"Ensnare improves capture")
 	check(c.resolve("cast:tame") and c.seal_limit()==c.enemy_max,"Tame makes a healthy target capturable")
 	c.rng.seed = 13
-	check(c.resolve("seal") and p.sealed_count==1 and p.pet=="fox","Seal a tamed fox")
+	check(c.resolve("seal") and p.sealed_count==1 and p.pet_species(p.pet)=="fox","Seal a tamed fox")
 	p = player("Journeyman","Martial Artist")
 	c = Combat.new(p,"fox")
 	check(c.resolve("cast:hide") and c.outcome == "Escaped" and p.mp == p.max_mp(),"Solo Hide escapes for free")

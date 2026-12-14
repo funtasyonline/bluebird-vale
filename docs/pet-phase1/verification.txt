@@ -1,0 +1,57 @@
+arrival PASS PLAYTEST: 43 checks, 0 failures
+cast PASS PLAYTEST: 70 checks, 0 failures
+cast_rig PASS Cast rigs: 848 checks, 0 failures
+character_slots PASS PLAYTEST: 45 checks, 0 failures
+class_rules PASS Class rules: 427 checks, 0 failures
+custom_items PASS PLAYTEST: 113 checks, 0 failures
+custom_maps PASS PLAYTEST: 39 checks, 0 failures
+display_settings PASS Display settings: 35 checks, 0 failures
+encounters PASS PLAYTEST: 322 checks, 0 failures
+enemy_balance PASS Enemy balance: 4704 fights, 0 failures
+enemy_combat PASS Enemy combat: 2131 checks, 0 failures
+enemy_stats PASS Enemy stats: 78 checks, 0 failures
+foe_effects PASS FOE healing and status effects, 0 failures
+foe_formulas PASS Shared FOE formulas · 55 checks, 0 failures
+foe_physical PASS FOE physical: 33 public casts, 0 failures
+foe_spells PASS FOE spells: 199 checks, 0 failures
+formation PASS PLAYTEST: 100 checks, 0 failures
+gion PASS PLAYTEST: 789 checks, 0 failures
+gion_rooms PASS PLAYTEST: 157 checks, 0 failures
+gion_roster PASS PLAYTEST: 3166 checks, 0 failures
+gion_stories PASS PLAYTEST: 470 checks, 0 failures
+hud PASS PLAYTEST: 47 checks, 0 failures
+journey PASS PLAYTEST: 37 checks, 0 failures
+level_growth PASS Level growth: 47 checks, 0 failures
+loot PASS PLAYTEST: 148 checks, 0 failures
+mage_playback PASS PLAYTEST: 148 checks, 0 failures
+milestone2 PASS PLAYTEST: 72 checks, 0 failures
+npc_quests PASS PLAYTEST: 48 checks, 0 failures
+pet_care PASS Pet care: 0 failures
+pet_display PASS PLAYTEST: 71 checks, 0 failures
+pet_elements PASS Pet elements: 43 checks, 0 failures
+pet_functions PASS PLAYTEST: 73 checks, 0 failures
+pet_gear PASS Pet gear: 228 checks, 0 failures
+pet_growth PASS Growth passed for 2560 individuals at levels [1, 10, 25, 50, 75, 99]
+pet_individuals PASS Individual pets: 0 failures
+pet_journey PASS PLAYTEST: 107 checks, 0 failures
+pet_orb PASS PLAYTEST: 40 checks, 0 failures
+pet_role_ui PASS PLAYTEST: 35 checks, 0 failures
+pet_rules PASS Pet rules: 121 checks, 0 failures
+pet_training PASS Pet training: 0 failures
+playtest PASS PLAYTEST: 1973 checks, 0 failures
+resize PASS PLAYTEST: 54 checks, 0 failures
+skill_book PASS PLAYTEST: 36 checks, 0 failures
+skill_catalog PASS Skill catalog: 180 entries, 23 classes, 0 failures
+skill_drag PASS PLAYTEST: 72 checks, 0 failures
+skill_execution PASS Skill execution: 150 battle, 19 field (9 shared), 20 passive, 0 failures
+skill_field PASS PLAYTEST: 100 checks, 0 failures
+skill_icons PASS PLAYTEST: 51 checks, 0 failures
+skill_menu PASS PLAYTEST: 30 checks, 0 failures
+skill_testing PASS PLAYTEST: 46 checks, 0 failures
+skill_testing_battle PASS Battle testing mode: 0 failures
+skill_testing_field PASS PLAYTEST: 593 checks, 0 failures
+skill_testing_ui PASS PLAYTEST: 103 checks, 0 failures
+work_skills PASS PLAYTEST: 771 checks, 0 failures
+GL Compatibility pet_display PLAYTEST: 87 checks, 0 failures
+GL Compatibility pet_journey PLAYTEST: 116 checks, 0 failures
+GL Compatibility skill_testing PLAYTEST: 49 checks, 0 failures

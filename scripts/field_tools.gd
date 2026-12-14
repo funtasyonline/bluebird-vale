@@ -120,12 +120,12 @@ func _expression(key: String) -> void:
 		S.label(b,Rect2(2,46,78,22),id,13,S.CREAM,true)
 
 func _album() -> void:
-	var found := profile.dolls if album_dolls else Array(profile.roster)
+	var found := profile.dolls if album_dolls else profile.owned_species()
 	var ids := Data.PetStats.collection(profile)
 	var pages := ceili(ids.size()/3.0)
 	album_page = clampi(album_page,0,pages-1)
 	for i in 2:
-		var count := profile.roster.size() if i==0 else profile.dolls.size()
+		var count := profile.owned_species().size() if i==0 else profile.dolls.size()
 		var caption := "%s    %d / %d" % ["Cards" if i==0 else "Dolls",count,ids.size()]
 		S.button(frame,Rect2(15+169*i,34,165,28),caption,_album_tab.bind(i==1),album_dolls==(i==1))
 	for i in mini(3,ids.size()-3*album_page):
@@ -278,7 +278,7 @@ func _invite(key: String) -> void:
 			var row := S.plate(frame,Rect2(12,235+43*i,340,41),"inset")
 			var active := other.slot in party_slots
 			S.label(row,Rect2(8,1,202,20),other.hero_name,13,S.GOLD).clip_text=true
-			var detail: String = other.current_class() + (" · "+Data.PETS[other.pet].name if other.pet!="" else "")
+			var detail: String = other.current_class() + (" · "+other.pet_name(other.pet) if other.pet!="" else "")
 			S.label(row,Rect2(8,19,202,18),detail,11,S.CREAM).clip_text=true
 			var b := S.button(row,Rect2(211,6,122,29),"Remove" if active else "Add to party",_party.bind(other.slot),active)
 			if not active and not other.preferences.Party:
