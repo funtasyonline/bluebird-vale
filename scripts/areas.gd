@@ -1,12 +1,32 @@
 extends RefCounted
 ## The field, map and guide all use these world coordinates. Points are at the feet.
 const Gion = preload("res://scripts/gion.gd")
-const TITLES = {"gion":"Gion", "town":"Town Center", "dungeon":"Newbie Dungeon", "village":"Bluebird Village"}
-const HOME = {"gion":Gion.HOME, "town":Vector2(768,540), "dungeon":Vector2(456,384), "village":Vector2(680,864)}
+const Rooms=preload("res://scripts/gion_rooms.gd")
+static var TITLES = {"gion":"Gion", "town":"Town Center", "dungeon":"Newbie Dungeon", "village":"Bluebird Village"}
+static var HOME = {"gion":Gion.HOME, "town":Vector2(768,540), "dungeon":Vector2(456,384), "village":Vector2(680,864)}
 const CHESTS = ["armory", "storeroom", "hatchery"]
 const MEADOW = Rect2(3024,552,800,700)
 const POND = Rect2(1490,1140,370,188)
 const NPCS = {
+	"stranger":["Strange old man","Traveler","gion",Vector2(29,279)*Gion.TILE,"head","human",0],
+	"granny":["Old woman","Orchard","gion",Vector2(84,49)*Gion.TILE,"resident","elf",1],
+	"bern":["Bern","Grandfather","gion",Vector2(49,215)*Gion.TILE,"head","dwarf",2],
+	"fruit":["Goldie","Apprentice","gion",Vector2(52,165)*Gion.TILE,"resident","elf",0],
+	"moore":["Moore","Gatekeeper","gion",Vector2(18,48)*Gion.TILE,"keeper","human",1],
+	"fanny":["Fanny","Courier","gion",Vector2(56,186)*Gion.TILE,"guide","human",2],
+	"rob":["Rob","Watchman","gion",Vector2(49,53)*Gion.TILE,"merchant","dwarf",0],
+	"al":["Al","Herdsman","gion",Vector2(48,187)*Gion.TILE,"keeper","dwarf",1],
+	"sepp":["Sepp","Letter writer","gion",Vector2(30,259)*Gion.TILE,"merchant","human",2],
+	"amy":["Amy","Herbalist","gion",Vector2(52,108)*Gion.TILE,"guide","elf",0],
+	"claire":["Claire","Baker","gion",Vector2(65,195)*Gion.TILE,"resident","human",1],
+	"linda":["Linda","Farmer","gion",Vector2(42,103)*Gion.TILE,"resident","human",2],
+	"fro":["Fro","Apprentice","gion",Vector2(48,213)*Gion.TILE,"merchant","dwarf",0],
+	"ken":["Ken","Field cook","gion",Vector2(32,103)*Gion.TILE,"merchant","human",1],
+	"agnes":["Agnes","Gardener","gion",Vector2(69,283)*Gion.TILE+Vector2(-67,-85),"guide","elf",2],
+	"tree":["Old Tree","Whispering oak","gion",Vector2(15,21)*Gion.TILE,"head","dwarf",0],
+	"bobo":["Bobo","Lost puppy","gion",Vector2(74,224)*Gion.TILE,"resident","fox",1],
+	"melanie":["Melanie","Fisher","gion",Vector2(69,257)*Gion.TILE,"resident","elf",2],
+	"bernard":["Bernard","Farmer","gion",Vector2(41,137)*Gion.TILE,"keeper","dwarf",0],
 	"stein":["Stein","Wainwright","gion",Vector2(35,198)*Gion.TILE,"resident","human",1],
 	"kirk":["Kirk","Carpenter","gion",Vector2(35,375)*Gion.TILE,"resident","dwarf",2],
 	"angie":["Angie","Orchardist","gion",Vector2(48,275)*Gion.TILE,"merchant","elf",0],
@@ -16,8 +36,8 @@ const NPCS = {
 	"host":["Mika", "Town guide", "gion", Vector2(41,192)*Gion.TILE, "guide", "human", 2],
 	"angler":["Lio", "Angler", "gion", Vector2(63,288)*Gion.TILE, "merchant", "dwarf", 0],
 	"ranger":["Taro", "Pet trainer", "gion", Vector2(35,322)*Gion.TILE, "resident", "elf", 1],
-	"head":["Elder Nori", "Village Head", "town", Vector2(864,480), "head", "human", 1],
-	"clerk":["Lian", "Archivist", "town", Vector2(588,420), "merchant", "elf", 0],
+	"head":["Jeff", "Village Head", "town", Vector2(864,480), "head", "human", 1],
+	"clerk":["Garbon", "Archivist", "town", Vector2(1050,420), "merchant", "elf", 0],
 	"porter":["Oren", "Porter", "town", Vector2(1056,672), "resident", "dwarf", 2],
 	"guide":["Mina", "Dungeon guide", "dungeon", Vector2(552,360), "guide", "human", 2],
 	"inn":["Emi", "Innkeeper", "village", Vector2(1200,1224), "merchant", "human", 2],
@@ -36,15 +56,34 @@ const LINKS = {
 	"hall":["village","town",Vector2(768,648)]
 }
 const TALK = {
+	"stranger":"Red apples keep better in the cool air behind the forge.",
+	"granny":"I count the windfalls before the birds get to them.",
+	"bern":"Goldie knows this town better than I ever will.",
+	"fruit":"The farmhouse teaches two trades. Ask about herbs as well as fruit.",
+	"moore":"Your pass is ready. The city crossing is still closed.",
+	"fanny":"Rob keeps watch at the bend in the north road.",
+	"rob":"I can see the fields all the way to the city gate.",
+	"al":"Once you reach level 3, come help me find my bull.",
+	"sepp":"My ink dries before the post leaves Gion.",
+	"amy":"Honey for sweetness, ginger for warmth.",
+	"claire":"My sister lives near the Temple of Earth.",
+	"linda":"Roos always said he would take the north road.",
+	"fro":"Fresh bread arrives at the Deli every morning.",
+	"ken":"Meet me here once you have earned 30 fame.",
+	"agnes":"Cloudie has a house just west of the market.",
+	"tree":"The leaves rustle in the breeze.",
+	"bobo":"The puppy races a circle around your feet.",
+	"melanie":"Have you seen a puppy on the eastern lane?",
+	"bernard":"Once your Farming reaches 40, I can use your help.",
 	"host":"Welcome to Gion! Follow the road east to the fountain and healer. The pasture is northwest. Taro trains pets in the tall grass southwest of town.",
 	"angler":"You can see the fish market from here. They hang lanterns over the water for the last boats home.",
 	"ranger":"Walk through golden grass outside town to find wild pets. Roads and shops are safe. Only Beastmasters and Beastlords can capture wild pets with Seal Stones.",
-	"clerk":"New arrivals sign the ledger with Elder Nori. Look for the gold diamond beside the reception desk.",
+	"clerk":"New arrivals sign the ledger with Jeff. Look for the gold diamond beside the reception desk.",
 	"porter":"The stairwell is through the east passage. The red carpet leads outside once the elder has your report.",
 	"guide":"East for the armory, then south past the crates. The last chest opens when you have both sets of gear. These stairs are always open.",
 	"inn":"Walk east and you’ll find the lily pond. The lane turns north beyond it, all the way to the workshop.",
 	"wayfinder":"The fountain marks the crossroads. North for the market, south for the inn, east over the bridge for wild pets.",
-	"gardener":"That green roof belongs to Town Center. Cross its threshold to visit Elder Nori again.",
+	"gardener":"That green roof belongs to Town Center. Cross its threshold to visit Jeff again.",
 	"market":"I fire these pots in the workshop east of here. The back lane loops around to the inn.",
 	"trainer":"Look for golden flowers across the bridge. Beastmasters and Beastlords can check a wild pet’s capture limit in battle before using a Seal Stone."
 }
@@ -56,7 +95,22 @@ var points := {}
 var scenery: Array[Dictionary] = []
 var blocks: Array[Rect2] = []
 
+static func _static_init() -> void:
+	for room in Rooms.ROOMS:
+		HOME[room]=Rooms.SPAWN
+		TITLES[room]=Gion.PINS[room.right(2).to_int()-1][2]
+
+static func link_to(p,via:String) -> Array:
+	if via==Rooms.DOOR and p.area in Rooms.ROOMS:
+		var row:Array=Gion.PINS[p.area.right(2).to_int()-1]
+		var at:=Vector2(row[5],row[6])*Gion.TILE if row.size()>5 else Vector2(row[0],row[1])*Gion.UNIT+Vector2(0,92)
+		return [p.area,"gion",at]
+	if p.area=="gion" and via in Rooms.ROOMS: return ["gion",via,Rooms.SPAWN]
+	return LINKS.get(via,[])
+
 static func can_travel(p, via: String) -> bool:
+	if via in Rooms.ROOMS or via==Rooms.DOOR:
+		return p.quest=="complete" and not link_to(p,via).is_empty()
 	if not LINKS.has(via) or LINKS[via][0] != p.area:
 		return false
 	if via in ["street","hall","center","bluebird"]:
@@ -64,6 +118,7 @@ static func can_travel(p, via: String) -> bool:
 	return via == "up" or p.quest != "new"
 
 static func objective(p) -> String:
+	if p.area in Rooms.ROOMS: return p.area if p.Quests.target(p)==p.area else Rooms.DOOR
 	if p.quest == "complete":
 		var next: String = p.Quests.target(p)
 		if next != "": return next
@@ -85,11 +140,13 @@ func _init(area: String):
 		"dungeon": _dungeon()
 		"village": _village()
 		"gion": Gion.build(self)
+		_: if area in Rooms.ROOMS: Rooms.build(self)
 	for key in NPCS:
 		var n: Array = NPCS[key]
 		if n[2] == id:
 			_point(key,n[0] + " · " + n[1],n[3],Vector2(48,74 if n[5]=="dwarf" else 84),Vector2(-60,24) if key in ["head","guide","keeper","wayfinder","porter"] else Vector2(0,48),"npc")
-			_block(n[3],Vector2(34,24))
+			if key=="tree": points[key].hit=Rect2(n[3]-Vector2(96,233),Vector2(192,235))
+			_block(n[3],Vector2(72,36) if key=="tree" else Vector2(34,24))
 	if id == "gion": Gion.prepare_wilds(points)
 
 func wild_at(position: Vector2) -> bool:

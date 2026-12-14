@@ -31,7 +31,11 @@ void fragment(){
 	vec2 line=(p+d*(1.+1.45*rural)+drift*(5.+35.*rural))/(480.*unit);
 	vec2 road=texture(routes,line).rg;
 	vec3 leaf=sample_tile((p+d*.3)/vec2(308.,190.),vec2(0));
-	vec3 stone=sample_tile((p+d*.08)/vec2(304.,199.),vec2(.5,0.));
+	// Stagger the second paving sample at reflected tile seams.
+	vec2 lane=(p+d*.25+drift*14.)/vec2(304.,199.);
+	vec3 stone=sample_tile(lane,vec2(.5,0.));
+	vec2 fold=smoothstep(vec2(.62),vec2(1.),abs(fract(lane)*2.-1.));
+	stone=mix(stone,sample_tile(lane+.51,vec2(.5,0.)),max(fold.x,fold.y)*.82);
 	vec3 green=leaf*vec3(.82,1.02,1.08);
 	float sun=noise(p*.0033);
 	green=mix(green,vec3(.41,.71,.30),.18+.13*sun);

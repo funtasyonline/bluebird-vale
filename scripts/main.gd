@@ -13,6 +13,7 @@ const Work = preload("res://scripts/work_skills.gd")
 const Technique = preload("res://scripts/technique_fx.gd")
 const WorkBook = preload("res://scripts/work_book.gd")
 const WorkSession = preload("res://scripts/work_session.gd")
+const Store = preload("res://scripts/gion_store.gd")
 const Vendor = preload("res://scripts/vendor.gd")
 const Journal = preload("res://scripts/quest_journal.gd")
 const FIELD_KEYS = ["bag","book","map","herb","egg","chat","smile","money"]
@@ -240,10 +241,13 @@ func _work_book(skill := "", index := 0) -> void:
 	book.setup(profile,world.area,skill,index)
 
 func _walk_to_work(skill: String, index: int) -> void:
-	if work_session or arena or profile.area!="gion": return
+	if work_session or arena or (profile.area!="gion" and profile.area not in Areas.Rooms.ROOMS): return
 	close_modal()
+	if profile.area in Areas.Rooms.ROOMS and Work.teacher(skill)!=profile.area:
+		_travel(Areas.Rooms.DOOR)
+		if profile.area!="gion": return
 	hud.panels.close_all()
-	var site := Work.station(skill) if index>=0 and skill in profile.work_xp else Work.teacher(skill)
+	var site := Work.station(skill,index) if index>=0 and skill in profile.work_xp else Work.teacher(skill)
 	if not world.approach(site,_work_book.bind(skill,index)):
 		log_line("That work site is unreachable.")
 
@@ -280,8 +284,11 @@ func interact(key: String) -> void:
 	if arena or modal or work_session or not world.area.points.has(key): return
 	var info: Dictionary=world.area.points[key]
 	if world.hero.position.distance_to(info.landing)>15: return
+	if info.kind in ["npc","site","door"] and Data.Stories.talk(self,key): return
 	match info.kind:
-		"work": _work_book(key)
+		"work":
+			var resource: String={"rice":"Rice","wool":"Sheep Wool"}.get(key,"")
+			_work_book(info.get("trade",key),0 if resource=="" else Work.find_item(resource)[1])
 		"site":
 			if info.number==12:
 				profile.rest()
@@ -290,21 +297,29 @@ func interact(key: String) -> void:
 				hud.panels.refresh()
 				if save(): dialog(info.title,"Health, mana and food restored. Your travel supplies have been replenished.","Thanks",close_modal)
 			elif info.number>19:
-				dialog(info.title,"This trail leaves Gion. The next region is not open in this build.")
+				var gate := "This trail leaves Gion. The next region is not open in this build."
+				if info.number==22 and profile.level<16: gate="The swamp guard admits travelers from level 16. Frog Swamp is not open yet."
+				dialog(info.title,gate)
 			elif key == "gion_05" and (profile.job == "Diviner" or profile.can_use_rowan()):
 				_tailor(info.title)
+			elif key=="gion_09":
+				dialog(info.title,"The caravan has arrived. We sell imported crafting materials and ingredients in small bundles.","Caravan goods",Store.open.bind(self))
 			else:
-				dialog(info.title,Areas.Gion.NOTES[info.number-1])
+				dialog(info.title,Areas.Gion.NOTES[info.number-1] if key!=profile.area else Areas.Rooms.greeting(key))
+			if profile.area=="gion" and key in Areas.Rooms.ROOMS and modal:
+				S.button(modal.get_child(0),Rect2(8,3,88,21),"Enter",_enter_room.bind(key),true)
 			var lessons := Work.lessons(key)
 			if not lessons.is_empty() and modal:
-				S.button(modal.get_child(0),Rect2(20,127,221,31),"Work Skills",_work_book.bind(lessons[0]))
+				S.button(modal.get_child(0),Rect2(13,127,117 if key in ["gion_09","gion_08"] else 221,31),"Work Skills",_work_book.bind(lessons[0]))
+			if key=="gion_08" and profile.quest=="complete" and Data.Stories.requirement(profile,"deeca")=="" and Data.Stories.step(profile,"deeca")==0:
+				S.button(modal.get_child(0),Rect2(137,127,112,31),"Meet Deeca",Data.Stories.talk.bind(self,key,true))
 		"door":
 			if key=="bluebird":
-				dialog("Teleporter","The gates to Rainbow City and the Garden of Dreams are closed. The local route to Bluebird Village is open.","Visit Bluebird",_take_portal)
+				dialog("Teleporter",_gate_notice(),"Visit Bluebird",_take_portal)
 			else: _travel(key)
 		"chest": _chest(key)
 		"npc":
-			world.units[key].step_direction(world.hero.position-info.pos)
+			if key!="tree": world.units[key].step_direction(world.hero.position-info.pos)
 			if profile.area=="gion" and Data.Quests.talk(self,key): return
 			if key == "mark":
 				if profile.errands.get("angie",0) == 1:
@@ -324,7 +339,7 @@ func interact(key: String) -> void:
 				_changed("Ivo restored your HP, MP, meals, herbs and seal stones.")
 				hud.panels.refresh()
 				if save(): dialog(info.title,"You and your companion are ready for the road. I’ve packed meals, herbs and stones, too.","Thanks",close_modal,"keeper")
-			else: dialog(info.title,Areas.TALK[key],"Continue",close_modal,key)
+			else: dialog(info.title,Areas.TALK[key],"Continue",close_modal,key if key!="tree" else "")
 
 func add_local_advice(key: String) -> void:
 	# The original directions and reputation balance are still available
@@ -398,6 +413,17 @@ func _wayfarer_kit() -> void:
 	world.show_tags(profile.preferences.names)
 	hud.panels.refresh()
 	hud.panels.show_item("wayfarer_tunic")
+
+func _gate_notice() -> String:
+	if profile.stories.get("rainbow_pass")==-1:
+		var fee := 0 if profile.level<=10 else profile.level*10
+		return "Rainbow pass active. Fare: %d coins when the crossing opens. The local route to Bluebird is open."%fee
+	return "Speak to Moore for a Rainbow City pass. Rainbow City and the Garden of Dreams are closed. The local route to Bluebird is open."
+
+func _enter_room(key:String) -> void:
+	if not key in Areas.Rooms.ROOMS or profile.area!="gion" or world.hero.position.distance_to(world.area.points[key].landing)>15: return
+	close_modal()
+	_travel(key)
 
 func _take_portal() -> void:
 	close_modal()
@@ -518,7 +544,7 @@ func _travel(key: String) -> void:
 		return
 	var old_area := profile.area
 	var old_spot := profile.spot
-	var link: Array = Areas.LINKS[key]
+	var link: Array = Areas.link_to(profile,key)
 	profile.area = link[1]
 	profile.spot = link[2]
 	if not save():
@@ -534,7 +560,7 @@ func _head_route() -> void:
 	_route("head")
 
 func _head() -> void:
-	var title := "Elder Nori   ·   Village Head"
+	var title := "Jeff   ·   Village Head"
 	match profile.quest:
 		"new":
 			dialog(title,"A traveler needs a companion. Take the east stairs inside this hall. Find your gear in the first two chests, then hatch the Beast Egg from the third. Come back and show me who chose you.","Accept quest",_accept,"head")

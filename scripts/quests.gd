@@ -65,6 +65,7 @@ static func valid(p) -> bool:
 		if not value is int or value < CLAIMED or value > job.total: return false
 		if job.kind == "delivery" and value > 0: return false
 	return p.tracked_quest == "" or (p.quest == "complete" and (
+		(p.tracked_quest in p.Stories.ROUTES and p.Stories.requirement(p,p.tracked_quest)=="") or
 		(p.tracked_quest in p.Errands.JOBS and p.errands.get(p.tracked_quest,0) < 3) or
 		(unlocked(p,p.tracked_quest) and p.contracts.get(p.tracked_quest) != CLAIMED)))
 
@@ -81,6 +82,8 @@ static func ready(p, id: String) -> bool:
 static func active(p) -> String:
 	if p.quest != "complete": return INTRO
 	if p.tracked_quest != "": return p.tracked_quest
+	for id in p.stories:
+		if p.stories[id]>0: return id
 	for id in p.errands:
 		if p.errands[id] < 3: return id
 	for id in p.contracts:
@@ -99,7 +102,11 @@ static func _target(p, id: String) -> String:
 
 static func target(p) -> String:
 	var id := active(p)
+	if p.area in p.Rooms.ROOMS:
+		if id in p.Stories.ROUTES and p.Stories.destination(p,id)==p.area: return p.area
+		return p.Rooms.DOOR
 	if id == "" or id == INTRO: return ""
+	if id in p.Stories.ROUTES: return p.Stories.target(p,id)
 	if p.area != "gion":
 		return {"town":"street","dungeon":"up","village":"hall"}.get(p.area,"")
 	return _target(p,id)
@@ -107,6 +114,7 @@ static func target(p) -> String:
 static func objective(p) -> String:
 	var id := active(p)
 	if id == "" or id == INTRO: return ""
+	if id in p.Stories.ROUTES: return p.Stories.goal(p,id)
 	if p.area != "gion":
 		return "Climb back to Town Center" if p.area == "dungeon" else "Return to Gion"
 	if id in p.Errands.JOBS: return "Find " + _target(p,id).capitalize()
@@ -124,6 +132,8 @@ static func track(p, id: String) -> bool:
 	if p.quest != "complete": return false
 	if id in p.Errands.JOBS:
 		if p.errands.get(id) == 3: return false
+	elif id in p.Stories.ROUTES:
+		if p.Stories.requirement(p,id)!="": return false
 	elif not unlocked(p,id) or p.contracts.get(id) == CLAIMED:
 		return false
 	if id == p.tracked_quest: return true
@@ -196,7 +206,7 @@ static func entries(p) -> Array[Dictionary]:
 	var done: bool = p.quest == "complete"
 	var intro_count: int = 6 if done else int(p.quest != "new")+p.claimed.size()+int(p.quest=="ready")
 	var rows: Array[Dictionary] = [{
-		"id":INTRO,"title":"A First Companion","category":"Story","giver":"Elder Nori",
+		"id":INTRO,"title":"Defend Gion","category":"Story","giver":"Jeff",
 		"description":"Meet the Village Head, open three chests in the Newbie Dungeon and hatch your Beast Egg. Return to the hall to introduce your companion.",
 		"objective":"Reported to the Village Head" if done else p.objective(),
 		"reward":"Class gear, a companion and access to Gion","count":intro_count,"total":6,
@@ -223,6 +233,7 @@ static func entries(p) -> Array[Dictionary]:
 			"reward":p.Errands.reward_text(job),"count":step,"total":3,
 			"state":["Available","Active","Active","Completed"][step],"tracked":id==selected,
 			"action":"" if step==3 else "Find "+giver if step==0 else "Track & walk"})
+	rows.append_array(p.Stories.entries(p,selected))
 	return rows
 
 static func talk(game, key: String) -> bool:

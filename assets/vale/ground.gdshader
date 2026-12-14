@@ -2,6 +2,7 @@ shader_type canvas_item;
 uniform sampler2D samples : source_color, filter_linear_mipmap;
 uniform sampler2D masonry : source_color, filter_linear_mipmap;
 uniform int area;
+uniform vec4 rug_tint : source_color = vec4(0.0);
 uniform vec2 lanterns[6];
 uniform int lamp_count;
 varying vec2 at;
@@ -49,10 +50,13 @@ void fragment(){
 			// Bands of warm light under the clerestory windows.
 			float panes = smoothstep(.30,.52,abs(fract((p.x - p.y*.46)/138.)-.5));
 			light *= .91 + .10*wash + .095*panes*(1.-smoothstep(280.,730.,p.y));
-			float rug = box(p,vec2(768,756),vec2(89,72));
+			bool room = rug_tint.a>0.;
+			vec2 local = (p-vec2(768.,523.))/vec2(174.,107.);
+			float rug = room ? (abs(local.x)+abs(local.y)-1.)*85. : box(p,vec2(768.,640.),vec2(100.,150.));
 			if(rug < 0.) {
 				vec3 weave = tex(vec2(.5),p/vec2(146.,90.));
-				col = vec3(.34,.02,.04) + weave.gbr * vec3(1.32,.24,.60);
+				col = (room ? rug_tint.rgb : vec3(.17,.34,.56)) * (.82 + .4*weave.g + .18*noise(p*.26));
+				if (room && abs(rug+18.) < 2. && sin((local.x-local.y)*34.) > .15) col = vec3(.85,.57,.28);
 				if(abs(rug+4.)<1.7 || abs(rug+10.)<.8) col=vec3(.95,.73,.37);
 			}
 		} else {

@@ -13,7 +13,9 @@ func _init(data: Areas):
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://assets/vale/ground.gdshader")
 	mat.set_shader_parameter("samples",preload("res://assets/vale/surfaces.png"))
-	mat.set_shader_parameter("area",["town","dungeon","village"].find(area.id))
+	mat.set_shader_parameter("area",maxi(0,["town","dungeon","village"].find(area.id)))
+	if area.id in Areas.Rooms.ROOMS:
+		mat.set_shader_parameter("rug_tint",Color(Areas.Rooms.ROOMS[area.id][4]))
 	if area.id != "village":
 		var lamps := PackedVector2Array()
 		for prop in area.scenery:
@@ -47,7 +49,7 @@ func _draw() -> void:
 # The tile atlas has two wall elevations below the corresponding paving.
 # Map each section separately so diagonal walls follow the walkable floor.
 func _wall(a: Vector2, b: Vector2) -> void:
-	var hall := area.id == "town"
+	var hall := area.id != "dungeon"
 	var left := 0.005 if hall else 0.505
 	var height := Vector2.UP * (151 if hall else 121)
 	var uv := PackedVector2Array([Vector2(left,.505),Vector2(left+.49,.505),Vector2(left+.49,.995),Vector2(left,.995)])
@@ -62,7 +64,7 @@ func _wall(a: Vector2, b: Vector2) -> void:
 
 func _cutaway(a: Vector2, b: Vector2) -> void:
 	# A shallow stone lip and a receding foundation instead of floating rails.
-	var hall := area.id == "town"
+	var hall := area.id != "dungeon"
 	var outward := (b-a).normalized().orthogonal()
 	var drop := Vector2.DOWN * 67
 	var left := .006 if hall else .506

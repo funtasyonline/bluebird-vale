@@ -14,7 +14,7 @@ const PIXELS_PER_METRE := 44.0
 static func field_height(id: String) -> float:
 	return HEIGHTS[id] * METRES_PER_UNIT[id] * PIXELS_PER_METRE
 
-const FRUSTUM := 3.68
+const FRUSTUM := 4.04
 const ELEVATION := 0.42
 const FOCUS := 1.15
 const ACTION_SECONDS := 0.24

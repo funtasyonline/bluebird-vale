@@ -13,11 +13,11 @@ const HOME := Vector2(37,194) * TILE
 const FOUNTAIN := Vector2(240,239)
 const WORK_TITLES := {
 	"farming":"Sunlit Orchard", "fishing":"Lily Pond", "harvesting":"Herb Garden",
-	"hunting":"Clover Meadow", "mining":"Quartz Ridge", "woodcutting":"Crown Grove"
+	"hunting":"Clover Meadow", "wool":"Sheepfold", "rice":"Rice Field", "woodcutting":"Crown Grove"
 }
 const WORK_SITES := {
-	"farming":Vector2(370,124), "fishing":Vector2(359,352), "harvesting":Vector2(88,130),
-	"hunting":Vector2(53,403), "mining":Vector2(355,56), "woodcutting":Vector2(126,368)
+	"farming":Vector2(244.8,72), "fishing":Vector2(359,352), "harvesting":Vector2(88,130),
+	"hunting":Vector2(53,403), "wool":Vector2(144,120), "rice":Vector2(360,120), "woodcutting":Vector2(126,368)
 }
 const PINS := [
 	# Pin x/y, label, model, width, approach in town coordinates where known.
@@ -187,7 +187,12 @@ static func build(a) -> void:
 				if number==10:
 					a._add("cedar_lantern",pin.x+width*.53,pin.y+26,68.2,Vector2(30,20))
 		var kind := "door" if number in [10,23] else "site"
-		a._add(row[3],pin.x,pin.y,width,Vector2(width*.83,width*.57) if building else Vector2(width*.7,width*.25),number in [2,6,13,19])
+		if number==24:
+			for x in range(402,480,2):
+				if x>426 and x<438: continue
+				a._block(Vector2(x,11.+.38*(x-432))*UNIT,Vector2(2.1,13.6)*UNIT)
+		else:
+			a._add(row[3],pin.x,pin.y,width,Vector2(width*.83,width*.57) if building else Vector2(width*.7,width*.25),number in [2,6,13,19])
 		a._point(key(number),row[2],pin,Vector2(width*.79,width*.79),landing-pin,kind)
 		a.points[key(number)].number=number
 		# Outer signposts lead through encounter territory.
@@ -208,11 +213,10 @@ static func build(a) -> void:
 		# Leave space for both nameplates. The angler stands at the water's edge.
 		var approach := Vector2(-136 if key=="hunting" else 136,18)
 		if key=="fishing": approach = Vector2(128,28)
-		a._point(key,key.capitalize()+" · "+WORK_TITLES[key],at,Vector2(62,80),approach,"work")
+		var trade := "farming" if key in ["wool","rice"] else str(key)
+		a._point(key,trade.capitalize()+" · "+WORK_TITLES[key],at,Vector2(62,80),approach,"work")
+		a.points[key].trade=trade
 		a._block(at,Vector2(24,14))
-		if key == "mining":
-			a._add("stones",at.x-47,at.y-4,110)
-			a._add("stones",at.x-84,at.y+13,58,Vector2.ZERO,true)
 		if key == "harvesting":
 			a._add("flowers",at.x-28,at.y,77)
 			a._add("flowers",at.x+35,at.y+6,64,Vector2.ZERO,true)
@@ -261,7 +265,7 @@ static func build(a) -> void:
 		a._add("bush",p.x*UNIT,p.y*UNIT,rng.randf_range(55,105))
 	for i in 1450:
 		var p := Vector2(rng.randf_range(21,453),rng.randf_range(22,452))
-		if p.distance_to(FOUNTAIN)<20 or ORCHARD.has_point(p) or Geometry2D.is_point_in_polygon(p*UNIT,bank): continue
+		if p.distance_to(Vector2(432,16))<13 or p.distance_to(FOUNTAIN)<24 or ORCHARD.has_point(p) or Geometry2D.is_point_in_polygon(p*UNIT,bank): continue
 		if on_road(p): continue
 		a._add(["bush","stones","flowers","flowers"][i%4],p.x*UNIT,p.y*UNIT,rng.randf_range(34,72))
 

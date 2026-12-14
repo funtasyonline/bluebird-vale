@@ -31,7 +31,7 @@ func _catalog(p: Data) -> void:
 	check(all.size()==30 and Work.RECIPES.size()==30,"30 skills in the book")
 	for id in all:
 		var station := Work.station(id)
-		check(id in Work.NAMES and station in area.points,"Station for " + id)
+		check(id in Work.NAMES and (station in area.points or not Work.local_trade(id)),"Station for " + id)
 		var rows: Array = Work.RECIPES[id]
 		check(rows[0][1]==1 and rows[-1][1]==200,"Starter and final recipe for "+id)
 		var ordered := true
@@ -46,6 +46,9 @@ func _catalog(p: Data) -> void:
 			total += 1
 		check(ordered,"Unique, ordered recipes with obtainable materials for "+id)
 		check(not p.complete_work(area,id,0),"No remote work for "+id)
+		if not Work.local_trade(id):
+			check(not Work.local_recipe(id,0),"No local resources for "+id)
+			continue
 		var landing: Vector2 = area.points[station].landing
 		check(area.walkable(landing) and not area.wild_at(landing),"Safe station for "+id)
 		check(game.world.approach(station),"Route to "+id)
@@ -230,6 +233,10 @@ func run() -> void:
 	await _click("Deli")
 	await until_still()
 	await _settle()
+	check(not p.study(w.area,"cooking"),"Lesson requires materials")
+	check(p.add_stack("Mutton",10)==10,"Bring the Deli supplies")
+	game._work_book("cooking")
+	await process_frame
 	await _click("Learn Cooking")
 	await tap(KEY_ESCAPE)
 	w.relocate(Areas.Gion.HOME)

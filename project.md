@@ -1,8 +1,35 @@
 # FUNTASY ONLINE
 
-FUNTASY ONLINE is a 2.5D, class-based pet RPG in Godot 4.8. This offline prototype covers the first errand, from meeting Elder Nori in Town Center to capturing a wild pet in Gion. Use the same GitHub checkout after the name change.
+FUNTASY ONLINE is a 2.5D, class-based pet RPG in Godot 4.8. This offline prototype covers the first errand, from meeting Jeff in Town Center to capturing a wild pet in Gion. Use the same GitHub checkout after the name change.
 
-![The FUNTASY ONLINE starter hall, with the traveler facing Elder Nori](docs/funtasy/town.webp)
+![Gion’s fountain and the revised HUD](docs/funtasy/spring.webp)
+
+## Gion playtest
+
+Use **Play Gion.cmd** on Windows for the isolated town preview. On other platforms open the Gion scene and press **F6**. Use **F5** to test a regular character and the complete introduction. The preview has a separate save. Do not use it to check progress on an existing account.
+
+- Open **Ctrl+N** to walk to one of [25 numbered landmarks](docs/funtasy/Gion-map.webp). Each of the 18 new businesses and homes has an **Enter** button in its greeting. Walk to the host or click **Gion** to return outside. The Town Center at 10 retains its own dungeon and street doors. These room plans share the same furniture library and some layouts. The [healer](docs/funtasy/inside-gion_12.webp) and [Turkey’s house](docs/funtasy/inside-gion_19.webp) show two different plans.
+- Press **J**. The 24 Gion entries comprise Defend Gion, three courier errands and [20 staged stories](scripts/gion_stories.gd). Other FUNTASY contracts are still available. Use **Locked** to see requirements. Tracking a story sets the preferred conversation when a resident has multiple offers. The objective shows the local exit, then the regional contact and coordinates where known. Off-map stages cannot be completed or rewarded until their destination exists.
+- Try a Human after the introduction. Talk to Jeff, the strange old man, the old woman and Jeff again. Check for three lesser healing potions. At level 5 take The Gloves to the north exit and reload. The unresolved step should still name Vins. A traveler of any race can visit Amy with two Ginger, one Shell Herb and one Honey. That earns enough fame to unlock several local errands.
+- At level 3 ask Al about the bull, then click the Light Bull northwest of the plaza. This encounter overrides the normal group size and level. Return to Al for 500 coins on success or 300 on defeat. Running keeps the encounter pending.
+- The five gathering trades cover 15 local resources. Processing lessons cost 20 Shell Herb at the Healer, 10 Rice at the Tavern, 10 Mutton at the Deli, 10 Copper Ore at the Blacksmith or 10 Sheep Wool at the Tailor. Processing recipes stop before level 30 here. Mining and Gem Cutting remain in the wider catalog. Equipment training stays at the relevant workshops under the project’s building-based learning rule.
+- Gion Store at 9 offers **Caravan goods** for ingredients from unfinished areas. Imports cost twice the catalog sell price. Mark pays additional fame for every 20 local raw materials sold in one slot. The bulk rate is three plus half the item level rounded down. This gives a repeatable route to the Power requirement. Prices, the provisional fame curve and the 35% extra regional roll per defeated creature need economy testing.
+- The regional loot pool covers Mutton, Shell Herb, Ginger, Peach, Coal, Bronze Ore, Apple, Old Ginger, Yellow Herb, Chicken, Pinellia and Fish. Existing class and collection drops are separate. Fleeing and captured enemies give no regional materials. The seven player-specified elemental species and the existing level scaling differ from the guide’s level 1 to 3 suburb table. The tutorial remains open to all races. Moore can register a Rainbow pass, but the local Bluebird shortcut stays available. A pass never charges for a closed route.
+- Cross-region work remains. Northern, Southern and Western Grasslands, Rainbow City, Greenville, Frog Swamp and the cave need playable locations or connectors. The external Absentminded prerequisite, Vulture King, Frog Soul, cave treasure and regional travel are story data only. Power uses the existing Seal Stone for the capture capsule. Some residents still reuse town models, including a fox stand-in for Bobo. Authentication, mail and party behavior are local.
+
+### Implementation and review
+
+The [supplied plan’s coordinates](scripts/gion.gd) drive the field and map. [Room layouts](scripts/gion_rooms.gd) share building keys with work and quest contacts. [Plaza geometry](scripts/gion_square.gd), [the bridge](scripts/gion_ground.gd), [HUD symbols](scripts/town_icons.gd) and [starter wear](scripts/traveler_models.gd) are drawn or built in code. The new visuals coexist with existing scene art, gear and spell assets. Older screenshots elsewhere in this file record previous milestones.
+
+Source references for mechanics and staging include the [walkthrough](https://www.youtube.com/watch?v=IBgwv0cy4_g), [map legend](https://wmomusic.org/fl1/Ironwolves2020/Map_Pages/gion.php), [quest guide](https://wmomusic.org/fl1/Ironwolves2020/Quest_Pages/gion.php), [work guide](https://wmomusic.org/fl1/Ironwolves2020/Work_Skill_Pages/workskills.php), [bulk sales](https://wmomusic.org/fl1/Ironwolves2020/Html_Pages/fameguide.php) and [suburb drops](https://wmomusic.org/fl1/Ironwolves2020/Map_Pages/gionsuburbs.php). The guide does not supply a probability table for regional drops. Dialogue and interiors are original interpretations.
+
+After importing in Godot 4.8, run these additional checks from the project directory.
+
+~~~powershell
+godot --headless --fixed-fps 60 --script res://tests/gion_stories.gd
+godot --headless --fixed-fps 60 --script res://tests/gion_rooms.gd
+godot --resolution 1440x900 --fixed-fps 60 --script res://tests/traveler_lineup.gd -- --shots=review
+~~~
 
 ## GitHub workflow
 
@@ -12,21 +39,15 @@ Merge completed FUNTASY ONLINE updates into `main` after testing. Verify that `m
 
 Use **Play.cmd** or **F5** for the complete sequence. **Play Gion.cmd** and F6 on the Gion scene still start the isolated preview.
 
-1. Choose one of the three layouts on the login screen. They share the same account, saves and game rules. The choice lasts for this session. [Compare the rendered screens](docs/funtasy/arrival/compare.webp).
+1. **Open Valley** is the fixed login, server and character layout. The old comparison screens remain available to developers through the arrival test.
 2. Enter a local account name and a game-only password. The first login sets a password for that name on this computer. Existing players should use their previous local profile name, including Guest if they used that default. The password field clears on submission.
 3. Select **SnowWhite**. It is the only local server. **Test all skills** selects the separate testing slots. Turn it off for normal progression. With no characters, the game opens creation directly. Damaged saves still appear as unavailable.
 4. Choose a race, sex and model. Human males have a third model, **Rowan**. Turn the character or preview a walk while choosing colors, class and starting attributes. **Start** saves the traveler. **Exit** returns to the slots. [View the creator](docs/funtasy/arrival/creator.webp).
 5. **Save and switch traveler** returns to the server screen under the same account. Choose **Sign out** to change accounts.
 
-| Layout | Login | Character selection |
-| --- | --- | --- |
-| [1 · Open valley](docs/funtasy/arrival/layout-1.webp) | Mascot logo with separate fields over the landscape | Single traveler with numbered tabs and arrows |
-| [2 · Three travelers](docs/funtasy/arrival/layout-2.webp) | Wordmark and parchment panel | All three slots together |
-| [3 · Portrait roster](docs/funtasy/arrival/layout-3.webp) | Mascot and navy panel | Name list and enlarged preview |
-
 The [account gate](scripts/local_account.gd) runs in a thread. A local account file stores a random 16-byte salt and a 32-byte PBKDF2-HMAC-SHA256 verifier with 600,000 rounds. Character saves keep their original profile keys. This offline prototype has no online authentication service, email recovery or server authority. Local files are editable by anyone with filesystem access. Keep using a separate game-only password.
 
-[Compare the original twelve models](docs/cast/rowan/travelers-front.png), [their class gear](docs/cast/rowan/travelers-geared.png) and [Rowan’s wardrobe](docs/cast/rowan/rowan-kits.png). The [model definitions](scripts/traveler_models.gd) mount the [Blender sculpts](docs/cast/rowan/README.md#playable-travelers) on a shared articulated body. All thirteen looks share a linen shirt, trousers, sandals and equipment sockets. Existing saves keep their appearance. At **Gion’s Tailor (5)**, Human males can switch between Tobi, Kale and Rowan. Diviners of every race can claim the [Wayfarer kit](docs/cast/rowan/README.md#rowan-and-the-wayfarer-kit) with four free bag slots.
+[Compare the twelve starters](docs/funtasy/travelers-front.webp), [their class gear](docs/cast/rowan/travelers-geared.png) and [Rowan’s wardrobe](docs/cast/rowan/rowan-kits.png). The [model definitions](scripts/traveler_models.gd) mount the [Blender sculpts](docs/cast/rowan/README.md#playable-travelers) on a shared articulated body. Each starter has a fitted outfit. Equipped gear takes priority in each occupied slot. The saved model indexes and dyes are unchanged. At **Gion’s Tailor (5)**, Human males can switch between Tobi, Kale and Rowan. Diviners of every race can claim the [Wayfarer kit](docs/cast/rowan/README.md#rowan-and-the-wayfarer-kit) with four free bag slots.
 
 | Race | Male 1 | Male 2 | Male 3 | Female 1 | Female 2 |
 | --- | --- | --- | --- | --- | --- |
@@ -52,7 +73,7 @@ The [account gate](scripts/local_account.gd) runs in a thread. A local account f
 
 [Technique animations](scripts/technique_fx.gd) group active abilities by effect, including elemental casts, close attacks, healing, wards, status effects and travel. The catalog has 160 active entries and 20 passives. Passives stay automatic and show a preview when selected in the book. Fireball, Blizzard and Prayer keep their dedicated sequences. The [battle stage](scripts/battle_stage.gd) times each result to its impact, including repeated hits and multiple targets. Visual variation never consumes a combat roll.
 
-When adding a technique, assign its effect to an animation family and run [the roster and animation checks](tests/gion_roster.gd). The suite also covers egg persistence, the seven habitats, all 30 teachers' lessons and recipe visibility.
+When adding a technique, assign its effect to an animation family and run [the roster and animation checks](tests/gion_roster.gd). The suite also covers egg persistence, the seven habitats, local lesson availability and recipe visibility.
 
 ## Gion starter map
 
@@ -63,11 +84,11 @@ When adding a technique, assign its effect to an animation family and run [the r
 - **Navigate** with the existing field controls. Ctrl+N opens the [numbered overview](docs/funtasy/Gion-guide.webp). Click a pin or its entry in the legend. Use the NPC Guide for the nine residents. The gold objective points to the tracked quest or suggests a first stop. F2 hides the HUD.
 - **Test the field** at the healer (12), in the southwest meadow and on the grassy outskirts in every direction. Press **Ctrl+N** and click gold grass to walk there, or select an orange pet marker for a direct challenge. Cows and sheep are scenery. Defeat returns the traveler to the Town Center steps.
 - **Try the errands** by speaking to Stein, Angie or Katz. Deliver the message to Kirk, trade fruit with Mark or take rice to Lars. Return to the giver. These three optional routes pay 500 XP and 10 reputation, 300 XP and 10 reputation, or 500 XP and 100 coins respectively. The original XP amounts advance several levels in this prototype. Mika reports balances. Spend coins on Trader techniques or herbs at Sora’s stall in Bluebird Village. Each step and reward saves atomically in an optional Gion section. Older saves start with empty errands.
-- **Scope** includes the outdoor map, the existing Town Center and dungeon, a working healer, outdoor gathering and shop workshops. The five regional exits are marked but closed. The teleporter (23) currently links to Bluebird Village for regression testing. Use its hall to return to Town Center. Additional interiors, player trading and regional maps remain unbuilt.
+- **Scope** includes all 19 building interiors, the Newbie Dungeon and the existing Bluebird Village route. The five regional roads and Rainbow City service remain closed. Pin 23 still links to Bluebird for testing.
 
 ### Milestone 2 quests and loot
 
-Open the [Quest Journal](docs/funtasy/milestone2/journal.png) with **J** or the book beside the gold objective. It covers Elder Nori’s introduction, the errands above and the quests below. **Available** shows unlocked offers. Visit the giver to accept, follow **Track & walk**, then return for the reward. Progress counts for all active quests. Use **Local advice** for the original directions and Mika’s account balance.
+Open the [Quest Journal](docs/funtasy/milestone2/journal.png) with **J** or the book beside the gold objective. It covers Jeff’s introduction, the errands above and the quests below. **Available** shows unlocked offers. Visit the giver to accept, follow **Track & walk**, then return for the reward. Progress counts for all active quests. Use **Local advice** for the original directions and Mika’s account balance.
 
 | Giver | Quest | Goal | Reward |
 | --- | --- | --- | --- |
@@ -101,9 +122,9 @@ Any class can wear the rings and necklaces in the [loot table](scripts/loot.gd).
 
 Press **W** and choose **Teachers** to walk to the building for a trade. Choose the trade on arrival and click **Learn**. Each lesson is free and starts at trade level 1. Existing trades with saved XP stay learned, including those with zero XP. The book, search results and recipe links unlock as each trade levels up. Character level does not unlock trade recipes.
 
-The six gathering lessons take place in town. Learn Hunting at the Butcher (3), Farming at the Farmhouse (4), Harvesting at the Healer (12), Woodcutting at the Carpenter (14), Mining at the Blacksmith (16) and Fishing at the Fish Market (18). Practice at the outdoor sites below. The other 24 trades are taught and practiced at the same workshop.
+The five gathering lessons take place in town. Learn Hunting at the Butcher (3), Farming at the Farmhouse (4), Harvesting at the Farmhouse (4), Woodcutting at the Carpenter (14), and Fishing at the Fish Market (18). Practice at the outdoor sites below. The 23 other local trades are taught and practiced at the same workshop.
 
-The catalog contains 1,178 items across 30 skills. The [Fairyland work tables](https://wmomusic.org/fl1/fl1global/Work_Skill_Pages/workskills.php) informed the skill list, item levels and ingredients. The [catalog](scripts/work_recipes.gd) resolves spelling variants and ambiguous item names so recipes link to their ingredients. It counts the repeated Yellow Tiger Whip once. Guild ranks, tool wear and training fees are outside this version.
+The catalog contains 1,178 items across 30 skills. The [Fairyland work tables](https://wmomusic.org/fl1/fl1global/Work_Skill_Pages/workskills.php) informed the skill list, item levels and ingredients. The [catalog](scripts/work_recipes.gd) resolves spelling variants and ambiguous item names so recipes link to their ingredients. It counts the repeated Yellow Tiger Whip once. The Gion filter hides nonlocal lessons, unavailable ingredients in gathering lists and higher-level recipes. Existing saves retain their other trade progress.
 
 Use **Walk to site** from inside Gion or choose a symbol on the [overview](docs/funtasy/work-map.png). Arrival opens the recipe. Press **Start** to work in place. Select **Here** to see the trades at a shared workshop.
 
@@ -115,11 +136,11 @@ Use **Walk to site** from inside Gion or choose a symbol on the [overview](docs/
 | Lily Pond | Fishing |
 | Herb Garden | Harvesting |
 | Clover Meadow | Hunting |
-| Quartz Ridge | Mining |
+| Sheepfold and Rice Field | Farming |
 | Crown Grove | Woodcutting |
 | Tailor (5) | Weaving, Fighting Gloves, Gloves, Hats, Robes |
 | Tavern (8) | Brewing |
-| Store (9) | Gem Cutting, Jewelry Making, Book Writing |
+| Store (9) | Jewelry Making, Book Writing |
 | Deli (11) | Cooking |
 | Healer (12) | Apothecary |
 | Carpenter (14) | Maces and instruments |
@@ -240,11 +261,11 @@ If a regular traveler appears in test mode before you have made a test copy, the
 ### First journey
 
 1. Choose Human, Elf or Dwarf and one of Soldier, Diviner or Journeyman. Customize the traveler, spend up to three bonus points and select **START**.
-2. In **Town Center**, click Elder Nori by the jade desk. Accept the errand. The red street rug stays locked while the east passage opens. Click the gold objective in the top strip at any point to walk to the next interaction.
+2. In **Town Center**, click Jeff by the jade desk. Accept the errand. The blue street rug stays locked while the east passage opens. Click the gold objective in the top strip at any point to walk to the next interaction.
 3. Take the wooden stairs inside the east passage to the **Newbie Dungeon**. From Mina, walk east for the Armory, south around the crates for the Storeroom, then east along the lower passage for the Hatchery. Click each chest to approach and open it. You can go upstairs at any stage.
 4. The Armory supplies the class weapon and matching off-hand where available. The Storeroom contains class-specific headgear, chest protection, gloves and boots, plus a shared necklace and ring. [Compare the starter outfits](docs/cast/rowan/classes.png). Soldiers wear a crested helm and plate with a sword and shield. Diviners wear a pointed hat and Starlight Robes with a staff and spellbook. Journeymen wear a feathered cap and leather jerkin with a dagger and an empty off-hand slot. The Hatchery requires both gear chests and grants one Beast Egg. Wearing gear is optional.
 5. Open **Inventory** with **I**. Right-click the egg or select it and press **Hatch** either downstairs or in the hall. Each of the seven Gion species has an equal chance to hatch.
-6. Return to Elder Nori and choose **Report success**. This conversation opens the street. Walk across the red rug into **Gion**. Re-enter the Town Center at pin 10.
+6. Return to Jeff and choose **Report success**. This conversation opens the street. Walk across the blue rug into **Gion**. Re-enter the Town Center at pin 10.
 7. Follow the cobbles east to the fountain and healer, then take the south road to the pasture west of the gate.
 8. Click a wild pet or walk through the gold-flowered grass. Clear a pack, review your rewards, then press **J** in the field to follow a quest.
 9. For [wild capture](docs/funtasy/milestone2/beastmaster.png), turn **Test all skills** off before server selection. Promote a level 10 Journeyman to Beastmaster with **Ctrl+X**. Weaken a target to the HP limit shown on hover. Press **F9**, click the target and choose **Defend** for your companion. A resisted seal spends one stone. After a successful capture, finish the battle and open **P** to call the new companion. Beastlords retain wild capture.

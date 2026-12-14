@@ -87,7 +87,7 @@ func _rules() -> void:
 		check(not Journal.turn_in(p,id).is_empty(),"Return to Mika for "+id)
 	check(Journal.accept(p,"lantern") and Journal.ready(p,"lantern"),"Use Coal from previous hunt")
 	check(not Journal.turn_in(p,"lantern").is_empty() and p.quantity("Coal")==1,"Leave extra Coal")
-	check(loaded.load_profile(1) and Journal.entries(loaded).size()==10,"Save and restore final story")
+	check(loaded.load_profile(1) and Journal.entries(loaded).size()==10+Data.Stories.ROUTES.size(),"Save and restore final story")
 	var rank := Data.PetStats.MAX_LEVEL - 1
 	p.pet_progress[p.pet].level = rank
 	p.pet_progress[p.pet].xp = Data.PetStats.threshold(rank) - 1

@@ -29,6 +29,7 @@ func run() -> void:
 	check(p.claim_wayfarer(),"Pick up Rowan's Wayfarer kit")
 	for piece in Data.WAYFARER: check(p.equip(piece),"Wear " + piece)
 	p.rest()
+	p.add_stack("Copper Ore",10)
 	game.enter_world(p)
 	var w = game.world
 	var site: Dictionary = w.area.points[SHOP]
@@ -69,8 +70,8 @@ func run() -> void:
 		press(game.modal,"Work Skills")
 		if check(game.modal != null and game.modal.get_child(0).get_script() == game.WorkBook,"Open the blacksmith lessons"):
 			await shot("smith-lessons")
-			press(game.modal,"Learn Mining")
-			check("mining" in p.work_xp and "mining" in _resume().work_xp,"Save the local lesson")
+			press(game.modal,"Learn Metal Working")
+			check("metalworking" in p.work_xp and "metalworking" in _resume().work_xp,"Save the local lesson")
 		game.close_modal()
 	check(not w.blocked and game.arena == null,"Return to a safe, playable street")
 	# Keep the live field scale. Pan only for the unobstructed comparison.

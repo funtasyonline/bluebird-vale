@@ -40,7 +40,6 @@ var password: LineEdit
 var sign_button: Button
 var working := Thread.new()
 var authenticated := false
-var style_keys: Array[Button] = []
 var model_keys := {}
 var focus_card: Control
 const Account = preload("res://scripts/local_account.gd")
@@ -50,7 +49,7 @@ const LANDSCAPE = preload("res://assets/arrival/valley.webp")
 const OCEAN := Color("#063b55")
 const SUN := Color("#ffcd28")
 const MILK := Color("#fff9e6")
-const NAMES := ["Open valley","Three travelers","Portrait roster"]
+# The shipped login, realm and character pages share Open Valley.
 static var layout := 0
 
 func _ready() -> void:
@@ -111,7 +110,6 @@ func clean() -> void:
 	plus_buttons.clear()
 	minus_buttons.clear()
 	option_labels.clear()
-	style_keys.clear()
 	model_keys.clear()
 	focus_card = null
 
@@ -163,23 +161,6 @@ func _logo(mascot: bool) -> void:
 
 func _utilities() -> void:
 	_button(right_wing,Rect2(686,548,96,36),"Display",display_requested.emit)
-	if stage != "login": return
-	var strip := _surface(left_wing,Rect2(17,546,195,41),OCEAN,Color("#3984a1"),16)
-	S.label(strip,Rect2(5,0,68,40),"Layout",13,MILK,true)
-	for i in 3:
-		var b := _button(strip,Rect2(71+i*39,4,35,33),str(i+1),_switch_layout.bind(i),layout==i)
-		b.tooltip_text = NAMES[i]
-		b.accessibility_name = "Preview " + NAMES[i]
-		style_keys.append(b)
-
-func _switch_layout(choice: int) -> void:
-	if working.is_started() or choice==layout: return
-	var account := name_edit.text
-	var secret := password.text
-	layout = choice
-	sign_in()
-	name_edit.text = account
-	password.text = secret
 
 func _field(panel: Panel, y: float, hint: String) -> LineEdit:
 	var field := input_box(panel,Rect2(22,y,264,42),"",32 if hint=="Account" else 128)
@@ -237,7 +218,6 @@ func accept_profile() -> void:
 	name_edit.editable = false
 	password.editable = false
 	sign_button.disabled = true
-	for b in style_keys: b.disabled = true
 
 func _process(_dt: float) -> void:
 	if not working.is_started() or working.is_alive(): return
@@ -250,7 +230,6 @@ func _process(_dt: float) -> void:
 		name_edit.editable = true
 		password.editable = true
 		sign_button.disabled = false
-		for b in style_keys: b.disabled = false
 		password.grab_focus()
 
 func _exit_tree() -> void:
@@ -661,6 +640,8 @@ func update_preview() -> void:
 		var spacing := 150.0 / count
 		for j in model_keys[key].size():
 			var button: Button = model_keys[key][j]
+			if key=="Looks" and j<count:
+				button.tooltip_text = Actor.Figure.Models.variant(draft.race.to_lower(),draft.feminine,j)[0]
 			button.visible = j < count
 			button.position.x = 74 + j * spacing
 			button.size.x = spacing - 3

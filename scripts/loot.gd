@@ -4,6 +4,17 @@ extends RefCounted
 const Work = preload("res://scripts/work_skills.gd")
 const Pets = preload("res://scripts/pet_stats.gd")
 
+# The guide lists these as a regional pool, without per-species rates.
+const SUBURBS := ["Mutton","Shell Herb","Ginger","Peach","Coal","Bronze Ore","Apple","Old Ginger","Yellow Herb","Chicken","Pinellia","Fish"]
+
+static func regional(p,enemies: Array,rng: RandomNumberGenerator) -> Array[Dictionary]:
+	var bonus: Array[Dictionary]=[]
+	if p.area!="gion": return bonus
+	for foe in enemies:
+		if foe.hp>0 or foe.sealed or foe.fled or foe.species not in Pets.GION: continue
+		if rng.randf()<.35: bonus.append(grant(p,SUBURBS[rng.randi_range(0,SUBURBS.size()-1)],1))
+	return bonus
+
 const COLORS := {
 	"Common":Color("#ede8db"), "Uncommon":Color("#81e6a4"), "Rare":Color("#78caff"),
 	"Epic":Color("#d8a5ff"), "Legendary":Color("#ffd163")

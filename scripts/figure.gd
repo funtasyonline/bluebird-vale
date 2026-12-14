@@ -394,6 +394,7 @@ func _traveler(coat: Color, hair: Color, skin: Color, look: int, feminine: bool,
 		arms.append(arm)
 		elbows.append(arm.get_node("Elbow" + side))
 	Gear.apply(self,equipment,job,dyes)
+	Models.tailor(self,look_data,coat,skin,equipment)
 
 func _pet() -> void:
 	body = _model(PETS[kind])

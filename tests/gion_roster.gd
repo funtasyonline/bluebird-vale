@@ -64,14 +64,19 @@ func run() -> void:
 	check(resumed.load_profile(0) and resumed.roster==p.roster and resumed.bindings==p.bindings,"Resume all seven")
 	var area:=Areas.new("gion")
 	for id in Work.NAMES:
+		if not Work.local_trade(id):
+			check(not p.study(area,id),"Cannot train distant skill "+id)
+			continue
+		if id in Work.TUITION:
+			p.add_stack(Work.TUITION[id][0],Work.TUITION[id][1])
 		p.spot=area.points[Work.station(id)].landing
 		check(not p.complete_work(area,id,0),"Working needs a lesson for "+id)
 		p.spot=area.points[Work.teacher(id)].landing
 		check(p.study(area,id) and Work.level(p,id)==1,"Learn "+id)
 		check(not p.study(area,id),"No duplicate learning")
-		for i in Work.RECIPES[id].size(): check(Work.available(p,id,i)==(Work.RECIPES[id][i][1]<=1),"Filter "+id)
+		for i in Work.RECIPES[id].size(): check(Work.available(p,id,i)==(Work.local_recipe(id,i) and Work.RECIPES[id][i][1]<=1),"Filter "+id)
 		p.work_xp[id]=Work.MAX_XP
-		check(Work.available(p,id,Work.RECIPES[id].size()-1),"Unlock final recipe "+id)
+		for i in Work.RECIPES[id].size(): check(Work.available(p,id,i)==Work.local_recipe(id,i),"Unlock local recipe "+id)
 	await _roster_ui(p)
 	await _visuals(p)
 	await _catalog_fx()

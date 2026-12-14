@@ -3,13 +3,13 @@ extends Control
 ## accept a quest or grant its reward.
 const S = preload("res://scripts/skin.gd")
 const Art = preload("res://scripts/hud_art.gd")
-const TABS := ["Active", "Available", "Completed"]
+const TABS := ["Active", "Available", "Completed", "Locked"]
 const SYMBOLS := {"Story":"map", "Errand":"mail", "Companion":"book", "Beastlore":"book", "Delivery":"bag"}
 const HUNT = preload("res://assets/gear/oak.svg")
 const COPPER := Color("#875120")
 const JADE := Color("#215f55")
 
-var _groups := {"Active":[], "Available":[], "Completed":[]}
+var _groups := {"Active":[], "Available":[], "Completed":[], "Locked":[]}
 var _tab := ""
 var _selected := ""
 var _go: Callable
@@ -64,15 +64,16 @@ func _build() -> void:
 	close.accessibility_name = "Close journal"
 	close.add_theme_stylebox_override("normal",S.frame("ruby"))
 	var split := floorf(bounds.x*.36)
-	var width := floorf((bounds.x-split-56)/3.)
+	var width := floorf((bounds.x-split-56)/TABS.size())
 	for i in TABS.size():
 		var tab: String = TABS[i]
 		var b := S.button(_window,Rect2(split+i*width,13,width-5,34),tab,_filter.bind(tab),tab==_tab)
 		b.focus_mode = FOCUS_ALL
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.add_theme_font_size_override("font_size",11 if width<115 else 13)
 		for state in ["normal","hover","pressed"]:
 			var style := b.get_theme_stylebox(state).duplicate() as StyleBoxFlat
-			style.content_margin_left = 12
+			style.content_margin_left = 5 if width<115 else 9
 			b.add_theme_stylebox_override(state,style)
 		var badge := S.plate(b,Rect2(width-41,6,28,22),"inset")
 		badge.mouse_filter = MOUSE_FILTER_IGNORE

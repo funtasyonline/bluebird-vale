@@ -20,6 +20,7 @@ var pet_rewards: Array[String] = []
 var captures: Array[String] = []
 var round_no := 1
 var outcome := ""
+var bull_trial := false
 var events: Array[Dictionary] = []
 var rng: RandomNumberGenerator
 var xp_awarded := 0
@@ -54,6 +55,8 @@ func _init(traveler: Data, opponent: String, count := 1, allies: Array = [], ext
 	# A zero count requests a wild pack. Gion has 21 equally likely
 	# templates (seven species at levels 1 to 3) and one or two enemies.
 	var gion := opponent in Data.PetStats.GION
+	bull_trial = traveler.area=="gion" and opponent=="light_bull" and traveler.stories.get("bull")==1 and extra_levels==0
+	if bull_trial: count=1
 	var random_pack := count == 0
 	var wild_gion := random_pack and gion
 	if random_pack:
@@ -68,6 +71,7 @@ func _init(traveler: Data, opponent: String, count := 1, allies: Array = [], ext
 		# Vale revisits Gion through the whole campaign. Slide the original
 		# three-level range up with the traveler, then apply Dark Ritual.
 		var level := maxi(0,base-3) + rng.randi_range(1,3) if wild_gion else base
+		if bull_trial: level=4
 		var enemy := EnemyStats.sheet(id,clampi(level + extra_levels,1,EnemyStats.MAX_ENCOUNTER_LEVEL))
 		# Sprite variation must never change HP or any other combat rating.
 		enemy.merge({"id":i,"key":"foe%d"%i,"species":id,"hp":enemy.maximum,
@@ -602,12 +606,14 @@ func _counter(protection: int, intercept: int) -> void:
 		if spell: _pet_fx(e.species,true)
 		if profile.hp<=0:
 			outcome="Defeated"
+			if bull_trial: Data.Stories.bull_result(profile,outcome)
 			note("hero","hero","The Keeper will help you recover.")
 			return
 
 func _reward() -> void:
 	if not outcome.is_empty(): return
 	outcome = "Victory" if captures.is_empty() else "Sealed"
+	if bull_trial: Data.Stories.bull_result(profile,outcome)
 	var before_coins := profile.gion_coins
 	var before_growth := profile.random_growth.duplicate()
 	var before_points := profile.unspent_points()
@@ -646,6 +652,7 @@ func _reward() -> void:
 		var increase: int = profile.random_growth[i] - before_growth[i]
 		if increase: growth_awarded[Data.ATTRIBUTES[i]] = increase
 	drops = Data.Loot.award(profile,enemies,rng)
+	drops.append_array(Data.Loot.regional(profile,enemies,rng))
 	var luck: int = profile.stats()[4]
 	var loot := collector != null and collector.knows("looting")
 	if not drops.is_empty() and (luck >= 8 or (loot and F.chance(rng,F.looting_chance(0.5,luck,F.rank(collector))))):

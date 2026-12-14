@@ -62,6 +62,15 @@ func _ready() -> void:
 	add_child(depth)
 	depth.y_sort_enabled = true
 	for s in area.scenery:
+		if s.kind=="bed":
+			depth.add_child(preload("res://scripts/gion_bed.gd").new(s.pos,s.width))
+			continue
+		if s.kind=="spring":
+			var fountain:=preload("res://scripts/gion_square.gd").new()
+			fountain.position=s.pos
+			depth.add_child(fountain)
+			large.append(fountain)
+			continue
 		var prop := Prop.new(s.kind,s.pos,s.width,s.flip)
 		depth.add_child(prop)
 		if prop.height > 112: large.append(prop)
@@ -69,23 +78,39 @@ func _ready() -> void:
 		var t: Dictionary = area.points[key]
 		match t.kind:
 			"npc","wild":
-				var unit := Actor.new()
-				depth.add_child(unit)
-				units[key] = unit
-				unit.position = t.pos
-				unit.phase = unit.position.x
-				if t.kind == "npc":
-					var n: Array = Areas.NPCS[key]
-					unit.persona = n[4]
-					unit.setup(n[5],Actor.field_height(n[5]),n[6])
+				if key=="tree":
+					var oak:=Prop.new("oak",t.pos,282)
+					units[key]=oak
+					depth.add_child(oak)
+					large.append(oak)
 				else:
-					unit.setup(key,Actor.field_height(key))
-				unit.facing = 7 if unit.position.x>profile.spot.x else 1
+					var unit := Actor.new()
+					depth.add_child(unit)
+					units[key] = unit
+					unit.position = t.pos
+					unit.phase = unit.position.x
+					if t.kind == "npc":
+						var n: Array = Areas.NPCS[key]
+						unit.persona = n[4]
+						unit.setup(n[5],Actor.field_height(n[5]),n[6])
+					else:
+						unit.setup(key,Actor.field_height(key))
+					unit.facing = 7 if unit.position.x>profile.spot.x else 1
+			"site":
+				if key==area.id:
+					var host:=Actor.new()
+					var details:Array=Areas.Rooms.ROOMS[key]
+					host.persona=details[1]
+					depth.add_child(host)
+					host.position=t.pos
+					host.setup(details[2],Actor.field_height(details[2]),details[3])
+					host.facing=1 if host.position.x<768 else 7
+					units[key]=host
 			"chest":
 				chests[key] = Prop.new("closed",t.pos,46)
 				depth.add_child(chests[key])
 			"work":
-				var post := preload("res://scripts/work_site.gd").new(key)
+				var post := preload("res://scripts/work_site.gd").new(t.get("trade",key))
 				post.position = t.pos
 				depth.add_child(post)
 			"door":
@@ -93,9 +118,11 @@ func _ready() -> void:
 					var stair := Prop.new("stairs",t.pos,126)
 					depth.add_child(stair)
 		var above: int = {"npc":82,"wild":38,"chest":52,"door":55,"site":57,"work":78}[t.kind]
-		if t.kind in ["npc","wild"]: above = roundi(units[key]._height) + 9
+		if key=="tree": above=248
+		elif t.kind in ["npc","wild"]: above = roundi(units[key]._height) + 9
+		if key==area.id: above=87
 		if key == "street": above = 44
-		if area.id=="gion" and t.has("number"): above=22
+		if area.id=="gion" and t.has("number"): above=84 if t.number==24 else 22
 		var label := S.label(self,Rect2(t.pos-Vector2(127,above+16),Vector2(254,22)),"",12,S.CREAM,true,true)
 		label.z_index = 4
 		label.add_theme_constant_override("outline_size",4)
@@ -115,6 +142,8 @@ func _ready() -> void:
 	_setup_grid()
 	if area.id=="gion":
 		camera.offset=Vector2(0,-48)
+	elif area.id in Areas.Rooms.ROOMS:
+		camera.offset=Vector2(0,-86)
 	elif area.id=="town":
 		camera.offset=Vector2(0,-19)
 	camera.limit_left = 0
@@ -154,7 +183,7 @@ func refresh() -> void:
 	for key in area.points:
 		var t: Dictionary = area.points[key]
 		var label: Label = signs[key]
-		var caption: String = t.title
+		var caption: String = t.title.get_slice(" · ",0) if t.kind=="npc" and area.id=="gion" else t.title
 		var col := Color("#f3eed6")
 		if t.kind == "work": col = Color("#aaffe1")
 		if t.kind == "door":
@@ -164,7 +193,7 @@ func refresh() -> void:
 		if t.kind == "chest" and key in profile.claimed:
 			caption = "Opened"
 			col = Color("#c6d2da")
-		if (key in Data.Errands.JOBS and profile.errands.get(key,0)==0) or Data.Quests.has_offer(profile,key):
+		if (key in Data.Errands.JOBS and profile.errands.get(key,0)==0) or Data.Quests.has_offer(profile,key) or Data.Stories.has_offer(profile,key):
 			caption="!  "+caption
 			col=Color("#ffdc82")
 		if key == target:
@@ -339,11 +368,15 @@ func approach(key: String, on_arrival := Callable()) -> bool:
 	return true
 
 func _at(p: Vector2) -> String:
+	# Residents in front of a shop take precedence over its broad roof hit area.
+	for id in area.points:
+		var info: Dictionary=area.points[id]
+		if info.kind=="npc" and info.hit.has_point(p): return id
 	for key in area.points:
 		if area.points[key].hit.has_point(p): return key
 	# Only the visible text is clickable, not the entire label layout.
 	for key in area.points:
-		if area.points[key].kind not in ["wild","work"]: continue
+		if area.points[key].kind not in ["wild","work","npc","site"]: continue
 		var label: Label = signs[key]
 		if not label.visible or label.modulate.a < .5: continue
 		var size := label.get_minimum_size()
@@ -555,6 +588,10 @@ func _exit_tree() -> void:
 
 func _draw() -> void:
 	if _in_battle or not area: return
+	if area.id in Areas.Rooms.ROOMS:
+		for i in 3:
+			var y:=705+i*8
+			draw_polyline(PackedVector2Array([Vector2(749,y),Vector2(768,y+5),Vector2(787,y)]),Color("82ffe6"),2.0,true)
 	if area.id=="town":
 		var locked := profile.quest!="complete"
 		var tint := Color("#f1ad64") if locked else Color("#82ffe6")

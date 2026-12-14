@@ -27,7 +27,7 @@ func _draw() -> void:
 		uv.append(tile+(point-bounds.position)/bounds.size*.49)
 	var border := poly + PackedVector2Array([poly[0]])
 	draw_polyline(border,Color("#564032"),3.5,true)
-	draw_colored_polygon(poly,Color({"gion":"69974a","village":"48634b","town":"885739","dungeon":"635982"}[area.id]))
+	draw_colored_polygon(poly,Color({"gion":"69974a","village":"48634b","town":"885739","dungeon":"635982"}.get(area.id,"885739")))
 	draw_colored_polygon(poly,Color(1,1,1,.64),uv,GRASS if area.id in ["gion","village"] else PAVING)
 	draw_polyline(border,Color("#eed8a0"),1,true)
 	if area.id=="village":
@@ -113,7 +113,7 @@ func _work_pin(key: String, at: Vector2) -> void:
 		draw_circle(at,3.8,Color("#143239"),true,-1,true)
 		draw_circle(at,2.7,Color("#95ffae"),true,-1,true)
 		return
-	WorkSite.badge(self,at,key,.37)
+	WorkSite.badge(self,at,"farming" if key in ["wool","rice"] else key,.37)
 	var text := key.capitalize()
 	var font := get_theme_default_font()
 	var width := font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,10).x

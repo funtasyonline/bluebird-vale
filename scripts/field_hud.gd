@@ -120,6 +120,8 @@ func _top() -> void:
 	quest.add_theme_stylebox_override("normal",S.box(Color("#101d30e3"),Color("#bc9d68d0"),5))
 	quest.add_theme_font_size_override("font_size",12)
 	quest.add_theme_color_override("font_color",Color("#ffdc94"))
+	quest.clip_text=true
+	quest.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	quest.tooltip_text = "Walk to the current objective"
 	var journal := Art.keycap(self,Rect2(size.x*.5+160,66,28,28),"album","Quest journal  ·  J",action.emit.bind("journal"))
 	journal.name = "Journal"
@@ -189,6 +191,7 @@ func refresh() -> void:
 		level_button.self_modulate = Color.WHITE
 		level_button.add_theme_stylebox_override("normal",Art.face("glass"))
 	quest.text = "◆   "+p.objective()
+	quest.tooltip_text = p.objective()+"\nWalk to the current objective"
 	quest.visible = p.preferences.objective and not world.working
 	for key in requests:
 		var reject: bool = not p.preferences[key]
@@ -263,19 +266,25 @@ func toggle_guide() -> void:
 	if close_guide(): return
 	guide = S.plate(self,Rect2((size.x-478)/2,112,478,353),"indigo")
 	S.titlebar(guide,"NPC Guide",close_guide)
+	var scroll:=ScrollContainer.new()
+	S.place(guide,scroll,Rect2(6,34,466,308))
+	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	var list:=Control.new()
+	scroll.add_child(list)
 	var index := 0
 	for key in Areas.NPCS:
 		var n: Array = Areas.NPCS[key]
-		if (world.area.id=="gion") != (n[2]=="gion"): continue
+		if (world.area.id=="gion" or world.area.id in Areas.Rooms.ROOMS) != (n[2]=="gion"): continue
 		var at: Vector2i = world.cell(n[3])
 		if n[2]=="gion": at=Vector2i((n[3]/Areas.Gion.TILE).round())
-		var y := 32+index*31
+		var y := index*31
 		var here: bool = n[2]==world.area.id
-		S.label(guide,Rect2(15,y,170,26),n[0]+" · "+n[1],12,S.GOLD if here else S.CREAM)
-		S.label(guide,Rect2(190,y,140,26),Areas.TITLES[n[2]],12)
-		S.label(guide,Rect2(319,y,77,26),"%d, %d" % [at.x,at.y],12,S.CREAM,true)
-		if here: S.button(guide,Rect2(405,y,61,25),"Walk",_route.bind(key),true)
+		S.label(list,Rect2(15,y,170,26),n[0]+" · "+n[1],12,S.GOLD if here else S.CREAM)
+		S.label(list,Rect2(190,y,140,26),Areas.TITLES[n[2]],12)
+		S.label(list,Rect2(307,y,77,26),"%d, %d" % [at.x,at.y],12,S.CREAM,true)
+		if here: S.button(list,Rect2(391,y,55,25),"Walk",_route.bind(key),true)
 		index+=1
+	list.custom_minimum_size=Vector2(448,index*31)
 
 func close_guide() -> bool:
 	if not is_instance_valid(guide): return false

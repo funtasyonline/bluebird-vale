@@ -46,7 +46,7 @@ func setup(traveler, field, preferred := "", recipe := 0) -> void:
 	if preferred.is_empty():
 		if not lessons.is_empty(): preferred=lessons[0]
 		elif not nearby.is_empty(): preferred=nearby[0]
-		elif not profile.work_xp.is_empty(): preferred=profile.work_xp.keys()[0]
+		elif not profile.work_xp.keys().filter(Work.local_trade).is_empty(): preferred=profile.work_xp.keys().filter(Work.local_trade)[0]
 		else:
 			_directory()
 			return
@@ -54,7 +54,7 @@ func setup(traveler, field, preferred := "", recipe := 0) -> void:
 
 func _known(category: String) -> Array:
 	if category=="Here": return lessons
-	return Work.GROUPS[category].filter(func(id): return id in profile.work_xp)
+	return Work.GROUPS[category].filter(func(id): return id in profile.work_xp and Work.local_trade(id))
 
 func _directory() -> void:
 	directory=true
@@ -68,6 +68,7 @@ func _training_list() -> void:
 	S.label(frame,Rect2(14,31,690,22),"Select a building to walk there. Choose a lesson when you arrive.",13,S.CREAM)
 	var buildings := []
 	for id in Work.NAMES:
+		if not Work.local_trade(id): continue
 		var key := Work.teacher(id)
 		if key not in buildings: buildings.append(key)
 	buildings.sort()
@@ -82,13 +83,13 @@ func _training_list() -> void:
 		var n:int=building.right(2).to_int()
 		var title: String=Gion.PINS[n-1][2]
 		var b:=S.button(frame,Rect2(12+(i%3)*232,62+floori(i/3.)*57,226,51),"",_visit_teacher.bind(next))
-		b.disabled=profile.area!="gion"
+		b.disabled=(profile.area!="gion" and profile.area not in profile.Rooms.ROOMS)
 		b.accessibility_name=title
 		b.tooltip_text=", ".join(names)
 		S.label(b,Rect2(5,2,216,23),"#%d   %s"%[n,title],14,S.GOLD,true)
 		_line(b,Rect2(10,24,207,21),", ".join(names),S.PALE)
 		i+=1
-	if profile.area!="gion": S.label(frame,Rect2(15,296,420,33),"Visit Gion to learn work skills.",13,LOW)
+	if (profile.area!="gion" and profile.area not in profile.Rooms.ROOMS): S.label(frame,Rect2(15,296,420,33),"Visit Gion to learn work skills.",13,LOW)
 	S.button(frame,Rect2(533,297,166,33),"Inventory",inventory.emit.bind(""))
 
 func _visit_teacher(id: String) -> void:
@@ -110,11 +111,19 @@ func _lesson() -> void:
 	var local:=Work.can_study(profile,area,skill)
 	S.label(f,Rect2(6,34,500,32),Gion.PINS[number-1][2],16,S.GOLD,true,true)
 	S.label(f,Rect2(6,82,500,32),Work.NAMES[skill],21,S.CREAM,true,true)
-	S.label(f,Rect2(6,129,500,27),"Learn here for free. Practice at "+_place(skill)+".",13,MINT,true)
+	var lesson := "Free lesson"
+	var ready := true
+	if skill in Work.TUITION:
+		var fee: Array=Work.TUITION[skill]
+		var count: int=profile.bag_count(fee[0])
+		lesson = "Bring %d × %s    ·    You have %d"%[fee[1],fee[0],count]
+		ready = count>=fee[1]
+	S.label(f,Rect2(6,126,500,25),lesson,14,MINT if ready else LOW,true)
+	S.label(f,Rect2(6,155,500,27),"Practice at "+_place(skill)+".",13,S.CREAM,true)
 	if local:
-		S.button(f,Rect2(134,226,244,38),"Learn "+Work.NAMES[skill],_learn,true)
+		S.button(f,Rect2(134,226,244,38),"Learn "+Work.NAMES[skill],_learn,true).disabled=not ready
 	else:
-		S.button(f,Rect2(134,226,244,38),"Walk to teacher",walk.emit.bind(skill,-1),true).disabled=profile.area!="gion"
+		S.button(f,Rect2(134,226,244,38),"Walk to teacher",walk.emit.bind(skill,-1),true).disabled=(profile.area!="gion" and profile.area not in profile.Rooms.ROOMS)
 	if not history.is_empty(): S.button(f,Rect2(191,277,130,28),"< Back",_back)
 
 func _select(id: String, recipe := 0, local := false) -> void:
@@ -252,7 +261,8 @@ func _line(parent: Control, rect: Rect2, caption: String, color: Color) -> void:
 	line.text = caption
 
 func _place(id: String) -> String:
-	if id in Gion.WORK_TITLES: return Gion.WORK_TITLES[id]
+	var site:=Work.station(id,index if id==skill else 0)
+	if site in Gion.WORK_TITLES: return Gion.WORK_TITLES[site]
 	var number := Work.station(id).right(2).to_int()
 	return "%s  ·  #%d" % [Gion.PINS[number-1][2],number]
 
@@ -300,26 +310,27 @@ func _details() -> void:
 			var b := S.button(item,Rect2(6,y,228,24),"",_ingredient.bind(input))
 			b.accessibility_name = "Find " + input
 			var source := Work.find_item(input)
-			var blocked: bool = not source.is_empty() and source[0] in profile.work_xp and not Work.available(profile,source[0],source[1])
+			var distant: bool = not source.is_empty() and not Work.local_recipe(source[0],source[1])
+			var blocked: bool = distant or (not source.is_empty() and source[0] in profile.work_xp and not Work.available(profile,source[0],source[1]))
 			b.disabled=blocked
 			b.tooltip_text = "Find %s  ·  %s" % [input,Work.source(input)]
-			if blocked: b.tooltip_text = "Improve "+Work.source(input)+" to unlock this material."
+			if blocked: b.tooltip_text = "Imported material. Check the Store." if distant else "Improve "+Work.source(input)+" to unlock this material."
 			_line(b,Rect2(5,0,144,24),input,S.CREAM)
 			S.label(b,Rect2(148,0,78,24),"%d / %d" % [have,need],11,LOW if have<need else MINT,true)
 			y += 26
-	var here := Work.at_station(profile,area,skill)
+	var here := Work.at_station(profile,area,skill,index)
 	var reason := Work.work_error(profile,area,skill,index)
 	var label := "Gion  ·  " + _place(skill)
 	S.label(panel,Rect2(5,222,244,20),label,14,S.GOLD,true,true)
 	S.label(panel,Rect2(5,241,244,18),"Tool provided  ·  " + Work.tool(skill,index),12,MINT,true)
 	var hint := "Stop to move again." if here else "Walk to this site to begin."
-	if profile.area!="gion": hint = "Visit Gion to begin work."
+	if (profile.area!="gion" and profile.area not in profile.Rooms.ROOMS): hint = "Visit Gion to begin work."
 	elif level < row[1]: hint = "Requires skill level %d." % row[1]
 	elif here and reason!="": hint = reason
 	S.label(panel,Rect2(5,258,244,18),hint,12,LOW if here and reason!="" else S.PALE,true)
 	var action := S.button(panel,Rect2(9,277,236,33),"Start" if here else "Walk to site",
 		start.emit.bind(skill,index) if here else walk.emit.bind(skill,index),true)
-	action.disabled = profile.area!="gion" or (here and reason!="")
+	action.disabled = (profile.area!="gion" and profile.area not in profile.Rooms.ROOMS) or (here and reason!="")
 	var left := 9
 	if not history.is_empty():
 		S.button(panel,Rect2(9,314,75,24),"‹ Back",_back)

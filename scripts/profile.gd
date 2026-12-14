@@ -1,5 +1,7 @@
 extends RefCounted
 
+const Rooms = preload("res://scripts/gion_rooms.gd")
+const Stories = preload("res://scripts/gion_stories.gd")
 const Errands = preload("res://scripts/gion_errands.gd")
 const Quests = preload("res://scripts/quests.gd")
 const Formulas = preload("res://scripts/foe_formulas.gd")
@@ -9,6 +11,8 @@ const Work = preload("res://scripts/work_skills.gd")
 const Loot = preload("res://scripts/loot.gd")
 var work_xp := {}
 var errands := {}
+var stories := {}
+var story_flags := {}
 var contracts := {}
 var tracked_quest := ""
 var gion_coins := 0
@@ -300,6 +304,10 @@ func study(area_data, skill: String) -> bool:
 	if not Work.can_study(self,area_data,skill): return _reject("Visit the teacher in Gion.")
 	if skill in work_xp: return _reject("Already learned.")
 	var previous := _snapshot()
+	if skill in Work.TUITION:
+		var lesson: Array=Work.TUITION[skill]
+		if bag_count(lesson[0])<lesson[1]: return _reject("Bring %d × %s to your teacher."%[lesson[1],lesson[0]])
+		_take_stack(lesson[0],lesson[1],false)
 	work_xp[skill]=0
 	return _commit(previous)
 
@@ -447,6 +455,7 @@ func objective() -> String:
 	if quest == "complete":
 		var goal := Quests.objective(self)
 		if goal != "": return goal
+		if area in Rooms.ROOMS: return "Step outside into Gion"
 		return {"town":"Step outside into Gion", "dungeon":"Climb back to Town Center",
 			"gion":"Explore Gion", "village":"Explore Bluebird Village"}[area]
 	if egg:
@@ -634,6 +643,8 @@ func item_note(key: String) -> String:
 # of a multi-item reward, an equipment change or a failed hatch.
 func _snapshot() -> Dictionary:
 	var state := {"errands":errands,"gion_coins":gion_coins,"reputation":reputation}
+	state.stories = stories
+	state.story_flags = story_flags
 	state.contracts = contracts
 	state.tracked_quest = tracked_quest
 	state.work_xp = work_xp
@@ -703,7 +714,7 @@ func look_count() -> int:
 	return 3 if can_use_rowan() else 2
 
 func change_look(choice: int) -> bool:
-	if area != "gion" or quest != "complete": return _reject("Visit the Tailor in Gion.")
+	if area not in ["gion","gion_05"] or quest != "complete": return _reject("Visit the Tailor in Gion.")
 	if choice not in range(look_count()): return _reject("That look is unavailable.")
 	var previous := _snapshot()
 	look = choice
@@ -717,7 +728,7 @@ func has_wayfarer_kit() -> bool:
 
 func claim_wayfarer() -> bool:
 	if job != "Diviner": return _reject("The Wayfarer kit is for Diviners.")
-	if area != "gion" or quest != "complete": return _reject("Visit the Tailor in Gion.")
+	if area not in ["gion","gion_05"] or quest != "complete": return _reject("Visit the Tailor in Gion.")
 	if has_wayfarer_kit(): return _reject("You already have the Wayfarer kit.")
 	var layout := bag_slots.duplicate()
 	for id in WAYFARER:
@@ -976,6 +987,8 @@ func save_profile() -> Error:
 	var cfg := ConfigFile.new()
 	cfg.set_value("traveler", "version", SAVE_VERSION)
 	cfg.set_value("gion","tasks",errands)
+	cfg.set_value("gion","stories",stories)
+	cfg.set_value("gion","flags",story_flags)
 	cfg.set_value("journal","contracts",contracts)
 	cfg.set_value("journal","tracked",tracked_quest)
 	cfg.set_value("gion","coins",gion_coins)
@@ -1289,7 +1302,12 @@ func _read_traveler(cfg: ConfigFile) -> bool:
 	if not jobs is Dictionary or not tracked is String: return false
 	contracts = jobs
 	tracked_quest = tracked
-	if not Quests.valid(self): return false
+	var routes = cfg.get_value("gion","stories",{})
+	var flags = cfg.get_value("gion","flags",{})
+	if not routes is Dictionary or not flags is Dictionary: return false
+	stories = routes
+	story_flags = flags
+	if not Stories.valid(self) or not Quests.valid(self): return false
 	claimed.clear()
 	for id in data.call("claimed",CHESTS):
 		if id not in CHESTS or id in claimed:
@@ -1326,7 +1344,7 @@ func _read_traveler(cfg: ConfigFile) -> bool:
 		spot = START if area == "town" else Vector2(680,864)
 		# Don't reveal a legacy egg until its one-time roll is safely on disk.
 		return save_profile() == OK
-	if area not in ["town","dungeon","village","gion"] or (area in ["gion","village"] and quest != "complete") or (area == "dungeon" and quest == "new"):
+	if (area not in ["town","dungeon","village","gion"] and area not in Rooms.ROOMS) or (area not in ["town","dungeon"] and quest != "complete") or (area == "dungeon" and quest == "new"):
 		area = "town"
 		spot = START
 	return true

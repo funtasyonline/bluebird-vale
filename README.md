@@ -4,17 +4,23 @@
 
 **Start with [Play.cmd](Play.cmd) or F5 in Godot 4.8.** Enter a local account name and a game-only password. The first login sets the password on this computer. To find previous characters, use the same local profile name as before. Choose **SnowWhite** on the server screen. An empty account goes straight to creation.
 
-Use **Layout 1, 2 or 3** on the login screen to try [Open valley](docs/funtasy/arrival/layout-1.webp), [Three travelers](docs/funtasy/arrival/layout-2.webp) or [Portrait roster](docs/funtasy/arrival/layout-3.webp). [Compare all three](docs/funtasy/arrival/compare.webp), [see the original 12 models](docs/cast/rowan/travelers-front.png) or [try Rowan and the Wayfarer kit](docs/cast/rowan/README.md#rowan-and-the-wayfarer-kit).
+The login, server and character screens use **Open Valley**. Compare [the 12 starters](docs/funtasy/travelers-front.webp) or [try Rowan and the Wayfarer kit](docs/cast/rowan/README.md#rowan-and-the-wayfarer-kit).
 
 **Jump straight into Gion** with [Play Gion.cmd](Play%20Gion.cmd) on Windows or open [Gion.tscn](scenes/Gion.tscn) in Godot 4.8 and press **F6**. This uses an isolated preview traveler. Press **Ctrl+N** to walk to a numbered pin or choose a destination from the map legend. [View all 25 landmarks](docs/funtasy/Gion-map.webp).
 
-A playable, offline Godot 4.8 prototype. Create a traveler, take Elder Nori’s errand, hatch a companion and step into Gion.
+A playable, offline Godot 4.8 prototype. Create a traveler, take Jeff’s errand, hatch a companion and step into Gion.
 
 **Find a battle** by pressing **Ctrl+N** in Gion and clicking a gold patch on the outskirts. Walk through the yellow flowers until a battle starts. The minimap says **Wild grass** inside encounter territory. Streets, shops and the town center are safe. To challenge a specific pet, click an orange dot on the map or the pet’s name in the field.
 
+## Explore Gion
+
+![Fountain plaza](docs/funtasy/spring.webp)
+
+Choose **Enter** in a building’s greeting to walk inside. Visit the [Healer](docs/funtasy/inside-gion_12.webp) for supplies, [Turkey’s house](docs/funtasy/inside-gion_19.webp) for a look at the cottages or the Store for imported ingredients. Press **J** for local quests and requirements. Progress stops at the exit when the next region is unavailable. [Project notes and test routes](project.md#gion-playtest) cover the 24 quests, work sites and loot.
+
 ## Milestone 2 quests and loot
 
-Press **J** or click the book beside the objective to open the [Quest Journal](docs/funtasy/milestone2/journal.png). After Elder Nori opens Gion, choose **Available → Trouble in the Orchard → Find Mika**. Accept the quest, follow the objective to the Wood Rats, then report back to Mika. Taro offers companion training and Lio needs silk for fishing nets.
+Press **J** or click the book beside the objective to open the [Quest Journal](docs/funtasy/milestone2/journal.png). After Jeff opens Gion, choose **Available → Trouble in the Orchard → Find Mika**. Accept the quest, follow the objective to the Wood Rats, then report back to Mika. Taro offers companion training and Lio needs silk for fishing nets.
 
 After the last action, [Battle rewards](docs/funtasy/milestone2/rewards.png) shows XP, coins, loot, quest progress and companion gains. Open [Inventory](docs/funtasy/milestone2/loot.png) with **I** to find materials alongside equipment, supplies and crafted goods. Stackable goods fill slots in groups of 40. Each piece of gear gets its own slot, including duplicates. [See the quests and drop rules](project.md#milestone-2-quests-and-loot).
 
@@ -42,7 +48,7 @@ Left-click to move or interact. Click the objective at the top of the screen for
 
 Press **W** or click the hammer beside the whisper box. In **Teachers**, choose **#18 Fish Market**. On arrival, select **Fishing** and click **Learn Fishing**. The lesson is free. The book only lists recipes your learned trades can make at their current levels. Choose **Fishing → Fish → Walk to site**. At Lily Pond, click **Start**. Each four-second cycle adds a fish to your inventory. The **Working** title stays above your traveler until you press **Stop** to move again.
 
-Learn **Cooking** at **#11 Deli**. Try **Processing → Cooking → Fish Fillet** next. Walk to the Deli, then start cooking. Press **I** to search your inventory, eat a fillet or equip crafted gear. The **Inventory** button in a recipe takes you to the finished item or an ingredient you already have. Click an ingredient to find its source. The [work map](docs/funtasy/work-map.png) shows all six gathering sites.
+Bring ten Mutton to **#11 Deli** to learn **Cooking**. Try **Processing → Cooking → Fish Fillet** next. Walk to the Deli, then start cooking. Press **I** to search your inventory, eat a fillet or equip crafted gear. The **Inventory** button in a recipe takes you to the finished item or an ingredient you already have. Click an ingredient to find its source. The [town map](docs/funtasy/Gion-map.webp) covers seven gathering sites.
 
 [Watch all 30 trades in action](docs/funtasy/work-animations.mp4). Each site provides the tool shown in the recipe. Pick apples with scissors or till rice with a hoe. Your usual gear reappears when work pauses or you press **Stop**.
 
@@ -102,7 +108,7 @@ Create two characters on one local profile to try pigeon mail. Right-click the p
 
 | Character creation | Town Center |
 | --- | --- |
-| ![Turn and dye the live character model](docs/funtasy/creator.webp) | ![Speak with Elder Nori](docs/funtasy/town.webp) |
+| ![Turn and dye the live character model](docs/funtasy/creator.webp) | ![Speak with Jeff](docs/funtasy/town.webp) |
 | **Newbie Dungeon** | **Pet battle** |
 | ![Recover the gear chests](docs/funtasy/dungeon.webp) | ![Confirm a weakened fox as the target](docs/funtasy/battle.webp) |
 | **Attribute points** | **Cards and dolls** |

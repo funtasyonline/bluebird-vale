@@ -1,7 +1,6 @@
 extends RefCounted
 const S = preload("res://scripts/skin.gd")
-const SHEET = preload("res://assets/vale/toolbar.webp")
-const TILES = ["mail","Party","Trade","PvP","album","status","work","book","friends","bag","map","emotes","motions","settings","chat","eat"]
+const Icons = preload("res://scripts/town_icons.gd")
 const PALETTES = {
 	"green":["0b2935","7ad6b3","55b69a","269979","167464","125351"],
 	"blue":["0c2347","72b9f7","5a9fe8","407ac1","305f99","183e64"],
@@ -38,13 +37,8 @@ static func plate(parent: Node,r: Rect2,finish := "rim") -> Panel:
 	return p
 
 static func texture(key: String) -> Texture2D:
-	var n := TILES.find(key)
-	if n < 0: return S.texture(key)
-	var tile := AtlasTexture.new()
-	tile.atlas = SHEET
-	tile.region = Rect2(n%4*96,floori(n/4.0)*96,96,96)
-	tile.filter_clip = true
-	return tile
+	if key in Icons.MARKS: return Icons.icon(key)
+	return S.texture(key)
 
 static func keycap(parent: Node,r: Rect2,icon: String,tip: String,callback: Callable,finish := "pearl") -> Button:
 	var b := S.button(parent,r,"",callback)
@@ -53,7 +47,9 @@ static func keycap(parent: Node,r: Rect2,icon: String,tip: String,callback: Call
 	b.add_theme_stylebox_override("hover",face("gold"))
 	b.tooltip_text = tip
 	b.accessibility_name = tip.get_slice("\n",0)
-	if icon != "": S.tex(b,Rect2(Vector2(3,3),r.size-Vector2(6,6)),texture(icon))
+	if icon!="":
+		var tile:=S.tex(b,Rect2(Vector2(2,2),r.size-Vector2(4,4)),texture(icon))
+		tile.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	return b
 
 static func field(parent: Node,r: Rect2,hint: String,limit: int) -> LineEdit:

@@ -41,7 +41,7 @@ const FIELD_CROPS = ["Rice","Cotton","Wheat","Flax","Sorghum","Bamboo Shoot"]
 # Trades with no dedicated guild in town share a related local workshop.
 # Gatherers study at a building, then practice at the outdoor site.
 const TEACHERS = {
-	"farming":"gion_04","fishing":"gion_18","harvesting":"gion_12",
+	"farming":"gion_04","fishing":"gion_18","harvesting":"gion_04",
 	"hunting":"gion_03","mining":"gion_16","woodcutting":"gion_14"
 }
 const SHOPS = {
@@ -92,7 +92,30 @@ static func tool(skill: String, index := 0) -> String:
 	if skill in GROUPS.Gathering and row[1] >= 80: return "Special " + TOOLS[skill]
 	return TOOLS[skill]
 
-static func station(skill: String) -> String:
+# The global recipe index is also used when older inventories are loaded.
+# Geography is checked here and again at completion, never by deleting rows.
+const RESOURCE_SITES = {
+	"farming":{"Apple":"farming","Peach":"farming","Sheep Wool":"wool","Rice":"rice"},
+	"fishing":{"Fish":"fishing","Carp":"fishing"},
+	"harvesting":{"Ginger":"harvesting","Old Ginger":"harvesting","Pinellia":"harvesting","Yellow Herb":"harvesting"},
+	"hunting":{"Chicken":"hunting","Meat":"hunting"},
+	"woodcutting":{"Bamboo":"woodcutting","Rattan":"woodcutting","Poplar":"woodcutting"}
+}
+const TUITION = {"apothecary":["Shell Herb",20],"brewing":["Rice",10],"cooking":["Mutton",10],
+	"metalworking":["Copper Ore",10],"weaving":["Sheep Wool",10]}
+
+static func local_trade(skill: String) -> bool:
+	return skill in NAMES and skill not in ["mining","gemcutting"]
+
+static func local_recipe(skill: String, index: int) -> bool:
+	if not local_trade(skill) or index<0 or index>=RECIPES[skill].size(): return false
+	var row: Array=RECIPES[skill][index]
+	if skill in RESOURCE_SITES: return row[0] in RESOURCE_SITES[skill]
+	return skill not in GROUPS.Processing or row[1]<30
+
+static func station(skill: String, index := 0) -> String:
+	if skill in RESOURCE_SITES and index>=0 and index<RECIPES[skill].size():
+		return RESOURCE_SITES[skill].get(RECIPES[skill][index][0],skill)
 	for key in SHOPS:
 		if skill in SHOPS[key]: return key
 	return skill
@@ -103,20 +126,20 @@ static func teacher(skill: String) -> String:
 static func lessons(building: String) -> Array:
 	var trades := []
 	for id in NAMES:
-		if teacher(id)==building: trades.append(id)
+		if local_trade(id) and teacher(id)==building: trades.append(id)
 	return trades
 
 static func can_study(profile, area, skill: String) -> bool:
-	if profile.area!="gion" or area.id!="gion" or skill not in RECIPES: return false
+	if not local_trade(skill) or profile.area not in ["gion",teacher(skill)] or area.id!=profile.area: return false
 	var point: Dictionary=area.points.get(teacher(skill),{})
 	return point.get("kind")=="site" and profile.spot.distance_to(point.landing)<=RANGE
 
 static func available(profile, skill: String, index: int) -> bool:
-	return skill in profile.work_xp and skill in RECIPES and index>=0 and index<RECIPES[skill].size() and RECIPES[skill][index][1]<=level(profile,skill)
+	return skill in profile.work_xp and local_recipe(skill,index) and RECIPES[skill][index][1]<=level(profile,skill)
 
-static func at_station(profile, area, skill: String) -> bool:
-	if profile.area != "gion" or area.id != "gion" or skill not in RECIPES: return false
-	var key := station(skill)
+static func at_station(profile, area, skill: String, index := 0) -> bool:
+	if skill not in RECIPES or profile.area not in ["gion",station(skill,index)] or area.id!=profile.area: return false
+	var key := station(skill,index)
 	if not area.points.has(key): return false
 	var point: Dictionary = area.points[key]
 	if point.kind=="work" and profile.spot.distance_to(point.pos)<=RANGE: return true
@@ -133,7 +156,8 @@ static func work_error(profile, area, skill: String, index: int) -> String:
 	if skill not in RECIPES or index < 0 or index >= RECIPES[skill].size():
 		return "Choose a recipe."
 	if skill not in profile.work_xp: return "Learn this trade in Gion first."
-	if not at_station(profile,area,skill): return "Go to the work site in Gion."
+	if not local_recipe(skill,index): return "Not available in Gion."
+	if not at_station(profile,area,skill,index): return "Go to the work site in Gion."
 	var row: Array = RECIPES[skill][index]
 	if level(profile,skill) < row[1]: return "Requires level %d." % row[1]
 	if profile.bag_count(row[0]) >= MAX_ITEM_COUNT: return "Item quantity limit reached."

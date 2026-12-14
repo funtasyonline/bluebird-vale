@@ -32,6 +32,17 @@ static func price(key: String) -> int:
 	if id in Data.Loot.GEAR: return Data.Loot.VENDOR_PRICE[Data.Loot.GEAR[id].rarity]
 	return Data.Work.price(id)
 
+# Mark supplies the town workshops. A full local material consignment
+# earns fame as well as the usual price. Imports never earn fame.
+static func fame(npc:String,key:String,count:int) -> int:
+	if npc!="mark" or count<20: return 0
+	var item:=Data.base_id(key)
+	for resources in Data.Work.RESOURCE_SITES.values():
+		if item in resources:
+			var where:=Data.Work.find_item(item)
+			return (count/20)*(3+int(Data.Work.RECIPES[where[0]][where[1]][1])/2)
+	return 0
+
 static func _coins(value: int) -> String:
 	return "1 coin" if value == 1 else "%d coins" % value
 
@@ -43,6 +54,7 @@ static func sell(p: Data, area: Areas, npc: String, key: String, count: int) -> 
 	var before := p._snapshot()
 	p._take_stack(key,count)
 	p.gion_coins += count * value
+	p.reputation += fame(npc,key,count)
 	return p._commit(before)
 
 func setup(p: Data, area: Areas, npc: String, icon: Callable) -> void:
@@ -155,7 +167,9 @@ func _details(pending := 0) -> void:
 	if count > 1: detail += " each"
 	S.label(_card,Rect2(8,137,244,24),detail,13,INK,true)
 	if pending > 0:
-		S.label(_card,Rect2(8,165,244,46),"Sell %d for %s?" % [pending,_coins(amount*pending)],14,INK,true,true)
+		var bonus:=fame(_npc,_selected,pending)
+		var quote:=_coins(amount*pending)+(" + %d fame"%bonus if bonus else "")
+		S.label(_card,Rect2(8,165,244,46),"Sell %d for %s?" % [pending,quote],13,INK,true,true)
 		# Confirmation stays clear of both initial sale buttons.
 		S.button(_card,Rect2(13,216,234,32),"Cancel",_details)
 		S.button(_card,Rect2(13,254,234,32),"Confirm sale",_sell.bind(_selected,pending),true)
@@ -163,7 +177,7 @@ func _details(pending := 0) -> void:
 		S.button(_card,Rect2(13,169,234,33),"Sell one",_details.bind(1),true)
 		if count > 1:
 			S.button(_card,Rect2(13,208,234,33),"Sell stack  ·  %d" % count,_details.bind(count))
-		S.label(_card,Rect2(5,252,250,30),"Review the total before selling.",12,INK,true)
+		S.label(_card,Rect2(5,252,250,30),"Sell 20 for fame here." if fame(_npc,_selected,20) else "Review the total before selling.",12,INK,true)
 
 func _sell(key: String, count: int) -> void:
 	var caption := _profile.item_name(key)
@@ -172,6 +186,8 @@ func _sell(key: String, count: int) -> void:
 		_message.text = _profile.error_message
 	else:
 		_message.text = "Sold %d × %s for %s." % [count,caption,_coins(count*price(key))]
+		var bonus:=fame(_npc,key,count)
+		if bonus: _message.text+="  +%d fame"%bonus
 		sold.emit(_message.text)
 		if entire_slot: _selected = ""
 	_refresh()
