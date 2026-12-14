@@ -165,9 +165,9 @@ static func icon(parent: Node, r: Rect2, key: String, tip: String, callback: Cal
 	b.tooltip_text = tip
 	return b
 
-static func titlebar(parent: Control, title: String, close: Callable, drag: bool = true) -> void:
+static func titlebar(parent: Control, title: String, close: Callable, drag: bool = true) -> Label:
 	var top := plate(parent, Rect2(2, 2, parent.size.x - 4, 22), "key")
-	label(top, Rect2(5, 0, top.size.x - 27, 22), title, 13, CREAM, true, true)
+	var caption := label(top, Rect2(5, 0, top.size.x - 27, 22), title, 13, CREAM, true, true)
 	var x := button(top, Rect2(top.size.x - 22, 1, 21, 20), "×", close, true)
 	x.add_theme_stylebox_override("normal", frame("ruby"))
 	if drag:
@@ -176,3 +176,4 @@ static func titlebar(parent: Control, title: String, close: Callable, drag: bool
 			if e is InputEventMouseMotion and e.button_mask & MOUSE_BUTTON_MASK_LEFT:
 				parent.position = (parent.position + e.relative).clamp(Vector2.ZERO, parent.get_viewport().get_visible_rect().size - parent.size)
 		)
+	return caption

@@ -112,16 +112,16 @@ func _lesson() -> void:
 	S.label(f,Rect2(6,34,500,32),Gion.PINS[number-1][2],16,S.GOLD,true,true)
 	S.label(f,Rect2(6,82,500,32),Work.NAMES[skill],21,S.CREAM,true,true)
 	var lesson := "Free lesson"
-	var ready := true
+	var can_pay := true
 	if skill in Work.TUITION:
 		var fee: Array=Work.TUITION[skill]
 		var count: int=profile.bag_count(fee[0])
 		lesson = "Bring %d × %s    ·    You have %d"%[fee[1],fee[0],count]
-		ready = count>=fee[1]
-	S.label(f,Rect2(6,126,500,25),lesson,14,MINT if ready else LOW,true)
+		can_pay = count>=fee[1]
+	S.label(f,Rect2(6,126,500,25),lesson,14,MINT if can_pay else LOW,true)
 	S.label(f,Rect2(6,155,500,27),"Practice at "+_place(skill)+".",13,S.CREAM,true)
 	if local:
-		S.button(f,Rect2(134,226,244,38),"Learn "+Work.NAMES[skill],_learn,true).disabled=not ready
+		S.button(f,Rect2(134,226,244,38),"Learn "+Work.NAMES[skill],_learn,true).disabled=not can_pay
 	else:
 		S.button(f,Rect2(134,226,244,38),"Walk to teacher",walk.emit.bind(skill,-1),true).disabled=(profile.area!="gion" and profile.area not in profile.Rooms.ROOMS)
 	if not history.is_empty(): S.button(f,Rect2(191,277,130,28),"< Back",_back)

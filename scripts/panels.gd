@@ -23,40 +23,10 @@ const PET_EFFECTS = [
 	"Luck increases the chance of a critical hit.",
 	"Constitution increases maximum HP."
 ]
-const GEAR_ICONS = {
-	"sword":preload("res://assets/gear/oak.svg"),
-	"staff":preload("res://assets/gear/willow.svg"),
-	"dagger":preload("res://assets/gear/trail.svg"),
-	"armour":preload("res://assets/gear/armour.svg"),
-	"robe":preload("res://assets/gear/robe.svg"),
-	"jerkin":preload("res://assets/gear/jerkin.svg"),
-	"ring":preload("res://assets/gear/ring.svg"),
-	"soldier_gloves":preload("res://assets/gear/soldier_gloves.svg"),
-	"soldier_boots":preload("res://assets/gear/soldier_boots.svg"),
-	"diviner_gloves":preload("res://assets/gear/diviner_gloves.svg"),
-	"diviner_boots":preload("res://assets/gear/diviner_boots.svg"),
-	"trail_gloves":preload("res://assets/gear/trail_gloves.svg"),
-	"trail_boots":preload("res://assets/gear/trail_boots.svg"),
-	"wayfarer_tunic":preload("res://assets/gear/wayfarer_tunic.svg"),
-	"wayfarer_gloves":preload("res://assets/gear/wayfarer_gloves.svg"),
-	"wayfarer_boots":preload("res://assets/gear/wayfarer_boots.svg"),
-	"wayfarer_staff":preload("res://assets/gear/wayfarer_staff.svg"),
-	"hat":preload("res://assets/gear/hat.svg"),
-	"helm":preload("res://assets/gear/helm.svg"),
-	"diadem":preload("res://assets/gear/diadem.svg"),
-	"necklace":preload("res://assets/gear/necklace.svg"),
-	"shield":preload("res://assets/gear/shield.svg"),
-	"book":preload("res://assets/gear/book.svg")
-}
+const Catalog = preload("res://scripts/item_catalog.gd")
+const GEAR_ICONS = Catalog.GEAR_ICONS
 const PAGE_SIZE = Data.BAG_PAGE_SIZE
-# Row-major 64 px cells, shared with battle rewards and vendors.
-const LOOT_ATLAS = preload("res://assets/gear/loot.svg")
-const LOOT_ICONS := [
-	"Apple","Copper Ore","Silk Cocoon","Coal","Crystal Ore","Cow Skin",
-	"Sheep Wool","Ginger","Meat","Peach","orchard_ring","lucky_ring",
-	"ore_ring","tide_charm","moon_charm","ember_ring","sun_pendant",
-]
-static var _loot_icons := {}
+const LOOT_ICONS = Catalog.LOOT_ICONS
 const Site = preload("res://scripts/work_site.gd")
 const BAG_ROW_HEIGHT = 44
 const GEAR_COLUMNS = 4
@@ -336,8 +306,9 @@ func _pet_list(f: Panel, key: String) -> void:
 			view.mouse_default_cursor_shape=CURSOR_POINTING_HAND
 			view.accessibility_name="Inspect "+info.name
 			view.tooltip_text="View "+info.name+" up close"
-			for state in ["normal","hover","pressed"]:
-				view.add_theme_stylebox_override(state,StyleBoxEmpty.new() if state=="normal" else S.box(Color("ffd88714"),S.GOLD,6,1))
+			view.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
+			for state in ["hover","pressed"]:
+				view.add_theme_stylebox_override(state,S.box(Color("ffd88714"),S.GOLD,6,1))
 			view.pressed.connect(_closeup.bind(id,key))
 			S.label(row,Rect2(43,2,14,14),"+",13,S.GOLD,true,true)
 		if collection:
@@ -502,15 +473,8 @@ func choose_pet(id: String) -> void:
 
 func item_icon(key: String) -> Texture2D:
 	var id := Data.base_id(key)
-	var cell := LOOT_ICONS.find(id)
-	if cell >= 0:
-		if not _loot_icons.has(id):
-			var icon := AtlasTexture.new()
-			icon.atlas = LOOT_ATLAS
-			icon.region = Rect2((cell%6)*64,floori(cell/6.0)*64,64,64)
-			icon.filter_clip = true
-			_loot_icons[id] = icon
-		return _loot_icons[id]
+	if id in Data.CustomItems.items: return Data.CustomItems.icon(Data.CustomItems.items[id].icon)
+	if id in LOOT_ICONS: return Catalog.icon(id)
 	# A restricted item still needs its own icon in the inventory.
 	var visual: String = Data.gear_item(id,profile.job).get("visual","")
 	if visual in GEAR_ICONS: return GEAR_ICONS[visual]
@@ -629,7 +593,11 @@ func _bind_use(b: Button, key: String, worn := false) -> void:
 	var note := profile.item_note(id)
 	b.tooltip_text = profile.item_name(id)
 	if note != "": b.tooltip_text += "\n" + note
-	if id in Data.Loot.GEAR:
+	if id in Data.CustomItems.items:
+		var row: Dictionary = Data.CustomItems.items[id]
+		if row.description != "" and row.description != note: b.tooltip_text += "\n" + row.description
+		if not row.get("archived",false): b.tooltip_text += "\nGion Store  ·  Caravan goods"
+	elif id in Data.Loot.GEAR:
 		b.tooltip_text += "\n" + Data.Loot.GEAR[id].rarity + "  ·  " + Data.Loot.sources(id)
 	elif id in profile.stacks:
 		b.tooltip_text += "\n" + Data.Work.source(id)
@@ -796,7 +764,7 @@ func select_item(key: String, worn := false) -> void:
 	_item_name.tooltip_text = _item_name.text
 	var note := profile.item_note(id)
 	var gear := Data.gear_item(id,profile.job)
-	var effect := Data.Work.effect(id)
+	var effect := Data.item_effect(id)
 	if id in Data.Loot.GEAR:
 		var rarity: String = Data.Loot.GEAR[id].rarity
 		_item_name.add_theme_color_override("font_color",Data.Loot.color(rarity))
@@ -861,7 +829,7 @@ func use_item(key: String, worn := false) -> void:
 		var before := profile.hp
 		ok = profile.field_herb(key)
 		message = "Recovered %d HP." % (profile.hp - before)
-	elif not Data.Work.effect(id).is_empty():
+	elif not Data.item_effect(id).is_empty():
 		ok = profile.consume_work_item(key)
 		message = "Used %s." % profile.item_name(id)
 	elif not Data.gear_item(id,profile.job).is_empty():

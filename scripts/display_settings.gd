@@ -113,6 +113,7 @@ func _set_windowed(size: Vector2i) -> void:
 	var available := bounds.size - _decoration
 	_window.size = size.min(available)
 	_window_size = _window.size
+	if Engine.is_embedded_in_editor(): return
 	var frame_offset := _window.position - _window.get_position_with_decorations()
 	var half_margin := Vector2(available - _window_size) * 0.5
 	_window.position = bounds.position + frame_offset + Vector2i(half_margin)

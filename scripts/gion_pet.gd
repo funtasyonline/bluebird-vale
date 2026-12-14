@@ -103,7 +103,7 @@ func pose(stride:float,walking:bool,time:float,hit:float) -> void:
 	if tail: tail.rotation.y=.37*sin(time*3.48)+.23*wave
 	for i in legs.size():
 		var leg:=legs[i]
-		var phase:=stride+PI*(i%2) if legs.size()==2 else stride+PI*((i%2+i/2)%2)
+		var phase:=stride+PI*(i%2) if legs.size()==2 else stride+PI*((i%2+floori(i/2.0))%2)
 		var lift:=maxf(0.,cos(phase)) if walking else 0.
 		var step:=sin(phase) if walking else 0.
 		leg.position=rests[i]

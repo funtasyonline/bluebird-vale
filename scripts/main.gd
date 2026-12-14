@@ -16,6 +16,7 @@ const WorkSession = preload("res://scripts/work_session.gd")
 const Store = preload("res://scripts/gion_store.gd")
 const Vendor = preload("res://scripts/vendor.gd")
 const Journal = preload("res://scripts/quest_journal.gd")
+const NpcInteraction = preload("res://scripts/npc_interaction.gd")
 const FIELD_KEYS = ["bag","book","map","herb","egg","chat","smile","money"]
 const CTRL_KEYS = {KEY_Z:"status",KEY_X:"work",KEY_C:"book",KEY_B:"bag",KEY_N:"map"}
 var ui := CanvasLayer.new()
@@ -114,7 +115,7 @@ func enter_world(traveler: Data) -> void:
 
 func _build_area() -> void:
 	_clear_area()
-	if (profile.area in ["gion","village"] and profile.quest!="complete") or (profile.area=="dungeon" and profile.quest=="new"):
+	if profile.area not in Areas.HOME or (profile.area not in ["town","dungeon"] and profile.quest!="complete") or (profile.area=="dungeon" and profile.quest=="new"):
 		profile.area="town"
 		profile.spot=Data.START
 	world = World.new()
@@ -320,6 +321,9 @@ func interact(key: String) -> void:
 		"chest": _chest(key)
 		"npc":
 			if key!="tree": world.units[key].step_direction(world.hero.position-info.pos)
+			if key in Areas.CustomNPCs.npcs:
+				NpcInteraction.talk(self,key)
+				return
 			if profile.area=="gion" and Data.Quests.talk(self,key): return
 			if key == "mark":
 				if profile.errands.get("angie",0) == 1:
@@ -557,7 +561,7 @@ func _travel(key: String) -> void:
 
 func _head_route() -> void:
 	close_modal()
-	_route("head")
+	_route("up" if profile.area=="dungeon" else "head")
 
 func _head() -> void:
 	var title := "Jeff   ·   Village Head"

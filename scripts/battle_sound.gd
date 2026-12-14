@@ -79,9 +79,10 @@ func _spell_sound(ice: bool) -> AudioStreamWAV:
 
 func _prayer_chimes() -> AudioStreamWAV:
 	var bytes := PackedByteArray()
-	bytes.resize(int(2.8 * RATE) * 2)
+	var count := int(2.8 * RATE)
+	bytes.resize(count * 2)
 	var notes := [523.25,659.25,784.,1046.5]
-	for i in bytes.size()/2:
+	for i in count:
 		var t := float(i) / RATE
 		var sample := 0.
 		for j in notes.size():

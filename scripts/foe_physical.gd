@@ -112,7 +112,8 @@ static func evasion(c, id: int) -> float:
 	if dodge < 1.0: return 1.0
 	dodge += c.status(e.key,"counter")
 	dodge /= F.factor(c,e.key,"exposed")
-	return int(dodge * F.factor(c,e.key,"evasion")) if c.status(e.key,"evasion") else dodge
+	if c.status(e.key,"evasion"): dodge = int(dodge * F.factor(c,e.key,"evasion"))
+	return dodge
 
 static func accuracy(c, actor: String, hit: float) -> float:
 	if hit < 1.0: return 1.0

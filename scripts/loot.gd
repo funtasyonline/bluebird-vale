@@ -1,7 +1,6 @@
 extends RefCounted
 ## Resolve drops only after clearing a pack. The caller owns the save
 ## transaction, including quest progress, XP and any other combat rewards.
-const Work = preload("res://scripts/work_skills.gd")
 const Pets = preload("res://scripts/pet_stats.gd")
 
 # The guide lists these as a regional pool, without per-species rates.
@@ -74,7 +73,7 @@ static func award(p, enemies: Array, rng: RandomNumberGenerator) -> Array[Dictio
 # Victory and quest rewards use the same slots, even for identical gear.
 static func grant(p, id: String, count := 1) -> Dictionary:
 	if count < 1: return {}
-	if id not in GEAR and id not in ["herb","stone"] and Work.find_item(id).is_empty(): return {}
+	if id not in ["herb","stone"] and not p.is_stock(id): return {}
 	var rarity: String = GEAR[id].rarity if id in GEAR else "Common"
 	var kept: int = p.add_stack(id,count)
 	var note := "Inventory" if kept == count else "Kept %d · limit reached" % kept

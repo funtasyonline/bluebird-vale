@@ -21,14 +21,14 @@ func _draw() -> void:
 	origin = (size-bounds.size*scale_factor)*0.5-bounds.position*scale_factor
 	var poly := PackedVector2Array()
 	var uv := PackedVector2Array()
-	var tile := Vector2(.505 if area.id=="dungeon" else .005,.005)
+	var tile := Vector2(.505 if area.style=="dungeon" else .005,.005)
 	for point in area.floor_outline:
 		poly.append(origin+point*scale_factor)
 		uv.append(tile+(point-bounds.position)/bounds.size*.49)
 	var border := poly + PackedVector2Array([poly[0]])
 	draw_polyline(border,Color("#564032"),3.5,true)
-	draw_colored_polygon(poly,Color({"gion":"69974a","village":"48634b","town":"885739","dungeon":"635982"}.get(area.id,"885739")))
-	draw_colored_polygon(poly,Color(1,1,1,.64),uv,GRASS if area.id in ["gion","village"] else PAVING)
+	draw_colored_polygon(poly,Color("69974a" if area.id=="gion" else {"meadow":"48634b","hall":"885739","dungeon":"635982"}[area.style]))
+	draw_colored_polygon(poly,Color(1,1,1,.64),uv,GRASS if area.style=="meadow" else PAVING)
 	draw_polyline(border,Color("#eed8a0"),1,true)
 	if area.id=="village":
 		draw_rect(Rect2(origin+Areas.MEADOW.position*scale_factor,Areas.MEADOW.size*scale_factor),Color("#b59052"))
@@ -39,7 +39,7 @@ func _draw() -> void:
 		_gion()
 	else:
 		for rect in area.blocks:
-			if rect.size.x>60: draw_rect(Rect2(origin+rect.position*scale_factor,rect.size*scale_factor),Color("#382b3d98"))
+			if rect.size.x>60 or area.id in Areas.CustomMaps.exits: draw_rect(Rect2(origin+rect.position*scale_factor,rect.size*scale_factor),Color("#382b3d98"))
 	var goal := Areas.objective(world.profile)
 	work_labels.clear()
 	for key in area.points:
@@ -69,7 +69,7 @@ func _draw() -> void:
 		var radius := 4.0 if overview else 2.4
 		draw_circle(at,radius+1,Color("#192643"),true,-1,true)
 		draw_circle(at,radius,color,true,-1,true)
-		if overview and area.id!="gion":
+		if overview and (area.id!="gion" or key.begins_with("portal_")):
 			var title: String = point.title.split(" · ")[0]
 			if point.kind=="door" and not Areas.can_travel(world.profile,key): title+=" (locked)"
 			var width := get_theme_default_font().get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,11).x

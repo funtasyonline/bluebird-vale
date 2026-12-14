@@ -10,6 +10,8 @@ The login, server and character screens use **Open Valley**. Compare [the 12 sta
 
 A playable, offline Godot 4.8 prototype. Create a traveler, take Jeff’s errand, hatch a companion and step into Gion.
 
+**Create maps, items and NPCs** with [Edit Content.cmd](Edit%20Content.cmd) or press **F6** on [ContentEditor.tscn](scenes/ContentEditor.tscn). Link maps with two-way portals, customize items and place characters who offer dialogue, quests and shops. Save each tab, then **Playtest** with a temporary traveler. [See the editor guide and screenshots](docs/content-editor.md).
+
 **Find a battle** by pressing **Ctrl+N** in Gion and clicking a gold patch on the outskirts. Walk through the yellow flowers until a battle starts. The minimap says **Wild grass** inside encounter territory. Streets, shops and the town center are safe. To challenge a specific pet, click an orange dot on the map or the pet’s name in the field.
 
 ## Explore Gion

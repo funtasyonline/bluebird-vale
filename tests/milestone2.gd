@@ -63,6 +63,8 @@ func _rules() -> void:
 	check(Journal.turn_in(p,"nets").is_empty() and p.quantity("tide_charm")==charms+1,"No duplicate claim")
 	check(Journal.accept(p,"companion"),"Training open to every class")
 	var battle := Combat.new(p,"earth_slime")
+	# The later delivery expects just the Coal from the Fire Beetle hunt.
+	battle.rng.seed = 17
 	battle.enemy_hp = 1
 	check(not battle.resolve("seal","guard") and battle.resolve("attack","guard"),"Apprentice cannot capture")
 	check(not Journal.turn_in(p,"companion").is_empty() and not Journal.unlocked(p,"beastlore"),"Training stands alone")
@@ -177,6 +179,8 @@ func _journey() -> void:
 	arena = game.arena
 	arena.pace = .025
 	arena.fight.enemy_hp = 1
+	# Keep a random regional Apple from masking a duplicate payout on retry.
+	arena.fight.rng.seed = 17
 	Data.save_root = test_dir.path_join("missing")
 	await tap(KEY_F5)
 	await click_control(arena.target_button)

@@ -9,6 +9,7 @@ const HUNT = preload("res://assets/gear/oak.svg")
 const COPPER := Color("#875120")
 const JADE := Color("#215f55")
 
+var heading := "Quest Journal"
 var _groups := {"Active":[], "Available":[], "Completed":[], "Locked":[]}
 var _tab := ""
 var _selected := ""
@@ -59,7 +60,9 @@ func _build() -> void:
 	var bounds := (size - Vector2(32,48)).min(Vector2(834,502))
 	_window = S.plate(self,Rect2(((size-bounds)*.5).floor(),bounds),"indigo")
 	S.tex(_window,Rect2(12,8,45,45),Art.texture("album"))
-	S.label(_window,Rect2(66,8,210,43),"Quest Journal",21,S.GOLD,false,true)
+	var title := S.label(_window,Rect2(66,8,210,43),"",21,S.GOLD,false,true)
+	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	title.text = heading
 	var close := S.button(_window,Rect2(bounds.x-42,15,29,29),"×",_close)
 	close.accessibility_name = "Close journal"
 	close.add_theme_stylebox_override("normal",S.frame("ruby"))

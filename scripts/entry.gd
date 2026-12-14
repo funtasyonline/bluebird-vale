@@ -447,10 +447,10 @@ func _ask_delete(index: int) -> void:
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	text.text = message
 	var cancel := S.button(card, Rect2(60, 162, 145, 38), "Cancel", slots, true)
-	var confirm := S.button(card, Rect2(219, 162, 195, 38), "Clear test slot" if t.test_preview else "Delete character", _delete_slot.bind(index))
-	confirm.add_theme_stylebox_override("normal", S.frame("ruby"))
+	var delete_button := S.button(card, Rect2(219, 162, 195, 38), "Clear test slot" if t.test_preview else "Delete character", _delete_slot.bind(index))
+	delete_button.add_theme_stylebox_override("normal", S.frame("ruby"))
 	cancel.focus_mode = Control.FOCUS_ALL
-	confirm.focus_mode = Control.FOCUS_ALL
+	delete_button.focus_mode = Control.FOCUS_ALL
 	cancel.grab_focus()
 
 func _unhandled_input(event: InputEvent) -> void:

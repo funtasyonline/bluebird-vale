@@ -4,6 +4,7 @@ extends RefCounted
 ## Delivery quantities come from the inventory, never a second item counter.
 const CLAIMED := -1
 const INTRO := "first_companion"
+const DELIVERY := "delivery:"
 const NPC := {"host":"Mika","ranger":"Taro","angler":"Lio"}
 const JOBS := {
 	"orchard":{
@@ -50,19 +51,45 @@ const JOBS := {
 	}
 }
 
+# A delivery is tied to the NPC's stable ID. The title, dialogue and location
+# can all change without starting another copy of a completed contract.
+static func _job(p, id: String) -> Dictionary:
+	if id in JOBS: return JOBS[id]
+	if not id.begins_with(DELIVERY): return {}
+	var key := id.trim_prefix(DELIVERY)
+	var row: Dictionary = p.Areas.CustomNPCs.npcs.get(key,{})
+	var request: Dictionary = row.get("delivery",{})
+	if request.is_empty(): return {}
+	return {"title":request.title,"description":request.description,"category":"Delivery",
+		"kind":"delivery","giver":key,"material":request.item,"total":int(request.count),
+		"goal":"Bring " + p.item_name(request.item),"item":request.reward,
+		"xp":int(request.xp),"coins":int(request.coins)}
+
+static func restore_npcs(p) -> void:
+	# Drop retired objectives, but keep paid IDs so restoring the NPC cannot
+	# award its quest twice. Leave unrelated invalid save entries to valid().
+	for id in p.contracts.keys():
+		if id is String and id.begins_with(DELIVERY+"npc_") and p.contracts[id]==0 and _job(p,id).is_empty():
+			p.contracts.erase(id)
+	if p.tracked_quest.begins_with(DELIVERY+"npc_") and _job(p,p.tracked_quest).is_empty():
+		p.tracked_quest = ""
+
 static func unlocked(p, id: String) -> bool:
-	if p.quest != "complete" or id not in JOBS: return false
-	if JOBS[id].kind == "capture" and not p.can_capture(): return false
-	for required in JOBS[id].get("requires",[]):
+	if p.quest != "complete": return false
+	var job := _job(p,id)
+	if job.is_empty() or (job.kind == "capture" and not p.can_capture()): return false
+	for required in job.get("requires",[]):
 		if p.contracts.get(required) != CLAIMED: return false
 	return true
 
 static func valid(p) -> bool:
 	for key in p.contracts:
-		if not key is String or not unlocked(p,key): return false
+		if not key is String or not p.contracts[key] is int: return false
 		var value = p.contracts[key]
-		var job: Dictionary = JOBS[key]
-		if not value is int or value < CLAIMED or value > job.total: return false
+		if key.begins_with(DELIVERY+"npc_") and value==CLAIMED and p.quest=="complete": continue
+		if not unlocked(p,key): return false
+		var job := _job(p,key)
+		if value < CLAIMED or value > job.total: return false
 		if job.kind == "delivery" and value > 0: return false
 	return p.tracked_quest == "" or (p.quest == "complete" and (
 		(p.tracked_quest in p.Stories.ROUTES and p.Stories.requirement(p,p.tracked_quest)=="") or
@@ -70,14 +97,15 @@ static func valid(p) -> bool:
 		(unlocked(p,p.tracked_quest) and p.contracts.get(p.tracked_quest) != CLAIMED)))
 
 static func progress(p, id: String) -> int:
-	var job: Dictionary = JOBS[id]
 	if id not in p.contracts: return 0
+	var job := _job(p,id)
+	if job.is_empty(): return 0
 	if p.contracts[id] == CLAIMED: return job.total
 	if job.kind == "delivery": return mini(job.total,p.bag_count(job.material))
 	return p.contracts[id]
 
 static func ready(p, id: String) -> bool:
-	return p.contracts.get(id) != CLAIMED and progress(p,id) == JOBS[id].total
+	return id in p.contracts and p.contracts[id] != CLAIMED and progress(p,id) == _job(p,id).get("total",-1)
 
 static func active(p) -> String:
 	if p.quest != "complete": return INTRO
@@ -94,11 +122,39 @@ static func active(p) -> String:
 			if unlocked(p,id) and id not in p.contracts: return id
 	return ""
 
+# Shared quests have one journal entry. Prefer a local contact, with the
+# original giver in Gion as the fallback when the traveler changes maps.
+static func _contact(p, field: String, value: String, fallback: String) -> String:
+	var result := fallback
+	var nearest := INF
+	if fallback in NPC and p.area=="gion":
+		nearest = p.spot.distance_squared_to(p.Areas.NPCS[fallback][3])
+	for key in p.Areas.CustomNPCs.npcs:
+		var npc: Dictionary = p.Areas.CustomNPCs.npcs[key]
+		if npc.area != p.area or value not in npc[field]: continue
+		var distance: float = p.spot.distance_squared_to(p.Areas.CustomNPCs.landing(npc))
+		if distance < nearest:
+			result = key
+			nearest = distance
+	return result
+
+static func _giver(p,id: String) -> String:
+	if id in JOBS: return _contact(p,"quests",id,JOBS[id].giver)
+	return id.trim_prefix(DELIVERY)
+
+static func _name(p,key: String) -> String:
+	if key in NPC: return NPC[key]
+	return p.Areas.CustomNPCs.npcs[key].name
+
 static func _target(p, id: String) -> String:
 	if id in p.Errands.JOBS:
 		return p.Errands.JOBS[id].to if p.errands.get(id) == 1 else id
-	var job: Dictionary = JOBS[id]
-	return job.giver if id not in p.contracts or ready(p,id) else job.species
+	if id not in p.contracts or ready(p,id): return _giver(p,id)
+	if id in JOBS: return JOBS[id].species
+	return _contact(p,"shop",_job(p,id).material,"gion_09")
+
+static func _destination(p, key: String) -> String:
+	return p.Areas.CustomNPCs.npcs.get(key,{}).get("area","gion")
 
 static func target(p) -> String:
 	var id := active(p)
@@ -106,25 +162,33 @@ static func target(p) -> String:
 		if id in p.Stories.ROUTES and p.Stories.destination(p,id)==p.area: return p.area
 		return p.Rooms.DOOR
 	if id == "" or id == INTRO: return ""
-	if id in p.Stories.ROUTES: return p.Stories.target(p,id)
-	if p.area != "gion":
-		return {"town":"street","dungeon":"up","village":"hall"}.get(p.area,"")
-	return _target(p,id)
+	if id in p.Stories.ROUTES:
+		if p.area in p.Areas.CustomMaps.exits: return p.Areas.route_to(p.area,"gion")
+		return p.Stories.target(p,id)
+	var key := _target(p,id)
+	var area := _destination(p,key)
+	return key if p.area == area else p.Areas.route_to(p.area,area)
 
 static func objective(p) -> String:
 	var id := active(p)
 	if id == "" or id == INTRO: return ""
-	if id in p.Stories.ROUTES: return p.Stories.goal(p,id)
-	if p.area != "gion":
+	if id in p.Stories.ROUTES:
+		if p.area in p.Areas.CustomMaps.exits: return "Return to Gion"
+		return p.Stories.goal(p,id)
+	var key := _target(p,id)
+	var area := _destination(p,key)
+	if p.area != area:
+		if area != "gion": return "Travel to " + p.Areas.TITLES[area]
 		return "Climb back to Town Center" if p.area == "dungeon" else "Return to Gion"
 	if id in p.Errands.JOBS: return "Find " + _target(p,id).capitalize()
 	return _goal(p,id)
 
-static func _goal(p, id: String) -> String:
-	var job: Dictionary = JOBS[id]
-	if id not in p.contracts: return "Find " + NPC[job.giver]
-	if p.contracts[id] == CLAIMED: return "Reported to " + NPC[job.giver]
-	if ready(p,id): return "Report to " + NPC[job.giver]
+static func _goal(p, id: String, contact := "") -> String:
+	var job := _job(p,id)
+	var giver := _name(p,_giver(p,id) if contact=="" else contact)
+	if id not in p.contracts: return "Find " + giver
+	if p.contracts[id] == CLAIMED: return "Reported to " + giver
+	if ready(p,id): return "Report to " + giver
 	return "%s  ·  %d / %d" % [job.goal,progress(p,id),job.total]
 
 static func track(p, id: String) -> bool:
@@ -141,21 +205,29 @@ static func track(p, id: String) -> bool:
 	p.tracked_quest = id
 	return p._commit(previous)
 
-static func accept(p, id: String) -> bool:
-	if p.area != "gion" or not unlocked(p,id) or id in p.contracts:
+static func _at_giver(p,id: String,npc: String) -> bool:
+	if npc.is_empty(): return id in JOBS and p.area=="gion"
+	var row: Dictionary = p.Areas.CustomNPCs.npcs.get(npc,{})
+	if row.is_empty() or row.area!=p.area: return false
+	if id != DELIVERY+npc and id not in row.quests: return false
+	return p.spot.distance_to(p.Areas.CustomNPCs.landing(row))<=15
+
+static func accept(p, id: String, npc := "") -> bool:
+	if not _at_giver(p,id,npc) or not unlocked(p,id) or id in p.contracts:
 		return p._reject("This quest is unavailable.")
 	var previous: Dictionary = p._snapshot()
 	p.contracts[id] = 0
 	p.tracked_quest = id
 	return p._commit(previous)
 
-static func turn_in(p, id: String) -> Dictionary:
-	if p.area != "gion" or not unlocked(p,id) or not ready(p,id):
+static func turn_in(p, id: String, npc := "") -> Dictionary:
+	if not _at_giver(p,id,npc) or not unlocked(p,id) or not ready(p,id):
 		p._reject("This quest is not ready for turn-in.")
 		return {}
 	var previous: Dictionary = p._snapshot()
-	var job: Dictionary = JOBS[id]
-	if p.bag_count(job.item) + job.get("amount",1) > p.Work.MAX_ITEM_COUNT:
+	var job := _job(p,id)
+	var consumed: int = job.total if job.get("material")==job.item else 0
+	if job.item and p.bag_count(job.item) - consumed + job.get("amount",1) > p.Work.MAX_ITEM_COUNT:
 		p._reject("Make room for the reward before turning in this quest.")
 		return {}
 	if job.kind == "delivery": p._take_stack(job.material,job.total,false)
@@ -163,7 +235,7 @@ static func turn_in(p, id: String) -> Dictionary:
 	if p.tracked_quest == id: p.tracked_quest = ""
 	p.gion_coins += job.coins
 	p.reward(job.xp)
-	var drop: Dictionary = p.Loot.grant(p,job.item,job.get("amount",1))
+	var drop: Dictionary = p.Loot.grant(p,job.item,job.get("amount",1)) if job.item else {"note":"Completed"}
 	if not p._commit(previous): return {}
 	return drop
 
@@ -173,7 +245,7 @@ static func battle_counts(p) -> Dictionary:
 	var counts := {}
 	if p.area == "gion":
 		for id in p.contracts:
-			if p.contracts[id] != CLAIMED: counts[id] = progress(p,id)
+			if id in JOBS and p.contracts[id] != CLAIMED: counts[id] = progress(p,id)
 	return counts
 
 static func cleared(p, enemies: Array, before: Dictionary, participants: Array) -> Array[String]:
@@ -193,14 +265,54 @@ static func cleared(p, enemies: Array, before: Dictionary, participants: Array) 
 	return lines
 
 static func has_offer(p, key: String) -> bool:
+	if key in p.Areas.CustomNPCs.npcs:
+		var row: Dictionary = p.Areas.CustomNPCs.npcs[key]
+		if p.area != row.area or p.quest != "complete": return false
+		for id in _assignments(key,row):
+			if unlocked(p,id) and (id not in p.contracts or ready(p,id)): return true
+		return false
 	if p.area != "gion" or key not in NPC: return false
 	for id in JOBS:
 		if JOBS[id].giver == key and id not in p.contracts and unlocked(p,id): return true
 	return false
 
 static func _reward(p, job: Dictionary) -> String:
+	if job.item.is_empty(): return "%d XP  ·  %d coins" % [job.xp,job.coins]
 	var quantity := " × %d" % job.amount if job.get("amount",1)>1 else ""
 	return "%d XP  ·  %d coins  ·  %s%s" % [job.xp,job.coins,p.item_name(job.item),quantity]
+
+static func _assignments(key: String, row: Dictionary) -> Array:
+	var ids: Array = row.quests.duplicate()
+	if not row.delivery.is_empty(): ids.append(DELIVERY+key)
+	return ids
+
+static func _entry(p, id: String, selected: String, npc := "") -> Dictionary:
+	var job := _job(p,id)
+	var state := "Available" if id not in p.contracts else "Completed" if p.contracts[id]==CLAIMED else "Active"
+	var contact := _giver(p,id) if npc.is_empty() else npc
+	var giver := _name(p,contact)
+	var goal := _goal(p,id,contact)
+	var action := "" if state=="Completed" else "Find "+giver if state=="Available" else "Track & walk"
+	var complete := ready(p,id)
+	if npc:
+		if state=="Available":
+			action = "Accept quest"
+			goal = "%s  × %d" % [job.goal,job.total]
+		elif complete: action = "Collect reward"
+		elif state=="Active" and _target(p,id)==npc: action = ""
+	return {"id":id,"title":job.title,"category":job.category,"giver":giver,
+		"description":job.description,"objective":goal,"reward":_reward(p,job),
+		"count":progress(p,id),"total":job.total,"state":state,"tracked":id==selected,
+		"ready":complete,"action":action}
+
+static func for_npc(p, key: String) -> Array[Dictionary]:
+	var rows: Array[Dictionary] = []
+	var row: Dictionary = p.Areas.CustomNPCs.npcs.get(key,{})
+	if row.is_empty() or p.area!=row.area or p.quest!="complete": return rows
+	var selected := active(p)
+	for id in _assignments(key,row):
+		if unlocked(p,id): rows.append(_entry(p,id,selected,key))
+	return rows
 
 static func entries(p) -> Array[Dictionary]:
 	var done: bool = p.quest == "complete"
@@ -216,14 +328,10 @@ static func entries(p) -> Array[Dictionary]:
 	if not done: return rows
 	var selected := active(p)
 	for id in JOBS:
-		if not unlocked(p,id): continue
-		var job: Dictionary = JOBS[id]
-		var state := "Available" if id not in p.contracts else "Completed" if p.contracts[id]==CLAIMED else "Active"
-		var giver: String = NPC[job.giver]
-		rows.append({"id":id,"title":job.title,"category":job.category,"giver":giver,
-			"description":job.description,"objective":_goal(p,id),"reward":_reward(p,job),
-			"count":progress(p,id),"total":job.total,"state":state,"tracked":id==selected,
-			"action":"" if state=="Completed" else "Find "+giver if state=="Available" else "Track & walk"})
+		if unlocked(p,id): rows.append(_entry(p,id,selected))
+	for key in p.Areas.CustomNPCs.npcs:
+		if not p.Areas.CustomNPCs.npcs[key].delivery.is_empty():
+			rows.append(_entry(p,DELIVERY+key,selected))
 	for id in p.Errands.JOBS:
 		var job: Dictionary = p.Errands.JOBS[id]
 		var step: int = p.errands.get(id,0)
@@ -247,7 +355,7 @@ static func talk(game, key: String) -> bool:
 		elif ready(p,id):
 			game.dialog(title,job.thanks+"\n"+_reward(p,job),"Collect reward",_change.bind(game,id,true),key)
 		else:
-			game.dialog(title,job.description+"\n"+_goal(p,id),"Track & walk",game._follow_quest.bind(id),key)
+			game.dialog(title,job.description+"\n"+_goal(p,id,key),"Track & walk",game._follow_quest.bind(id),key)
 		game.add_local_advice(key)
 		return true
 	return false

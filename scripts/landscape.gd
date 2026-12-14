@@ -9,14 +9,17 @@ func _init(data: Areas):
 	z_index = -4
 	var terrain := Polygon2D.new()
 	var b := area.bounds
-	terrain.polygon = area.floor_outline if area.id != "village" else PackedVector2Array([Vector2.ZERO,Vector2(b.x,0),b,Vector2(0,b.y)])
+	terrain.polygon = area.floor_outline if area.style!="meadow" else PackedVector2Array([Vector2.ZERO,Vector2(b.x,0),b,Vector2(0,b.y)])
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://assets/vale/ground.gdshader")
 	mat.set_shader_parameter("samples",preload("res://assets/vale/surfaces.png"))
-	mat.set_shader_parameter("area",maxi(0,["town","dungeon","village"].find(area.id)))
+	mat.set_shader_parameter("area",["hall","dungeon","meadow"].find(area.style))
+	if area.id.begins_with("map_"):
+		mat.set_shader_parameter("custom_bounds",b)
+		mat.set_shader_parameter("inset",float(Areas.CustomMaps.INSET))
 	if area.id in Areas.Rooms.ROOMS:
 		mat.set_shader_parameter("rug_tint",Color(Areas.Rooms.ROOMS[area.id][4]))
-	if area.id != "village":
+	if area.style!="meadow":
 		var lamps := PackedVector2Array()
 		for prop in area.scenery:
 			if prop.kind == "lamp" and lamps.size() < 6:
@@ -34,8 +37,8 @@ func _init(data: Areas):
 		add_child(bridge)
 
 func _draw() -> void:
-	if area.id == "village":
-		_meadow()
+	if area.style=="meadow":
+		if area.id=="village": _meadow()
 		return
 	var outline := area.floor_outline
 	for i in outline.size():
@@ -49,7 +52,7 @@ func _draw() -> void:
 # The tile atlas has two wall elevations below the corresponding paving.
 # Map each section separately so diagonal walls follow the walkable floor.
 func _wall(a: Vector2, b: Vector2) -> void:
-	var hall := area.id != "dungeon"
+	var hall := area.style!="dungeon"
 	var left := 0.005 if hall else 0.505
 	var height := Vector2.UP * (151 if hall else 121)
 	var uv := PackedVector2Array([Vector2(left,.505),Vector2(left+.49,.505),Vector2(left+.49,.995),Vector2(left,.995)])
@@ -64,7 +67,7 @@ func _wall(a: Vector2, b: Vector2) -> void:
 
 func _cutaway(a: Vector2, b: Vector2) -> void:
 	# A shallow stone lip and a receding foundation instead of floating rails.
-	var hall := area.id != "dungeon"
+	var hall := area.style!="dungeon"
 	var outward := (b-a).normalized().orthogonal()
 	var drop := Vector2.DOWN * 67
 	var left := .006 if hall else .506

@@ -2,12 +2,15 @@ extends RefCounted
 ## The field, map and guide all use these world coordinates. Points are at the feet.
 const Gion = preload("res://scripts/gion.gd")
 const Rooms=preload("res://scripts/gion_rooms.gd")
+const CustomMaps = preload("res://scripts/custom_maps.gd")
+const CustomNPCs = preload("res://scripts/custom_npcs.gd")
+const ContentFile = preload("res://scripts/content_file.gd")
 static var TITLES = {"gion":"Gion", "town":"Town Center", "dungeon":"Newbie Dungeon", "village":"Bluebird Village"}
 static var HOME = {"gion":Gion.HOME, "town":Vector2(768,540), "dungeon":Vector2(456,384), "village":Vector2(680,864)}
 const CHESTS = ["armory", "storeroom", "hatchery"]
 const MEADOW = Rect2(3024,552,800,700)
 const POND = Rect2(1490,1140,370,188)
-const NPCS = {
+const ORIGINAL_NPCS = {
 	"stranger":["Strange old man","Traveler","gion",Vector2(29,279)*Gion.TILE,"head","human",0],
 	"granny":["Old woman","Orchard","gion",Vector2(84,49)*Gion.TILE,"resident","elf",1],
 	"bern":["Bern","Grandfather","gion",Vector2(49,215)*Gion.TILE,"head","dwarf",2],
@@ -47,6 +50,7 @@ const NPCS = {
 	"market":["Sora", "Potter", "village", Vector2(1596,396), "merchant", "human", 0],
 	"trainer":["Kai", "Pet trainer", "village", Vector2(2262,862), "resident", "elf", 2]
 }
+static var NPCS := ORIGINAL_NPCS.duplicate()
 const LINKS = {
 	"stairs":["town","dungeon",Vector2(456,384)],
 	"up":["dungeon","town",Vector2(1284,456)],
@@ -89,6 +93,7 @@ const TALK = {
 }
 
 var id: String
+var style := "hall"
 var bounds: Vector2
 var floor_outline: PackedVector2Array
 var points := {}
@@ -99,8 +104,38 @@ static func _static_init() -> void:
 	for room in Rooms.ROOMS:
 		HOME[room]=Rooms.SPAWN
 		TITLES[room]=Gion.PINS[room.right(2).to_int()-1][2]
+	var problem := install_maps(ContentFile.read(CustomMaps.PATH))
+	if problem: push_warning("Ignoring %s. %s" % [CustomMaps.PATH,problem])
+	problem = install_npcs(ContentFile.read(CustomNPCs.PATH))
+	if problem: push_warning("Ignoring %s. %s" % [CustomNPCs.PATH,problem])
+
+static func install_npcs(source: Dictionary) -> String:
+	var problem := CustomNPCs.validate(source,CustomMaps.data,CustomNPCs.Items.items,func(key): return new(key,false))
+	if problem: return problem
+	CustomNPCs.npcs = source
+	NPCS = ORIGINAL_NPCS.duplicate()
+	for key in source:
+		var row: Dictionary = source[key]
+		NPCS[key] = [row.name,row.role,row.area,CustomNPCs.feet(row),row.persona,row.race,int(row.dye)]
+	return ""
+
+static func install_maps(source: Dictionary) -> String:
+	var problem := CustomMaps.validate(source,func(key): return new(key,false))
+	if problem: return problem
+	for key in CustomMaps.data.maps:
+		HOME.erase(key)
+		TITLES.erase(key)
+	CustomMaps.install(source)
+	for key in source.maps:
+		var row: Dictionary = source.maps[key]
+		HOME[key] = Vector2(row.spawn[0],row.spawn[1])
+		TITLES[key] = row.name
+	return ""
 
 static func link_to(p,via:String) -> Array:
+	if via in CustomMaps.portals.get(p.area,{}):
+		var door: Dictionary = CustomMaps.portals[p.area][via]
+		return [p.area,door.to,door.landing]
 	if via==Rooms.DOOR and p.area in Rooms.ROOMS:
 		var row:Array=Gion.PINS[p.area.right(2).to_int()-1]
 		var at:=Vector2(row[5],row[6])*Gion.TILE if row.size()>5 else Vector2(row[0],row[1])*Gion.UNIT+Vector2(0,92)
@@ -109,6 +144,7 @@ static func link_to(p,via:String) -> Array:
 	return LINKS.get(via,[])
 
 static func can_travel(p, via: String) -> bool:
+	if via in CustomMaps.portals.get(p.area,{}): return p.quest=="complete"
 	if via in Rooms.ROOMS or via==Rooms.DOOR:
 		return p.quest=="complete" and not link_to(p,via).is_empty()
 	if not LINKS.has(via) or LINKS[via][0] != p.area:
@@ -117,11 +153,34 @@ static func can_travel(p, via: String) -> bool:
 		return p.quest == "complete"
 	return via == "up" or p.quest != "new"
 
+# Quest guidance crosses the same directed doors and two-way portals as
+# ordinary travel. Store the first step for each map reached by the search.
+static func route_to(source_area: String, target_area: String) -> String:
+	if source_area == target_area: return ""
+	if source_area in Rooms.ROOMS: return Rooms.DOOR
+	var first := {source_area:""}
+	var queue := [source_area]
+	while queue:
+		var here: String = queue.pop_front()
+		var neighbors := {}
+		for key in LINKS:
+			if LINKS[key][0] == here: neighbors[key] = LINKS[key][1]
+		for key in CustomMaps.portals.get(here,{}):
+			neighbors[key] = CustomMaps.portals[here][key].to
+		for key in neighbors:
+			var next: String = neighbors[key]
+			if next in first: continue
+			first[next] = key if here == source_area else first[here]
+			if next == target_area: return first[next]
+			queue.append(next)
+	return ""
+
 static func objective(p) -> String:
 	if p.area in Rooms.ROOMS: return p.area if p.Quests.target(p)==p.area else Rooms.DOOR
 	if p.quest == "complete":
 		var next: String = p.Quests.target(p)
 		if next != "": return next
+		if p.area in CustomMaps.exits: return CustomMaps.exits[p.area]
 		if p.area=="gion": return "ranger"
 		return "street" if p.area == "town" else "up" if p.area == "dungeon" else "trainer"
 	if p.area == "town":
@@ -133,23 +192,36 @@ static func objective(p) -> String:
 		return "" if p.egg else "up"
 	return ""
 
-func _init(area: String):
+func _init(area: String, include_custom := true):
 	id = area
 	match area:
 		"town": _hall()
-		"dungeon": _dungeon()
-		"village": _village()
-		"gion": Gion.build(self)
-		_: if area in Rooms.ROOMS: Rooms.build(self)
-	for key in NPCS:
+		"dungeon":
+			style = "dungeon"
+			_dungeon()
+		"village":
+			style = "meadow"
+			_village()
+		"gion":
+			style = "meadow"
+			Gion.build(self)
+		_:
+			if area in Rooms.ROOMS: Rooms.build(self)
+			elif include_custom and id in CustomMaps.data.maps: CustomMaps.build(self,CustomMaps.data.maps[id])
+	for key in (NPCS if include_custom else ORIGINAL_NPCS):
 		var n: Array = NPCS[key]
 		if n[2] == id:
 			_point(key,n[0] + " · " + n[1],n[3],Vector2(48,74 if n[5]=="dwarf" else 84),Vector2(-60,24) if key in ["head","guide","keeper","wayfinder","porter"] else Vector2(0,48),"npc")
 			if key=="tree": points[key].hit=Rect2(n[3]-Vector2(96,233),Vector2(192,235))
-			_block(n[3],Vector2(72,36) if key=="tree" else Vector2(34,24))
+			_block(n[3],Vector2(72,36) if key=="tree" else CustomNPCs.SIZE)
 	if id == "gion":
 		Gion.scatter(self)
 		Gion.prepare_wilds(points)
+	if include_custom:
+		for key in CustomMaps.portals.get(id,{}):
+			var portal: Dictionary = CustomMaps.portals[id][key]
+			_point(key,TITLES[portal.to],portal.pos,CustomMaps.PORTAL_HIT,Vector2.ZERO,"door")
+			_add("portal",portal.pos.x,portal.pos.y,CustomMaps.PORTAL_WIDTH)
 
 func wild_at(position: Vector2) -> bool:
 	if id == "gion": return Gion.wild_at(position)

@@ -29,6 +29,7 @@ static func in_range(p: Data, area: Areas, npc: String) -> bool:
 
 static func price(key: String) -> int:
 	var id := Data.base_id(key)
+	if id in Data.CustomItems.items: return Data.CustomItems.resale(Data.CustomItems.items[id].price)
 	if id in Data.Loot.GEAR: return Data.Loot.VENDOR_PRICE[Data.Loot.GEAR[id].rarity]
 	return Data.Work.price(id)
 
@@ -40,7 +41,8 @@ static func fame(npc:String,key:String,count:int) -> int:
 	for resources in Data.Work.RESOURCE_SITES.values():
 		if item in resources:
 			var where:=Data.Work.find_item(item)
-			return (count/20)*(3+int(Data.Work.RECIPES[where[0]][where[1]][1])/2)
+			var tier := int(Data.Work.RECIPES[where[0]][where[1]][1])
+			return floori(count/20.0)*(3+floori(tier/2.0))
 	return 0
 
 static func _coins(value: int) -> String:

@@ -183,7 +183,7 @@ static func goal(p,id: String) -> String:
 	if key=="light_bull": return "Challenge the wild bull northwest of town"
 	if id=="power" and n==3:
 		var seconds := maxi(0,p.story_flags.get("ready_at",0)-int(Time.get_unix_time_from_system()))
-		if seconds>0: return "Katz is weaving. Return to Lars in %d:%02d"%[seconds/60,seconds%60]
+		if seconds>0: return "Katz is weaving. Return to Lars in %d:%02d"%[floori(seconds/60.0),seconds%60]
 	var items:=materials(p,id)
 	if not items.is_empty(): return "Bring "+goods(items)+" to "+who_name(key)
 	if id=="granddaughter" and n==1 and p.work_xp.is_empty(): return "Learn a trade, then visit Goldie"

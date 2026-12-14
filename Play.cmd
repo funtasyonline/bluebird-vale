@@ -29,7 +29,9 @@ if errorlevel 1 (
     popd
     exit /b 1
 )
-if /i "%~1"=="gion" (
+if /i "%~1"=="edit" (
+    start "" "%ENGINE%" --path "%CD%" res://scenes/ContentEditor.tscn
+) else if /i "%~1"=="gion" (
     start "" "%ENGINE%" --path "%CD%" res://scenes/Gion.tscn
 ) else if /i "%~1"=="lane" (
     start "" "%ENGINE%" --path "%CD%" res://scenes/SpringLane.tscn

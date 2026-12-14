@@ -57,9 +57,9 @@ func _process(delta: float) -> void:
 	if not is_visible_in_tree(): return
 	_elapsed += delta
 	_hover()
-	var frame := floori(_elapsed * 12.)
-	if frame == _frame: return
-	_frame = frame
+	var next_frame := floori(_elapsed * 12.)
+	if next_frame == _frame: return
+	_frame = next_frame
 	_pet.rotation.y = .42 + sin(_elapsed * 1.35) * .27
 	_pet.pose(0.,false,_elapsed,0.)
 	_stage.render_target_update_mode = SubViewport.UPDATE_ONCE

@@ -232,16 +232,16 @@ static func build(a) -> void:
 			a.blocks.append(Rect2(span[0].x,y*UNIT,span[-1].x-span[0].x,UNIT+.05).abs())
 	for id in Species.GION:
 		a._point(id,Species.SPECIES[id].name,HABITATS[id]*UNIT,Vector2(64,52),Vector2(-52,0),"wild")
-	for key in WORK_SITES:
-		var at: Vector2 = WORK_SITES[key]*UNIT
+	for site in WORK_SITES:
+		var at: Vector2 = WORK_SITES[site]*UNIT
 		# Leave space for both nameplates. The angler stands at the water's edge.
-		var approach := Vector2(-136 if key=="hunting" else 136,18)
-		if key=="fishing": approach = Vector2(128,28)
-		var trade := "farming" if key in ["wool","rice"] else str(key)
-		a._point(key,trade.capitalize()+" · "+WORK_TITLES[key],at,Vector2(62,80),approach,"work")
-		a.points[key].trade=trade
+		var approach := Vector2(-136 if site=="hunting" else 136,18)
+		if site=="fishing": approach = Vector2(128,28)
+		var trade := "farming" if site in ["wool","rice"] else str(site)
+		a._point(site,trade.capitalize()+" · "+WORK_TITLES[site],at,Vector2(62,80),approach,"work")
+		a.points[site].trade=trade
 		a._block(at,Vector2(24,14))
-		if key == "harvesting":
+		if site == "harvesting":
 			a._add("flowers",at.x-28,at.y,77)
 			a._add("flowers",at.x+35,at.y+6,64,Vector2.ZERO,true)
 	var rng := RandomNumberGenerator.new()
@@ -314,7 +314,7 @@ static func scatter(a) -> void:
 			else:
 				at += outward*rng.randf_range(28,44)
 				if _clear(at,reserved) and not Geometry2D.is_point_in_polygon(at,bank):
-					a._add(SHRUBS[(i+j/3)%3],at.x,at.y,rng.randf_range(66,102))
+					a._add(SHRUBS[(i+floori(j/3.0))%3],at.x,at.y,rng.randf_range(66,102))
 	for i in 90:
 		var p := Vector2(rng.randf_range(22,456),rng.randf_range(22,455))
 		if p.x>78 and p.x<391 and p.y>77 and p.y<395: continue

@@ -23,7 +23,7 @@ static func ring(node:Node2D,inner:float,outer:float,count:int,pattern:Array,sta
 		var b:=a+unit
 		for j in 5: p.append(Vector2.from_angle(lerpf(a+.65/outer,b-.65/outer,j*.25))*outer)
 		for j in range(4,-1,-1): p.append(Vector2.from_angle(lerpf(a+.65/inner,b-.65/inner,j*.25))*inner)
-		node.draw_colored_polygon(p,pattern[(i*19+i/7)%pattern.size()])
+		node.draw_colored_polygon(p,pattern[(i*19+floori(i/7.0))%pattern.size()])
 		node.draw_polyline(p.slice(0,5),Color("fff8dc99") if sin(a)<0 else Color("88664444"),1.7,true)
 
 static func plaza(node:Node2D) -> void:
@@ -143,5 +143,5 @@ func _water() -> void:
 			jet.append(Vector2(i*11*t,-137-(54-abs(i)*10+sin(seconds*3+i)*3)*4*t*(1-t)))
 		spray.draw_polyline(jet,Color("4bc7db"),5,true)
 		spray.draw_polyline(jet,FOAM,2.6,true)
-		var t:=fposmod(seconds*1.26+i*.31,1.)
-		spray.draw_circle(Vector2(i*14*t,-140-(65-abs(i)*9)*4*t*(1-t)),2,Color.WHITE)
+		var drop:=fposmod(seconds*1.26+i*.31,1.)
+		spray.draw_circle(Vector2(i*14*drop,-140-(65-abs(i)*9)*4*drop*(1-drop)),2,Color.WHITE)

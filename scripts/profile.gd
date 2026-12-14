@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Rooms = preload("res://scripts/gion_rooms.gd")
+const Areas = preload("res://scripts/areas.gd")
 const Stories = preload("res://scripts/gion_stories.gd")
 const Errands = preload("res://scripts/gion_errands.gd")
 const Quests = preload("res://scripts/quests.gd")
@@ -52,31 +53,8 @@ const CLASS_OUTFITS = {
 	"boots":{"Soldier":"soldier_boots","Diviner":"diviner_boots","Journeyman":"trail_boots"},
 	"armour":{"Soldier":"scout_armour","Diviner":"starlight_robes","Journeyman":"trail_jerkin"}
 }
-const GEAR_ITEMS = {
-	"oak_sword":{"slot":"weapon", "job":"Soldier", "visual":"sword", "name":"Oak Sword", "attribute":0, "bonus":3},
-	"willow_staff":{"slot":"weapon", "job":"Diviner", "visual":"staff", "name":"Willow Staff", "attribute":2, "bonus":2},
-	"trail_dagger":{"slot":"weapon", "job":"Journeyman", "visual":"dagger", "name":"Trail Dagger", "attribute":1, "bonus":2},
-	"scout_helm":{"slot":"head", "job":"Soldier", "visual":"helm", "name":"Scout Helm", "note":"Plumed steel helm"},
-	"starlight_hat":{"slot":"head", "job":"Diviner", "visual":"diadem", "name":"Starlight Hat", "note":"Star-embroidered hat"},
-	"scout_hat":{"slot":"head", "job":"Journeyman", "visual":"hat", "name":"Scout Hat", "note":"Feathered travel hat"},
-	"scout_armour":{"slot":"chest", "job":"Soldier", "visual":"armour", "name":"Scout Armour", "attribute":5, "bonus":2, "note":"+2 CON (+4 max HP)"},
-	"starlight_robes":{"slot":"chest", "job":"Diviner", "visual":"robe", "name":"Starlight Robes", "attribute":5, "bonus":2, "note":"+2 CON (+4 max HP)"},
-	"trail_jerkin":{"slot":"chest", "job":"Journeyman", "visual":"jerkin", "name":"Trail Jerkin", "attribute":5, "bonus":2, "note":"+2 CON (+4 max HP)"},
-	"necklace":{"slot":"necklace", "visual":"necklace", "name":"Jade Pendant", "note":"Polished jade"},
-	"shield":{"slot":"offhand", "visual":"shield", "name":"Scout Shield", "job":"Soldier", "note":"Soldier offhand"},
-	"book":{"slot":"offhand", "visual":"book", "name":"Spellbook", "job":"Diviner", "note":"Diviner offhand"},
-	"ring":{"slot":"ring", "visual":"ring", "name":"Clover Ring", "attribute":4, "bonus":1},
-	"soldier_gloves":{"slot":"hands", "job":"Soldier", "visual":"soldier_gloves", "name":"Scout Gauntlets", "note":"Gold-edged steel plates"},
-	"soldier_boots":{"slot":"feet", "job":"Soldier", "visual":"soldier_boots", "name":"Scout Sabatons", "note":"Articulated steel boots"},
-	"diviner_gloves":{"slot":"hands", "job":"Diviner", "visual":"diviner_gloves", "name":"Starlight Gloves", "note":"Ivory with indigo cuffs"},
-	"diviner_boots":{"slot":"feet", "job":"Diviner", "visual":"diviner_boots", "name":"Starlight Boots", "note":"Gold stars on violet boots"},
-	"wayfarer_tunic":{"slot":"chest", "job":"Diviner", "visual":"wayfarer_tunic", "name":"Wayfarer Tunic", "attribute":5, "bonus":2, "note":"+2 CON (+4 max HP)"},
-	"wayfarer_gloves":{"slot":"hands", "job":"Diviner", "visual":"wayfarer_gloves", "name":"Wayfarer Gloves", "note":"Brown leather gloves"},
-	"wayfarer_boots":{"slot":"feet", "job":"Diviner", "visual":"wayfarer_boots", "name":"Wayfarer Boots", "note":"Cuffed leather boots"},
-	"wayfarer_staff":{"slot":"weapon", "job":"Diviner", "visual":"wayfarer_staff", "weapon_type":"staff", "name":"Wayfarer Staff", "attribute":2, "bonus":2},
-	"trail_gloves":{"slot":"hands", "job":"Journeyman", "visual":"trail_gloves", "name":"Trail Gloves", "note":"Supple chestnut leather"},
-	"trail_boots":{"slot":"feet", "job":"Journeyman", "visual":"trail_boots", "name":"Trail Boots", "note":"Leather with folded cuffs"}
-}
+const CustomItems = preload("res://scripts/custom_items.gd")
+const GEAR_ITEMS = CustomItems.Catalog.GEAR_ITEMS
 const ATTRIBUTES = PetStats.ATTRIBUTES
 const RANDOM_POINTS_PER_LEVEL := 3
 const FREE_POINTS_PER_LEVEL := 3
@@ -324,8 +302,12 @@ func complete_work(area_data, skill: String, index: int) -> bool:
 	work_xp[skill] = mini(Work.MAX_XP,work_xp.get(skill,0) + Work.gain(skill))
 	return _commit(previous)
 
+static func item_effect(id: String) -> Dictionary:
+	if id in CustomItems.items: return CustomItems.effect(CustomItems.items[id])
+	return Work.effect(id)
+
 func consume_work_item(key: String) -> bool:
-	var effect := Work.effect(base_id(key))
+	var effect := item_effect(base_id(key))
 	if effect.is_empty() or stack_count(key) < 1: return _reject("That item is unavailable.")
 	var health := mini(max_hp(),hp+effect.get("hp",0))
 	var mana := mini(max_mp(),mp+effect.get("mp",0))
@@ -455,6 +437,9 @@ func objective() -> String:
 	if quest == "complete":
 		var goal := Quests.objective(self)
 		if goal != "": return goal
+		if area in Areas.CustomMaps.exits:
+			var link := Areas.link_to(self,Areas.objective(self))
+			return "Travel to " + Areas.TITLES[link[1]]
 		if area in Rooms.ROOMS: return "Step outside into Gion"
 		return {"town":"Step outside into Gion", "dungeon":"Climb back to Town Center",
 			"gion":"Explore Gion", "village":"Explore Bluebird Village"}[area]
@@ -469,6 +454,7 @@ func objective() -> String:
 
 static func gear_item(id: String, profession: String) -> Dictionary:
 	id = base_id(id)
+	if id in CustomItems.items: return CustomItems.gear(CustomItems.items[id])
 	if id in CLASS_OUTFITS: id = CLASS_OUTFITS[id].get(profession,"")
 	if id in GEAR_ITEMS: return GEAR_ITEMS[id]
 	if id in Loot.GEAR: return Loot.GEAR[id]
@@ -509,6 +495,7 @@ static func base_id(key: String) -> String:
 
 static func stack_limit(key: String) -> int:
 	var id := base_id(key)
+	if id in CustomItems.items: return 1 if CustomItems.items[id].kind == "gear" else STACK_SIZE
 	if id in ["herb","stone"]: return STACK_SIZE
 	var recipe := Work.find_item(id)
 	return STACK_SIZE if not recipe.is_empty() and recipe[0] not in Work.PATTERNS else 1
@@ -594,9 +581,11 @@ func _resize_stacks(id: String, before: int, after: int, key := "") -> void:
 		bag_slots[_stack_key(id,i)] = index
 		index += 1
 
+static func is_stock(id: String) -> bool:
+	return id in Loot.GEAR or id in CustomItems.items or not Work.find_item(id).is_empty()
+
 func add_stack(id: String, count := 1) -> int:
-	if count <= 0 or (id not in Loot.GEAR and id not in ["herb","stone"] and Work.find_item(id).is_empty()):
-		return 0
+	if count <= 0 or (id not in ["herb","stone"] and not is_stock(id)): return 0
 	var before := bag_count(id)
 	var kept := mini(count,Work.MAX_ITEM_COUNT - before)
 	if kept <= 0: return 0
@@ -620,6 +609,7 @@ func _take_stack(key: String, count := 1, exact := true) -> void:
 
 func item_name(key: String) -> String:
 	var id := base_id(key)
+	if id in CustomItems.items: return CustomItems.items[id].name
 	if id in stacks and id not in Loot.GEAR: return id
 	if id == "weapon" and specialization in Profession.WEAPONS: return Profession.WEAPONS[specialization]
 	var item := gear_item(id,job)
@@ -637,7 +627,10 @@ func item_note(key: String) -> String:
 		"egg": return "Hatch a companion"
 		"herb": return "Restores 18 HP"
 		"stone": return "Check the target’s capture limit" if can_capture() else "Requires Beastmaster"
-	return Work.effect(id).get("note","")
+	if id in CustomItems.items and CustomItems.items[id].kind == "material":
+		var description: String = CustomItems.items[id].description
+		return description if not description.is_empty() else "Material"
+	return item_effect(id).get("note","")
 
 # Apply small changes as a unit. No caller needs to undo an individual part
 # of a multi-item reward, an equipment change or a failed hatch.
@@ -813,7 +806,7 @@ func equip(key: String) -> bool:
 	return _commit(previous)
 
 func _store_gear(id: String, index := -1) -> bool:
-	if id in Loot.GEAR or not Work.find_item(id).is_empty():
+	if is_stock(id):
 		var before: int = stacks.get(id,0)
 		if before >= Work.MAX_ITEM_COUNT: return _reject("Free some inventory space first.")
 		if index < 0: return add_stack(id) == 1
@@ -1004,6 +997,10 @@ func save_profile() -> Error:
 	cfg.set_value("gion","coins",gion_coins)
 	cfg.set_value("gion","reputation",reputation)
 	cfg.set_value("work","xp",work_xp)
+	var definitions := {}
+	for id in stacks.keys() + equipment.values():
+		if id in CustomItems.items: definitions[id] = CustomItems.items[id]
+	if not definitions.is_empty(): cfg.set_value("traveler","custom_items",definitions)
 	if not split_counts.is_empty(): cfg.set_value("traveler","split_counts",split_counts)
 	cfg.set_value("traveler","random_growth",random_growth)
 	for key in FIELDS:
@@ -1086,12 +1083,13 @@ func _read_inventory(cfg: ConfigFile, version: int) -> bool:
 		return false
 	var stock = cfg.get_value("work","items",{}) if old else cfg.get_value("traveler","stacks")
 	if not stock is Dictionary: return false
-	# The work catalog validates recipe outputs. Dropped equipment has its
-	# own catalog and used to be limited to a single copy in a numbered slot.
+	# Validate non-recipe goods separately. Older saves only stored recipe
+	# outputs in the work catalog.
 	var goods: Dictionary = stock.duplicate()
 	if not old:
-		for id in Loot.GEAR:
-			if id not in goods: continue
+		CustomItems.recover(cfg.get_value("traveler","custom_items",{}))
+		for id in goods.keys():
+			if id not in Loot.GEAR and id not in CustomItems.items: continue
 			if not goods[id] is int or goods[id] < 1 or goods[id] > Work.MAX_ITEM_COUNT: return false
 			goods.erase(id)
 	if not Work.valid_save(goods,progress): return false
@@ -1141,7 +1139,7 @@ func _read_inventory(cfg: ConfigFile, version: int) -> bool:
 		if old and (id != key or not Work.find_item(id).is_empty()): return false
 		if id in totals:
 			linked += 1
-		elif id != key or id in Loot.GEAR or not Work.find_item(id).is_empty():
+		elif id != key or is_stock(id):
 			return false
 	var next := 0
 	for id in totals:
@@ -1280,6 +1278,11 @@ func _read_traveler(cfg: ConfigFile) -> bool:
 	var defaults = get_script().new()
 	for key in CLASS_FIELDS:
 		set(key,data.call(key,null) if version >= 6 else defaults.get(key))
+	# Deleting a custom map retires its Rainbow Bridge marks, not the save.
+	for key in waypoints.keys():
+		var point = waypoints[key]
+		if point is Dictionary and point.get("area") is String and point.area.begins_with("map_") and point.area not in Areas.HOME:
+			waypoints.erase(key)
 	if not Profession.valid(self): return false
 	if not _load_hud(cfg, version >= 3): return false
 	if not _read_random_growth(cfg): return false
@@ -1312,6 +1315,7 @@ func _read_traveler(cfg: ConfigFile) -> bool:
 	if not jobs is Dictionary or not tracked is String: return false
 	contracts = jobs
 	tracked_quest = tracked
+	Quests.restore_npcs(self)
 	var routes = cfg.get_value("gion","stories",{})
 	var flags = cfg.get_value("gion","flags",{})
 	if not routes is Dictionary or not flags is Dictionary: return false
@@ -1354,7 +1358,7 @@ func _read_traveler(cfg: ConfigFile) -> bool:
 		spot = START if area == "town" else Vector2(680,864)
 		# Don't reveal a legacy egg until its one-time roll is safely on disk.
 		return save_profile() == OK
-	if (area not in ["town","dungeon","village","gion"] and area not in Rooms.ROOMS) or (area not in ["town","dungeon"] and quest != "complete") or (area == "dungeon" and quest == "new"):
+	if area not in Areas.HOME or (area not in ["town","dungeon"] and quest != "complete") or (area == "dungeon" and quest == "new"):
 		area = "town"
 		spot = START
 	return true

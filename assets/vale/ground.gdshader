@@ -2,6 +2,8 @@ shader_type canvas_item;
 uniform sampler2D samples : source_color, filter_linear_mipmap;
 uniform sampler2D masonry : source_color, filter_linear_mipmap;
 uniform int area;
+uniform vec2 custom_bounds = vec2(0.0);
+uniform float inset = 0.0;
 uniform vec4 rug_tint : source_color = vec4(0.0);
 uniform vec2 lanterns[6];
 uniform int lamp_count;
@@ -53,7 +55,7 @@ void fragment(){
 			bool room = rug_tint.a>0.;
 			vec2 local = (p-vec2(768.,523.))/vec2(174.,107.);
 			float rug = room ? (abs(local.x)+abs(local.y)-1.)*85. : box(p,vec2(768.,640.),vec2(100.,150.));
-			if(rug < 0.) {
+			if(custom_bounds.x == 0. && rug < 0.) {
 				vec3 weave = tex(vec2(.5),p/vec2(146.,90.));
 				col = (room ? rug_tint.rgb : vec3(.17,.34,.56)) * (.82 + .4*weave.g + .18*noise(p*.26));
 				if (room && abs(rug+18.) < 2. && sin((local.x-local.y)*34.) > .15) col = vec3(.85,.57,.28);
@@ -69,6 +71,13 @@ void fragment(){
 			glow *= glow * (1. + .035*sin(TIME*4.+float(i)));
 			col += vec3(.64,.34,.11)*glow*(hall ? .34 : 1.);
 		}
+	}else if(custom_bounds.x > 0.) {
+		// A grass border marks the edge of the playable field.
+		vec2 half_size=custom_bounds*.5;
+		float edge=box(p,half_size,half_size-vec2(inset));
+		float speckle=noise(p*.048)-.5;
+		col=tex(vec2(0.),p/vec2(383,264))*vec3(.86,.96,.97);
+		col*=mix(vec3(1.),vec3(.43,.59,.56),smoothstep(-6.,18.,edge+speckle*14.));
 	}else{
 		float patch=noise(p*0.027);
 		float grit=noise(p*0.146);

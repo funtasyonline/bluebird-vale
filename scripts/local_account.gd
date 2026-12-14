@@ -26,21 +26,21 @@ static func login(path: String, password: String) -> String:
 	if password.is_empty(): return "Enter a password."
 	var c := Crypto.new()
 	if FileAccess.file_exists(path):
-		var file := FileAccess.open(path, FileAccess.READ)
-		if not file or file.get_length() != 48: return UNAVAILABLE
-		var salt := file.get_buffer(16)
-		var stored := file.get_buffer(32)
-		file.close()
-		if stored.size() != 32 or salt.size() != 16: return UNAVAILABLE
-		return "" if c.constant_time_compare(stored,derive(password,salt,ROUNDS)) else BAD
+		var account := FileAccess.open(path, FileAccess.READ)
+		if not account or account.get_length() != 48: return UNAVAILABLE
+		var stored_salt := account.get_buffer(16)
+		var stored := account.get_buffer(32)
+		account.close()
+		if stored.size() != 32 or stored_salt.size() != 16: return UNAVAILABLE
+		return "" if c.constant_time_compare(stored,derive(password,stored_salt,ROUNDS)) else BAD
 	var salt := c.generate_random_bytes(16)
 	if salt.size() != 16: return UNAVAILABLE
-	var hash := derive(password,salt,ROUNDS)
-	if hash.size() != 32: return UNAVAILABLE
+	var digest := derive(password,salt,ROUNDS)
+	if digest.size() != 32: return UNAVAILABLE
 	var tmp := path + ".new"
 	var file := FileAccess.open(tmp, FileAccess.WRITE)
 	if not file: return UNAVAILABLE
-	var ok := file.store_buffer(salt + hash)
+	var ok := file.store_buffer(salt + digest)
 	file.close()
 	if not ok or FileAccess.file_exists(path) or DirAccess.rename_absolute(tmp,path) != OK:
 		DirAccess.remove_absolute(tmp)

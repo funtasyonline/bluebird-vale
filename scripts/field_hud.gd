@@ -237,7 +237,11 @@ func _create_map() -> void:
 		map_panel.queue_free()
 	var rect := Rect2(7,76,_map_width(),132) if mode!=1 else Rect2((size.x-624)/2,100,624,344)
 	map_panel = S.plate(self,rect,"azure")
-	S.titlebar(map_panel,"Area overview" if mode==1 else Areas.TITLES[world.area.id],set_map.bind(2))
+	var map_title := S.titlebar(map_panel,"",set_map.bind(2))
+	map_title.clip_text = true
+	map_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	map_title.text = "Area overview" if mode==1 else Areas.TITLES[world.area.id]
+	if world.area.id in Areas.CustomMaps.exits: map_title.get_parent().tooltip_text = Areas.TITLES[world.area.id]
 	map_view = MapView.new()
 	map_view.world=world
 	map_view.overview=mode==1
@@ -279,8 +283,15 @@ func toggle_guide() -> void:
 		if n[2]=="gion": at=Vector2i((n[3]/Areas.Gion.TILE).round())
 		var y := index*31
 		var here: bool = n[2]==world.area.id
-		S.label(list,Rect2(15,y,170,26),n[0]+" · "+n[1],12,S.GOLD if here else S.CREAM)
-		S.label(list,Rect2(190,y,140,26),Areas.TITLES[n[2]],12)
+		var who := S.label(list,Rect2(15,y,170,26),"",12,S.GOLD if here else S.CREAM)
+		var where := S.label(list,Rect2(190,y,115,26),"",12)
+		for field in [who,where]:
+			field.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			field.mouse_filter = Control.MOUSE_FILTER_PASS
+		who.text = n[0]+" · "+n[1]
+		who.tooltip_text = who.text
+		where.text = Areas.TITLES[n[2]]
+		where.tooltip_text = where.text
 		S.label(list,Rect2(307,y,77,26),"%d, %d" % [at.x,at.y],12,S.CREAM,true)
 		if here: S.button(list,Rect2(391,y,55,25),"Walk",_route.bind(key),true)
 		index+=1
