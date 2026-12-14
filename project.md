@@ -65,13 +65,15 @@ Click the portrait of any collected Gion companion in **Pets** or **Collection**
 
 | Species | Elemental detail and movement |
 | --- | --- |
-| Wood Rat | A sprout tips its curling tail. Both forepaws cradle an acorn as it hops. |
-| Metal Slug | A shard of ore spins in the gap between two magnetic feelers. Its foot ripples under layered silver plates. |
-| Water Spider | Eight paddle feet support a cresting wave. Two small eyes watch over the larger pair. |
-| Fire Beetle | A molten horn rises between the brows. Flame-striped wing cases open on a charge. |
-| Earth Slime | The soft body stretches beneath tiny mossy terraces and a cluster of amber crystals. Two stone fists hover at its sides. |
-| Light Bull | Swept horns frame a turning sun. Its head dips for a charge and its mane echoes the rays. |
-| Dark Sheep | A crescent rocks above spiral horns and star-speckled wool. The ears and tail move independently. |
+| Wood Rat | A green seed on two feet. Serrated ears frame a pair of shoots, and a thorny stem swings a closed bud behind it. |
+| Metal Slug | Each red lens tilts on its own stalk. The foot stretches beneath a brass shell with dark hoops and blue pins. |
+| Water Spider | A fractured ice shell rocks over eight black-tipped legs. The two fangs snap forward on a strike. |
+| Fire Beetle | Flames trace the open wing cases. On a strike the cases spread and the cracks in the lava glow. |
+| Earth Slime | A scowling mound of clay with ochre seams. Its arms swing as the body squashes and springs back. |
+| Light Bull | The white bull walks upright. A silver ring hangs from its muzzle and a luminous cross swings below its gold collar. |
+| Dark Sheep | Two slit eyes glow through a cracked ivory mask. Violet veins run through the curled horns and smoke trails off the fleece. |
+
+The seven reference images informed the shapes and materials. The editable sculpts live in [the miniature workshop](docs/cast/gion/README.md). The same rigs appear in the field, in battles and in the inspector. The redesign keeps existing species IDs, egg outcomes and stats.
 
 ### Starter roster
 

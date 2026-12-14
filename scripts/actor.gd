@@ -5,7 +5,7 @@ const Figure = preload("res://scripts/figure.gd")
 const WorkMotion = preload("res://scripts/work_motion.gd")
 const SUITS = [Color("#31549d"), Color("#286653"), Color("#ad3942")]
 const HAIR = {"human": Color("#74381f"), "elf": Color("#d9a350"), "dwarf": Color("#9a492b")}
-const HEIGHTS = {"wood_rat":1.56,"metal_slug":1.44,"water_spider":1.69,"fire_beetle":1.66,"earth_slime":1.46,"light_bull":2.03,"dark_sheep":1.93,"human": 2.37, "elf": 2.37, "dwarf": 2.09, "fox": 1.75, "hare": 1.93, "slime": 0.955}
+const HEIGHTS = {"wood_rat":1.69,"metal_slug":1.35,"water_spider":1.46,"fire_beetle":1.79,"earth_slime":1.35,"light_bull":2.11,"dark_sheep":1.81,"human": 2.37, "elf": 2.37, "dwarf": 2.09, "fox": 1.75, "hare": 1.93, "slime": 0.955}
 # Match the Blender lineup. Ears and tails count towards the pet silhouette.
 # HEIGHTS controls portrait framing independently of physical scale.
 const METRES_PER_UNIT = {"wood_rat":.57,"metal_slug":.62,"water_spider":.576,"fire_beetle":.6,"earth_slime":.59,"light_bull":.63,"dark_sheep":.6,"human":.684, "elf":.684, "dwarf":.684, "fox":.485, "hare":.45, "slime":.62}

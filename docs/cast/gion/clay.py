@@ -12,6 +12,8 @@ import numpy as np
 
 OUT = Path(__file__).resolve().parents[3] / "assets/cast/gion"
 FUR, SATIN, METAL, GLASS, LAMP, EYE, EMBER, STONE = range(8)
+MUD, ICE, BONE, ONYX, MAGMA, MIST, LEAF, ASH = range(8,16)
+FLAME = 16
 INK, MILK, PEARL, HONEY, GOLD = "201731", "fff1c6", "ffffef", "d77526", "ffc64a"
 S = (-1,1)
 
@@ -204,7 +206,7 @@ class Clay:
             occ=np.clip(occ,.46,1)
             col*=np.where((tags==LAMP)|(tags==EYE),1,occ)[:,None]
             # Float colors retain the dark tones of the graphite and wool.
-            rgba=np.column_stack((np.where(col<.04045,col/12.92,((col+.055)/1.055)**2.4),tags/8))
+            rgba=np.column_stack((np.where(col<.04045,col/12.92,((col+.055)/1.055)**2.4),tags/16))
             assert np.all(np.isfinite(p)) and len(p)<65536
             attrs=dict(POSITION=put((p-origin).astype('f'),'VEC3','<f4',5126),
                        NORMAL=put(n,'VEC3','<f4',5126),COLOR_0=put(rgba,'VEC4','<f4',5126))
@@ -223,3 +225,10 @@ class Clay:
         OUT.mkdir(exist_ok=True,parents=True)
         (OUT/(self.id+'.glb')).write_bytes(blob)
         print(self.id, len(blob), "bytes,",len(meshes),"moving surfaces")
+
+    def hoop(self,part,center,x_axis,y_axis,radius,c,finish=METAL,n=28):
+        """Closed trim or a free ring in the plane given by two radius vectors."""
+        u,vv=v(x_axis),v(y_axis)
+        normal=unit(np.cross(u,vv))
+        path=[(*(v(center)+cos(i*tau/n)*u+sin(i*tau/n)*vv),radius) for i in range(n+1)]
+        self.stroke(part,path,c,finish,guide=normal,n=8,steps=1)

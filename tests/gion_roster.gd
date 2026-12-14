@@ -114,6 +114,8 @@ func _roster_ui(p: Data) -> void:
 		press(detail,"Back to list")
 		check(not panel.has_node("PetCloseup"),"Return to list")
 	for species in Data.PetStats.GION:
+		# Let Godot retire the previous viewport before opening the next one.
+		await process_frame
 		game.hud.panels._closeup(species,"book")
 		var view=panel.get_node_or_null("PetCloseup")
 		check(view!=null and view.model.model==species,"Correct model in "+species+" closeup")
@@ -230,4 +232,7 @@ func _timeline(p: Data) -> void:
 		impacts.clear()
 		await stage.play_events(fight.events,.08)
 		check(impacts==fight.events and stage.actors.hero.position==stage.home.hero,"Synchronized "+id)
-	arena.free()
+	# The accelerated timeline can finish before the last impact is played.
+	if stage.sound.playing: await stage.sound.finished
+	arena.queue_free()
+	await process_frame

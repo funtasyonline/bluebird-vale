@@ -5,13 +5,13 @@ const Actor=preload("res://scripts/actor.gd")
 const S=preload("res://scripts/skin.gd")
 const Data=preload("res://scripts/profile.gd")
 const NOTES := {
-	"wood_rat":["699741","When it buries an acorn, the leaves on its tail point back to the hiding spot."],
-	"metal_slug":["4d7992","A shard of ore spins between its feelers. It starts to hum when a storm is near."],
-	"water_spider":["247fa2","It skates across Gion’s pond and carries a little of the tide wherever it goes."],
-	"fire_beetle":["c9552c","Before a charge, its wing cases lift and the flame between its horns flares up."],
-	"earth_slime":["bc682d","An amber crystal grows a little taller each time it finds a sunny patch of soil."],
-	"light_bull":["ce8621","Its little sun turns between its horns. At dawn the whole herd faces east."],
-	"dark_sheep":["7054a1","Stars drift through its fleece. The tiny moon over its horns rocks it to sleep."]
+	"wood_rat":["568034","Only the thorns give it away when it hides its tail among the flower buds."],
+	"metal_slug":["955920","Its brass shell rings like a bell when it bumps into a sleeping friend."],
+	"water_spider":["247fa2","Two black eyes peeking through the ice are often your only warning."],
+	"fire_beetle":["c9552c","A flash of orange splits the rock just before its wing cases spring open."],
+	"earth_slime":["a05a2a","Every scowl opens a new seam in its clay. Rain smooths them away."],
+	"light_bull":["b2751b","The little cross on its collar shines brightest when it stands guard."],
+	"dark_sheep":["5a4884","Lightning crawls along its horns. Red eyes watch from behind a cracked mask."]
 }
 var model:=Actor.new()
 var color:Color

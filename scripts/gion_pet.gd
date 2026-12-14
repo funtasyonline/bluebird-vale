@@ -13,6 +13,7 @@ const FORMS = {
 	"dark_sheep":preload("res://assets/cast/gion/dark_sheep.glb"),
 }
 static var glaze: ShaderMaterial
+static var smoke: ShaderMaterial
 var id:String
 var body:Node3D
 var head:Node3D
@@ -44,20 +45,24 @@ func build(key:String) -> void:
 		if leg:
 			legs.append(leg)
 			rests.append(leg.position)
-			# The rat's last two paws hold the seed. They never plant.
-			if id!="wood_rat" or i<2:
-				var mesh:MeshInstance3D=leg
-				soles.append(_sole(mesh))
+			var mesh:MeshInstance3D=leg
+			soles.append(_sole(mesh))
 	for i in 2:
 		var flap:Node3D=rig.find_child("Flap%d"%i,true,false)
 		if flap: flaps.append(flap)
 	if not glaze:
 		glaze=ShaderMaterial.new()
 		glaze.shader=PAINT
+		smoke=ShaderMaterial.new()
+		smoke.shader=preload("res://assets/cast/gion/wisp.gdshader")
 	for piece:MeshInstance3D in rig.find_children("*","MeshInstance3D",true,false):
+		if id=="dark_sheep" and piece==crest:
+			piece.material_override=smoke
+			piece.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			continue
 		piece.material_override=glaze
 		piece.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		if piece==crest or piece==head: glints.append(piece)
+		if piece==crest or piece==head or piece in flaps or piece==eyes: glints.append(piece)
 
 func _sole(piece:MeshInstance3D) -> Vector3:
 	# One representative contact per foot, from the bottom two centimeters.
@@ -98,7 +103,7 @@ func pose(stride:float,walking:bool,time:float,hit:float) -> void:
 	if tail: tail.rotation.y=.37*sin(time*3.48)+.23*wave
 	for i in legs.size():
 		var leg:=legs[i]
-		var phase:=stride+PI*((i%2+i/2)%2)
+		var phase:=stride+PI*(i%2) if legs.size()==2 else stride+PI*((i%2+i/2)%2)
 		var lift:=maxf(0.,cos(phase)) if walking else 0.
 		var step:=sin(phase) if walking else 0.
 		leg.position=rests[i]
@@ -119,49 +124,55 @@ func pose(stride:float,walking:bool,time:float,hit:float) -> void:
 		flaps[i].rotation.z=side*(.084*idle+.154*wave+.14*hit)
 	match id:
 		"wood_rat":
-			# Forepaws steady the seed while the hind paws hop.
-			for i in [2,3]:
-				legs[i].position=rests[i]
-				legs[i].rotation.x=.052*idle+.15*force
-			head.rotation.z+=.09*drift
-			tail.rotation.x=.12*idle+.26*spring+.35*hit
-			crest.rotation.x=.115*idle+.24*wave
+			# The cheeks and trunk are a single husk.
+			head.position.y=base.y+.012*idle
+			head.rotation.z+=.047*drift
+			head.rotation.x-=.072
+			tail.rotation.x=.084*idle+.134*spring+.18*hit
+			tail.rotation.y=.18*drift+.076*wave
+			crest.rotation.x=.114*idle+.17*wave
 		"metal_slug":
-			var stretch:=.085*wave+.03*idle
-			body.scale=Vector3(1.-stretch*.42,1.-stretch*.58,1.+stretch)
-			body.position.y=.015*spring
-			head.position.z+=.102*wave
-			crest.position.y+=.04*drift+.095*force
-			crest.rotation.y=time*1.86+force*2.4
-			# The two magnets and suspended shard share a fixed air gap.
-			for i in 2: flaps[i].rotation.z=(1 if i==0 else -1)*(.031*idle-.083*force)
+			var stretch:=.064*wave+.022*idle
+			body.scale=Vector3(1.-stretch*.43,1.-stretch*.6,1.+stretch)
+			body.position.y=.009*spring
+			head.position.z+=.063*wave
+			head.rotation.x=head.rotation.x*.46-.118
+			crest.rotation.x=-.036*idle+.056*wave-.079*force
+			for i in 2:
+				flaps[i].rotation.z=0.
+				flaps[i].rotation.x=.103*sin(time*2.52+i*1.24)+.24*force
 		"water_spider":
-			crest.rotation=Vector3(.12*wave+.198*hit,.116*idle,.083*drift-.12*wave)
-			crest.position.y+=.034*idle+.069*spring
-			for i in 2: flaps[i].rotation.x=.242*sin(time*5.3+i*1.6)-.45*force
+			crest.rotation.z=.065*wave+.039*drift
+			crest.position.y+=.016*idle+.024*spring
+			for i in 2:
+				flaps[i].rotation.x=.19*sin(time*4.2+i*.88)-.41*force
 		"fire_beetle":
-			# Lift the wing cases away from the molten core on a charge.
+			# Elytra stay open. The actual flight wings lie between them.
 			for i in 2:
-				var spread:=.077*(1.+idle)+.105*spring+.53*force
-				flaps[i].rotation=Vector3(.24*force,spread*(1 if i==0 else -1),0)
-			head.rotation.x-=.42*force
-			crest.scale.y=1.+.045*sin(time*8.31)+.22*force
+				var spread:=.061*idle+.093*spring+.194*force
+				flaps[i].rotation=Vector3(-.13*force,0.,spread*(1 if i==0 else -1))
+			head.rotation.x-=.31*force
+			crest.position.y+=.033*idle+.112*force
 		"earth_slime":
-			var squash:=.036*idle+.139*wave-.146*t
-			body.scale=Vector3(1.-squash*.57,1.+squash,1.-squash*.46)
-			body.position.y+=maxf(0.,wave)*.194
-			crest.rotation.z=.046*idle+.133*wave
+			var squash:=.027*idle+.112*wave-.124*t
+			body.scale=Vector3(1.-squash*.49,1.+squash,1.-squash*.42)
+			body.position.y+=maxf(0.,wave)*.182
+			head.position.y=base.y+.008*idle
+			head.rotation*=.46
+			head.rotation.x-=.043
 			for i in 2:
-				flaps[i].position.y=-.175+.064*sin(time*3.45+PI*i)+.14*force
-				flaps[i].rotation.y=time*(1. if i==0 else -1.)
+				flaps[i].rotation.x=.065*idle+.105*wave-.37*force
 		"light_bull":
-			head.rotation.x+=.221*force-.06*spring
-			crest.rotation.z=time*.48+force*.79
-			crest.position.y+=.038*drift+.05*force
-			tail.rotation.x=.216*idle
+			head.rotation.x+=.16*force-.05*spring-.163
+			crest.rotation.z=.091*drift+.21*wave
+			crest.rotation.x=-.051*idle-.16*spring-.36*force
+			tail.rotation.x=.219*idle
+			for i in 2:
+				flaps[i].rotation.x=(1 if i==0 else -1)*.46*wave-.42*force
+				flaps[i].rotation.z=(1 if i==1 else -1)*(.066*idle+.24*force)
 		"dark_sheep":
-			crest.position+=Vector3(.042*drift,.067*sin(2.72*time+.3)+.1*force,0)
-			crest.rotation.z=.167*drift+.22*wave
-			body.position.y+=.012+.012*idle
-			head.rotation.z+=.078*drift
-			tail.rotation.x=.116*idle-.13*wave
+			crest.position+=Vector3(.022*drift,.028*idle+.042*force,0.)
+			crest.rotation.z=.041*drift+.055*wave
+			crest.rotation.x=.051*idle+.078*spring+.14*force
+			head.rotation.x-=.065*idle+.098
+			tail.rotation.x=.09*idle-.1*wave

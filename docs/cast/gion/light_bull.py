@@ -1,71 +1,68 @@
-"""Light Bull. Dawn rolls between sun horns like a wheel over a hill."""
+"""An upright guardian in pearl white, wearing a sun-gold filigree collar."""
 from clay import *
+
 
 def build():
     q=Clay("light_bull")
     b="Body"
-    fur=["bc5c29","f6ac39","ffcf69","fff3af"]
-    white=["e58d49","ffe39a","fff4d4","fffef3"]
-    copper=["70352c","b75326","ef9d1c","ffcd49"]
-    bright=["e06b18","ffbb22","ffdf69","fffabe"]
-    for i in range(4):
-        x=.333*(-1 if i%2==0 else 1)
-        z=-.396 if i<2 else .283
-        g=q.joint("Leg"+str(i),(x,.579,z))
-        q.stroke(g,[(x,.715,z,.195),(x,.5,z,.179),(x,.295,z-.019,.139),(x,.159,z+.031,.137)],white,n=14)
-        q.egg(g,(x,.128,z+.044),(.169,.129,.203),["48223b","702f38","b46135"],SATIN,n=12,shape=.71)
-        q.egg(g,(x,.239,z+.012),(.161,.063,.174),bright,METAL,n=12)
-        q.gem(g,(x,.235,z+.177),(.034,.056,.025),"fff9d5",LAMP,n=4)
-    q.egg(b,(0,.759,-.124),(.617,.514,.74),white,n=24)
-    # Flame-shaped amber coat markings run from the tail toward the saddle.
-    for s in S:
-        q.stroke(b,[(s*.174,1.111,-.63,.018,.006),(s*.394,.979,-.579,.095,.025),
-                    (s*.532,.86,-.466,.084,.025),(s*.581,.798,-.372,.002,.001)],
-                    ["ffd253","ffae27","f49026","ffa729"],guide=(s*.664,.2,-.72),n=10)
-        q.star(b,(s*.506,.933,-.511),.087,"fff8d0",(-.28,s*2.09,s*.124))
-    tail=q.joint("Tail",(0,.806,-.756))
-    q.stroke(tail,[(0,.848,-.644,.06),(.061,.706,-.947,.047),(.222,.813,-1.064,.036),(.245,1.001,-1.092,.038)],copper,guide=(0,0,1),n=9)
-    q.stroke(tail,[(.243,.948,-1.08,.044),(.233,1.092,-1.115,.116),(.18,1.218,-1.167,.062),(.217,1.327,-1.134,.004)],bright,EMBER,n=11)
-    # The mane repeats the rays of the crest. Rear tips sweep upward.
-    for i in range(10):
-        a=i*tau/10
-        cs,sn=cos(a),sin(a)
-        q.stroke(b,[(.322*cs,.888+.339*sn,.329,.16,.19),(.537*cs,.948+.459*sn,.113,.19,.141),
-                    (.636*cs,1.06+.53*sn,-.056,.106,.087),(.72*cs,1.17+.536*sn,-.197,.003,.003)],
-                 ["b45223","ec8424","ffbf33","ffec85"],SATIN,guide=(cs,sn,0),steps=3,n=10)
-    h=q.joint("Head",(0,.978,.531))
-    q.egg(h,(0,.968,.553),(.551,.485,.479),white,n=24,shape=.93)
+    ivory=["bdadac","e6dcdc","fffaf0","fffefa"]
+    velvet=["c6b8b2","f1e8dc","fffefa"]
+    chrome=["343448","9d9fae","ffffff","404151","ecfaff"]
+    gold=["9d5929","efac43","ffe89c","fff7cd"]
+    q.egg(b,(0,.649,-.053),(.551,.56,.482),ivory,n=26,
+          bend=lambda x,y,z: np.stack([x*(1.-.17*y),y,z],-1))
     for i,s in enumerate(S):
-        ear=q.joint("Flap"+str(i),(s*.436,1.066,.517),h)
-        q.stroke(ear,[(s*.357,1.047,.515,.077,.084),(s*.631,.985,.542,.143,.099),(s*.822,1.059,.49,.071,.053),(s*.925,1.141,.39,.004,.004)],fur,n=12)
-        q.stroke(ear,[(s*.458,1.054,.599,.003,.003),(s*.627,1.014,.612,.081,.058),(s*.839,1.09,.532,.003,.003)],["f39c75","ea795b","ffb787"],n=10)
-        # Crescent horn sockets and striped tips frame a moving sun.
-        q.stroke(h,[(s*.292,1.183,.451,.14),(s*.542,1.31,.458,.164),(s*.728,1.448,.468,.129),
-                    (s*.791,1.619,.474,.081),(s*.744,1.815,.443,.003)],
-                 ["8f3b23","bd5e24","f9a91d","fff796","fffddd"],METAL,n=16,steps=6,
-                 paint=lambda t,u,c:np.where((abs(t-.36)<.049)[...,None],rgb("fff4b2"),c))
-        q.egg(h,(s*.236,1.064,.889),(.17,.189,.113),["bb5228","e78132","fff093"],angles=(-.325,s*.522,0),n=15)
-        q.stroke(h,[(s*.072,1.128,.999,.008),(s*.224,1.218,.95,.066),(s*.401,1.246,.809,.05),(s*.522,1.331,.652,.003)],white,n=10)
-        q.egg(h,(s*.312,.887,.967),(.069,.037,.027),"ef9b63",angles=(-.12,s*.461,0),n=9)
-    q.eyes((0,1.057,.976),.244,.117,"3cdbee",.4,.17,.823)
-    q.egg(h,(0,.783,.95),(.402,.232,.22),["d26b5d","fd9672","ffbc81","ffdd98"],SATIN,n=22,shape=.873)
+        g=q.joint("Leg"+str(i),(s*.321,.444,-.041))
+        q.egg(g,(s*.345,.301,-.04),(.203,.238,.228),ivory,n=16)
+        for j in S:
+            q.egg(g,(s*.362+j*.055,.105,.056),(.084,.106,.162),velvet,SATIN,(0,.12*j,0),n=12,shape=.85)
+        g=q.joint("Flap"+str(i),(s*.342,.926,-.052))
+        q.stroke(g,[(s*.32,.921,-.062,.137),(s*.466,.811,-.018,.157),
+                    (s*.585,.577,.091,.127),(s*.627,.462,.139,.092)],ivory,n=16)
+        for j in S:
+            q.egg(g,(s*.628+.045*j,.454,.139),(.066,.096,.108),velvet,SATIN,
+                  angles=(0,.094*j,.37*s),n=10)
+    tail=q.joint("Tail",(0,.695,-.486))
+    q.stroke(tail,[(0,.705,-.432,.053),(.121,.523,-.622,.04),(.13,.391,-.631,.036)],ivory,guide=(1,0,0))
+    q.stroke(tail,[(.127,.459,-.618,.041),(.121,.343,-.652,.092),(.115,.228,-.717,.004)],gold,n=10)
+    # Oval gorget with raised rails, sun motifs and pierced gold edging.
+    for i,(y,rx,rz) in enumerate([(.929,.501,.485),(1.126,.497,.482)]):
+        q.hoop(b,(0,y,.014),(rx,0,0),(0,0,rz),.021,gold)
+    q.egg(b,(0,1.027,.012),(.507,.123,.49),["d6ad6c","fef7e3","fff8d3"],SATIN,n=32,shape=.37)
+    for j in range(12):
+        a=tau*j/12
+        rim=[]
+        for offset,y in [(-.26,0),(0,.095),(.26,0),(0,-.095),(-.26,0)]:
+            rim.append((.516*sin(a+offset),1.026+y,.507*cos(a+offset)+.013,.012))
+        q.stroke(b,rim,"c48b36",METAL,n=6,steps=1,guide=(sin(a),0,cos(a)))
+        q.star(b,(.511*sin(a),1.026,.499*cos(a)+.012),.063,"d99f40",(0,a,.01),k=4,ratio=.48,finish=METAL)
+    # The suspended cross pivots where the short chain meets the collar.
+    g=q.joint("Crest",(0,.934,.473))
+    q.hoop(g,(0,.911,.488),(.039,0,0),(0,.043,0),.016,gold,n=14)
+    for z,r,c,f in [(.494,.053,"d5a354",METAL),(.526,.042,"fffbcf",LAMP)]:
+        q.egg(g,(0,.735,z),(r,.159,r*.59),c,f,n=12,shape=.31)
+        q.egg(g,(0,.78,z),(.117,r,r*.61),c,f,n=12,shape=.31)
+    q.star(g,(0,.78,.551),.045,"ffce43",finish=EMBER)
+    h=q.joint("Head",(0,1.369,.056))
+    q.egg(h,(0,1.45,.043),(.518,.462,.473),ivory,n=26)
+    e=q.joint("Eyes",(0,1.532,.407),h)
     for s in S:
-        a=(-.36,s*.21,-s*.245)
-        q.egg(h,(s*.157,.821,1.154),(.057,.048,.032),"7c3835",angles=a,n=12)
-        q.egg(h,(s*.164,.838,1.168),(.028,.018,.011),"522638",angles=a,n=9)
-    q.stroke(h,[(-.094,.697,1.146,.007),(0,.678,1.151,.014),(.098,.706,1.14,.005)],"9c4847",n=8)
-    # The forehead curl, smaller lock and sunburst share a centerline.
-    q.stroke(h,[(.231,1.29,.619,.113),(.11,1.422,.692,.157),(-.079,1.384,.832,.124),(-.125,1.278,.922,.06),(-.071,1.236,.958,.004)],fur,n=12)
-    q.gem(h,(0,1.178,1.012),(.062,.104,.025),bright,EMBER,n=4)
-    g=q.joint("Crest",(0,1.676,.539),h)
-    q.egg(g,(0,1.676,.539),.125,bright,EMBER,n=16)
-    arc=[]
-    for i in range(33):
-        a=tau*i/32
-        arc.append((.215*cos(a),1.676+.204*sin(a),.539+.059*sin(a),.022))
-    q.stroke(g,arc,["ffca3e","fff4a5","eb8718","ffcd41"],METAL,n=8,steps=1)
-    for j in range(8):
-        a=j*pi/4
-        dist=.298 if j%2==0 else .277
-        q.gem(g,(dist*cos(a),1.676+dist*sin(a),.539+.065*sin(a)),(.043,.097 if j%2==0 else .052,.031),bright,EMBER,angles=(.16,0,a-pi/2),n=4)
+        a=(-.27,s*.737,s*.139)
+        q.egg(e,(s*.363,1.537,.37),(.149,.092,.043),"8e7e79",angles=a,n=16)
+        q.egg(e,(s*.366,1.531,.382),(.143,.084,.045),"fffdf2",SATIN,a,n=16)
+        q.egg(e,(s*.373,1.53,.428),(.058,.056,.023),["394763","221623","191524"],EYE,a,n=13)
+        q.egg(e,(s*.368,1.545,.45),.014,PEARL,LAMP,n=8)
+        q.stroke(h,[(s*.247,1.553,.457,.016),(s*.356,1.59,.414,.046),
+                    (s*.463,1.615,.276,.039),(s*.484,1.567,.218,.003)],velvet,n=11)
+        q.stroke(h,[(s*.389,1.418,.017,.091,.061),(s*.589,1.391,.01,.111,.071),
+                    (s*.731,1.354,-.002,.066,.048),(s*.804,1.363,-.032,.003,.003)],ivory,n=12)
+        q.stroke(h,[(s*.462,1.415,.064,.004,.004),(s*.592,1.385,.073,.064,.023),
+                    (s*.759,1.357,.032,.003,.002)],"e6a9a3",SATIN,n=10)
+        q.stroke(h,[(s*.33,1.634,.009,.117),(s*.505,1.708,.027,.112),
+                    (s*.59,1.851,.049,.082),(s*.583,2.004,.086,.04),(s*.543,2.109,.112,.001)],chrome,METAL,n=16,steps=5)
+    q.egg(h,(0,1.374,.486),(.35,.311,.342),["d1bfc0","eee5e3","fffdfa"],SATIN,n=26,shape=.945)
+    for s in S:
+        q.egg(h,(s*.167,1.301,.776),(.048,.057,.022),"8d8086",angles=(0,s*.33,0),n=10)
+    # A tilted hoop exposes both attachment points even from overhead.
+    q.hoop(h,(0,1.199,.857),(.20,0,0),(0,.171,-.098),.038,chrome,n=36)
     return q

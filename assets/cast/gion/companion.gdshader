@@ -1,17 +1,49 @@
 shader_type spatial;
 render_mode unshaded, cull_back;
 // Companion pigments are vertex painted. The last channel selects one of
-// eight surface finishes per vertex, allowing one draw surface per pivot.
+// seventeen surface finishes per vertex, allowing one draw surface per pivot.
 varying vec3 paint;
-varying float finish;
+varying flat float finish;
 varying vec3 local;
 instance uniform float flare = 0.;
 
 void vertex() {
 	// glTF stores linear paint. The compatibility renderer shades in sRGB.
 	paint = OUTPUT_IS_SRGB ? max(1.055*pow(COLOR.rgb,vec3(.4166667))-.055,vec3(0.)) : COLOR.rgb;
-	finish = floor(COLOR.a * 8. + .5);
+	finish = floor(COLOR.a * 16. + .5);
 	local = VERTEX;
+	if (finish > 15.5) {
+		float flutter=1.-smoothstep(.17,.93,paint.g);
+		VERTEX.x+=flutter*.029*sin(TIME*6.2+local.x*12.+local.y*5.);
+		VERTEX.y+=flutter*(.045*sin(TIME*6.+local.x*8.)+.095*flare);
+	}
+}
+
+// A continuous 3D field keeps the seams fixed to the form. The gap
+// between the nearest two cells estimates distance to a fracture.
+vec3 cell_seed(vec3 p) {
+	vec3 d=fract(p*vec3(.1031,.1030,.0973));
+	d+=dot(d,d.yxz+33.33);
+	return fract((d.xxy+d.yxx)*d.zyx);
+}
+vec3 faults(vec3 p) {
+	vec3 at=floor(p);
+	vec3 uv=fract(p);
+	vec3 result=vec3(10.,10.,0.);
+	for(int x=-1;x<=1;x++) {
+		for(int y=-1;y<=1;y++) {
+			for(int z=-1;z<=1;z++) {
+				vec3 offset=vec3(float(x),float(y),float(z));
+				vec3 seed=cell_seed(offset+at);
+				vec3 d=offset+.17+.66*seed-uv;
+				float r=dot(d,d);
+				if(r<result.x) {
+					result=vec3(r,result.x,seed.y);
+				} else { result.y=min(r,result.y); }
+			}
+		}
+	}
+	return result;
 }
 
 void fragment() {
@@ -29,7 +61,9 @@ void fragment() {
 	vec3 bounce=vec3(.57,.48,.53)+vec3(.061,.025,.015)*max(0.,-n.y);
 	vec3 color=paint*mix(bounce,vec3(1.12,1.067,1.025),diffuse);
 	float grain=fract(54.278*fract(dot(local,vec3(23.13,9.8,61.36))))-.5;
-	if (finish < .5) {
+	if (finish > 15.5) {
+		color=paint*vec3(1.25,1.07,.94)+vec3(.075,.035,.02)*sin(local.y*11.+TIME*8.);
+	} else if (finish < .5) {
 		color+=honey*(.056*soft+.19*rim)+grain*.016;
 	} else if (finish < 1.5) {
 		color+=honey*(.098*soft+.13*sharp+.1*rim);
@@ -38,6 +72,8 @@ void fragment() {
 		float axis=n.y-.32*n.x;
 		color+=paint*(.125*smoothstep(.0,.42,axis)-.27*exp(-pow(abs(axis+.11)*6.,2.)));
 		color+=sky*(.138*soft+.27*sharp+.185*rim)+honey*.15*exp(-pow(abs(axis+.42)*11.,2.));
+		// Tiny nicks soften the reflected sky on cast metal.
+		color+=.034*grain+.074*pow(curve,23.);
 	} else if (finish < 3.5) {
 		color+=sky*(.11*soft+.28*sharp+.18*rim);
 		color+=paint*(.065+.33*pow(max(0.,dot(n,normalize(vec3(.1,-.82,.65)))),9.));
@@ -47,8 +83,58 @@ void fragment() {
 		color=paint*(.92+.12*diffuse)+sky*(.033*rim+.064*sharp);
 	} else if (finish < 6.5) {
 		color = paint*(.90+.17*diffuse+.32*flare)+honey*.12*soft;
-	} else {
+	} else if (finish < 7.5) {
 		color+=honey*(.046*soft+.12*rim)+grain*.039;
+	} else if (finish==14.) {
+		// Fibres are broken into strokes along the grain of a leaf.
+		float line=local.x*32.+local.z*26.+sin(local.y*5.+local.z*4.)*.68;
+		float groove=abs(fract(line*.42)-.5);
+		float stroke=1.-smoothstep(.014,.064,groove);
+		float fade=clamp(1.-fwidth(line),0.,1.);
+		color*=1.-fade*stroke*(.17+.11*sin(local.y*40.+line));
+		color+=honey*(.06*soft+.15*rim)+grain*.025;
+	} else if (finish==13.) {
+		color+=vec3(.22,.18,.8)*(.16+edge*.8+.13*sin(local.y*15.+local.z*9.-TIME*3.));
+	} else {
+		bool frost=finish==9.;
+		bool molten=finish==12.;
+		bool marble=finish==10.;
+		bool rock=finish==8.;
+		bool dark=finish==11.;
+		float freq=molten?5.45:(rock?3.76:(marble?6.73:(frost?7.1:6.1)));
+		vec3 p=local*freq+vec3(2.3,5.4,11.);
+		float aa=length(fwidth(p));
+		p+=.11*sin(p.yzx*3.1+cos(p.zxy*1.52))+.038*sin(p.zxy*10.5);
+		vec3 cell=faults(p);
+		float width=molten?.083:(rock?.037:.031);
+		float seam=1.-smoothstep(width*.6,width*1.3+aa*.23,cell.y-cell.x);
+		float intensity=clamp(1.25-aa*.86,.06,1.);
+		float strength=(molten?1.:clamp(.72+.42*sin(p.y+p.x-2.*p.z),.12,1.));
+		float crack=seam*strength*intensity;
+		if (molten) {
+			float heat=exp(-4.8*(cell.y-cell.x));
+			color*=.49+cell.z*.54;
+			color+=vec3(.71,.104,.01)*heat+grain*.03;
+			color=mix(color,vec3(1.24,.40+heat*.3+flare*.28,.029),crack);
+		} else if (dark) {
+			color+=vec3(.20,.19,.35)*soft+sky*.12*sharp;
+			color+=vec3(.31,.26,.86)*(crack*(.85+.24*sin(TIME*2.+local.y*4.)+flare)+rim*.65);
+		} else if (frost) {
+			color*=.79+.32*cell.z;
+			color+=sky*(.15*soft+.33*sharp+.24*edge);
+			color=mix(color,vec3(.062,.30,.48),.72*crack);
+			color+=vec3(.24,.37,.46)*smoothstep(.66,.77,cell.z)*max(0.,n.y);
+		} else if (marble) {
+			color=mix(color,vec3(.115,.086,.17),crack*.97);
+			color+=grain*.04;
+		} else if (rock) {
+			color*=.84+.24*cell.z;
+			color+=honey*(.091*soft+.14*sharp+.089*rim)+grain*.043;
+			color=mix(color,vec3(.98,.69,.35),crack*.95);
+		} else {
+			color*=1.-crack*.81;
+			color+=grain*.088+honey*.08*soft;
+		}
 	}
 	// Keep separation in silver, water and warm ivory under direct light.
 	vec3 glare=max(vec3(0.),color-.82);

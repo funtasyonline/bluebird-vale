@@ -1,60 +1,56 @@
-"""Earth Slime. An amber geode wearing its own little slice of mesa."""
+"""The mud of the riverbank, stubbornly trying to stand up."""
 from clay import *
+
 
 def build():
     q=Clay("earth_slime")
     b="Body"
-    ochre=["853830","cb602a","f58626","ffbd42","ffdf6d"]
-    strata=["5e2c33","99442b","da7735","f5aa58"]
-    amber=["c75018","ed680c","ed9217","ffcd36","fff199"]
-    moss=["35643a","68a937","b4d449"]
-    # The skirt flows as one continuous scalloped volume, with two forward
-    # lobes and a low, dark seam of iron ore just above the ground.
+    clay=["49201c","733420","934c2b","ac6434"]
+    rich=["55221c","8e4927","a85d30"]
+    # The puddle makes contact at a broad scalloped rim. The dome settles
+    # over it as the creature lands, keeping the eyes and scowl on one skin.
     def skirt(x,y,z):
         a=np.arctan2(x,z)
-        dr=1+.103*np.cos(6*a+pi)
-        return np.stack([x*dr*(1-y*.21),y,z*dr*(1-y*.21)],-1)
-    q.egg(b,(0,.203,0),(.703,.199,.603),strata,SATIN,n=42,m=13,bend=skirt,shape=.79)
-    h=q.joint("Head",(0,.567,.02))
-    def mound(x,y,z):
-        return np.stack([x*(1-.229*y)+.064*y,y,z*(1-.245*y)],-1)
-    def layers(x,y,z,c):
-        seam=y+.109*np.sin(8*x+z*1.7)+.054*np.sin(12*z)
-        return np.where((seam<-.51)[...,None],gradient(["e87b2d","ffba4b","f39826"],(seam+1)*2.),
-                        np.where((seam<-.39)[...,None],rgb("ffd066"),c))
-    q.egg(h,(0,.578,.019),(.603,.503,.561),ochre,SATIN,n=36,m=24,shape=.93,bend=mound,paint=layers)
-    # Each floating fist is a basalt piece with an illuminated fault line.
+        r=1.+.069*np.cos(7*a)+.042*np.cos(3*a)
+        return np.stack((x*r,y,z*r),-1)
+    q.egg(b,(0,.18,-.047),(.747,.168,.654),clay,MUD,n=42,m=15,shape=.72,bend=skirt)
+    h=q.joint("Head",(0,.54,.026))
+    profile=spline([[.146,.589],[.277,.705],[.454,.628],[.582,.55],[.83,.491],
+                    [1.029,.445],[1.173,.356],[1.273,.223],[1.31,.118],[1.325,.001]],4)
+    theta=(np.arange(44)*tau/44)[None,:]
+    y=profile[:,0,None]
+    w=profile[:,1,None]
+    r=w*(1.+.043*np.cos(theta*5)*np.maximum(0,1.-y)+.017*np.cos(theta*3+y*7.))
+    grid=np.stack([np.sin(theta)*r-.038*y,y+np.sin(theta*4)*w*.021,np.cos(theta)*r*.939+.03],axis=-1)
+    q.skin(h,grid,gradient(["632d1c","834321","985027","904521","a26136"],y/1.3),MUD)
+    e=q.joint("Eyes",(-.022,.775,.47),h)
     for i,s in enumerate(S):
-        g=q.joint("Flap"+str(i),(s*.65,.392,.118),h)
-        a=(-.12,s*.357,-s*.21)
-        q.gem(g,(s*.651,.424,.132),(.17,.192,.171),strata,STONE,a,6)
-        q.gem(g,(s*.651,.442,.132),(.178,.063,.182),amber,EMBER,a,6)
-        q.gem(g,(s*.689,.657,.121),(.057,.059,.06),GOLD,METAL,a,5)
-        q.egg(h,(.387*s,.541,.466),(.093,.053,.04),"f67540",SATIN,angles=(0,s*.59,0),n=12)
-        for k in range(3):
-            q.egg(h,((.419-k*.037)*s,.615+(k%2)*.047,.426+k*.035),.018,MILK,n=7)
-    q.eyes((0,.658,.534),.227,.116,"ae4928",.385,0,.693)
-    q.egg(h,(0,.511,.608),(.101,.074,.028),"542039",EYE,n=14)
-    q.egg(h,(0,.489,.626),(.065,.035,.017),"ff9781",EYE,n=10)
-    q.egg(h,(-.038,.552,.627),(.034,.031,.017),PEARL,SATIN,shape=.57,n=9)
-    # Offset rock tables replace the usual round tuft. Two striations and
-    # a beveled, mossy lip preserve the silhouette at field scale.
-    for i,(x,y,z,r,t) in enumerate([(-.22,1.011,-.017,.237,.292),(.187,.974,-.156,.218,.261),(.362,.867,.094,.177,.152)]):
-        a=.16+1.22*i
-        u=np.arange(7)*tau/7+a
-        widths=v([1.,.83,1.09,.93,.88,1.08,.97])
-        profile=v([[.79,-.91],[1.03,-.42],[.88,-.27],[.95,-.17],[1.,.34],[.82,.49],[.001,.49]])
-        b0=r*profile[:,0,None]*widths[None,:]
-        e=np.broadcast_to(t*profile[:,1,None],b0.shape)
-        pts=np.stack([x+b0*np.sin(u),y+e+.12*b0*np.sin(u),z+b0*np.cos(u)],-1)
-        colors=v([rgb(k) for k in ["692837","b35433","ffbe63","92392f","b76541","fcab55","ffd58d"]])
-        q.skin(h,pts,colors[:,None,:],STONE,True)
-        q.egg(h,(x,y+t*.516,z),(r*.887,.066,r*.814),moss,FUR,angles=(0,a,.116),n=12,shape=.725)
-    g=q.joint("Crest",(0,1.017,.115),h)
-    for x,y,z,tilt,r in [(0,1.168,.142,-.231,.17),(-.161,1.031,.293,.56,.089),(.204,1.035,.216,-.72,.106)]:
-        q.gem(g,(x,y,z),(r,r*1.84,r*.975),amber,GLASS,(.161,.5,tilt),6)
-    q.star(g,(.04,1.237,.298),.058,"ffffd9",(-.38,0,.16))
-    for k in range(3):
-        a=k*tau/3
-        q.stroke(h,[(-.283,1.134,-.085,.024),(-.281+cos(a)*.078,1.238,-.085+sin(a)*.055,.053,.025),(-.282+cos(a)*.177,1.325,-.084+sin(a)*.114,.002,.002)],moss,SATIN,n=8)
+        m=rot(-.186,s*.426,s*.27)
+        p=v((s*.204-.024,.776,.469))
+        def dot(pos,r,c,f=EYE):
+            q.egg(e,p+m@v(pos),r,c,f,angles=(-.186,s*.426,s*.27),n=16)
+        dot((0,0,0),(.179,.142,.07),"472322")
+        dot((0,-.002,.015),(.161,.12,.07),"fff4ce",SATIN)
+        dot((-.016*s,.002,.054),(.102,.103,.044),["cd7830","8e4816","422217"])
+        dot((-.02*s,.014,.078),(.061,.079,.03),"221621")
+        dot((-.044,.051,.105),(.021,.021,.014),PEARL,LAMP)
+        q.stroke(h,[(s*.009-.022,.797,.522,.021),(s*.113-.02,.864,.531,.084,.078),
+                    (s*.247-.02,.91,.468,.094,.087),(s*.371-.024,.922,.394,.032,.026),
+                    (s*.412-.027,.863,.323,.003,.002)],rich,MUD,n=12,steps=4)
+        # Melting forearms attached at the shoulder, with no rigid wrist.
+        flap=q.joint("Flap"+str(i),(s*.476,.631,.017),h)
+        q.stroke(flap,[(s*.367,.636,.038,.117),(s*.539,.562,.088,.161),(s*.667,.454,.192,.132),
+                       (s*.728,.376,.278,.079),(s*.682,.348,.32,.004)],clay,MUD,n=13)
+        for j in range(3):
+            q.egg(h,(s*(.41+.045*j)-.03,.602+.055*(j%2),.419-j*.06),.027-j*.004,"663623",STONE,n=8)
+    # Jagged pout and a heavy lower lip.
+    mouth=[(-.291,.424,.579,.004),(-.216,.506,.557,.026),(-.15,.513,.57,.031),
+           (-.105,.558,.556,.012),(-.068,.532,.58,.021),(.03,.537,.581,.022),
+           (.089,.56,.559,.013),(.127,.508,.581,.031),(.205,.489,.566,.021),(.268,.424,.559,.002)]
+    q.stroke(h,mouth,"2d151b",EYE,n=10,steps=3)
+    q.stroke(h,[(-.205,.427,.595,.009),(-.074,.452,.621,.035),(.064,.46,.619,.033),(.184,.423,.591,.005)],rich,MUD,n=10)
+    # A few grains of river gravel, rather than a separate headdress.
+    g=q.joint("Crest",(-.24,1.16,-.03),h)
+    for x,y,z,r in [(-.237,1.199,.109,.065),(-.315,1.15,.116,.047),(-.156,1.25,.131,.034)]:
+        q.gem(g,(x,y,z),(r,.84*r,r),"785138",STONE,angles=(.05,.18,.31),n=6)
     return q

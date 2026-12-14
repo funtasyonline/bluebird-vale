@@ -2,7 +2,7 @@ extends "res://tests/cast.gd"
 ## All views below use live game actors and their real materials and poses.
 const IDS = Data.PetStats.GION
 const TINT := ["5d842f","647588","207d9a","bb411b","a15d26","bf7f1c","674886"]
-const HEIGHT := [137,125,131,141,142,163,162]
+const HEIGHT := [142,124,121,140,135,169,158]
 
 func run() -> void:
 	for arg in OS.get_cmdline_user_args():
@@ -36,7 +36,7 @@ func run() -> void:
 		_pose(actor,0)
 		var rig:=actor.figure.local_pet
 		check(rig!=null and rig.body.is_ancestor_of(rig.eyes),IDS[i]+" blink pivot")
-		check(rig.soles.size()==[2,0,8,6,0,4,4][i],IDS[i]+" stance footprint")
+		check(rig.soles.size()==[2,0,8,6,0,2,4][i],IDS[i]+" stance footprint")
 		check(rig.crest!=null and rig.crest.mesh is ArrayMesh,IDS[i]+" sculpted element")
 		for frame in 12:
 			rig.pose(frame*TAU/12.,true,1.25,0.)
@@ -48,7 +48,7 @@ func run() -> void:
 	for i in models.size():
 		var a:=models[i]
 		_pose(a,1 if i in [0,1,4,5] else 7)
-		a.figure.rotation.y=[.62,.69,-.73,-.55,.46,.51,-.52][i]
+		a.figure.rotation.y=[.65,.70,-.57,-.34,.29,.66,-.61][i]
 	await _capture("gion-seven",models)
 	for i in models.size(): _pose(models[i],5 if i%2 else 3)
 	await _capture("gion-rear",models)
