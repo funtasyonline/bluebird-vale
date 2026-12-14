@@ -28,8 +28,7 @@ static func element(attack: String, defense: String) -> float:
 	return 1.0
 
 static func support(p, role: String) -> String:
-	var id: String = p.pet_for_role(role)
-	return id if id != "" and p.pet_role_error(id,role) == "" else ""
+	return p.active_pet(role)
 
 static func pet_multiplier(intel: int, matching: bool, coefficient := 0.0025) -> float:
 	return 1.0 + coefficient * intel * (1.0 + (0.000625 * intel if matching else 0.0))

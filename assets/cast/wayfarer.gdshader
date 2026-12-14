@@ -9,6 +9,7 @@ uniform bool dye_locks = false;
 uniform bool blink = false;
 uniform vec4 skin : source_color;
 uniform vec4 hair : source_color;
+uniform vec4 staff_jewel : source_color = vec4(0.);
 varying vec3 local;
 
 void vertex() {
@@ -52,6 +53,12 @@ void fragment() {
 			ink = mix(ink,mix(lid,vec3(.17,.075,.06),
 					(1.-smoothstep(.003,.012,lash))*(1.-smoothstep(.058,.08,abs(eye.x)))),mask);
 		}
+	} else if (staff_jewel.a > 0. && local.y > .72) {
+		// Only the jade is cool in the painted crown. Preserve its white
+		// glints, dark facets and the gold setting around the stone.
+		float jade = smoothstep(.01,.15,min(ink.g,ink.b)-ink.r);
+		vec3 stone = srgb(staff_jewel.rgb)*min(1.,ink.g*1.42);
+		ink = mix(ink,mix(stone,vec3(1.),ink.r),jade);
 	}
 	vec3 n = normalize(NORMAL);
 	float lift = smoothstep(-.71,.98,dot(n,normalize(vec3(-.54,.78,.51))));

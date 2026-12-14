@@ -37,7 +37,7 @@ static func incoming(c, enemy: Dictionary, owner, key: String, spell: bool) -> i
 		var armor := F.support(owner,"armor")
 		if not armor.is_empty():
 			defense += int(defense * owner.pet_stats(armor).attributes[5] * 0.005)
-			power = int(power * F.element(enemy.element,F.Pets.SPECIES[armor].element))
+			power = int(power * F.element(enemy.element,owner.pet_element("armor")))
 		if enemy.id < c.Techniques.front_size(c.enemies.size()): power = int(power * 1.2)
 		power = int(power / F.factor(c,enemy.key,"weakened"))
 		power = int(power / F.factor(c,key,"defense"))

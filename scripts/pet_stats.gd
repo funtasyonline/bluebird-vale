@@ -27,6 +27,12 @@ const SPECIES = {
 		"base":[6,6,9,9,6,6],"growth":"CHA","secondary":"INT","moves":["Night Ram","Dusk Veil"]},
 }
 const ADVANTAGE = {"Water":"Fire","Fire":"Metal","Metal":"Wood","Wood":"Earth","Earth":"Water","Light":"Dark","Dark":"Light"}
+## Midtones for infused equipment, Magic orbs and function captions.
+const TINTS := {
+	"Fire":Color("#ef3235"), "Wood":Color("#2fbd60"), "Water":Color("#329cf2"),
+	"Earth":Color("#c6803c"), "Metal":Color("#92c5d9"), "Light":Color("#ffdb69"),
+	"Dark":Color("#9052da")
+}
 const OLD_BONUS = {"fox":"Wood","hare":"Water","slime":"Fire"}
 
 static func collection(profile) -> Array:

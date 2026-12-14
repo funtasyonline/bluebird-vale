@@ -46,7 +46,7 @@ var is_rowan := false
 var traveler := false
 var long_skirt := false
 
-func build(id: String, coat: Color, hair: Color, skin: Color, look: int, feminine: bool, persona: String, job: String, equipment: Dictionary) -> void:
+func build(id: String, coat: Color, hair: Color, skin: Color, look: int, feminine: bool, persona: String, job: String, equipment: Dictionary, dyes: Dictionary = {}) -> void:
 	kind = id
 	role = persona
 	if kind in LocalPets.IDS:
@@ -64,7 +64,7 @@ func build(id: String, coat: Color, hair: Color, skin: Color, look: int, feminin
 	if role.is_empty() and kind in ["human", "elf", "dwarf"]:
 		traveler = true
 		is_rowan = kind == "human" and look == 0 and not feminine
-		_traveler(coat, hair, skin, look, feminine, job, equipment)
+		_traveler(coat, hair, skin, look, feminine, job, equipment, dyes.duplicate())
 		return
 	body = joint(self, Vector3.ZERO)
 	var dwarf := kind == "dwarf"
@@ -220,7 +220,7 @@ func _arm(side: int, skin: Color, coat: Color, armour: bool, job: String, ring: 
 	if side == -1 and armed:
 		_weapon(hand, job)
 
-func _weapon(hand: Node3D, job: String) -> Node3D:
+func _weapon(hand: Node3D, job: String, tint := Color.TRANSPARENT) -> Node3D:
 	var hilt := joint(hand, Vector3(0, 0.018, 0.038))
 	hilt.name = "Hilt"
 	if role == "head" or job == "Diviner":
@@ -237,8 +237,9 @@ func _weapon(hand: Node3D, job: String) -> Node3D:
 	stripe(hilt, Vector3.DOWN * 0.181, Vector3.UP * 0.175, 0.08, SOLE)
 	oval(hilt, 0, -0.164, 0, 0.131, 0.138, 0.131, BRASS)
 	oval(hilt, 0, 0.167, 0, 0.446, 0.073, 0.121, BRASS)
-	taper(hilt, Vector3(0, 0.184 + length * 0.37, 0), Vector3(0.198, length * 0.74, 0.098), 0.381, 0.56, SILVER, 4)
-	taper(hilt, Vector3(0, 0.184 + length * 0.87, 0), Vector3(0.198, length * 0.26, 0.098), 0, 0.381, SILVER, 4)
+	var steel := tint if tint.a > 0.0 else SILVER
+	taper(hilt, Vector3(0, 0.184 + length * 0.37, 0), Vector3(0.198, length * 0.74, 0.098), 0.381, 0.56, steel, 4)
+	taper(hilt, Vector3(0, 0.184 + length * 0.87, 0), Vector3(0.198, length * 0.26, 0.098), 0, 0.381, steel, 4)
 	return hilt
 
 func _features(skin: Color, hair: Color, feminine: bool) -> void:
@@ -353,8 +354,7 @@ func _headwear(coat: Color) -> void:
 
 # Blender empties are the same local pivots used by the procedural cast.
 # Bind them once so walk, combat, gestures and blinking share the pose code.
-func _traveler(coat: Color, hair: Color, skin: Color, look: int, feminine: bool, job: String, equipment: Dictionary) -> void:
-	var dyes := {}
+func _traveler(coat: Color, hair: Color, skin: Color, look: int, feminine: bool, job: String, equipment: Dictionary, dyes: Dictionary) -> void:
 	# Juniper and the default complexion and hair retain the GLB's full palette.
 	if not coat.is_equal_approx(Color("#286653")): dyes["Trim"] = coat
 	var look_data := Models.variant(kind,feminine,look)

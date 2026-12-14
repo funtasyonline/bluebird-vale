@@ -62,9 +62,10 @@ func _battle_rules() -> void:
 	p.set_pet_role("fox","arms")
 	var c := Combat.new(p,"hare")
 	var physical := 4 + int(p.stats()[0]/3.0) + p.level
-	check(c.support_bonus(p,"arms",0)==4 and c.resolve("attack") and c.enemy_max-c.enemy_hp==physical+4,"Arms adds elemental damage")
+	var armed := int(physical * 1.2) + 3 # Fire against Wood, plus the fox's flat STR bonus.
+	check(c.support_bonus(p,"arms",0)==3 and c.resolve("attack") and c.enemy_max-c.enemy_hp==armed,"Arms sets attack element once")
 	check(c.resolve("call:fox","guard") and p.pet_roles.is_empty() and p.pet=="fox","Battle call ends support on commit")
-	check(c.resolve("attack","guard") and c.events[0].vitals.foe0==c.enemy_max-physical*2-4,"No double benefit after a call")
+	check(c.resolve("attack","guard") and c.events[0].vitals.foe0==c.enemy_max-armed-physical,"No double benefit after a call")
 	p.set_pet_role("fox","armor")
 	p.set_pet_role("slime","soul")
 	p.rest()

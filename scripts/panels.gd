@@ -14,6 +14,7 @@ const TITLES = {"bag":"Inventory", "status":"Attributes", "work":"Class skills",
 	"book":"Pet List", "collection":"Pet Collection"}
 const PET_ROWS := 3
 const PET_ROLE_ICONS = {"combat":"strike", "armor":"guard", "magic":"skill", "soul":"moon", "rest":"sun"}
+const GEAR_ROLES = {"weapon":"arms","chest":"armor"}
 const PET_EFFECTS = [
 	"Strength increases physical attack.",
 	"Dexterity improves skills and guard.",
@@ -401,11 +402,12 @@ func _pet_sheet(f: Panel, key: String, info: Dictionary, stats: Dictionary) -> v
 		S.label(cell, Rect2(41,0,34,25), str(stats.attributes[i]), 14, S.GOLD, true, true)
 	var moves := ["Attack", "Guard", stats.moves[0], stats.moves[1]]
 	var values := [stats.attack, stats.guard, stats.skill, stats.magic]
+	var cost := "Free" if profile.testing_skills() else "%d MP" % Combat.SKILL_COST
 	var tips := [
 		"Physical damage. Bond and your Charisma boost your pet’s attacks.",
 		"Your pet takes damage for you, keeping at least 1 HP.",
-		"Skill · %d MP. Skills and attacks can land critical hits." % Combat.SKILL_COST,
-		"Spell · %d MP. Spells can land critical hits." % Combat.SKILL_COST
+		"Skill · %s. Skills and attacks can land critical hits." % cost,
+		"Spell · %s. Spells can land critical hits." % cost
 	]
 	for i in moves.size():
 		var line := S.plate(sheet, Rect2(7+i%2*125,132+floori(i/2.0)*27,121,25), "glass")
@@ -437,27 +439,27 @@ func _pet_functions(sheet: Panel, info: Dictionary, stats: Dictionary) -> void:
 				summary = "Follow and fight"
 				detail = "Walk with you and take a separate turn in battle."
 			"arms":
-				summary = "+%d %s per strike" % [effect,info.element]
-				detail = "Equip a weapon. Physical hits gain %s damage." % info.element
+				summary = "%s weapon · +%d dmg" % [info.element,effect]
+				detail = "Your weapon takes the %s element.\nBasic hits gain %d damage. Most physical skills use the weapon element." % [info.element,effect]
 			"armor":
-				summary = "−%d physical damage" % effect
-				detail = "Equip chest gear. Reduce incoming physical damage."
+				summary = "%s armor · +%d def" % [info.element,effect]
+				detail = "Your chest gear takes the %s element.\nPhysical damage depends on the attacker's element." % info.element
 			"magic":
 				var spell: String = "Fire Bolt" if profile.job == "Diviner" else stats.moves[1]
-				summary = "%s  +%d %s" % [spell,effect,info.element]
-				detail = "Cast %s with %d of your own MP." % [spell,Combat.SKILL_COST]
+				var cost := "Free" if profile.testing_skills() else "%d MP" % Combat.SKILL_COST
+				summary = "%s orb · +%d magic" % [info.element,effect]
+				detail = "%s floats in the %s orb.\n%s (%s) gains %d damage. Pet INT boosts class spells." % [info.name,info.element,spell,cost,effect]
 			"soul":
-				summary = "−%d magic for %d rounds" % [effect,Data.PetStats.SOUL_ROUNDS]
+				summary = "%s · −%d spell dmg" % [info.element,effect]
 				detail = "Reduce incoming spell damage for the first %d rounds of each battle." % Data.PetStats.SOUL_ROUNDS
 			"rest":
 				summary = "Remove function"
 				detail = "Your pet rests in your collection."
 		if role in ["armor","soul"]:
 			detail += "\n50%% more protection against %s." % info.element
-		elif role in ["arms","magic"]:
-			detail += "\nThe added damage gets +%d%% against %s." % [Data.PetStats.ELEMENT_BONUS,stats.strong_against]
-		if role not in ["combat","rest"]:
-			detail += "\nYour pet supports you from the sidelines."
+		elif role == "magic":
+			detail += "\nThe basic spell bonus gets +%d%% against %s." % [Data.PetStats.ELEMENT_BONUS,stats.strong_against]
+		if role in ["arms","armor"]: detail += "\nRemoving the gear pauses this function."
 		var state := "%d Bond" % required
 		if active: state += "  ·  Active" if reason == "" else "  ·  Paused"
 		elif reason != "": state += "  ·  Locked"
@@ -468,7 +470,7 @@ func _pet_functions(sheet: Panel, info: Dictionary, stats: Dictionary) -> void:
 		if reason != "":
 			detail = reason + "\n" + detail
 			if stats.bond >= required: summary = reason
-		var row := S.plate(sheet,Rect2(5,y,250,33),"jade" if active else "slot")
+		var row := S.plate(sheet,Rect2(5,y,250,33),("jade" if reason.is_empty() else "ruby") if active else "slot")
 		row.tooltip_text = detail
 		S.tex(row,Rect2(3,4,25,25),item_icon("weapon") if role=="arms" else S.texture(PET_ROLE_ICONS[role]))
 		var b := S.button(row,Rect2(29,3,65,27),role.capitalize(),_set_pet_role.bind(role))
@@ -478,7 +480,9 @@ func _pet_functions(sheet: Panel, info: Dictionary, stats: Dictionary) -> void:
 		b.accessibility_description = state + ". " + detail
 		if active: b.add_theme_color_override("font_disabled_color", S.GOLD)
 		S.label(row,Rect2(100,0,149,16),state,11,Color("#ffb591") if reason!="" else S.GOLD)
-		S.label(row,Rect2(100,15,149,17),summary,12,S.CREAM)
+		var color := S.CREAM
+		if role not in ["combat","rest"] and reason.is_empty(): color = Data.PetStats.TINTS[info.element].lightened(.47)
+		S.label(row,Rect2(100,15,149,17),summary,12,color)
 		y += 34
 
 func _set_pet_role(role: String) -> void:
@@ -539,10 +543,18 @@ func _inventory(f: Panel) -> void:
 	var sheet := S.plate(f, Rect2(10,58,w-20,_sheet_height()), "inset")
 	var doll := Actor.new()
 	sheet.add_child(doll)
-	doll.position = Vector2(39,106)
+	var height := 76 if profile.race == "Dwarf" else 86
+	var magic := profile.active_pet("magic")
+	if not magic.is_empty():
+		# Leave room between the floating orb and the Rotate button.
+		height = 65 if profile.race == "Dwarf" else 73
+		if profile.equipment.has("head"): height = 57 if profile.race == "Dwarf" else 64
+		doll.show_magic_orb = true
+		sheet.tooltip_text = "%s orb  ·  %s\nPet INT boosts class spells." % [profile.pet_element("magic"),Data.PETS[magic].name]
+	doll.position = Vector2(39,106 if magic.is_empty() else 111)
 	doll.preview = true
 	doll.facing = _preview_facing
-	doll.setup(profile.race.to_lower(), 76 if profile.race == "Dwarf" else 86, profile.dye, profile)
+	doll.setup(profile.race.to_lower(),height,profile.dye,profile)
 	var turn := S.button(sheet, Rect2(7,118,65,25), "Rotate", func():
 		_preview_facing = (_preview_facing + 1) % 8
 		doll.facing = _preview_facing
@@ -564,6 +576,12 @@ func _inventory(f: Panel) -> void:
 	item_action = S.button(details, Rect2(w-108,5,80,25), "", func(): use_item(item_key,_worn), true)
 	refresh_inventory()
 
+func _gear_element(slot: String) -> String:
+	if slot not in GEAR_ROLES: return ""
+	var element := profile.pet_element(GEAR_ROLES[slot])
+	if element.is_empty(): return ""
+	return element + (" weapon" if slot == "weapon" else " armor")
+
 func _equipment_grid(sheet: Panel, step: float) -> void:
 	_gear_buttons.clear()
 	var defaults := profile.starter_equipment()
@@ -578,7 +596,7 @@ func _equipment_grid(sheet: Panel, step: float) -> void:
 		b.add_theme_stylebox_override("normal", S.frame("slot"))
 		var icon := item_icon(id) if id != "" else GEAR_ICONS.shield
 		S.tex(b,Rect2((b.size.x-28)*.5,2,28,28),icon).modulate.a = 1.0 if equipped else .35
-		S.label(b,Rect2(0,29,b.size.x,14),title,9,S.CREAM if equipped else S.PALE,true)
+		var caption := S.label(b,Rect2(0,29,b.size.x,14),title,9,S.CREAM if equipped else S.PALE,true)
 		if equipped:
 			b.accessibility_name = "%s equipped" % profile.item_name(id)
 			_gear_buttons[id] = b
@@ -590,6 +608,21 @@ func _equipment_grid(sheet: Panel, step: float) -> void:
 			if id.is_empty(): b.tooltip_text += "\nNo off-hand item for this class."
 			b.mouse_default_cursor_shape = Control.CURSOR_ARROW
 			b.disabled = true
+		if slot not in GEAR_ROLES: continue
+		var role: String = GEAR_ROLES[slot]
+		var holder := profile.pet_for_role(role)
+		if holder.is_empty(): continue
+		var element := profile.pet_element(role)
+		if element.is_empty():
+			caption.text = "Paused"
+			caption.add_theme_color_override("font_color",Color("#ffb591"))
+			b.accessibility_description = "%s paused  ·  %s\n%s" % [role.capitalize(),Data.PETS[holder].name,profile.pet_role_error(holder,role)]
+		else:
+			caption.text = element
+			caption.add_theme_font_size_override("font_size",10)
+			caption.add_theme_color_override("font_color",Data.PetStats.TINTS[element].lightened(.47))
+			b.accessibility_description = "%s  ·  %s\nUnequipping pauses %s." % [_gear_element(slot),Data.PETS[holder].name,role.capitalize()]
+		b.tooltip_text += "\n" + b.accessibility_description
 
 func _bind_use(b: Button, key: String, worn := false) -> void:
 	var id := Data.base_id(key)
@@ -770,6 +803,9 @@ func select_item(key: String, worn := false) -> void:
 		note = rarity + "  ·  " + note
 	elif note.is_empty() and id in profile.stacks:
 		note = "%s  ·  %d in inventory" % [Data.Work.source(id),profile.bag_count(id)]
+	if worn:
+		var element := _gear_element(gear.get("slot",""))
+		if not element.is_empty(): note = element + ("  ·  "+note if not note.is_empty() else "")
 	if bag_held == key: note += "  •  Pick a slot"
 	_item_note.text = note
 	_item_note.tooltip_text = note

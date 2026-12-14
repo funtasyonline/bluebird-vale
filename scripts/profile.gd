@@ -852,6 +852,16 @@ func choose_pet(id: String) -> bool:
 func pet_for_role(role: String) -> String:
 	return pet if role == "combat" else pet_roles.get(role,"")
 
+# A binding remains in the save when its gear is removed. Combat and the
+# character renderer both suspend it until the matching slot is filled again.
+func active_pet(role: String) -> String:
+	var id := pet_for_role(role)
+	return id if id != "" and pet_role_error(id,role).is_empty() else ""
+
+func pet_element(role: String) -> String:
+	var id := active_pet(role)
+	return PETS[id].element if id != "" else ""
+
 func pet_role(id: String) -> String:
 	if id == pet and id != "": return "combat"
 	var slot_name = pet_roles.find_key(id)

@@ -3,6 +3,8 @@ extends Node2D
 ## allocated on first appearance and redrawn only when a pose changes.
 const Figure = preload("res://scripts/figure.gd")
 const WorkMotion = preload("res://scripts/work_motion.gd")
+const PetStats = preload("res://scripts/pet_stats.gd")
+const MagicOrb = preload("res://scripts/magic_orb.gd")
 const SUITS = [Color("#31549d"), Color("#286653"), Color("#ad3942")]
 const HAIR = {"human": Color("#74381f"), "elf": Color("#d9a350"), "dwarf": Color("#9a492b")}
 const HEIGHTS = {"wood_rat":1.69,"metal_slug":1.35,"water_spider":1.46,"fire_beetle":1.79,"earth_slime":1.35,"light_bull":2.11,"dark_sheep":1.81,"human": 2.37, "elf": 2.37, "dwarf": 2.09, "fox": 1.75, "hare": 1.93, "slime": 0.955}
@@ -33,6 +35,9 @@ var preview_yaw:=0.
 var model := ""
 var persona := ""
 var preview := false
+# Full-length actors have headroom for a companion. Cropped HUD portraits don't.
+var show_magic_orb := false
+var magic_orb: MagicOrb
 var portrait: SubViewport
 var figure: Figure
 var art: Sprite2D
@@ -177,7 +182,7 @@ func _contact_at(sole: Vector3, span: Vector2, pixels: float) -> void:
 	var size := span * pixels
 	draw_texture_rect(_contact, Rect2(at - size * 0.5, size), false, Color(0.11, 0.048, 0.03, weight * 0.68))
 
-func setup(key: String, height: float, dye: int = -1, p = null) -> void:
+func setup(key: String, height: float, dye: int = -1, p = null, calling := "") -> void:
 	if not portrait:
 		_stage()
 	var suit: Color = SUITS[clampi(dye, 0, 2)]
@@ -187,6 +192,8 @@ func setup(key: String, height: float, dye: int = -1, p = null) -> void:
 	var feminine := false
 	var job := ""
 	var equipment: Dictionary = {}
+	var dyes := {}
+	var magic := ""
 	if p != null:
 		if p.suit_color.a > 0:
 			suit = p.suit_color
@@ -202,8 +209,20 @@ func setup(key: String, height: float, dye: int = -1, p = null) -> void:
 		if work_skill != "" or prayer_pose > 0.:
 			equipment.erase("weapon")
 			equipment.erase("offhand")
+		for role in ["arms","armor"]:
+			if role == "arms" and not equipment.has("weapon"): continue
+			var id: String = p.active_pet(role)
+			if id != "" and id != calling:
+				dyes[role] = PetStats.TINTS[PetStats.SPECIES[id].element]
+		if show_magic_orb: magic = p.active_pet("magic")
+	_sync_orb("" if magic == calling else magic,height)
+	if magic_orb:
+		# Leave room for the plume and the tip of the mage's hat.
+		var top := height
+		if equipment.has("head"): top *= 1.15 if job == "Diviner" else 1.20
+		magic_orb.anchor(top)
 	# Include a snapshot of the gear because the profile is mutated in place.
-	var signature := [key, height, suit, hair, skin, look, feminine, job, equipment, persona, work_skill, work_recipe]
+	var signature := [key, height, suit, hair, skin, look, feminine, job, equipment, persona, work_skill, work_recipe, dyes]
 	if signature == appearance:
 		return
 	appearance = signature
@@ -216,9 +235,23 @@ func setup(key: String, height: float, dye: int = -1, p = null) -> void:
 	figure = Figure.new()
 	portrait.add_child(figure)
 	figure.using_tool = work_skill != ""
-	figure.build(key, suit, hair, skin, look, feminine, persona, job, equipment)
+	figure.build(key, suit, hair, skin, look, feminine, persona, job, equipment, dyes)
 	work_motion = WorkMotion.new(figure,work_skill,work_recipe) if figure.using_tool else null
 	_pose()
+
+func _sync_orb(id: String, height: float) -> void:
+	if magic_orb:
+		if magic_orb.species == id and _height == height: return
+		magic_orb.hide()
+		magic_orb.queue_free()
+		magic_orb = null
+	if id.is_empty(): return
+	magic_orb = MagicOrb.new()
+	add_child(magic_orb)
+	magic_orb.setup(id,PetStats.TINTS[PetStats.SPECIES[id].element],HEIGHTS[id],height)
+
+func overhead_height() -> float:
+	return magic_orb.overhead_height() if magic_orb else _height
 
 func step_direction(motion: Vector2) -> void:
 	if motion.length_squared() > 0.001:
@@ -246,10 +279,10 @@ func perform(expression: String) -> void:
 	if is_instance_valid(_bubble): _bubble.queue_free()
 	if expression in ["Joy","Sad","Surprise","Heart"]:
 		var text: String = {"Joy":"^‿^","Sad":"T_T","Surprise":"!","Heart":"♥"}[expression]
-		_bubble = preload("res://scripts/skin.gd").label(self,Rect2(-34,-_height-58,68,34),text,24,Color("#ff98ae") if expression=="Heart" else Color("#ffe578"),true)
+		_bubble = preload("res://scripts/skin.gd").label(self,Rect2(-34,-overhead_height()-58,68,34),text,24,Color("#ff98ae") if expression=="Heart" else Color("#ffe578"),true)
 		_bubble.z_index = 6
 		var fx := _bubble.create_tween()
-		fx.tween_property(_bubble,"position:y",-_height-67,0.28)
+		fx.tween_property(_bubble,"position:y",-overhead_height()-67,0.28)
 		fx.tween_property(_bubble,"modulate:a",0.,.34).set_delay(.92)
 		fx.tween_callback(_bubble.queue_free)
 	else:

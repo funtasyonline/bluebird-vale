@@ -12,6 +12,7 @@ const EFFECTS = [
 	"cash","cash_flow","cash_rain","merge","synchron","unleash","god_of_beast_impact"
 ]
 const COMBOS = {"double_combo":2,"triple_combo":3,"quadruple_combo":4}
+const NON_ELEMENT = ["air_sword","draco","haymaker"]
 const WEAPONS = {
 	"Axeman":"axe_skill","Bladesman":"blade_skill","Swordsman":"sword_skill",
 	"Beastmaster":"whip_skill","Trader":"abacus","Diviner":"magic_wand"
@@ -160,16 +161,20 @@ static func outgoing(c, actor: String, amount: int) -> int:
 	if c.status(actor,"weakened"): return int(amount / F.factor(c,actor,"weakened"))
 	return int(amount * F.factor(c,actor,"attack") * F.factor(c,actor,"morale"))
 
+# Unleash is a separate attack by each combat pet. The other ordinary
+# techniques use the traveler's equipped Arms pet, including at level one.
+static func element(p, effect := "") -> String:
+	if effect in NON_ELEMENT or (effect not in ["","attack","feint"] and effect not in EFFECTS): return ""
+	return p.pet_element("combat" if effect == "unleash" else "arms")
+
 # P, N and U in the physical skill table. Vale travelers face the enemy front
 # rank. The non-element variant uses FOE's broader row test on either rank.
 static func damage(c, p, id: int, amount: int, actor := "hero", effect := "") -> int:
 	var e: Dictionary = c.enemies[id]
-	var bypass := effect in ["air_sword","draco","haymaker"]
+	var bypass := effect in NON_ELEMENT
 	var qi := effect == "qi_fist"
 	if not bypass:
-		var pet: String = p.pet if effect == "unleash" else F.support(p,"arms")
-		if pet != "":
-			amount = int(amount * F.element(F.Pets.SPECIES[pet].element,F.enemy_element(e)))
+		amount = int(amount * F.element(element(p,effect),F.enemy_element(e)))
 	if bypass or id < c.Techniques.front_size(c.enemies.size()): amount = int(amount * 1.2)
 	if not bypass and not qi and e.level > 50:
 		amount = int(amount * (0.6 if e.level > 100 else 0.8))
@@ -231,10 +236,14 @@ static func _power(c, effect: String, d: int, id: int, primary: int) -> int:
 			if effect == "merge": base += c.rng.randi_range(-400,400)
 		"god_of_beast_impact":
 			base = 6 * (d + 2000) + 4 * mini(8000,_pet_damage(p)) + c.rng.randi_range(-200,200)
-	var against := primary if effect == "smashing_fist" else id
+	var against := _defender(effect,id,primary)
 	var result := int(post * damage(c,p,against,base,"hero",effect))
 	if effect == "synchron": result += c.rng.randi_range(int(-0.1 * result),int(0.1 * result))
 	return result
+
+static func _defender(effect: String, id: int, primary: int) -> int:
+	# Smashing Fist uses the primary target's defenses for both hits.
+	return primary if effect == "smashing_fist" else id
 
 static func _after(c, effect: String, key: String, landed: bool) -> void:
 	var level := F.rank(c.profile)
@@ -270,10 +279,11 @@ static func _combo(c, row: Dictionary, id: int, d: int, hit: int) -> void:
 			_miss(c,row,id)
 			if i + 1 < count:
 				landed = F.chance(c.rng,F.physical_hit(accuracy(c,"hero",hit),evasion(c,id),1.6))
-			continue
-		var power := amount
-		if count == 2 or i > 0: power = int(amount * (c.rng.randi_range(97,103) / 100.0))
-		c.hurt("hero",id,power,row.name)
+		else:
+			var power := amount
+			if count == 2 or i > 0: power = int(amount * (c.rng.randi_range(97,103) / 100.0))
+			c.hurt("hero",id,power,row.name)
+		c.mark_melee(element(c.profile,row.effect),F.enemy_element(c.enemies[id]))
 
 static func _unleash(c, row: Dictionary, hits: Array[int]) -> void:
 	c.note("hero","hero",row.name + " · Party pets attack.",row.name)
@@ -290,10 +300,11 @@ static func _unleash(c, row: Dictionary, hits: Array[int]) -> void:
 		var chance := F.physical_hit(accuracy(c,actor,hit),evasion(c,id),1.0)
 		if c.status(c.enemies[id].key,"mirage") or not F.chance(c.rng,chance):
 			_miss(c,row,id,actor)
-			continue
-		var base := int(1000 + 6 * _pet_damage(member) + 1.5 * c.profile.stats()[3])
-		var amount := damage(c,member,id,base,actor,"unleash")
-		c.hurt(actor,id,amount + int(amount * 0.1),row.name)
+		else:
+			var base := int(1000 + 6 * _pet_damage(member) + 1.5 * c.profile.stats()[3])
+			var amount := damage(c,member,id,base,actor,"unleash")
+			c.hurt(actor,id,amount + int(amount * 0.1),row.name)
+		c.mark_melee(element(member,row.effect),F.enemy_element(c.enemies[id]))
 
 static func strike(c, row: Dictionary, target: int, hits: Array[int]) -> void:
 	var p = c.profile
@@ -320,6 +331,7 @@ static func strike(c, row: Dictionary, target: int, hits: Array[int]) -> void:
 			c.hurt("hero",id,_power(c,effect,d,id,primary),row.name)
 		else:
 			_miss(c,row,id)
+		c.mark_melee(element(p,effect),F.enemy_element(c.enemies[_defender(effect,id,primary)]))
 		_after(c,effect,c.enemies[id].key,landed)
 	if effect == "merge" and not p.testing_skills() and c.pet_health.get(p.pet,0) > 1:
 		var cost := mini(500,c.pet_health[p.pet] - 1)

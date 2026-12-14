@@ -72,6 +72,14 @@ Press **F6** in battle to see your learned actions. [Drag a skill or spell](docs
 
 Press **P**, choose a pet’s **Stats**, then open **Functions**. Combat makes the pet follow you and take its own turn. Wins build Bond and unlock Arms at 30, Armor at 50, Magic at 60 and Soul at 80. **Rest** clears an assignment. **Call** puts that pet back into Combat.
 
+| Function | What changes when you assign a pet |
+| --- | --- |
+| Arms | Your weapon takes the pet’s element. A Fire Beetle turns a sword blade red. Ordinary hits and most physical techniques now deal Fire damage. Hover over a foe in battle to see the matchup. |
+| Armor | The chest piece takes the pet’s defensive element. A Wood Rat turns a Mage’s robe green and changes how incoming physical attacks are resisted. |
+| Magic | Your pet floats inside an orb above your head. It boosts magic while class spells keep their own elements. |
+
+Removing a weapon or chest piece pauses its pet’s effect. Equipping a replacement restores it. Moving the pet to another function restores the gear’s usual colors. [Preview the three functions](docs/funtasy/pet-bindings.png) or [compare all seven elements](docs/funtasy/pet-elements.png).
+
 | [Pet stats](docs/funtasy/pet-stats.png) | [Pet functions](docs/funtasy/pet-functions.png) |
 | --- | --- |
 | ![Dew Slime's growth and abilities](docs/funtasy/pet-stats.png) | ![Assigning roles in the Pet List](docs/funtasy/pet-functions.png) |

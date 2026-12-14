@@ -131,6 +131,7 @@ func _ready() -> void:
 		label.add_theme_constant_override("outline_size",4)
 		signs[key] = label
 	for unit in [hero,ally]: depth.add_child(unit)
+	hero.show_magic_orb = true
 	hero.facing = 1 if profile.area == "town" else 2
 	var name_tag := S.label(hero, Rect2(-90,-94,180,19),profile.hero_name,12,Color("#fff492"),true,true)
 	name_tag.add_theme_constant_override("outline_size",4)
@@ -175,7 +176,7 @@ func _fit_camera() -> void:
 func refresh() -> void:
 	var model := profile.race.to_lower()
 	hero.setup(model,Actor.field_height(model),profile.dye,profile)
-	signs["hero"].position.y = -roundi(hero._height)-22
+	signs["hero"].position.y = -roundi(hero.overhead_height())-22
 	work_tag.position.y = signs["hero"].position.y - 23
 	ally.visible = not profile.pet.is_empty()
 	if ally.visible:
@@ -560,14 +561,18 @@ func _process(delta: float) -> void:
 	if _names and not _in_battle:
 		# Fade the entire caption before its first or last letter is clipped.
 		var screen := get_viewport_rect().size
-		var title_bounds := work_tag.get_global_rect()
 		var name_size: Vector2 = signs.hero.get_minimum_size()
-		title_bounds = title_bounds.merge(Rect2(signs.hero.get_global_rect().get_center() - name_size*.5,name_size))
+		var title_bounds := Rect2(signs.hero.get_global_rect().get_center() - name_size*.5,name_size)
+		if working: title_bounds = title_bounds.merge(work_tag.get_global_rect())
+		if hero.magic_orb:
+			var orb := hero.magic_orb
+			var extent := Vector2.ONE * orb.radius
+			title_bounds = title_bounds.merge(Rect2(orb.global_position-extent,extent*2.))
 		for label: Label in signs.values():
 			var center := label.get_global_transform_with_canvas() * (label.size*.5)
 			var ink := label.get_minimum_size()
 			var caption := Rect2(label.get_global_rect().get_center()-ink*.5,ink)
-			if working and label != signs.hero and title_bounds.intersects(caption):
+			if (working or hero.magic_orb) and label != signs.hero and title_bounds.intersects(caption):
 				label.modulate.a = 0
 				continue
 			var margin := center.min(screen-center) - ink*camera.zoom*.5

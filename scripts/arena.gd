@@ -223,23 +223,34 @@ func _support_status(preview: String) -> void:
 	var p := fight.profile
 	var lines := PackedStringArray()
 	var tips := PackedStringArray()
-	for role in p.pet_roles:
+	for role in ["arms","armor","magic","soul"]:
 		var id := p.pet_for_role(role)
-		if id == preview: continue
-		var text := "%s  ·  %s" % [role.capitalize(),Data.PETS[id].element]
+		if id.is_empty() or id == preview: continue
+		var element := p.pet_element(role)
+		var text := ""
 		var note := p.pet_role_error(id,role)
-		if note != "":
-			text += "  ·  Paused"
+		if element.is_empty():
+			text = "%s  ·  Paused" % role.capitalize()
 		elif role == "soul" and fight.soul_rounds_left() == 0:
-			text += "  ·  Spent"
+			text = "Soul  ·  Spent"
 			note = "Soul returns next battle."
 		else:
 			var amount := p.pet_effect(id,role)
-			text += "  +%d" % amount
-			if role == "soul": text += "  (%d left)" % fight.soul_rounds_left()
-			note = {"arms":"Basic attacks gain flat damage. Techniques use pet stats.","magic":"Flat bonus to basic magic. Class spells scale with pet INT.","armor":"Physical defense","soul":"Magic defense"}[role]
+			match role:
+				"arms":
+					text = "%s weapon  ·  +%d dmg" % [element,amount]
+					note = "Basic hits gain extra damage after the element multiplier."
+				"armor":
+					text = "%s armor  ·  +%d def" % [element,amount]
+					note = "Reduces physical damage after the element multiplier."
+				"magic":
+					text = "%s orb  ·  +%d magic" % [element,amount]
+					note = "Boosts basic magic. Pet INT strengthens class spells."
+				"soul":
+					text = "%s Soul  ·  +%d  (%d left)" % [element,amount,fight.soul_rounds_left()]
+					note = "Reduces spell damage for the first %d rounds." % Data.PetStats.SOUL_ROUNDS
 		lines.append(text)
-		tips.append("%s · %s" % [Data.PETS[id].name,note])
+		tips.append("%s  ·  %s\n%s" % [role.capitalize(),Data.PETS[id].name,note])
 	support_panel.visible = not lines.is_empty()
 	support_panel.position.y = 120 if pet_panel.visible else 75
 	support_panel.size.y = 8 + 18 * lines.size()
@@ -264,6 +275,12 @@ func _vitals(hp: int,maximum: int,mp: int,capacity: int) -> void:
 	hp_text.text="%d / %d"%[hp,maximum]
 	mp_text.text="%d / %d"%[mp,capacity]
 
+func _melee_hint(defense: String, effect := "") -> String:
+	var attack := fight.physical_element(fight.profile,effect)
+	if attack.is_empty(): return ""
+	var source := "pet" if effect == "unleash" else "weapon"
+	return "%s %s ×%.1f" % [attack,source,Combat.F.element(attack,defense)]
+
 func _inspect(id: int) -> void:
 	inspect.visible=id>=0
 	if id<0: return
@@ -278,8 +295,8 @@ func _inspect(id: int) -> void:
 		hint = "%d base damage" % sheet.magic
 		if sheet.strong_against == Data.PETS[e.species].element:
 			hint += "   ·   +%d%% elemental bonus" % Data.PetStats.ELEMENT_BONUS
-	elif pending.begins_with("cast:"):
-		var row := Data.Skills.get_skill(pending.substr(5))
+	elif pending.begins_with("cast:") or (companion=="" and pending=="skill" and fight.profile.job=="Soldier"):
+		var row := Data.Skills.get_skill("impact" if pending=="skill" else pending.substr(5))
 		var reason := fight.unavailable(pending,id)
 		if reason!="": hint=reason
 		elif fight.profile.testing_skills():
@@ -288,15 +305,23 @@ func _inspect(id: int) -> void:
 			hint="%s   ·   %d coins" % [row.name,fight.coin_cost(row,id)]
 		else:
 			hint="%s   ·   %d MP" % [row.name,fight.battle_mana(row)]
+		var element := _melee_hint(e.element,row.effect)
+		if reason.is_empty() and not element.is_empty(): hint += "   ·   " + element
 	elif companion=="" and pending in ["attack","skill","magic"]:
 		var role := "magic" if pending=="magic" or (pending=="skill" and fight.profile.job=="Diviner") else "arms"
 		var amount := fight.support_bonus(fight.profile,role,id)
 		if amount > 0:
-			hint = "%s adds %d damage" % [role.capitalize(),amount]
+			var source := _melee_hint(e.element) if role=="arms" else fight.profile.pet_element(role)+" orb"
+			hint = "%s   ·   +%d damage" % [source,amount]
 			if can_seal: hint += "   ·   Seal at %d HP" % fight.seal_limit(id)
 	var move := "Spell" if fight.wild_casts(id) else "Attack"
+	if pending.is_empty() and companion.is_empty() and not can_seal:
+		hint = _melee_hint(e.element)
+		var armor := fight.profile.pet_element("armor")
+		if move == "Attack" and not armor.is_empty():
+			move = "Attack vs %s armor ×%.1f" % [armor,Combat.F.element(e.element,armor)]
 	if hint.is_empty(): hint = "Next move   ·   " + move
-	elif pending=="" and e.hp>fight.seal_limit(id): hint += "   ·   " + move
+	elif pending=="" and (not can_seal or e.hp>fight.seal_limit(id)): hint += "   ·   " + move
 	details.text="%s  ·  Lv. %d  ·  %s  ·  %d / %d HP\n%s" % [fight.name_of(id),e.level,e.element,e.hp,e.maximum,hint]
 
 func _cursor(sword: bool) -> void:

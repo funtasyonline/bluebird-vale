@@ -351,7 +351,10 @@ func _slot_model(column: Control, at: Vector2, t: Data, direction: int, magnify 
 	doll.position = at - Vector2(0 if t.pet.is_empty() else 16, 0)
 	doll.preview = true
 	doll.facing = direction
-	doll.setup(t.race.to_lower(), (166 if t.race != "Dwarf" else 146) * magnify, t.dye, t)
+	doll.show_magic_orb = true
+	var height := (166 if t.race != "Dwarf" else 146) * magnify
+	if t.active_pet("magic") != "": height = minf(height,193.)
+	doll.setup(t.race.to_lower(), height, t.dye, t)
 	if not t.pet.is_empty():
 		var companion := Actor.new()
 		column.add_child(companion)

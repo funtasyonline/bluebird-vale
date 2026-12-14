@@ -37,6 +37,7 @@ var queued_friend := ""
 var aiming := {}
 var fight: Combat
 var home := {}
+var pet_places := PETS.duplicate()
 
 class Target extends Button:
 	# Include the full ellipse and the body without overlapping adjacent ranks.
@@ -89,13 +90,19 @@ func build(combat: Combat) -> void:
 		b.focus_exited.connect(_leave.bind(e.id))
 		targets.append(b)
 	var players := [fight.profile]+fight.party
+	# The two upper front seats normally sit right over the next traveler's
+	# head. Leave a clear column for the floating pet and the turn marker.
+	if players.size() > 1 and fight.profile.active_pet("magic") != "":
+		pet_places[1] = Vector2(503,206)
+	if players.size() == 3 and players[2].active_pet("magic") != "":
+		pet_places[0] = Vector2(401,303)
 	for i in players.size():
 		var p: Data = players[i]
 		var key := "hero" if i==0 else "ally%d"%(i-1)
 		var model := p.race.to_lower()
 		_spawn(key,model,HEROES[i],_height(model),p.max_hp(),p)
 		if p.pet!="":
-			_spawn("pet" if i==0 else "buddy%d"%(i-1),p.pet,PETS[i],_height(p.pet))
+			_spawn("pet" if i==0 else "buddy%d"%(i-1),p.pet,pet_places[i],_height(p.pet))
 		if i!=0:
 			S.label(actors[key],Rect2(-65,23,130,19),p.hero_name,11,S.CREAM,true).clip_text=true
 	add_child(indicator)
@@ -128,6 +135,7 @@ func _spawn(key: String,model: String,point: Vector2,height: int,cap := 0,player
 	units.add_child(unit)
 	unit.position=point
 	unit.phase=actors.size()*.37
+	unit.show_magic_orb=player!=null
 	actors[key]=unit
 	unit.setup(model,height,player.dye if player else -1,player)
 	unit.step_direction(Vector2(1,.63) if key.begins_with("foe") else Vector2(-1,-.63))
@@ -147,12 +155,17 @@ func _draw_arrow() -> void:
 	indicator.draw_circle(Vector2(0,-15),3,Color("#fffde3"),true,-1,true)
 
 func preview_pet(id: String) -> void:
+	# An order can temporarily call a support pet. Preview the equipment and
+	# orb without changing the assignment until the order actually resolves.
+	var p := fight.profile
+	var hero: Actor = actors.hero
+	hero.setup(hero.model,hero._height,p.dye,p,id)
 	if id=="":
 		if actors.has("pet"):
 			actors.pet.hide()
 			pads.pet.hide()
 		return
-	if not actors.has("pet"): _spawn("pet",id,PETS[0],_height(id))
+	if not actors.has("pet"): _spawn("pet",id,pet_places[0],_height(id))
 	actors.pet.show()
 	pads.pet.show()
 	actors.pet.setup(id,_height(id))
@@ -163,7 +176,7 @@ func choose(actor: String, previous := -1, friend := "") -> void:
 	queued_friend = friend
 	indicator.visible = actor!=""
 	if indicator.visible:
-		var offset := _height(actors[actor].model)+15
+		var offset := roundi(actors[actor].overhead_height())+15
 		indicator.position = home[actor]-Vector2(0,offset)
 	for i in targets.size():
 		var enabled := active!="" and fight.living(i)
@@ -244,7 +257,8 @@ func burst(point: Vector2, effect: String, pace: float, element := "") -> void:
 
 func floating_word(target: Actor,value: String,pace: float) -> void:
 	var color := Color("#98ffb0") if value.begins_with("+") else S.CREAM
-	var word := S.label(self,Rect2(target.position+Vector2(-78,-111),Vector2(156,32)),value,21,color,true,true)
+	var top := -target.overhead_height()-30 if target.magic_orb else -111.
+	var word := S.label(self,Rect2(target.position+Vector2(-78,top),Vector2(156,32)),value,21,color,true,true)
 	word.add_theme_constant_override("outline_size",5)
 	var rise := create_tween().set_parallel()
 	rise.tween_property(word,"position:y",word.position.y-21,.46*pace)
@@ -308,6 +322,10 @@ func _technique(hits: Array[Dictionary],row: Dictionary,pace: float) -> void:
 		var target: Actor=actors[event.target]
 		points.append(target.position+Vector2.UP*target._height*.49)
 		fx.heals.append(event.effect=="heal")
+	# A physical technique can inherit the Arms element for this cast only.
+	var element: String = hits[0].get("element","")
+	if element != "" and row.get("element","") == "":
+		row = row.merged({"element":element},true)
 	fx.setup(row,source+Vector2.UP*actor._height*.58,points)
 	var first: Actor=actors[hits[0].target]
 	var lunge:=first!=actor and fx.family in ["slash","beast","shock","web"]

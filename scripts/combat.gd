@@ -234,18 +234,22 @@ func soul_rounds_left() -> int:
 	return maxi(0, Data.PetStats.SOUL_ROUNDS - round_no + 1)
 
 func active_support(owner: Data, role: String) -> String:
-	var id := owner.pet_for_role(role)
 	if role == "soul" and soul_rounds_left() == 0: return ""
-	if id == "" or owner.pet_role_error(id,role) != "": return ""
-	return id
+	return owner.active_pet(role)
+
+func physical_element(owner: Data, effect := "") -> String:
+	return Physical.element(owner,effect)
 
 func support_bonus(owner: Data, role: String, foe: int) -> int:
 	var id := active_support(owner,role)
 	if id.is_empty(): return 0
 	var amount := owner.pet_effect(id,role)
+	# Arms already sets the attack's FOE multiplier. Its flat bonus does
+	# not get an additional bonus from the legacy pet spell chart.
+	if role == "arms": return amount
 	var element: String = Data.PETS[id].element
 	var opposing: String = Data.PETS[enemies[foe].species].element
-	if role in ["arms","magic"]:
+	if role == "magic":
 		if owner.pet_stats(id).strong_against == opposing:
 			amount = roundi(amount * (1.0 + Data.PetStats.ELEMENT_BONUS / 100.0))
 	elif element == opposing:
@@ -312,6 +316,16 @@ func hurt(actor: String, id: int, power: int, verb: String, spare := false, effe
 	var dealt: int = before-foe.hp
 	note(actor,foe.key,"%s hit %s for %d." % [verb,name_of(id),dealt],"−%d"%dealt,effect)
 
+func mark_melee(attack: String, defense: String) -> void:
+	# Snapshot the effective pair for playback. The attack may have used
+	# another party member's gear, or a pet that has since changed roles.
+	var event := events[-1]
+	event.element = attack
+	event.defense_element = defense
+	event.element_multiplier = F.element(attack,defense)
+	if attack != "" and defense != "" and event.effect != "miss":
+		event.text += "  ·  %s vs %s ×%.1f" % [attack,defense,event.element_multiplier]
+
 func basic_power(owner: Data) -> int:
 	# Apprentices need small, predictable hits for their first captures.
 	if owner.level >= 10: return 5 + Physical.rating(owner)
@@ -339,12 +353,16 @@ func _dodged(actor: String, target: int) -> bool:
 func _traveler_hit(owner: Data, actor: String, target: int, power: int, verb: String, spare := false, effect := "") -> bool:
 	var role := "arms" if effect == "" else "magic"
 	var e := enemies[target]
-	if effect == "" and not status(actor,"sure_hit") and _dodged(actor,target): return false
+	var attack := physical_element(owner) if effect == "" else ""
+	if effect == "" and not status(actor,"sure_hit") and _dodged(actor,target):
+		mark_melee(attack,F.enemy_element(e))
+		return false
 	if effect == "" and owner.level >= 10 and not spare:
 		power = Physical.damage(self,owner,target,power,actor)
 	else:
 		# Local Feint, Fire Bolt, borrowed spells and apprentice attacks.
 		if effect == "":
+			power = int(power * F.element(attack,F.enemy_element(e)))
 			power = Physical.outgoing(self,actor,power)
 			power = int(power * F.factor(self,e.key,"sundered"))
 		else:
@@ -352,8 +370,9 @@ func _traveler_hit(owner: Data, actor: String, target: int, power: int, verb: St
 		if not status(actor,"counter"): power = maxi(1,power - maxi(0,floori((e.level-9)/6.0)))
 	var boost := support_bonus(owner,role,target)
 	if boost > 0:
-		verb += " (+%d %s)" % [boost,Data.PETS[owner.pet_for_role(role)].element]
+		verb += " (+%d %s)" % [boost,role.capitalize()]
 	hurt(actor,target,power+boost,verb,spare,effect)
+	if effect == "": mark_melee(attack,F.enemy_element(e))
 	return true
 
 func resolve(action: String, pet_action := "", target := 0, pet_target := 0) -> bool:
@@ -383,7 +402,7 @@ func resolve(action: String, pet_action := "", target := 0, pet_target := 0) -> 
 		Techniques.cast(self,row,target)
 		for event in events:
 			event.skill_id = row.id
-			event.element = row.element
+			if not event.has("element"): event.element = row.element
 		if not outcome.is_empty(): return true
 	if action.begins_with("call:"):
 		if not profile.set_pet_role(companion,"combat",false): return false
@@ -433,6 +452,7 @@ func resolve(action: String, pet_action := "", target := 0, pet_target := 0) -> 
 	if action in ["skill","magic"] and not events.is_empty():
 		events[-1].basic_fx="ember" if events[-1].effect=="fire" else "nova" if action=="magic" else "slash"
 		if events[-1].effect=="fire": events[-1].element="Fire"
+		elif action=="magic": events[-1].element=profile.pet_element("magic")
 	# The pet still earns credit if the traveler's order dealt the final hit.
 	if action != "timeout":
 		if companion != "" and companion not in participants: participants.append(companion)
@@ -491,6 +511,7 @@ func _party_attacks() -> void:
 			# Party members have no command phase. Channel the enchanted
 			# attack as a spell while Force of Nature is active.
 			_traveler_hit(member,key,first_alive(true),basic_power(member),member.hero_name+" · Force of Nature",false,"magic")
+			events[-1].element = Data.Skills.get_skill("force_of_nature").element
 		else:
 			_traveler_hit(member,key,first_alive(true),basic_power(member),member.hero_name)
 		if member.pet!="" and live_count()>0:
@@ -574,6 +595,7 @@ func _counter(protection: int, intercept: int) -> void:
 			if _avoided(e,recipient,key,protecting): continue
 			if status(key,"thorns"):
 				hurt(key,e.id,status(key,"thorns"),"Flame Shield",false,"fire")
+				events[-1].element = "Fire"
 				continue
 		var role := "soul" if spell else "armor"
 		var base := EnemyCombat.incoming(self,e,recipient,key,spell)
@@ -604,6 +626,7 @@ func _counter(protection: int, intercept: int) -> void:
 			cover += " Weakened for two turns."
 		note(e.key,key,"%s hit %s for %d."%[attack,recipient.hero_name,damage] + cover,"−%d"%damage,"magic" if spell else "")
 		if spell: _pet_fx(e.species,true)
+		else: mark_melee(e.element,recipient.pet_element("armor"))
 		if profile.hp<=0:
 			outcome="Defeated"
 			if bull_trial: Data.Stories.bull_result(profile,outcome)
