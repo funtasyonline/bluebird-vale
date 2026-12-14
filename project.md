@@ -57,6 +57,24 @@ The [account gate](scripts/local_account.gd) runs in a thread. A local account f
 
 ## Gion companions and abilities
 
+### Inspecting the new models
+
+Click the portrait of any collected Gion companion in **Pets** or **Collection**. Drag left or right on the miniature, or turn it in 45 degree steps with the arrows. **Walk** toggles a stride and **Strike** previews a single attack. **Back to list** returns to the pet’s details. Trying a pose does not summon the pet or spend an action. Undiscovered silhouettes stay hidden. The three legacy companions keep their previous models.
+
+[Inspect Dark Sheep](docs/funtasy/gion-closeup.webp) · [See the battle scale](docs/funtasy/gion-battle-pets.webp) · [Edit the models](docs/cast/gion/README.md)
+
+| Species | Elemental detail and movement |
+| --- | --- |
+| Wood Rat | A sprout tips its curling tail. Both forepaws cradle an acorn as it hops. |
+| Metal Slug | A shard of ore spins in the gap between two magnetic feelers. Its foot ripples under layered silver plates. |
+| Water Spider | Eight paddle feet support a cresting wave. Two small eyes watch over the larger pair. |
+| Fire Beetle | A molten horn rises between the brows. Flame-striped wing cases open on a charge. |
+| Earth Slime | The soft body stretches beneath tiny mossy terraces and a cluster of amber crystals. Two stone fists hover at its sides. |
+| Light Bull | Swept horns frame a turning sun. Its head dips for a charge and its mane echoes the rays. |
+| Dark Sheep | A crescent rocks above spiral horns and star-speckled wool. The ears and tail move independently. |
+
+### Starter roster
+
 [See the seven miniature models](docs/funtasy/Gion-companions.png). The species list in [pet_stats.gd](scripts/pet_stats.gd) drives egg rolls, new preview companions and skill testing. New eggs roll once with a 1 in 7 chance per species. An egg already recorded in a save keeps its result. Earlier companions keep their stats, progress and collection entries.
 
 | Pet | Look for it in Gion | Skill | Spell | Growth |

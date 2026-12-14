@@ -32,6 +32,8 @@ New eggs have an equal chance to hatch a Wood Rat, Metal Slug, Water Spider, Fir
 
 ![Seven Gion companions and their elemental spells](docs/funtasy/Gion-companions.png)
 
+**Inspect a pet** by clicking its portrait in Pets or Collection. Drag horizontally to turn it. The arrow buttons turn it 45 degrees. Try **Walk** and **Strike** without leaving town. Only collected Gion pets have [a close-up view](docs/funtasy/gion-closeup.webp).
+
 The skill book covers all 23 classes. Cast an active technique in the field or in battle to see it in motion. Select a passive in the book to preview its effect. [See the project notes](project.md#gion-companions-and-abilities) for the starter moves and habitats.
 
 ## Play

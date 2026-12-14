@@ -5,10 +5,10 @@ const Figure = preload("res://scripts/figure.gd")
 const WorkMotion = preload("res://scripts/work_motion.gd")
 const SUITS = [Color("#31549d"), Color("#286653"), Color("#ad3942")]
 const HAIR = {"human": Color("#74381f"), "elf": Color("#d9a350"), "dwarf": Color("#9a492b")}
-const HEIGHTS = {"wood_rat":1.36,"metal_slug":1.13,"water_spider":1.1,"fire_beetle":1.36,"earth_slime":1.24,"light_bull":1.73,"dark_sheep":1.58,"human": 2.37, "elf": 2.37, "dwarf": 2.09, "fox": 1.75, "hare": 1.93, "slime": 0.955}
+const HEIGHTS = {"wood_rat":1.56,"metal_slug":1.44,"water_spider":1.69,"fire_beetle":1.66,"earth_slime":1.46,"light_bull":2.03,"dark_sheep":1.93,"human": 2.37, "elf": 2.37, "dwarf": 2.09, "fox": 1.75, "hare": 1.93, "slime": 0.955}
 # Match the Blender lineup. Ears and tails count towards the pet silhouette.
 # HEIGHTS controls portrait framing independently of physical scale.
-const METRES_PER_UNIT = {"wood_rat":.57,"metal_slug":.62,"water_spider":.68,"fire_beetle":.6,"earth_slime":.59,"light_bull":.63,"dark_sheep":.6,"human":.684, "elf":.684, "dwarf":.684, "fox":.485, "hare":.45, "slime":.62}
+const METRES_PER_UNIT = {"wood_rat":.57,"metal_slug":.62,"water_spider":.576,"fire_beetle":.6,"earth_slime":.59,"light_bull":.63,"dark_sheep":.6,"human":.684, "elf":.684, "dwarf":.684, "fox":.485, "hare":.45, "slime":.62}
 const PIXELS_PER_METRE := 44.0
 
 static func field_height(id: String) -> float:
@@ -29,6 +29,7 @@ var cast_weight := 0.
 var cast_melee := false
 var phase := 0.0
 var facing := 1
+var preview_yaw:=0.
 var model := ""
 var persona := ""
 var preview := false
@@ -138,7 +139,7 @@ func _resize_portrait() -> void:
 	var native: float = HEIGHTS.get(model, 2.30)
 	var k := _height * FRUSTUM / (portrait.size.y * native)
 	art.scale = Vector2.ONE * k
-	var footprint := 1.55 if model in Figure.LocalPets.IDS else 1.8 if model == "slime" else 1.24 if model in ["fox", "hare"] else 1.0
+	var footprint := 1.16 if model in Figure.LocalPets.IDS else 1.8 if model == "slime" else 1.24 if model in ["fox", "hare"] else 1.0
 	shadow.offset = -Vector2(0.375, 0.55) * Vector2(portrait.size)
 	shadow.scale = Vector2(0.9, 0.36) * (_height * footprint) / Vector2(portrait.size)
 	portrait.render_target_update_mode = SubViewport.UPDATE_ONCE
@@ -149,8 +150,14 @@ func _draw() -> void:
 	# Project the moving soles onto the same floor as the portrait camera.
 	# Each mark disappears when its paw or boot leaves the floor.
 	var pixels: float = _height / HEIGHTS.get(model, 2.30)
-	if model in Figure.LocalPets.IDS:
-		_contact_at(Vector3.ZERO, Vector2(1.2, .48), pixels)
+	if figure.local_pet:
+		var pet_rig:=figure.local_pet
+		if pet_rig.soles.is_empty():
+			_contact_at(pet_rig.body.global_position,Vector2(1.49,.54),pixels)
+		else:
+			var spread:=Vector2(.34,.15) if pet_rig.legs.size()>4 else Vector2(.5,.21)
+			for i in pet_rig.soles.size():
+				_contact_at(pet_rig.legs[i].global_transform*pet_rig.soles[i],spread,pixels)
 		return
 	if model == "slime":
 		_contact_at(figure.body.global_position, Vector2(1.35, 0.41), pixels)
@@ -273,7 +280,7 @@ func _pose() -> void:
 		return
 	_heading = facing
 	_moving = walk
-	figure.rotation.y = facing * PI / 4
+	figure.rotation.y = facing * PI / 4 + preview_yaw
 	figure.pose(_stride, walk, (_age + phase) * (1.35 if preview else 1.0), _hit)
 	if work_motion:
 		work_motion.pose(work_time)

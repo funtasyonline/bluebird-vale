@@ -8,6 +8,7 @@ const SkillBook = preload("res://scripts/skill_book.gd")
 const Combat = preload("res://scripts/combat.gd")
 const S = preload("res://scripts/skin.gd")
 const Art = preload("res://scripts/hud_art.gd")
+const Closeup=preload("res://scripts/companion_view.gd")
 const Actor = preload("res://scripts/actor.gd")
 const TITLES = {"bag":"Inventory", "status":"Attributes", "work":"Class skills",
 	"book":"Pet List", "collection":"Pet Collection"}
@@ -166,7 +167,11 @@ func _close(which: String) -> void:
 func close_top() -> bool:
 	if windows.is_empty():
 		return false
-	_close(windows.find_key(get_child(-1)))
+	var top:=get_child(-1)
+	if top.has_node("PetCloseup"):
+		_render(windows.find_key(top))
+		return true
+	_close(windows.find_key(top))
 	return true
 
 func close_all() -> void:
@@ -275,6 +280,18 @@ func _portrait(parent: Node, p: Vector2, species: String, known: bool) -> void:
 		actor.modulate = Color("#050b1a")
 		actor.set_process(false)
 
+func _closeup(id:String,key:String) -> void:
+	if id not in profile.roster or id not in Data.PetStats.GION or not windows.has(key): return
+	var f:Panel=windows[key]
+	if f.has_node("PetCloseup"): return
+	inspected_pet=id
+	for row in f.get_children().slice(1): row.hide()
+	var viewer:=Closeup.new()
+	viewer.name="PetCloseup"
+	S.place(f,viewer,Rect2(6,28,502,244))
+	viewer.closed.connect(_render.bind(key))
+	viewer.setup(id,profile.pet_stats(id).level)
+
 func _inspect_pet(id: String, key: String, functions := false) -> void:
 	inspected_pet = id
 	showing_functions = functions
@@ -309,6 +326,19 @@ func _pet_list(f: Panel, key: String) -> void:
 		var selected := known and inspected_pet == id
 		var row := S.plate(rows, Rect2(origin.x,origin.y+i*step,228,step-3), "jade" if selected else "slot")
 		_portrait(row, Vector2(27,45 if known else 50), id, known)
+		if known and id in Data.PetStats.GION:
+			var view:=Button.new()
+			S.place(row,view,Rect2(2,2,55,45))
+			view.name="Inspect_"+id
+			view.flat=true
+			view.focus_mode=Control.FOCUS_NONE
+			view.mouse_default_cursor_shape=CURSOR_POINTING_HAND
+			view.accessibility_name="Inspect "+info.name
+			view.tooltip_text="View "+info.name+" up close"
+			for state in ["normal","hover","pressed"]:
+				view.add_theme_stylebox_override(state,StyleBoxEmpty.new() if state=="normal" else S.box(Color("ffd88714"),S.GOLD,6,1))
+			view.pressed.connect(_closeup.bind(id,key))
+			S.label(row,Rect2(43,2,14,14),"+",13,S.GOLD,true,true)
 		if collection:
 			S.label(row, Rect2(150,5,74,23), "#%02d" % (i+1), 13, S.GOLD, true, true)
 		if not known:

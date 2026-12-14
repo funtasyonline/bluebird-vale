@@ -1,0 +1,15 @@
+"""Run with Python 3 and NumPy from anywhere in the checkout."""
+import importlib
+import sys
+
+PETS = ("wood_rat", "metal_slug", "water_spider", "fire_beetle", "earth_slime",
+        "light_bull", "dark_sheep")
+
+if __name__ == "__main__":
+    sys.dont_write_bytecode = True
+    for pet in sys.argv[1:] or PETS:
+        if pet not in PETS:
+            raise SystemExit("Unknown species " + pet)
+        sculpt = importlib.import_module(pet).build()
+        assert sculpt.id == pet
+        sculpt.export()

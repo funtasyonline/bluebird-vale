@@ -94,6 +94,31 @@ func _roster_ui(p: Data) -> void:
 	game.dispatch("book")
 	await _settle()
 	await shot("companions-book")
+	var panel=game.hud.panels.windows.book
+	var initial:=p.pet
+	var before:=p._snapshot()
+	await click_control(panel.find_child("Inspect_dark_sheep",true,false))
+	await _settle()
+	var detail=panel.get_node_or_null("PetCloseup")
+	if check(detail!=null,"Open a collected miniature"):
+		var yaw:float=detail.model.preview_yaw
+		press(detail,">")
+		check(detail.model.preview_yaw!=yaw,"Turn the miniature")
+		press(detail,"<")
+		press(detail,"Walk")
+		check(detail.model.walk,"Preview its stride")
+		press(detail,"Idle")
+		await shot("gion-closeup")
+		press(detail,"Strike")
+		check(detail.model._hit>0.,"Preview an attack")
+		press(detail,"Back to list")
+		check(not panel.has_node("PetCloseup"),"Return to list")
+	for species in Data.PetStats.GION:
+		game.hud.panels._closeup(species,"book")
+		var view=panel.get_node_or_null("PetCloseup")
+		check(view!=null and view.model.model==species,"Correct model in "+species+" closeup")
+		if view: game.hud.panels.close_top()
+	check(p.pet==initial and p.stories==before.stories and p.roster==before.roster,"Preview does not change companion or progress")
 	game.hud.panels.close_all()
 	game.dispatch("album")
 	for i in 3:
@@ -104,6 +129,8 @@ func _roster_ui(p: Data) -> void:
 	game.encounter_size=7
 	await game.start_battle("fire_beetle")
 	var a=game.arena
+	await _settle()
+	await shot("gion-battle-pets")
 	a.show_panel("pets")
 	check(a.command_menu.choices.size()==7,"Switch menu reaches all seven")
 	await shot("companions-swap")
