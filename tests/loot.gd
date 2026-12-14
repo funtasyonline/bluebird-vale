@@ -88,6 +88,7 @@ func _result() -> void:
 	check(not fight.resolve("attack","guard") and p.quantity("Silk Cocoon")==1,"A second action cannot repeat drops")
 	fight = Combat.new(p,"water_spider")
 	fight.enemy_hp = 1
+	fight.rng.seed = 13
 	check(fight.resolve("seal","guard") and fight.outcome=="Sealed","Seal a second spider")
 	check(p.quantity("Silk Cocoon")==1,"No ingredient for a seal")
 	var pack := [

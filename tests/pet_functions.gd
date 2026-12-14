@@ -73,9 +73,12 @@ func _battle_rules() -> void:
 	check(p.unequip("armour") and c.support_bonus(p,"armor",0)==0 and p.pet_role("fox")=="armor","Removing chest armour pauses an existing Armor bond")
 	check(p.equip("armour") and c.support_bonus(p,"armor",0)==2,"Restore Armor support on the same pet")
 	p.rest()
+	# Both physical attacks land for int(12 - 23 * roll), using 0.1485
+	# and 0.1048. The fox's two spells deal int(10 * 0.88) before Soul.
+	c.rng.seed = 42
 	for turn in 4:
 		var hp := p.hp
-		var expected: int = 6 + (turn+1)%3 - [2,2,2,0][turn]
+		var expected: int = [8,8,9,8][turn] - [2,2,2,0][turn]
 		check(c.soul_rounds_left()==maxi(0,3-turn),"Soul clock at round %d" % (turn+1))
 		check(c.resolve("timeout") and hp-p.hp==expected,"Physical and magical mitigation on round %d" % (turn+1))
 		check((c.events.back().effect=="magic")==bool(turn%2),"Staggered enemy spells")

@@ -1,6 +1,8 @@
 extends RefCounted
 ## Jobs stay stable for the save, wardrobe and pet systems. A specialization
 ## adds a branch to the job and promotion retains everything on that branch.
+const Effects = preload("res://scripts/foe_effects.gd")
+const F = preload("res://scripts/foe_formulas.gd")
 const Skills = preload("res://scripts/class_skills.gd")
 const Areas = preload("res://scripts/areas.gd")
 const WEAPONS = {"Axeman":"Oak Axe","Bladesman":"Oak Blade","Beastmaster":"Trail Whip","Trader":"Trail Abacus"}
@@ -18,11 +20,10 @@ const TRIALS = {
 	"ares":"metal_crush", "ice_worm":"ice_spike", "hephaestus":"blood_boil",
 	"atlas":"rock_spike", "force_of_nature":"pontifex_giant_mallet"
 }
-const HEALS = {
-	"lesser_healing_force":12, "healing_force":24, "greater_healing_force":46,
-	"qi_flow":80, "qi_heal":120, "recovery":24, "holy_glow":48, "miracle":135,
-	"cherubic_chorus":105, "healing_spring":20
-}
+const HEALS = [
+	"lesser_healing_force","healing_force","greater_healing_force","qi_flow","qi_heal",
+	"recovery","holy_glow","miracle","cherubic_chorus","healing_spring"
+]
 const HOMES = ["town","gion","village"]
 
 static func valid(p) -> bool:
@@ -101,14 +102,6 @@ static func spell_multiplier(p, element: String) -> float:
 		"Dark": return 1.1 if p.knows("dark_magic") else 1.0
 		_: return 1.1 if p.knows("element_control") else 1.0
 
-static func healing(p, effect: String) -> int:
-	var stat: int = p.stats()[2 if p.job == "Diviner" else 1]
-	var value: int = HEALS[effect] + stat + p.level
-	if p.job == "Diviner":
-		value += p.pet_effect(p.pet_for_role("magic"),"magic")
-		value = roundi(value * spell_multiplier(p,Skills.get_skill(effect).element))
-	return value
-
 static func field_error(p, id: String) -> String:
 	var reason := skill_lock(p,id)
 	if reason != "": return reason
@@ -117,7 +110,8 @@ static func field_error(p, id: String) -> String:
 	# Test casts can repeat even at full health or during Prayer recovery.
 	# Keep the normal area and destination checks for travel and encounters.
 	if not p.testing_skills():
-		if p.mp < row.mp: return "Need %d MP." % row.mp
+		var cost := Skills.mana(p,row,true)
+		if p.mp < cost: return "Need %d MP." % cost
 		if row.effect in HEALS and p.hp >= p.max_hp(): return "Your HP is full."
 		if row.effect == "prayer":
 			if p.prayer_ticks > 0: return "Already praying."
@@ -135,7 +129,7 @@ static func field_error(p, id: String) -> String:
 static func apply_field(p, row: Dictionary, destination: String) -> bool:
 	var effect: String = row.effect
 	if effect in HEALS:
-		p.hp = mini(p.max_hp(),p.hp + healing(p,effect))
+		p.hp = mini(p.max_hp(),p.hp + Effects.healing(p,effect,true))
 	else:
 		match effect:
 			"prayer":
@@ -143,7 +137,7 @@ static func apply_field(p, row: Dictionary, destination: String) -> bool:
 				p.prayer_ticks = 6
 			"innocent","magnet":
 				p.encounter_charm = effect
-				p.charm_until = p.minutes + 180
+				p.charm_until = p.minutes + F.CHARM_DURATION
 			"rainbow_bridge":
 				if destination not in p.waypoints: return false
 				var point: Dictionary = p.waypoints[destination]
@@ -162,5 +156,5 @@ static func apply_field(p, row: Dictionary, destination: String) -> bool:
 				p.spot = Areas.HOME[destination]
 			"dark_ritual": pass # main.gd starts the encounter after the checkpoint.
 			_: return false
-	if not p.testing_skills(): p.mp -= row.mp
+	p.mp -= Skills.mana(p,row,true)
 	return true

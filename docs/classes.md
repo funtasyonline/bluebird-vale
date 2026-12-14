@@ -31,7 +31,7 @@ Open **Ctrl+X** in the field. Select a class on the left to see its skills on th
 
 Only a Journeyman who has promoted to **Beastmaster** can use a Seal Stone. **Beastlords** keep that ability. Browsing Beastlore in **Test all skills** does not promote a traveler. Every class can hatch the starter egg and keep, call and train companions.
 
-Ensnare raises the capture limit to 60% HP. Entrap and Tame can raise it further. Hover to check the current limit, press **F9**, choose the weakened target and have your companion defend. Finish the encounter to earn credit for Taro’s optional **A Second Companion** quest.
+Ensnare raises the capture limit to 60% HP. Tame allows an attempt at full HP. Entrap reduces enemy CHA and Tame improves the capture roll. Hover to see the current limit or success chance. Press **F9**, choose the target and have your companion defend. Each attempt spends a stone, even when the creature breaks free. Finish the encounter to earn credit for Taro’s optional **A Second Companion** quest.
 
 ## Using a technique
 
@@ -40,9 +40,9 @@ Ensnare raises the capture limit to 60% HP. Entrap and Tame can raise it further
 - **In battle** press **F6** or select **Skill** or **Spell**. Scroll or use the arrow keys. Point at an enemy to preview a row or nearby targets. For single-target support, select a traveler or pet from the list. **Esc** cancels a choice. The traveler and Combat pet must both commit before costs are deducted.
 - **In the field** select **Use in field**. Town Portal offers Town Center, Gion and Bluebird Village. Rainbow Bridge stores three positions with **Set here**. Marking is free. Dark Ritual starts an encounter in Gion or Bluebird with enemies five levels stronger.
 - **Shortcuts** use the traveler bar at the bottom right. [Drag a learned skill or spell](funtasy/skill-drag.png) from its row or detail card onto a slot. Dropping replaces the assignment without casting. You can also click an empty slot or right-click a filled one, select **Class skills**, then choose a technique. Press **1–8** to use it. Assignments made in battle save when you return to the field. Passive skills apply automatically.
-- **[Prayer](funtasy/prayer.mp4)** is a Diviner skill for use outside battle only. When MP is missing, use the field button or saved shortcut to bow as two angels descend. Prayer spends HP once and restores MP over up to six ticks. The shortcut dims and recovery pauses during combat. Recovery resumes in the field.
+- **[Prayer](funtasy/prayer.mp4)** is a Diviner skill for use outside battle only. When MP is missing, use the field button or saved shortcut to bow as two angels descend. Prayer spends one quarter of INT in HP once. Each of up to six ticks restores 88–100% of one third of INT, rounded down. The shortcut dims and recovery pauses during combat. Recovery resumes in the field.
 - **Equipment** comes from the Armory or crafting. The starter weapon serves as the appropriate class weapon after promotion and keeps its existing model. Crafted weapons must match the technique. Equip a shield to block. Leave the weapon slot empty for fist techniques.
-- **Trading** uses the same coins as Gion errands. Visit Sora in Bluebird Village to buy herbs or sell extras beyond the healer’s reserve. Bargaining improves both prices. Innocent and Magnet change wild encounter frequency for 180 field minutes.
+- **Trading** uses the same coins as Gion errands. Visit Sora in Bluebird Village to buy herbs or sell extras beyond the healer’s reserve. Bargaining improves both prices. Innocent and Magnet change wild encounter frequency for 20 minutes of active field time.
 
 See the [skill and spell icon style guide](skill-icons.md) for artwork references and import settings.
 
@@ -50,9 +50,9 @@ See the [skill and spell icon style guide](skill-icons.md) for artwork reference
 
 This offline build uses traveler level for skill rank, including Whip. Each entry also requires its listed class. A rank 53 Archmage spell therefore requires the level 60 promotion. For a skill marked **Quest**, check its lock text in the book. Win a battle using **Nightmare** as a level 15 or higher Acolyte of Dark or Schemer of Darkness to unlock **Chaos Gate**. Travelers who earned it under the previous ten-seal rule keep it. For other quest techniques, win a fight using the indicated move after reaching the required class and rank. For example, a Schemer of Darkness learns Weakness by winning with Poison Cloud at level 65 or higher.
 
-The [Soldier](https://wmomusic.org/fl1/fl1global/Skill_Pages/skills-soldier.php), [Journeyman](https://wmomusic.org/fl1/fl1global/Skill_Pages/skills-journeyman.php) and [Diviner](https://wmomusic.org/fl1/fl1global/Skill_Pages/skills-diviner.php) tables supply 178 class entries, including separate versions of shared spells. The local C# spell handlers and teacher tables also supply Priest Town Portal and Pontifex Flame Blast. Guide ranks and costs take precedence when the sources differ. The [catalog](../scripts/class_skills.gd) distinguishes the two Burning Blade entries by class and cost.
+The [Soldier](https://wmomusic.org/fl1/fl1global/Skill_Pages/skills-soldier.php), [Journeyman](https://wmomusic.org/fl1/fl1global/Skill_Pages/skills-journeyman.php) and [Diviner](https://wmomusic.org/fl1/fl1global/Skill_Pages/skills-diviner.php) tables supply 178 class entries, including separate versions of shared spells. The local C# spell handlers and teacher tables also supply Priest Town Portal and Pontifex Flame Blast. Guide ranks control unlocking. Successful FOE cast costs apply where a corresponding action exists. The [catalog](../scripts/class_skills.gd) distinguishes the two Burning Blade entries by class and cost.
 
-Damage, healing, status chances and durations are tuned to this project's HP, MP and two-row formation. The game uses the maps, species and local party snapshots available here. Field heals affect the active traveler. Party effects in combat apply to the current encounter and leave other save slots unchanged. Enemies that flee pay no rewards. Online and PvP rules are outside this build.
+The [FOE implementation notes](foe-formulas/vale.md) explain damage, healing, status effects and the remaining Vale mechanics. The [skill list](foe-formulas/vale-skills.csv) links each class entry to its source. The game uses the maps, species and local party snapshots available here. Field heals affect the active traveler. Party effects in combat apply to the current encounter and leave other save slots unchanged. Enemies that flee pay no rewards. Online and PvP rules are outside this build.
 
 ## Verification
 
@@ -60,7 +60,7 @@ Run the following from the repository root with Godot 4.8 available as `godot`. 
 
 ```powershell
 godot --headless --import
-foreach ($test in 'skill_testing','skill_testing_battle','skill_testing_field','skill_testing_ui','skill_catalog','skill_execution','class_rules','skill_book','skill_menu','skill_field','skill_icons','skill_drag','prayer_preview','mage_playback') {
+foreach ($test in 'foe_formulas','foe_physical','foe_spells','foe_effects','skill_testing','skill_testing_battle','skill_testing_field','skill_testing_ui','skill_catalog','skill_execution','class_rules','skill_book','skill_menu','skill_field','skill_icons','skill_drag','prayer_preview','mage_playback') {
     godot --headless --fixed-fps 60 --script "res://tests/$test.gd"
     if ($LASTEXITCODE) { throw "$test failed" }
 }

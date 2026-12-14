@@ -18,6 +18,7 @@ func run(t) -> void:
 	var stones := p.stones
 	var mana := p.mp
 	var herbs := p.herbs
+	c.rng.seed=13 # First enemy attack lands despite both defenders guarding.
 	a.use_clock(func(): return seconds)
 	a.pace=.1 if t.shots.is_empty() else .5
 	t.check(c.species=="fox" and a.actors.pet.model=="hare","Formation uses the current enemy and actual hatch")
@@ -77,7 +78,8 @@ func run(t) -> void:
 	seconds+=24.75
 	await t.click_control(a.target_button)
 	t.check(a.hero_order=="attack" and not a.busy and c.enemy_hp==initial_hp,"Direct attack waits for companion")
-	await t.tap(KEY_F7)
+	# The hare adds 5 per attack. The fox has 50 HP and needs both fighters.
+	await t.click_control(a.target_button)
 	t.check(a.busy and c.enemy_hp<initial_hp and a.stage.bars.foe0.value==initial_hp,"Melee waits for impact to show damage")
 	seconds+=.25
 	a.tick_clock()
@@ -96,12 +98,12 @@ func run(t) -> void:
 	t.check(a.pending=="skill" and p.mp==mana,"Choosing a spell spends no mana yet")
 	var start: Vector2=a.actors.hero.position
 	await t.click_control(a.target_button)
-	await t.tap(KEY_F7)
+	await t.click_control(a.target_button)
 	t.check(a.busy and a.mana_bar.value==mana and p.mp==mana-3,"Spell commits once and displays its cost on impact")
 	await _shot_in_motion(t,"23-fire-bolt",6)
 	t.check(a.actors.hero.position==start,"Fire Bolt is cast from the formation ring")
 	await t.until_acted()
-	t.check(c.enemy_hp<=c.seal_limit() and a.mana_bar.value==mana-3,"Impact updates mana and weakens the fox")
+	t.check(c.enemy_hp==17 and c.enemy_hp<=c.seal_limit() and a.mana_bar.value==mana-3,"Fire Bolt and the hare weaken the fox below half HP")
 	t.check(not c.allowed("seal") and not c.resolve("seal","guard"),"A weakened foe is still off limits to a Diviner")
 	await t.tap(KEY_F9)
 	t.check(a.pending.is_empty() and p.stones==stones and c.captures.is_empty(),"F9 respects class without spending a seal stone")
@@ -111,7 +113,7 @@ func run(t) -> void:
 	await t.tap(KEY_F6)
 	t.press(a.command_menu,"Fire Bolt")
 	await t.click_control(a.target_button)
-	await t.tap(KEY_F7)
+	await t.click_control(a.target_button)
 	await t.until_acted()
 	t.check(c.outcome=="Victory" and p.xp==xp+12 and p.stones==stones and p.roster==["hare"],"Diviner wins without a capture")
 	await t.shot("24-diviner-victory")
@@ -136,13 +138,15 @@ func capture(t) -> void:
 	await t.click_control(a.commands[4])
 	t.check(a.panel_key=="bag" and a.command_menu.choices[1].disabled,"Beastmaster cannot seal a healthy fox")
 	await t.tap(KEY_ESCAPE)
-	c.rng.seed=17
-	await t.tap(KEY_F6)
-	t.press(a.command_menu,"Feint")
-	await t.click_control(a.target_button)
-	await t.tap(KEY_F7)
-	await t.until_acted()
-	t.check(c.allowed("seal"),"Feint brings the fox into capture range")
+	c.rng.seed=3 # Dodge the first blow. The timeout counterattack will land.
+	for i in 2:
+		await t.tap(KEY_F6)
+		t.press(a.command_menu,"Feint")
+		await t.click_control(a.target_button)
+		await t.tap(KEY_F7)
+		await t.until_acted()
+		t.check(c.allowed("seal")==(i==1),"Only the second Feint brings the fox into capture range")
+	t.check(c.enemy_hp==c.seal_limit(),"Two 26-damage Feints reach the 76 HP seal boundary")
 	await t.tap(KEY_F9)
 	t.check(a.pending=="seal" and p.stones==stones,"Seal waits for confirmation")
 	await t.tap(KEY_ESCAPE)
@@ -175,6 +179,7 @@ func capture(t) -> void:
 	t.check(a.time_left()==25. and c.round_no==turn+1,"No timeout during playback")
 	await t.tap(KEY_F9)
 	await t.click_control(a.target_button)
+	c.rng.seed=13 # First capture roll 0.062.
 	await t.tap(KEY_F7)
 	await _shot_in_motion(t,"26-seal-swirl",19)
 	await t.until_acted()

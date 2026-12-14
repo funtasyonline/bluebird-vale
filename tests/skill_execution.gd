@@ -104,7 +104,7 @@ func _battle(p: Data, row: Dictionary) -> void:
 	var fight := Combat.new(p,"fox",6,[ally,fallen])
 	fight.rng.seed = 12
 	for foe in fight.enemies:
-		foe.hp = 80000
+		foe.hp = 1_000_000
 		foe.maximum = foe.hp
 		foe.species = "fox"
 	var before := [p.hp,p.mp,p.gion_coins]
@@ -126,9 +126,10 @@ func _battle(p: Data, row: Dictionary) -> void:
 		p.gion_coins = before[2]
 	if row.hp > 0:
 		p.hp = row.hp
-		_check(not fight.resolve(action,"guard",target) and p.hp == row.hp, "Cannot spend last HP on " + row.id)
+		_check(Skills.health(p,row) == row.hp-1, "Retain the last HP on " + row.id)
 		p.hp = before[0]
 	_check(p.mp == before[1], "Insufficient funds or HP preserve mana for " + row.id)
+	var mana: int = 30 if row.id == "whirlpool" else row.mp
 	p.mp = row.mp - 1
 	_check(not fight.resolve(action,"guard",target) and p.mp == row.mp - 1, "Mana limit for " + row.id)
 	_check(fight.round_no == 1 and fight.events.is_empty() and fight.moves_used.is_empty()
@@ -138,7 +139,8 @@ func _battle(p: Data, row: Dictionary) -> void:
 		_check(false, "Cast " + row.id + " " + fight.unavailable(action,target))
 		return
 	_check(fight.moves_used == [row.id], "One cast for " + row.id)
-	_check(p.mp == before[1] - row.mp and p.gion_coins == before[2] - coins, "Battle costs for " + row.id)
+	if row.id == "cash" and fight.events[0].effect == "miss": coins = 0
+	_check(p.mp == before[1] - mana and p.gion_coins == before[2] - coins, "Battle costs for " + row.id)
 	# A later pet or ally action can produce events even when a cast was dropped.
 	if fight.events.is_empty() or fight.events[0].actor != "hero":
 		_check(false, "Missing traveler action for " + row.id)
@@ -169,11 +171,12 @@ func _field(p: Data, row: Dictionary) -> void:
 		_check(not p.cast_field(row.id) and p.hp == p.prayer_cost(), "Prayer cannot spend the last HP")
 		p.hp = before[0]
 	else:
-		p.mp = row.mp - 1
-		_check(not p.cast_field(row.id,destination) and p.mp == row.mp - 1, "Field mana limit for " + row.id)
+		p.mp = 19 if row.id == "recovery" else row.mp - 1
+		var insufficient := p.mp
+		_check(not p.cast_field(row.id,destination) and p.mp == insufficient, "Field mana limit for " + row.id)
 		p.mp = before[1]
 	_check(p.cast_field(row.id,destination), "Field use of " + row.id + " " + p.error_message)
-	_check(p.mp == before[1] - row.mp and p.gion_coins == before[2], "Field costs for " + row.id)
+	_check(p.mp == before[1] - (20 if row.id == "recovery" else row.mp) and p.gion_coins == before[2], "Field costs for " + row.id)
 	if row.id == "prayer": _check(p.hp == before[0] - p.prayer_cost(), "Prayer HP cost")
 	var resumed := Data.new()
 	_check(resumed.load_profile(p.slot) and resumed.hp == p.hp and resumed.mp == p.mp and resumed.area == p.area

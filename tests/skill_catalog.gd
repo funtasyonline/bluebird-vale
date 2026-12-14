@@ -49,13 +49,13 @@ func _initialize() -> void:
 			_check(row.requires in skills and skills[row.requires].rank <= row.rank, "Prerequisite for " + id)
 	_check(classes == EXPECTED, "All class entries accounted for. Found %s" % classes)
 	_check(skills.whip_skill.kind == "passive" and skills.whip.target == "pet", "Whip training and pet action are distinct")
-	_check(skills.god_of_beast_impact.hp == 500 and skills.god_of_beast_impact.mp == 60
+	_check(skills.god_of_beast_impact.hp == 250 and skills.god_of_beast_impact.mp == 60
 		and skills.god_of_beast_impact.requires == "merge" and skills.god_of_beast_impact.whip_rank == 50, "Beastlord costs and prerequisites")
 	_check(skills.chaos_gate.captures == 10 and skills.weakness.requires == "poison_cloud", "Dark magic quests")
-	_check(skills.regeneration.mp == 40 and skills.priest_regeneration.mp == 10, "Different regeneration costs")
+	_check(skills.regeneration.mp == 40 and skills.priest_regeneration.mp == 40, "Both regeneration paths cost 40 MP")
 	_check(skills.ice_spike.rank == 56 and skills.pontifex_ice_spike.rank == 47, "Class-specific Ice Spike ranks")
 	_check(skills.priest_town_portal.effect == "town_portal" and skills.flame_blast.target == "row", "Additional local scripts")
-	_check(skills.cash.coins == 500 and skills.cash_flow.coins == 1000 and skills.cash_rain.coins == 2000, "Coin Strike costs")
+	_check(skills.cash.coins == 100 and skills.cash_flow.coins == 500 and skills.cash_rain.coins == 1000, "Coin Strike costs")
 	_check(skills.bribe.coins == -20 and skills.treachery.coins == -40, "Level-scaled trading costs")
 	print("Skill catalog: %d entries, %d classes, %d failures" % [skills.size(),classes.size(),failures])
 	quit(1 if failures else 0)

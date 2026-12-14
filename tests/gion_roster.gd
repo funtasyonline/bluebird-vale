@@ -57,6 +57,7 @@ func run() -> void:
 		p.rest()
 		var capture:=Combat.new(p,id)
 		capture.enemy_hp=1
+		capture.rng.seed=13
 		check(capture.resolve("seal","guard") and id in capture.captures,"Seal "+id)
 	check(p.save_profile()==OK,"Save all seven")
 	var resumed:=Data.new()

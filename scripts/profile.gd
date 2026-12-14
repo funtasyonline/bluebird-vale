@@ -2,6 +2,7 @@ extends RefCounted
 
 const Errands = preload("res://scripts/gion_errands.gd")
 const Quests = preload("res://scripts/quests.gd")
+const Formulas = preload("res://scripts/foe_formulas.gd")
 const Skills = preload("res://scripts/class_skills.gd")
 const Profession = preload("res://scripts/profession.gd")
 const Work = preload("res://scripts/work_skills.gd")
@@ -258,7 +259,7 @@ func field_error(id: String) -> String:
 
 func prayer_cost() -> int:
 	if testing_skills(): return 0
-	return maxi(1, floori(stats()[2] / 4.0))
+	return int(stats()[2] / 4.0)
 
 func cast_field(id: String, destination := "") -> bool:
 	var reason := field_error(id)
@@ -275,8 +276,11 @@ func mark_waypoint(index: int) -> bool:
 	return _commit(previous)
 
 func herb_price(buying: bool) -> int:
-	if buying: return 16 if knows("bargaining") else 20
-	return 12 if knows("bargaining") else 10
+	if knows("bargaining"):
+		# Vale uses one vendor for buying and selling the same unlimited stock.
+		var purchase := Formulas.bargain(20,Formulas.rank(self),true)
+		return purchase if buying else mini(purchase,Formulas.bargain(20,Formulas.rank(self),false))
+	return 20 if buying else 10
 
 func trade_herb(buying: bool, area_data) -> bool:
 	if area != "village" or not area_data or area_data.id != area or not area_data.points.has("market") \
@@ -368,8 +372,12 @@ func advance_time(count: int) -> void:
 	if count <= 0: return
 	if prayer_ticks > 0:
 		var ticks := mini(prayer_ticks,floori((minutes%5+count)/5.0))
-		mp = mini(max_mp(),mp + ticks*maxi(1,floori(stats()[2]/3.0)))
-		prayer_ticks = 0 if mp == max_mp() else prayer_ticks - ticks
+		for i in ticks:
+			mp = mini(max_mp(),mp + Formulas.prayer_tick(stats()[2],randi_range(88,100)))
+			prayer_ticks -= 1
+			if mp == max_mp():
+				prayer_ticks = 0
+				break
 	satiety = maxi(0,satiety-floori((minutes%30+count)/30.0))
 	minutes += count
 

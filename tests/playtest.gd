@@ -132,7 +132,10 @@ func rules() -> void:
 			traveler.race = race
 			traveler.job = job
 			traveler.rest()
-			var encounter := Combat.new(traveler,"fox")
+			# The +5 encounter survives even the Dwarf's opening Impact.
+			# This seed lands both the skill and the fox's counterattack.
+			var encounter := Combat.new(traveler,"fox",1,[],5)
+			encounter.rng.seed = 1
 			var initial_mana := traveler.mp
 			var cost := 10 if job == "Soldier" else 3
 			check(encounter.resolve("skill","guard") and traveler.mp == initial_mana-cost,"Class skill: %s %s" % [race,job])
@@ -145,19 +148,21 @@ func rules() -> void:
 	check(not battle.resolve("seal","guard"),"Healthy foe cannot be sealed")
 	check(not battle.resolve("herb","guard"),"Full HP cannot waste a herb")
 	p.hp = 1
+	battle.rng.seed = 13 # Guard reduces damage, but the fox connects.
 	check(battle.resolve("guard","guard") and battle.outcome=="Defeated","Defeat")
 	check(not battle.resolve("attack","guard"),"Finished combat locked")
 	p.rest()
 	p.legacy = true
 	p.recruit("slime")
 	battle = Combat.new(p,"hare")
+	battle.rng.seed = 24
 	p.hp -= 10
 	check(battle.resolve("herb","guard") and p.herbs == 2,"Battle herb")
 	while battle.outcome.is_empty():
 		battle.resolve("attack","attack")
 	check(battle.outcome=="Victory" and p.xp==12,"Victory rewards")
 	battle = Combat.new(p,"hare")
-	run_roll(battle,false)
+	battle.rng.seed = 24 # Failed escape followed by a landed hit.
 	var before:=p.hp
 	battle.resolve("flee","guard")
 	check(battle.outcome=="" and p.hp<before and battle.last_roll>battle.escape_chance(),"Failed run gives the enemy a turn")
@@ -497,6 +502,7 @@ func _village(p: Data) -> void:
 	if not check(game.arena!=null and game.hud.panels.windows.is_empty(),"Walking battle clears panels"): return
 	game.arena.pace=0.08
 	var hp:=p.hp
+	game.arena.fight.rng.seed=13
 	await tap(KEY_F7)
 	await tap(KEY_F7)
 	await until_acted()
@@ -511,6 +517,7 @@ func _village(p: Data) -> void:
 	p.hp=1
 	await _visit("hare")
 	game.arena.pace=0.08
+	game.arena.fight.rng.seed=13
 	await tap(KEY_F7)
 	await tap(KEY_F7)
 	await until_acted()
@@ -550,7 +557,10 @@ func _beastmaster_capture() -> void:
 	check(p.report(),"Complete the first quest before promotion")
 	p.area = "village"
 	p.spot = Vector2(3396,924)
-	p.reward(1080)
+	# Use deterministic level growth and spend the earned points on DEX.
+	p.level = 10
+	p.growth[1] = p.unspent_points()
+	p.rest()
 	var trial := Combat.new(p,"fox")
 	trial.enemy_hp = 1
 	check(not trial.resolve("seal","guard") and p.stones==5 and trial.round_no==1,"A level ten apprentice cannot seal")

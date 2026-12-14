@@ -23,6 +23,9 @@ static func description(row: Dictionary, testing: bool) -> String:
 	if testing:
 		match row.get("id",""):
 			"prayer": return "Recover MP over 30 seconds."
+			"merge": return "Combine forces with your pet to strike all foes."
+			"recovery": return "Restore HP to one traveler."
+			"whirlpool": return "Try to wash a foe out of battle."
 			"god_of_beast_impact": return "Strike the whole pack with your pet."
 			"bribe": return "Bribe a foe to stop an attack."
 			"treachery": return "Bribe a foe to turn against its side."
@@ -237,8 +240,8 @@ func _details(column: Panel, row: Dictionary) -> void:
 	if profile.testing_skills():
 		if row.use != "passive": costs.append("Free")
 	else:
-		if row.mp: costs.append("%d MP" % row.mp)
-		var hp: int = profile.prayer_cost() if row.id == "prayer" else row.hp
+		if row.mp: costs.append("%d MP" % Skills.mana(profile,row))
+		var hp: int = profile.prayer_cost() if row.id == "prayer" else Skills.health(profile,row)
 		if hp: costs.append("%d HP" % hp)
 		if row.coins > 0: costs.append("%d coins" % row.coins)
 		if row.coins < 0: costs.append("%d coins × enemy level" % -row.coins)

@@ -56,6 +56,12 @@ func _roll(c: Combat, threshold: int, succeeds: bool) -> void:
 			return
 	_check(false, "Find a deterministic combat roll")
 
+func _set_species(foe: Dictionary, id: String) -> void:
+	# Replace the random pack member's stats and element with its species.
+	foe.species = id
+	foe.merge(Combat.EnemyStats.sheet(id,foe.level),true)
+	foe.hp = foe.maximum
+
 func _growth() -> void:
 	_check(Data.ATTRIBUTES == ["STR","DEX","INT","CHA","LUK","CON"], "Traveler and pet stat order")
 	for id in Data.PETS:
@@ -106,21 +112,26 @@ func _strikes() -> void:
 			_check(c.resolve("guard",action) and c.enemy_max - c.enemy_hp == power, "%s critical %s" % [action, critical])
 	var pack := Combat.new(owner,"hare",2)
 	pack.enemy_hp = 1
-	pack.enemies[1].species = "fox"
-	var hp: int = pack.enemies[1].hp
+	_set_species(pack.enemies[1],"fox")
 	_roll(pack, owner.pet_stats("slime").crit, false)
-	_check(pack.resolve("attack","magic") and hp - pack.enemies[1].hp == 14, "Retargeted spell uses the surviving foe’s element")
+	_check(pack.resolve("attack","magic") and not pack.living(0) and pack.enemies[1].maximum - pack.enemies[1].hp == 14,
+		"Retargeted spell uses the surviving foe’s element")
 
 func _defense() -> void:
 	var p := _owner("hare")
 	var c := Combat.new(p,"fox")
 	var hp := p.hp
 	var pet_hp: int = c.pet_health.hare
-	_check(c.resolve("attack","guard") and hp - p.hp == 4 and c.pet_health.hare == pet_hp - 3, "Guard splits the incoming hit")
+	# The fox connects for int(12 - 19 * 0.1308) = 9, split 6 and 3.
+	c.rng.seed = 13
+	_check(c.resolve("attack","guard") and hp - p.hp == 6 and c.pet_health.hare == pet_hp - 3, "Guard splits the incoming hit")
 	_check(c.events[1].pet_hp == pet_hp and c.events[2].pet_hp == pet_hp - 3, "Guard updates HP at enemy impact")
 	c.pet_health.hare = 2
-	_check(c.resolve("attack","guard") and c.pet_health.hare == 1, "Guard protects the last HP")
-	_check(c.resolve("attack","guard") and c.pet_health.hare == 1, "A tired pet can hold its attack")
+	hp = p.hp
+	_check(c.resolve("attack","guard") and c.pet_health.hare == 1 and hp - p.hp == 7, "Guard protects the last HP")
+	hp = p.hp
+	c.rng.seed = 13
+	_check(c.resolve("attack","guard") and c.pet_health.hare == 1 and hp - p.hp == 9, "A tired pet can hold its attack")
 
 func _capture_classes() -> void:
 	var trader := _owner()
@@ -140,23 +151,27 @@ func _capture_classes() -> void:
 	_check(beastlord.promote("Beastlord") and beastlord.knows("ensnare"),"Advanced class retains Ensnare")
 	var allowed := Combat.new(beastlord,"fox")
 	allowed.enemy_hp = allowed.seal_limit()
+	allowed.rng.seed = 13 # First capture roll is below 0.07.
 	_check(allowed.resolve("seal") and beastlord.pet=="fox" and beastlord.stones==4,"Advanced class can seal at the threshold")
 
 func _pack() -> void:
 	var p := _beastmaster("slime")
 	p.recruit("hare")
 	var c := Combat.new(p,"fox",3)
-	c.rng.seed = 17
-	c.enemies[1].species = "slime"
+	c.rng.seed = 13
+	_set_species(c.enemies[1],"slime")
 	c.enemy_hp = 1
 	c.enemies[1].hp = 1
 	c.enemies[2].hp = 30
 	_check(c.resolve("seal","skill",0,2) and c.pet_mana.slime == 6 and c.pet_mana.fox == 9, "Newly caught pet gets an independent pool")
 	c.pet_health.slime = 4
-	_check(c.resolve("call:fox","guard") and c.resolve("seal","attack",1,2), "Call new pet and recapture previous pet")
+	_check(c.resolve("call:fox","guard"),"Call new pet")
+	c.rng.seed = 13
+	_check(c.resolve("seal","attack",1,2), "Recapture previous pet")
 	_check(c.pet_mana.slime == 6 and c.pet_health.slime == 4, "Duplicate seal preserves both resources")
 	_check(p.pet_progress.slime.xp == 0 and p.pet_progress.fox.bond == 0, "No credit until pack clears")
 	c.enemies[2].hp = 1
+	c.rng.seed = 17
 	_check(c.resolve("call:slime","attack",0,2) and c.outcome == "Sealed", "Return to first pet to clear pack")
 	for id in ["slime","fox"]:
 		_check(p.pet_progress[id] == {"level":4,"xp":36,"bond":3}, id + " earns one share for participating")
@@ -178,8 +193,10 @@ func _no_rewards() -> void:
 	_check(c.resolve("flee","guard") and c.outcome == "Escaped" and c.pet_rewards.is_empty(), "Escape gives no pet rewards")
 	p.hp = 1
 	c = Combat.new(p,"hare")
+	c.rng.seed = 13 # A landed melee attack after both guards.
 	_check(c.resolve("guard","guard") and c.outcome == "Defeated" and p.pet_progress.fox == Data.PetStats.starter(false), "Defeat leaves progress unchanged")
 	c = Combat.new(_beastmaster(),"fox")
+	c.rng.seed = 13
 	c.enemy_hp = 1
 	_check(c.resolve("seal") and c.pet_rewards.is_empty() and c.profile.pet_progress.fox.xp == 0, "Solo capture gives no unearned XP")
 

@@ -105,7 +105,7 @@ func _details(id: String) -> String:
 	if profile.testing_skills():
 		line = row.job+"   ·   Test mode\n"+line
 	else:
-		if row.hp > 0: line += "\nCosts %d HP." % row.hp
+		if row.hp > 0: line += "\nCosts %d HP." % Data.Skills.health(profile,row)
 		if row.coins > 0: line += "\nCosts %d coins." % row.coins
 		if row.coins < 0: line += "\nCosts %d coins per enemy level." % -row.coins
 	if row.use == "field": line += "\nField only"
@@ -117,7 +117,7 @@ func _name(id: String) -> String:
 		var row := Data.Skills.get_skill(id.substr(5))
 		if profile.testing_skills(): return "%s · Free" % row.name
 		if row.id == "prayer": return "Prayer · %d HP" % profile.prayer_cost()
-		return "%s · %d MP" % [row.name,row.mp]
+		return "%s · %d MP" % [row.name,Data.Skills.mana(profile,row,not battle)]
 	if id=="skill": return Data.SKILL[profile.job]
 	if id in Data.PETS: return "Call "+Data.PETS[id].name
 	return NAMES.get(id,id.capitalize())

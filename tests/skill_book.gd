@@ -64,7 +64,7 @@ func run() -> void:
 	await shot("skills-field")
 	var mana := player.mp
 	await _click("Use in field")
-	check(player.hp == player.max_hp() and player.mp == mana-10,"Heal in field and pay mana once")
+	check(player.hp == player.max_hp() and player.mp == mana-20,"Map Recovery spends 20 MP in one transaction")
 	check(_button("Use in field") == null,"Full health stops another cast")
 	await _click("Architect of Light")
 	check(_button("Choose this class") == null,"Prevent early advancement")

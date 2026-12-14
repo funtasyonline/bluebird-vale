@@ -73,7 +73,8 @@ func _prayer() -> void:
 	game.enter_world(p)
 	await process_frame
 	var start := p.hp
-	var gain := maxi(1,floori(p.stats()[2]/3.0))
+	var minimum := int(p.stats()[2] * 2 / 15.0 * 0.88 * 2.5)
+	var maximum := int(p.stats()[2] * 2 / 15.0 * 2.5)
 	await tap(KEY_1)
 	check(_prayer_casts().is_empty() and p.hp == start,"No animation or HP cost at full MP")
 	p.mp = 0
@@ -103,7 +104,7 @@ func _prayer() -> void:
 	game._process(4.0)
 	check(p.mp == 0,"No early MP tick")
 	game._process(11.0)
-	check(p.mp == 3*gain and p.prayer_ticks == 3,"Cross three five-minute boundaries in one frame")
+	check(p.mp >= 3*minimum and p.mp <= 3*maximum and p.prayer_ticks == 3,"Cross three five-minute boundaries in one frame")
 	check(game.hud.gauges[1].value == p.mp and game.save(),"Show and save partial recovery")
 	var loaded := _resume()
 	check(loaded.prayer_ticks == 3 and loaded.mp == p.mp,"Preserve Prayer progress on reload")
@@ -111,7 +112,7 @@ func _prayer() -> void:
 	await process_frame
 	check(_prayer_casts().is_empty(),"Reloading a recovery timer does not replay the casting animation")
 	game._process(30.0)
-	check(loaded.prayer_ticks == 0 and loaded.mp == 6*gain and loaded.hp == p.hp,"Stop after six ticks without charging again")
+	check(loaded.prayer_ticks == 0 and loaded.mp >= 6*minimum and loaded.mp <= 6*maximum and loaded.hp == p.hp,"Stop after six ticks without charging again")
 	loaded.mp = loaded.max_mp()-1
 	await _cast("Prayer")
 	game._process(5.0)
@@ -228,6 +229,6 @@ func run() -> void:
 	await _bridge()
 	await _town_portal()
 	await _shop("Mage",20,10)
-	await _shop("Trader",16,12)
+	await _shop("Trader",17,13)
 	await _ritual()
 	finish()

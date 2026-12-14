@@ -42,6 +42,7 @@ var chests := {}
 var large: Array[Node2D] = []
 var roaming := 0.0
 var picking_distance := 0.0
+var picking_steps := 0
 var last_species := ""
 var _names := true
 var _in_battle := false
@@ -125,6 +126,8 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_fit_camera)
 	_fit_camera()
 	relocate(profile.spot)
+	picking_distance = 0.0
+	picking_steps = 0
 	roaming = randf_range(FIRST_ENCOUNTER.x,FIRST_ENCOUNTER.y)
 
 func set_field_zoom(value: float) -> void:
@@ -455,19 +458,21 @@ func _physics_process(delta: float) -> void:
 	hero.step_direction(hero.position-previous)
 	profile.spot = hero.position
 	var walked := hero.position.distance_to(previous)
-	if profile.specialization == "Trader" and profile.knows("picking"):
-		picking_distance += walked
-		if picking_distance >= 900:
-			picking_distance -= 900
-			if randf() < .25 and profile.add_stack("herb") > 0:
-				found_herb.emit()
 	travel_time += delta
 	queue_redraw()
 	# Explicit pet challenges, quests and service routes keep their destination.
 	# A wilderness map pin counts just like clicking the ground.
 	if area.wild_at(hero.position) and (arrival.is_empty() or area.points[arrival].get("overland",false)):
+		if profile.specialization == "Trader" and profile.knows("picking"):
+			picking_distance += walked
+			while picking_distance >= CELL:
+				picking_distance -= CELL
+				picking_steps += 1
+				var rate := Data.Formulas.picking_rate(profile.level,picking_steps)
+				if randi_range(1,rate) == 1 and profile.add_stack("herb") > 0:
+					found_herb.emit()
 		if profile.charm_until > profile.minutes:
-			walked *= 2.0 if profile.encounter_charm == "magnet" else 0.5
+			walked *= 1.5 if profile.encounter_charm == "magnet" else 0.5
 		roaming -= walked
 		if roaming<=0:
 			if area.id=="gion":
@@ -509,6 +514,8 @@ func _record_step(at: Vector2) -> void:
 
 func _start(species: String) -> void:
 	last_species = species
+	picking_distance = 0.0
+	picking_steps = 0
 	roaming = randf_range(NEXT_ENCOUNTER.x,NEXT_ENCOUNTER.y)
 	freeze(true)
 	encounter.emit(species)

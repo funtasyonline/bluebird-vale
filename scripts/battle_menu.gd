@@ -136,9 +136,9 @@ func _traveler_list(key: String, fight: Combat) -> void:
 	for move in moves:
 		var action: String = move.action if move.has("action") else "cast:"+move.id
 		var reason := fight.unavailable(action)
-		var cost := "Free" if testing else "%d MP"%move.mp
+		var cost := "Free" if testing else "%d MP"%fight.battle_mana(move)
 		if not testing:
-			if move.hp>0: cost+="\n%d HP"%move.hp
+			if move.hp>0: cost+="\n%d HP"%Data.Skills.health(p,move)
 			if move.coins>0: cost+="\n%d coins"%move.coins
 			if move.coins<0: cost+="\n%d × foe Lv."%(-move.coins)
 		var title: String = Data.Skills.TARGETS[move.target]

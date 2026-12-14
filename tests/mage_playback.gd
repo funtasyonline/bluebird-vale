@@ -84,6 +84,9 @@ func _cast(id: String, row: Array[int]) -> void:
 	var first: Dictionary = c.enemies[row[0]]
 	first.hp = 1
 	arena.stage.bars[first.key].value = 1
+	# Three successful rolls at the 95% hit cap. This test follows the
+	# damage, recoil and death animations of a fully connected cast.
+	c.rng.seed = 42
 	arena.select_action("cast:"+id)
 	arena.commit_target(row[0])
 	check(arena.companion=="slime" and casts==0 and p.mp==displayed_mp,"Wait for the companion before casting")
@@ -96,6 +99,7 @@ func _cast(id: String, row: Array[int]) -> void:
 		var event := c.events[i]
 		if i<row.size():
 			check(event.skill_id==id and event.element==skill.element and event.target=="foe%d"%row[i],"Identify the actual spell and target")
+			check(event.effect==("fire" if id=="fireball" else "magic"),"Each projectile connects with its target")
 		else:
 			check(not event.has("skill_id"),"Leave other actors and rewards untagged")
 	arena.size = Vector2(1440,900) if id=="fireball" else Vector2(800,600)
@@ -143,6 +147,13 @@ func run() -> void:
 	await game.start_battle("fox")
 	arena = game.arena
 	arena.use_clock(func(): return 0.)
+	# Keep the secondary targets alive for Inferno across wild pack rolls.
+	for foe in arena.fight.enemies:
+		foe.attributes = [8,8,1,8,1,8]
+		foe.maximum = 1000
+		foe.hp = foe.maximum
+		arena.stage.bars[foe.key].max_value = foe.maximum
+		arena.stage.bars[foe.key].value = foe.hp
 	arena.stage.add_child(sound)
 	arena.stage.sound = sound
 	arena.stage.child_entered_tree.connect(_watch_child)

@@ -70,6 +70,7 @@ func rules_for_packs(p: Data) -> void:
 	c.enemies[1].hp=1
 	var stones := p.stones
 	var xp:=p.xp
+	c.rng.seed=13
 	check(c.resolve("seal","guard",1) and p.stones==stones-1 and c.enemies[1].sealed and c.live_count()==2,"Seal only the chosen foe")
 	check(c.outcome=="" and p.xp==xp and c.events.filter(func(e):return e.actor.begins_with("foe")).size()==2,"Survivors retaliate and no early reward")
 	check(not c.resolve("attack","attack",1,0),"Cannot hit a captured foe")
@@ -78,6 +79,9 @@ func rules_for_packs(p: Data) -> void:
 	c.rng.seed=17
 	check(c.resolve("attack","attack",0,0) and c.outcome=="Sealed" and c.xp_awarded==180,"Retarget after a kill and reward the cleared level ten group")
 	check(not c.resolve("attack","attack") and c.xp_awarded==180,"No duplicate rewards")
+	# Start the independent Run and seal cases at full HP. Preserve the
+	# stone inventory so each attempt has to spend its own stone.
+	p.hp=p.max_hp()
 	c=Combat.new(p,"fox")
 	var low := c.escape_chance()
 	p.growth[4]=3
@@ -93,10 +97,20 @@ func rules_for_packs(p: Data) -> void:
 	var tired:=Combat.new(p,"fox")
 	tired.pet_mana[p.pet]=0
 	check(not tired.resolve("guard","magic") and tired.round_no==1,"Exhausted pet cannot cast")
+	p.hp=p.max_hp()
 	var duplicate:=Combat.new(p,p.pet,2)
 	duplicate.pet_mana[p.pet]=3
 	duplicate.enemy_hp=1
-	check(duplicate.resolve("seal","guard") and duplicate.pet_mana[p.pet]==3,"Capturing a known species never refills its MP")
+	duplicate.rng.seed=13
+	check(duplicate.resolve("seal","guard") and duplicate.enemies[0].sealed and duplicate.pet_mana[p.pet]==3
+		and duplicate.round_no==2,"Capturing a known species never refills its MP")
+	p.hp=p.max_hp()
+	var resisted:=Combat.new(p,"fox")
+	resisted.enemy_hp=resisted.seal_limit()
+	resisted.rng.seed=14 # First roll 0.996, above the chance at the HP limit.
+	stones=p.stones
+	check(resisted.resolve("seal","guard") and resisted.captures.is_empty() and resisted.enemy_hp>0
+		and p.stones==stones-1 and resisted.round_no==2,"A resisted seal spends a stone and a turn")
 
 func capture_in_pack() -> void:
 	var p:=beastmaster()
@@ -118,6 +132,9 @@ func capture_in_pack() -> void:
 	await tap(KEY_F12)
 	await point(stage_point(a,a.stage.home.foe1))
 	check(a.chat.has_focus(),"Passive inspection does not steal chat focus")
+	var hovered := c.enemies[1]
+	check(a.inspect.visible and "Lv. 10" in a.details.text and hovered.element in a.details.text
+		and ("%d / %d HP" % [hovered.hp,hovered.maximum]) in a.details.text,"Inspection shows the selected foe's level, element and HP")
 	await tap(KEY_ENTER)
 	check(not a.chat.has_focus(),"Submitting an empty chat releases input")
 	await point(stage_point(a,Vector2(420,124)))
@@ -134,6 +151,7 @@ func capture_in_pack() -> void:
 	await tap(KEY_F9)
 	await tap(KEY_ENTER)
 	check(a.hero_target==0 and not a.chat.has_focus(),"Enter on a single eligible target leaves pet controls active")
+	c.rng.seed=13
 	await tap(KEY_F7)
 	await until_acted()
 	if not check(c.captures==["fox"] and c.pet_mana.get("fox")==Combat.PET_MP,"Mid-pack capture adds a full MP pool"):

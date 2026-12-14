@@ -23,6 +23,13 @@ func player(job: String, path := "", level := 80) -> Data:
 	p.rest()
 	return p
 
+func _sparring(p: Data, count := 1) -> Combat:
+	# These assertions need several full rounds of retaliation and status
+	# ticks. Use a level 10 opponent with both melee and magic enabled.
+	var c := Combat.new(p,"fox",count,[],10-p.level)
+	c.rng.seed = 13
+	return c
+
 func _initialize() -> void:
 	var previous := Data.save_root
 	var root_path := OS.get_temp_dir().path_join("funtasy-classes-%d-%d"%[OS.get_process_id(),Time.get_ticks_usec()])
@@ -105,32 +112,36 @@ func _migration(folder: String) -> void:
 func _soldier() -> void:
 	var p := player("Soldier","",1)
 	var c := Combat.new(p,"fox")
+	c.rng.seed = 0
+	c.enemy_hp = 500
 	var mp := p.mp
 	check(c.resolve("cast:double_combo") and p.mp == mp-10 and c.events[1].actor=="hero","Two hits for one cost")
 	check(c.events[0].vitals.foe0>c.events[1].vitals.foe0,"Per-hit health snapshots")
 	check(not c.resolve("skill") and p.mp == mp-10,"Impact shortcut cannot bypass its cost")
 	p = player("Soldier","Axeman")
-	c = Combat.new(p,"fox")
+	c = _sparring(p)
 	check(not c.allowed("cast:axe_rain") and not c.allowed("cast:protection"),"Require axe and shield")
 	p.equipment = p.starter_equipment()
 	check(c.allowed("cast:axe_rain") and c.allowed("cast:protection"),"Class weapon and shield enable moves")
 	var shield := Combat.new(p,"hare")
-	for value in 1000:
-		shield.rng.seed = value
-		if shield.rng.randi_range(1,100) <= 25:
-			shield.rng.seed = value
-			break
+	shield.rng.seed = 0 # 0.202 for hit, then 0.125 for block.
 	var hp := p.hp
 	check(shield.resolve("guard") and shield.enemy_hp<shield.enemy_max and hp==p.hp,"Shield Strike follows a successful block")
 	p.equipment.erase("offhand")
-	c.grant("hero","blinded",4,100)
+	c.grant("hero","blinded",6,10000)
+	c.enemies[0].maximum = 10000
+	c.enemy_hp = 10000
 	check(c.resolve("cast:sure_hit") and c.enemy_hp==c.enemy_max,"Sure Hit prepares")
-	check(c.resolve("attack") and c.enemy_hp<c.enemy_max and not c.status("hero","sure_hit"),"Next attack bypasses evasion")
+	check(c.resolve("attack") and c.enemy_hp<c.enemy_max and c.status("hero","sure_hit")>0,"Next attack bypasses evasion")
+	check(c.resolve("attack") and c.events[0].effect != "miss" and not c.status("hero","sure_hit"),"Sure Hit expires after the third tick")
+	c.rng.seed = 4
 	check(c.resolve("attack") and c.events[0].effect=="miss","Accuracy expires")
 	p = player("Soldier","Bladesman")
 	# Exclude automatic Shield Strike damage to attackers outside the row.
 	p.equipment.weapon = "weapon"
 	c = Combat.new(p,"hare",7)
+	for e in c.enemies: e.attributes = [9,5,6,7,7,8]
+	c.rng.seed = 13
 	c.grant("hero","accuracy",1,100)
 	check(c.resolve("cast:lightning_blade","",4),"Hit back row")
 	for e in c.enemies: check((e.hp < e.maximum) == (e.id>=4),"Row matches visible formation")
@@ -143,78 +154,111 @@ func _journeyman() -> void:
 	check(not c.allowed("cast:synchron"),"Joint attack needs a companion")
 	check(c.seal_limit()>floori(c.enemy_max*.5),"Ensnare improves capture")
 	check(c.resolve("cast:tame") and c.seal_limit()==c.enemy_max,"Tame makes a healthy target capturable")
+	c.rng.seed = 13
 	check(c.resolve("seal") and p.sealed_count==1 and p.pet=="fox","Seal a tamed fox")
 	p = player("Journeyman","Martial Artist")
-	c = Combat.new(p,"fox",2)
+	c = Combat.new(p,"fox")
+	check(c.resolve("cast:hide") and c.outcome == "Escaped" and p.mp == p.max_mp(),"Solo Hide escapes for free")
+	p.recruit("slime")
+	c = _sparring(p,2)
 	var hp := p.hp
-	check(c.resolve("cast:mirage") and c.events[1].amount=="Mirage" and p.hp<hp,"Mirage blocks only the first hit")
+	check(c.resolve("cast:mirage","guard") and c.events.any(func(event): return event.amount == "Mirage") and p.hp<hp,"Mirage blocks physical attacks while spells still land")
 	hp = p.hp
-	check(c.resolve("cast:hide") and c.resolve("guard") and p.hp==hp,"Hidden for two turns")
-	check(c.resolve("guard") and p.hp<hp,"Targetable again")
+	c.rng.seed = 0
+	check(c.resolve("cast:hide","guard") and c.status("hero","hidden") and p.hp==hp,"Hide protects until the next order")
+	check(c.resolve("guard","guard") and p.hp<hp and not c.status("hero","hidden"),"Next action reveals the traveler")
 	p = player("Journeyman","Trader")
 	c = Combat.new(p,"fox")
-	p.gion_coins = 500
+	p.gion_coins = 100
+	c.rng.seed = 13
+	c.enemy_hp = 100000
 	check(not c.allowed("cast:cash_flow") and c.resolve("cast:cash") and p.gion_coins==0,"Coin payment once")
 	c.enemy_hp = 1
 	c.grant("hero","accuracy",1,100)
-	check(c.resolve("attack") and p.gion_coins==80*18,"Fortuna increases reward")
+	c.rng.seed = 13
+	check(c.resolve("attack") and p.gion_coins==80*12*4,"Fortuna increases reward")
 	check(p.herb_price(true)<20 and p.herb_price(false)>10,"Bargaining works both ways")
 
 func _diviner() -> void:
 	var p := player("Diviner","Acolyte of Dark")
-	var c := Combat.new(p,"fox")
+	var c := _sparring(p)
 	var hp := p.hp
-	check(c.resolve("cast:paralyzing"),"Paralyze")
-	for i in 4: c.resolve("guard")
-	check(p.hp==hp and not c.status("foe0","stun"),"Exactly five skipped turns")
-	check(c.resolve("cast:death_toll") and c.resolve("guard") and c.living(0),"Doom waits")
+	c.rng.seed = 0
+	check(c.resolve("cast:paralyzing") and c.status("foe0","stun"),"Paralyze")
+	var duration: int = c.statuses.foe0.stun.original_turns
+	check(duration >= 4 and duration <= 7,"Paralysis duration")
+	for i in duration-1:
+		if not c.status("foe0","stun"): break
+		c.resolve("guard")
+	check(p.hp==hp and c.round_no>=5 and not c.status("foe0","stun"),"Paralysis prevents attacks through the first break check")
+	c.rng.seed = 13
+	check(c.resolve("cast:death_toll") and c.resolve("guard") and c.living(0)
+		and c.status("foe0","doom") and c.statuses.foe0.doom.turns == 1,"Doom waits")
 	check(c.resolve("guard") and c.outcome=="Victory","Doom finishes after three turns")
+	p.rest()
 	c = Combat.new(p,"fox")
 	c.enemies[0].boss = true
 	check(not c.allowed("cast:paralyzing") and not c.allowed("cast:death_toll"),"Boss restrictions")
-	check(c.resolve("cast:life_altar") and c.enemy_hp==c.enemy_max-floori(c.enemy_max*.2),"Boss takes 20 percent")
+	c.rng.seed = 13
+	check(c.resolve("cast:life_altar") and c.enemy_hp==c.enemy_max-floori(c.enemy_max*.5),"Life Altar halves current HP on an unscaled boss")
 	p.rest()
 	p.hp -= 200
 	c = Combat.new(p,"hare")
 	hp = p.hp
+	c.rng.seed = 13
 	check(c.resolve("cast:life_draw") and p.hp>hp,"Drain restores HP")
 	c = Combat.new(p,"hare")
-	check(c.resolve("cast:fear") and c.xp_awarded==0,"A fleeing creature pays no reward")
+	c.rng.seed = 13
+	check(c.resolve("cast:fear") and c.enemies[0].fled and c.xp_awarded==0,"A fleeing creature pays no reward")
 	p = player("Diviner","Priest")
-	c = Combat.new(p,"fox",4)
-	check(c.resolve("cast:priest_silence") and not c.wild_casts(0),"Silence suppresses next spell")
+	c = _sparring(p,4)
+	c.rng.seed = 13
+	check(c.resolve("cast:priest_silence") and c.status("foe0","silenced") and not c.wild_casts(0),"Silence suppresses next spell")
+	c.rng.seed = 13
 	check(c.resolve("cast:dryads_blessing","",0) and c.status_text("foe0")=="","Dispel foe")
 	p.hp -= 140
 	hp = p.hp
-	check(c.resolve("cast:regeneratex","",-2) and p.hp>hp,"Regenerate after counterattacks")
+	c.rng.seed = 13
+	check(c.resolve("cast:regeneratex","",-2) and c.status("hero","regen") and p.hp>hp,"Regenerate after counterattacks")
+	c.rng.seed = 13
 	check(c.resolve("cast:dryads_blessing","",-2) and not c.status("hero","regen"),"Dispel self")
 	p = player("Diviner","Mage")
 	c = Combat.new(p,"hare",8)
+	c.rng.seed = 62
+	for e in c.enemies:
+		e.attributes = [5,5,5,5,5,5]
+		e.hp = 50000
+		e.maximum = e.hp
 	check(c.resolve("cast:flame_hail"),"Cast on whole pack")
 	for e in c.enemies: check(e.hp<e.maximum,"All targets damaged")
+	c.rng.seed = 13
 	check(c.resolve("cast:tunneling") and c.outcome=="Escaped" and c.xp_awarded==0,"Guaranteed escape")
 
 func _trials() -> void:
 	var p := player("Diviner","Mage")
 	var c := Combat.new(p,"hare")
 	# Even high INT growth should leave a second turn for the trial.
-	c.enemies[0].maximum = 10000
-	c.enemy_hp = 10000
+	c.rng.seed = 13
+	c.enemies[0].maximum = 100000
+	c.enemy_hp = 100000
 	check(not c.allowed("cast:ares"),"Quest spell starts locked")
 	check(c.resolve("cast:metal_crush") and not p.knows("ares"),"A cast alone is insufficient")
 	c.enemy_hp = 1
 	check(c.resolve("skill") and p.knows("ares") and not p.knows("atlas"),"Victory grants only the relevant quest")
 	check(p.save_profile()==OK and p.load_profile(0) and p.knows("ares"),"Quest unlock persists")
 	c = Combat.new(p,"fox")
+	c.rng.seed = 13
 	check(c.resolve("cast:ares") and c.outcome=="Victory","Use earned knockout spell")
 	p = player("Diviner","Acolyte of Dark")
 	p.sealed_count = 9
 	check(not p.knows("chaos_gate"),"A dark caster can still learn Chaos Gate through a trial")
 	c = Combat.new(p,"hare")
-	c.rng.seed = 17
+	c.rng.seed = 0
 	c.enemy_hp = 1
 	check(not c.resolve("seal") and p.sealed_count == 9,"A dark caster cannot make a tenth capture")
-	check(c.resolve("cast:nightmare") and c.resolve("attack") and p.knows("chaos_gate"),"Win with Nightmare to earn Chaos Gate")
+	check(c.resolve("cast:nightmare"),"Demonstrate Nightmare")
+	c.rng.seed = 13
+	check(c.resolve("attack") and p.knows("chaos_gate"),"Win with Nightmare to earn Chaos Gate")
 	p.trials.clear()
 	p.sealed_count = 10
 	check(p.knows("chaos_gate"),"Retain the old Chaos Gate unlock")
@@ -237,9 +281,12 @@ func _all_trials() -> void:
 				check(not p.knows(id) and p.knows(move),"Eligible for "+id)
 				p.rest()
 				var c := Combat.new(p,"fox")
+				c.rng.seed = 13
 				c.enemy_hp = 1
 				c.grant("hero","accuracy",2,100)
 				var target := -2 if row.target == "ally" else 0
 				check(c.resolve("cast:"+move,"guard",target),"Demonstrate "+move)
-				if c.living(0): c.resolve("attack","guard")
+				if c.living(0):
+					c.rng.seed = 13
+					c.resolve("attack","guard")
 				check(c.outcome=="Victory" and p.knows(id),"Earn "+id)

@@ -44,6 +44,7 @@ func _rules() -> void:
 	check(not Journal.ready(p,"nets") and Areas.objective(p)=="water_spider","Walk to the drop source")
 	for i in 2:
 		var fight := Combat.new(p,"water_spider")
+		fight.rng.seed = 17
 		fight.enemy_hp = 1
 		check(fight.resolve("attack","guard") and fight.quest_updates.size()==1,"Silk comes from battle")
 		check(Journal.progress(p,"nets")==i+1,"Inventory quantity drives progress")
@@ -55,8 +56,11 @@ func _rules() -> void:
 	Data.save_root = test_dir.path_join("missing")
 	check(Journal.turn_in(p,"nets").is_empty() and p._snapshot()==backup,"Restore quest, loot and levels on failed write")
 	Data.save_root = test_dir
+	# Water Spiders can also drop this reward before the turn-in.
+	var charms := p.quantity("tide_charm")
 	check(not Journal.turn_in(p,"nets").is_empty() and p.quantity("Silk Cocoon")==0,"Consume exact objective")
-	check(Journal.turn_in(p,"nets").is_empty() and p.quantity("tide_charm")==1,"No duplicate claim")
+	check(p.quantity("tide_charm")==charms+1,"One Tide Charm for completing the quest")
+	check(Journal.turn_in(p,"nets").is_empty() and p.quantity("tide_charm")==charms+1,"No duplicate claim")
 	check(Journal.accept(p,"companion"),"Training open to every class")
 	var battle := Combat.new(p,"earth_slime")
 	battle.enemy_hp = 1
@@ -67,6 +71,7 @@ func _rules() -> void:
 	check(Journal.accept(p,"orchard"),"Track parallel hunt")
 	battle = Combat.new(p,"wood_rat")
 	battle.enemy_hp = 1
+	battle.rng.seed = 13
 	check(battle.resolve("seal","guard") and Journal.ready(p,"beastlore"),"Capture quest")
 	check(Journal.progress(p,"orchard")==0 and battle.drops.is_empty(),"A seal is not a kill")
 	check(Journal.track(p,"beastlore") and Areas.objective(p)=="ranger","Track ready contract")

@@ -40,12 +40,18 @@ func _menus() -> void:
 	fight = Combat.new(p,"hare")
 	menu.show_list("skills",fight,"")
 	var cash := _find(menu,"CashRain")
-	check(cash!=null and cash.disabled and cash.accessibility_description.contains("2000 coins"),"Affordability includes coin costs")
+	check(cash!=null and cash.disabled and cash.accessibility_description.contains("1000 coins"),"Affordability includes coin costs")
 	check(_find(menu,"Feint")!=null and _find(menu,"Fortuna")==null,"Retain apprentice skill and hide passives")
 	menu.free()
 
 func _battle(job: String, path: String) -> Arena:
 	var p := _traveler(job,path)
+	# The ally takes two enemy spells after the heal. Train INT so the
+	# healed ally survives the full round and the bar can be checked.
+	if job=="Diviner":
+		p.growth[2] = 2 * (p.level-1)
+		p.growth[1] = p.unspent_points()
+		p.rest()
 	p.recruit("slime")
 	p.hp -= 30
 	game.enter_world(p)
@@ -54,6 +60,7 @@ func _battle(job: String, path: String) -> Arena:
 	game.encounter_size = 4
 	await game.start_battle("fox")
 	var a: Arena = game.arena
+	a.fight.rng.seed = 13
 	a.use_clock(func(): return 0.)
 	a.pace = .08
 	await process_frame
@@ -116,7 +123,9 @@ func _spell_list() -> void:
 	check(c.profile.mp==mp and c.party[0].hp==1,"Staging spends no resources")
 	await tap(KEY_F7)
 	await until_acted()
-	check(c.profile.mp==mp-10 and c.party[0].hp>1 and a.stage.bars.ally0.value==c.party[0].hp,"Resolve ally heal exactly once")
+	var heals := c.events.filter(func(e): return e.actor=="hero" and e.target=="ally0" and e.effect=="heal")
+	check(heals.size()==1 and c.profile.mp==mp-10,"Resolve ally heal exactly once")
+	check(c.party[0].hp>1 and a.stage.bars.ally0.value==c.party[0].hp,"Ally survives retaliation and the bar reflects final HP")
 	await _leave(a)
 
 func _revival() -> void:
@@ -156,7 +165,6 @@ func run() -> void:
 	seed(452)
 	_menus()
 	var ally := _traveler("Soldier","")
-	ally.level = 30
 	ally.hero_name = "Sage"
 	ally.slot = 1
 	ally.recruit("hare")

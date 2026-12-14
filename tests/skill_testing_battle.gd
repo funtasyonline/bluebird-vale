@@ -25,7 +25,7 @@ func _fight(testing := true) -> Combat:
 	c.rng.seed = 42
 	c.pet_mana[p.pet] = 0
 	for e in c.enemies:
-		e.hp = 1000
+		e.hp = 1_000_000 # Keep victories and their rewards out of cost checks.
 		e.maximum = e.hp
 	return c
 

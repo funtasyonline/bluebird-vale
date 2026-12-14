@@ -3,6 +3,10 @@ extends RefCounted
 ## Each impact carries its own vitals so the view never shows future damage.
 const Data = preload("res://scripts/profile.gd")
 const Techniques = preload("res://scripts/battle_techniques.gd")
+const F = preload("res://scripts/foe_formulas.gd")
+const EnemyCombat = preload("res://scripts/enemy_combat.gd")
+const EnemyStats = preload("res://scripts/enemy_stats.gd")
+const Physical = preload("res://scripts/foe_physical.gd")
 const SKILL_COST := 3
 const PET_MP := Data.PetStats.BASE_MP
 var profile: Data
@@ -17,7 +21,7 @@ var captures: Array[String] = []
 var round_no := 1
 var outcome := ""
 var events: Array[Dictionary] = []
-var rng := RandomNumberGenerator.new()
+var rng: RandomNumberGenerator
 var xp_awarded := 0
 var coins_awarded := 0
 var start_level: int
@@ -28,7 +32,8 @@ var drops: Array[Dictionary] = []
 var discoveries: Array[String] = []
 var quest_updates: Array[String] = []
 var last_roll := 0
-var observed := false
+var observed: bool:
+	get: return status("hero","observed") > 0
 var statuses := {}
 var moves_used: Array[String] = []
 var species: String:
@@ -39,25 +44,36 @@ var enemy_hp: int:
 	get: return enemies[0].hp
 	set(value): enemies[0].hp = value
 
-func _init(traveler: Data, opponent: String, count := 1, allies: Array = [], extra_levels := 0):
+func _init(traveler: Data, opponent: String, count := 1, allies: Array = [], extra_levels := 0, rolls: RandomNumberGenerator = null):
+	rng = rolls if rolls != null else RandomNumberGenerator.new()
 	profile = traveler
 	start_level = traveler.level
 	for other in allies.slice(0,2):
 		party.append(other)
 	for id in traveler.roster: _prepare_pet(id)
-	# Zero rolls a wild pack. Explicit counts are used for authored fights.
-	if count == 0:
-		count = rng.randi_range(1+party.size(), 4+2*party.size())
+	# A zero count requests a wild pack. Gion has 21 equally likely
+	# templates (seven species at levels 1 to 3) and one or two enemies.
+	var gion := opponent in Data.PetStats.GION
+	var random_pack := count == 0
+	var wild_gion := random_pack and gion
+	if random_pack:
+		count = rng.randi_range(1,2) if gion else rng.randi_range(1+party.size(),4+2*party.size())
+	var pool := Data.PetStats.GION if gion else Data.PetStats.LEGACY
+	var ceiling := EnemyStats.MAX_WILD_LEVEL if random_pack else EnemyStats.MAX_ENCOUNTER_LEVEL
+	var base := mini(ceiling,start_level)
 	for i in clampi(count,1,8):
 		var id := opponent
-		if i>0 and rng.randf()<.42:
-			var pool := Data.PetStats.GION if opponent in Data.PetStats.GION else Data.PetStats.LEGACY
+		if i > 0 and (wild_gion or rng.randf() < .42):
 			id = pool[rng.randi_range(0,pool.size()-1)]
-		var scale := 1.0 if i==0 else rng.randf_range(.83,1.12)
-		var level := traveler.level + extra_levels
-		var cap := roundi((Data.PETS[id].hp + maxi(0,level-9)*5) * scale)
-		enemies.append({"id":i,"key":"foe%d"%i,"species":id,"hp":cap,"maximum":cap,"scale":scale,
-			"level":level,"sealed":false,"fled":false,"boss":false})
+		# Vale revisits Gion through the whole campaign. Slide the original
+		# three-level range up with the traveler, then apply Dark Ritual.
+		var level := maxi(0,base-3) + rng.randi_range(1,3) if wild_gion else base
+		var enemy := EnemyStats.sheet(id,clampi(level + extra_levels,1,EnemyStats.MAX_ENCOUNTER_LEVEL))
+		# Sprite variation must never change HP or any other combat rating.
+		enemy.merge({"id":i,"key":"foe%d"%i,"species":id,"hp":enemy.maximum,
+			"scale":1.0 if i == 0 else rng.randf_range(.83,1.12),
+			"sealed":false,"fled":false,"boss":false})
+		enemies.append(enemy)
 
 func _prepare_pet(id: String) -> void:
 	# A switch or duplicate seal must not replenish an existing pool.
@@ -88,8 +104,12 @@ func name_of(id: int) -> String:
 	return title if enemies.size()==1 else "%s %d" % [title,id+1]
 
 func seal_limit(id := 0) -> int:
-	var fraction := .6 if profile.knows("ensnare") else .5
-	return floori(enemies[id].maximum * minf(1.0,fraction + status(enemies[id].key,"snared")*.01))
+	if status(enemies[id].key,"tamed"): return enemies[id].maximum
+	return floori(enemies[id].maximum * (0.6 if profile.knows("ensnare") else 0.5))
+
+func capture_chance(id: int) -> float:
+	var e := enemies[id]
+	return F.capture(profile,e,status(e.key,"snared") > 0,status(e.key,"tamed") > 0)
 
 func status(key: String, effect: String) -> int:
 	return statuses.get(key,{}).get(effect,{}).get("power",0)
@@ -148,6 +168,14 @@ func coin_cost(row: Dictionary, target: int) -> int:
 	if profile.testing_skills(): return 0
 	return row.coins if row.coins >= 0 else -row.coins * enemies[target].level
 
+func solo_dodge() -> bool:
+	return profile.pet == "" and party.is_empty()
+
+func battle_mana(row: Dictionary) -> int:
+	if row.get("effect","") in ["play_dead","hide","invisibility"] and solo_dodge():
+		return 0
+	return Data.Skills.mana(profile,row)
+
 func _basic_cost() -> int:
 	# Apprentice attacks, borrowed spells and pet commands share one cost.
 	return 0 if profile.testing_skills() else SKILL_COST
@@ -161,8 +189,10 @@ func _cast_error(action: String, target: int) -> String:
 	reason = profile.equipment_error(id)
 	if reason != "": return reason
 	if not profile.testing_skills():
-		if profile.mp < row.mp: return "Need %d MP. You have %d." % [row.mp,profile.mp]
-		if profile.hp <= row.hp: return "Need more than %d HP." % row.hp
+		var mana := battle_mana(row)
+		if profile.mp < mana: return "Need %d MP. You have %d." % [mana,profile.mp]
+		var health := Data.Skills.health(profile,row)
+		if profile.hp <= health: return "Need more than %d HP." % health
 		if row.target == "self" and row.effect in Data.Profession.HEALS and profile.hp >= profile.max_hp(): return "Your HP is full."
 	if (row.target == "pet" or id in ["merge","synchron","god_of_beast_impact"]) and profile.pet == "":
 		return "Call a Combat pet first."
@@ -219,8 +249,8 @@ func support_bonus(owner: Data, role: String, foe: int) -> int:
 	return amount
 
 func wild_casts(id: int) -> bool:
-	# Stagger the pack's spells while preserving its original damage budget.
-	return (round_no + id) % 2 == 0 and not status(enemies[id].key,"silenced")
+	# Only species with magic in their template can cast the local moves.
+	return enemies[id].magic_enabled and (round_no + id) % 2 == 0 and not status(enemies[id].key,"silenced")
 
 func borrowed_spell() -> String:
 	var id := active_support(profile,"magic")
@@ -279,28 +309,43 @@ func hurt(actor: String, id: int, power: int, verb: String, spare := false, effe
 	note(actor,foe.key,"%s hit %s for %d." % [verb,name_of(id),dealt],"−%d"%dealt,effect)
 
 func basic_power(owner: Data) -> int:
-	var base := 4 + int(owner.stats()[0]/3.0) + owner.level
-	for passive in ["axe_skill","blade_skill","sword_skill","whip_skill","abacus","magic_wand","fist","beastmaster_fist","trader_fist"]:
-		if owner.knows(passive) and owner.equipment_error(passive) == "":
-			return roundi(base * 1.2)
-	return base
+	# Apprentices need small, predictable hits for their first captures.
+	if owner.level >= 10: return 5 + Physical.rating(owner)
+	var strength: int = owner.stats()[0]
+	return 4 + int(strength / 3.0) + owner.level + Physical.weapon_bonus(owner)
 
 func _dodged(actor: String, target: int) -> bool:
 	var e := enemies[target]
-	var chance := mini(15,maxi(0,e.level-9)) - status(actor,"accuracy") - status(e.key,"exposed") + status(actor,"blinded")
-	if chance <= 0 or status(e.key,"stun") or rng.randi_range(1,100)>chance: return false
+	if status(e.key,"stun"): return false
+	if e.level >= 10 or status(actor,"accuracy") or status(e.key,"exposed") or status(actor,"blinded"):
+		var owner := profile
+		if actor.begins_with("ally"): owner = party[int(actor.trim_prefix("ally"))]
+		if actor.begins_with("buddy"): owner = party[int(actor.trim_prefix("buddy"))]
+		var hit := float(Physical.hit_rating(owner))
+		if actor == "pet" or actor.begins_with("buddy"):
+			var attrs: Array = owner.pet_stats(owner.pet).attributes
+			hit = 4.0 * (attrs[1] + attrs[4])
+		hit = Physical.accuracy(self,actor,hit)
+		if F.chance(rng,F.physical_hit(hit,Physical.evasion(self,target))): return false
+	else:
+		return false
 	note(actor,e.key,name_of(target)+" dodged.","Miss","miss")
 	return true
 
-func _traveler_hit(owner: Data, actor: String, target: int, power: int, verb: String, spare := false, effect := "", accurate := false, pierce := false) -> bool:
+func _traveler_hit(owner: Data, actor: String, target: int, power: int, verb: String, spare := false, effect := "") -> bool:
 	var role := "arms" if effect == "" else "magic"
 	var e := enemies[target]
-	if effect == "" and not accurate and not status(actor,"sure_hit") and _dodged(actor,target): return false
-	var bonus := status(actor,"spell_power") if effect != "" else status(actor,"attack") + status(actor,"morale")
-	bonus += status(e.key,"sundered") - status(actor,"weakened")
-	if status(actor,"crit_hit"): bonus += 100
-	power = roundi(power*(1.0 + bonus*.01))
-	if not pierce: power = maxi(1,power - maxi(0,floori((e.level-9)/6.0)))
+	if effect == "" and not status(actor,"sure_hit") and _dodged(actor,target): return false
+	if effect == "" and owner.level >= 10 and not spare:
+		power = Physical.damage(self,owner,target,power,actor)
+	else:
+		# Local Feint, Fire Bolt, borrowed spells and apprentice attacks.
+		if effect == "":
+			power = Physical.outgoing(self,actor,power)
+			power = int(power * F.factor(self,e.key,"sundered"))
+		else:
+			power = int(power * F.factor(self,actor,"spell_power"))
+		if not status(actor,"counter"): power = maxi(1,power - maxi(0,floori((e.level-9)/6.0)))
 	var boost := support_bonus(owner,role,target)
 	if boost > 0:
 		verb += " (+%d %s)" % [boost,Data.PETS[owner.pet_for_role(role)].element]
@@ -318,15 +363,18 @@ func resolve(action: String, pet_action := "", target := 0, pet_target := 0) -> 
 		if pet_error(companion,pet_action)!="": return false
 		if pet_action!="guard" and not living(pet_target): return false
 	events.clear()
+	if action != "timeout" and statuses.get("hero",{}).get("hidden",{}).get("break_on_action",false):
+		statuses.hero.erase("hidden")
 	var stats := profile.stats()
 	var protection := 0
 	var intercept := 0
 	if action.begins_with("cast:"):
 		var row := Data.Skills.get_skill(action.substr(5))
 		if not profile.testing_skills():
-			profile.mp -= row.mp
-			profile.hp -= row.hp
-			profile.gion_coins -= coin_cost(row,target)
+			profile.mp -= battle_mana(row)
+			profile.hp -= Data.Skills.health(profile,row)
+			# Cash pays on hit. Area coin strikes pay once before rolling.
+			if row.effect != "cash": profile.gion_coins -= coin_cost(row,target)
 		moves_used.append(row.id)
 		Techniques.cast(self,row,target)
 		for event in events:
@@ -348,15 +396,17 @@ func resolve(action: String, pet_action := "", target := 0, pet_target := 0) -> 
 			note("hero","hero","Could not escape this round.","Run failed","miss")
 		"seal":
 			var e := enemies[target]
-			if not profile.recruit(e.species): return false
-			# A capture can be called on the next round of this same pack.
-			_prepare_pet(e.species)
-			profile.stones-=1
-			profile.sealed_count+=1
-			e.sealed=true
-			e.hp=0
-			captures.append(e.species)
-			note("hero",e.key,"Captured %s."%name_of(target),"Sealed","seal")
+			if F.chance(rng,capture_chance(target)):
+				if not profile.recruit(e.species): return false
+				_prepare_pet(e.species)
+				profile.sealed_count += 1
+				e.sealed = true
+				e.hp = 0
+				captures.append(e.species)
+				note("hero",e.key,"Captured %s."%name_of(target),"Sealed","seal")
+			else:
+				note("hero",e.key,name_of(target) + " broke free.","Resisted","miss")
+			profile.stones -= 1
 		"herb":
 			var heal := profile.use_herb()
 			note("hero","hero","Field herb restored %d HP."%heal,"+%d"%heal)
@@ -408,7 +458,9 @@ func _pet_attack(owner: Data, actor: String, target: int, action: String) -> voi
 	if action != "magic" and _dodged(actor,target):
 		if action=="skill": _pet_fx(owner.pet,false)
 		return
-	power = roundi(power*(1.0 + .01*(status(actor,"attack")+status(enemies[target].key,"sundered"))))
+	if action != "magic":
+		power = int(power * F.factor(self,actor,"attack"))
+		power = int(power * F.factor(self,enemies[target].key,"sundered"))
 	var verb: String = Data.PETS[owner.pet].name
 	if action != "attack":
 		verb = sheet.moves[int(action == "magic")]
@@ -446,40 +498,46 @@ func _tick_effects() -> void:
 		if status(e.key,"doom") and statuses[e.key].doom.turns == 1:
 			hurt("hero",e.id,e.hp,"Death Toll",false,"magic")
 		elif status(e.key,"poison"):
-			hurt("hero",e.id,ceili(e.maximum*status(e.key,"poison")*.01),"Poison",false,"magic")
+			hurt("hero",e.id,status(e.key,"poison"),"Poison",false,"magic")
 	for seat in range(party.size()+1):
 		var key := Techniques.friend_key(seat)
 		var member := profile if seat == 0 else party[seat-1]
-		if member.hp > 0 and member.hp < member.max_hp() and status(key,"regen"):
-			Techniques.heal(self,seat,ceili(member.max_hp()*status(key,"regen")*.01),"Regeneration",key)
+		if member.hp <= 0 or member.hp >= member.max_hp(): continue
+		var regen := status(key,"regen") + ceili(member.max_hp()*status(key,"regen_percent")*.01)
+		if regen > 0: Techniques.heal(self,seat,regen,"Regeneration",key)
 	for key in statuses:
 		var active: Dictionary = statuses[key]
 		for effect in active.keys():
 			if active[effect].turns > 0:
 				active[effect].turns -= 1
-				if active[effect].turns == 0: active.erase(effect)
+				var state: Dictionary = active[effect]
+				if state.turns == 0:
+					active.erase(effect)
+				elif effect == "stun" and state.has("break_chance"):
+					if state.original_turns - state.turns >= state.break_after and F.chance(rng,state.break_chance):
+						active.erase(effect)
 
 func _avoided(e: Dictionary, owner: Data, key: String, protecting: bool) -> bool:
-	var unsteady := status(key,"off_balance") > 0
-	var dodge := status(key,"evasion") + status(e.key,"blinded")
-	if unsteady: dodge -= 25
-	if status(key,"counter"):
-		hurt(key,e.id,basic_power(owner),"Counter")
-		if e.hp <= 0: return true
-	if dodge > 0 and rng.randi_range(1,100) <= dodge:
-		note(e.key,key,owner.hero_name + " evaded the attack.","Miss","miss")
-		return true
 	if status(key,"mirage"):
-		statuses[key].erase("mirage")
 		note(e.key,key,"Mirage absorbed the hit.","Mirage","guard")
 		return true
-	if not unsteady and owner.knows("block") and owner.equipment_error("block") == "":
-		if rng.randi_range(1,100) <= (80 if protecting else 25):
-			note(e.key,key,owner.hero_name + " blocked with a shield.","Block","guard")
-			if protecting or owner.knows("shield_strike"):
-				hurt(key,e.id,ceili(basic_power(owner)*.7),"Shield Strike")
-			return true
-	return false
+	var evade := EnemyCombat.evasion(self,owner,key)
+	var hit := Physical.accuracy(self,e.key,e.hit)
+	if not F.chance(rng,F.physical_hit(hit,evade)):
+		note(e.key,key,owner.hero_name + " evaded the attack.","Miss","miss")
+		return true
+	if status(key,"off_balance") or not owner.knows("block") or owner.equipment_error("block") != "":
+		return false
+	var shield := F.rank(owner)
+	if e.level - shield > 40: return false
+	var block := minf(0.9,shield / float(shield + e.level))
+	if protecting: block = minf(0.6,0.5 + 0.003 * shield)
+	if not F.chance(rng,block): return false
+	note(e.key,key,owner.hero_name + " blocked with a shield.","Block","guard")
+	if not protecting and owner.knows("shield_strike"):
+		# Vale shields have no separate FOE shield-strike attribute.
+		hurt(key,e.id,8 * (20 + 3 * shield),"Shield Strike")
+	return true
 
 func _counter(protection: int, intercept: int) -> void:
 	for e in enemies:
@@ -487,10 +545,11 @@ func _counter(protection: int, intercept: int) -> void:
 		if status(e.key,"stun") or status(e.key,"bribed"):
 			note(e.key,e.key,name_of(e.id)+" skipped a turn.","Stunned" if status(e.key,"stun") else "Bribed","miss")
 			continue
+		if status(e.key,"scared") and Techniques.Effects.fear_turn(self,e): continue
 		if status(e.key,"treachery") and live_count() > 1:
 			for other in enemies:
 				if other.id != e.id and other.hp > 0:
-					hurt(e.key,other.id,e.level+Data.PETS[e.species].power,"Treachery")
+					hurt(e.key,other.id,EnemyCombat.melee_power(e),"Treachery")
 					break
 			continue
 		var recipients := []
@@ -501,19 +560,20 @@ func _counter(protection: int, intercept: int) -> void:
 			note(e.key,e.key,name_of(e.id)+" could not find a target.","Hidden","miss")
 			continue
 		var index: int = recipients[(round_no+e.id-1)%recipients.size()]
-		var protecting := status(Techniques.friend_key(index+1),"protected") > 0
+		var spell := wild_casts(e.id)
+		var protected_ally := status(Techniques.friend_key(index+1),"protected") > 0
+		var protecting := not spell and protected_ally and F.chance(rng,minf(0.4,0.22 + 0.009 * F.rank(profile)))
 		if protecting: index = -1
 		var recipient := profile if index<0 else party[index]
 		var key := Techniques.friend_key(index+1)
-		if _avoided(e,recipient,key,protecting): continue
-		# Packs share the attack budget, keeping early solo fights survivable.
-		var pressure := maxf(1.0,enemies.size()/float(1+party.size()))
-		var level_power := .45*maxi(0,mini(e.level,recipient.level+5)-9)
-		var base := ceili((Data.PETS[e.species].power+round_no%3+level_power)/pressure)
-		var spell := wild_casts(e.id)
+		if not spell:
+			if _avoided(e,recipient,key,protecting): continue
+			if status(key,"thorns"):
+				hurt(key,e.id,status(key,"thorns"),"Flame Shield",false,"fire")
+				continue
 		var role := "soul" if spell else "armor"
-		var mitigation := status(key,"magic_defense" if spell else "defense")
-		base = roundi(base*(1.0-.01*mitigation)*(1.0-.01*status(e.key,"weakened")))
+		var base := EnemyCombat.incoming(self,e,recipient,key,spell)
+		if protecting: base = maxi(1,int(base / 2.0))
 		var unblocked := maxi(1,base-(protection if index<0 else 0))
 		var reduced := mini(unblocked-1,support_bonus(recipient,role,e.id))
 		var damage := unblocked - reduced
@@ -524,8 +584,11 @@ func _counter(protection: int, intercept: int) -> void:
 			# always hold its attack for a capture, even at its last HP.
 			var taken := mini(intercept, mini(damage-1, pet_health[profile.pet]-1))
 			if taken > 0:
-				var evade := status("pet","evasion")
-				if evade == 0 or rng.randi_range(1,100)>evade: pet_health[profile.pet] -= taken
+				var attrs: Array = pet_sheets[profile.pet].attributes
+				var evade: float = (attrs[1] + attrs[4]) * F.factor(self,"pet","evasion")
+				var hit: float = e.hit
+				if not status("pet","evasion") or F.chance(rng,F.physical_hit(hit,evade)):
+					pet_health[profile.pet] -= taken
 				else: cover += " Pet evaded the redirected hit."
 				damage -= taken
 				cover += " %s guarded %d." % [Data.PETS[profile.pet].name,taken]
@@ -533,13 +596,10 @@ func _counter(protection: int, intercept: int) -> void:
 		var attack := name_of(e.id)
 		if spell: attack += "'s " + Data.PETS[e.species].moves[1]
 		if spell and e.level >= 10 and (round_no+e.id)%4 == 0:
-			if status(key,"ward"): cover += " Guardianship prevented a curse."
-			else:
-				grant(key,"weakened",3,20)
-				cover += " Weakened for two turns."
+			F.grant_factor(self,key,"weakened",3,1.25)
+			cover += " Weakened for two turns."
 		note(e.key,key,"%s hit %s for %d."%[attack,recipient.hero_name,damage] + cover,"−%d"%damage,"magic" if spell else "")
 		if spell: _pet_fx(e.species,true)
-		if status(key,"thorns"): hurt(key,e.id,recipient.level+damage,"Flame Shield",false,"fire")
 		if profile.hp<=0:
 			outcome="Defeated"
 			note("hero","hero","The Keeper will help you recover.")
@@ -567,8 +627,14 @@ func _reward() -> void:
 	for title in Data.Profession.complete_trials(profile,moves_used):
 		quest_updates.append("Learned "+title)
 		note("hero","hero","Class quest complete · Learned " + title)
-	var team: Array = [profile]+party
-	if team.any(func(p): return p.knows("fortuna")): coins = roundi(coins*1.5)
+	# Party.cs selects the highest ranked collector. The collector receives
+	# up to three extra shares, other party members receive up to one.
+	var collector: Data = null
+	for member in [profile] + party:
+		if member.knows("fortuna") and (collector == null or member.level > collector.level):
+			collector = member
+	if collector != null:
+		coins += coins * mini(3 if collector == profile else 1,F.rank(collector))
 	profile.gion_coins += coins
 	var previous_xp := profile.xp
 	profile.reward(xp_awarded)
@@ -580,7 +646,9 @@ func _reward() -> void:
 		var increase: int = profile.random_growth[i] - before_growth[i]
 		if increase: growth_awarded[Data.ATTRIBUTES[i]] = increase
 	drops = Data.Loot.award(profile,enemies,rng)
-	if not drops.is_empty() and (profile.stats()[4]>=8 or (team.any(func(p): return p.knows("looting")) and rng.randf()<.5)):
+	var luck: int = profile.stats()[4]
+	var loot := collector != null and collector.knows("looting")
+	if not drops.is_empty() and (luck >= 8 or (loot and F.chance(rng,F.looting_chance(0.5,luck,F.rank(collector))))):
 		drops.append(Data.Loot.grant(profile,"herb"))
 		note("hero","hero","Found a field herb in the clover.")
 	coins_awarded = profile.gion_coins - before_coins

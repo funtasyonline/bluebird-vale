@@ -121,10 +121,10 @@ func _build_vitals() -> void:
 	prompt=S.label(banner,Rect2(48,25,226,21),"",12,S.CREAM,true)
 	turn_name.clip_text=true
 	prompt.clip_text=true
-	inspect=S.plate(self,Rect2(size.x-319,size.y-142,310,49),"paper")
+	inspect=S.plate(self,Rect2(size.x-399,size.y-142,390,49),"paper")
 	inspect.set_anchors_preset(PRESET_BOTTOM_RIGHT)
 	inspect.mouse_filter=MOUSE_FILTER_IGNORE
-	details=S.label(inspect,Rect2(5,3,300,43),"",13,S.INK,true)
+	details=S.label(inspect,Rect2(5,3,380,43),"",13,S.INK,true)
 	inspect.hide()
 
 func _build_commands() -> void:
@@ -237,7 +237,7 @@ func _support_status(preview: String) -> void:
 			var amount := p.pet_effect(id,role)
 			text += "  +%d" % amount
 			if role == "soul": text += "  (%d left)" % fight.soul_rounds_left()
-			note = {"arms":"Physical damage","magic":"Spell damage","armor":"Physical defense","soul":"Magic defense"}[role]
+			note = {"arms":"Basic attacks gain flat damage. Techniques use pet stats.","magic":"Flat bonus to basic magic. Class spells scale with pet INT.","armor":"Physical defense","soul":"Magic defense"}[role]
 		lines.append(text)
 		tips.append("%s · %s" % [Data.PETS[id].name,note])
 	support_panel.visible = not lines.is_empty()
@@ -272,7 +272,7 @@ func _inspect(id: int) -> void:
 	var hint := "Capture at %d HP or less"%fight.seal_limit(id) if can_seal else ""
 	if can_seal and e.hp<=fight.seal_limit(id):
 		hint=fight.unavailable("seal",id)
-		if hint=="": hint="Ready to capture   ·   Item → Seal stone"
+		if hint=="": hint="%d%% capture chance   ·   Item → Seal stone" % roundi(fight.capture_chance(id) * 100)
 	if companion!="" and pending=="magic":
 		var sheet: Dictionary = fight.pet_sheets[companion]
 		hint = "%d base damage" % sheet.magic
@@ -285,9 +285,9 @@ func _inspect(id: int) -> void:
 		elif fight.profile.testing_skills():
 			hint="%s   ·   Free" % row.name
 		elif row.coins!=0:
-			hint="%s   ·   %d coins   ·   Lv. %d" % [row.name,fight.coin_cost(row,id),e.level]
+			hint="%s   ·   %d coins" % [row.name,fight.coin_cost(row,id)]
 		else:
-			hint="%s   ·   %d MP" % [row.name,row.mp]
+			hint="%s   ·   %d MP" % [row.name,fight.battle_mana(row)]
 	elif companion=="" and pending in ["attack","skill","magic"]:
 		var role := "magic" if pending=="magic" or (pending=="skill" and fight.profile.job=="Diviner") else "arms"
 		var amount := fight.support_bonus(fight.profile,role,id)
@@ -297,7 +297,7 @@ func _inspect(id: int) -> void:
 	var move := "Spell" if fight.wild_casts(id) else "Attack"
 	if hint.is_empty(): hint = "Next move   ·   " + move
 	elif pending=="" and e.hp>fight.seal_limit(id): hint += "   ·   " + move
-	details.text="%s   ·   %s   ·   %d / %d HP\n%s" % [fight.name_of(id),Data.PETS[e.species].element,e.hp,e.maximum,hint]
+	details.text="%s  ·  Lv. %d  ·  %s  ·  %d / %d HP\n%s" % [fight.name_of(id),e.level,e.element,e.hp,e.maximum,hint]
 
 func _cursor(sword: bool) -> void:
 	if DisplayServer.get_name()!="headless":
