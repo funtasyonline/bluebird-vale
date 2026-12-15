@@ -3,6 +3,7 @@ extends RefCounted
 const ContentFile = preload("res://scripts/content_file.gd")
 const Catalog = preload("res://scripts/item_catalog.gd")
 const PATH = "res://content/items.json"
+const MAX_RESALE := 1000
 static var ICONS := Catalog.LOOT_ICONS + ["herb","stone","egg","money","bag","sun","moon"] + Catalog.GEAR_ICONS.keys()
 static var items := load_items(PATH)
 
@@ -26,7 +27,7 @@ static func icon(key: String) -> Texture2D:
 	return Catalog.icon(key)
 
 static func resale(price: int) -> int:
-	return maxi(1,floori(price / 2.0))
+	return clampi(floori(price / 2.0),1,MAX_RESALE)
 
 # JSON.parse() returns numbers as floats. Reject fractions before converting
 # the fields used as array indices or stat bonuses.

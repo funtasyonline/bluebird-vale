@@ -330,12 +330,16 @@ func interact(key: String) -> void:
 			elif key == "gion_05" and (profile.job == "Diviner" or profile.can_use_rowan()):
 				_tailor(info.title)
 			elif key=="gion_09":
-				dialog(info.title,"The caravan has arrived. We sell imported crafting materials and ingredients in small bundles.","Caravan goods",Store.open.bind(self))
+				dialog(info.title,"The caravan has arrived. Browse our supplies or sell goods from your bag at their base price.","Close")
+				var card := modal.get_child(0)
+				card.get_node("Dialogue").size.y = 60
+				S.button(card,Rect2(13,92,221,30),"Caravan goods",Store.open.bind(self),true)
+				S.button(card,Rect2(259,92,209,30),"Sell items",_vendor.bind(key))
 			else:
 				dialog(info.title,Areas.Gion.NOTES[info.number-1] if key!=profile.area else Areas.Rooms.greeting(key))
 			var lessons := Work.lessons(key)
 			if not lessons.is_empty() and modal:
-				S.button(modal.get_child(0),Rect2(13,127,117 if key in ["gion_09","gion_08"] else 221,31),"Work Skills",_work_book.bind(lessons[0]))
+				S.button(modal.get_child(0),Rect2(13,127,117 if key=="gion_08" else 221,31),"Work Skills",_work_book.bind(lessons[0]))
 			if key=="gion_08" and profile.quest=="complete" and Data.Stories.requirement(profile,"deeca")=="" and Data.Stories.step(profile,"deeca")==0:
 				S.button(modal.get_child(0),Rect2(137,127,112,31),"Meet Deeca",Data.Stories.talk.bind(self,key,true))
 		"door":

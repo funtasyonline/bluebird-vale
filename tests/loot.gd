@@ -12,6 +12,8 @@ func run() -> void:
 		return
 	Data.save_root = test_dir
 	_tables()
+	_prices()
+	_supply_sales()
 	_result()
 	_storage()
 	await _inventory()
@@ -75,6 +77,49 @@ func _tables() -> void:
 		check(p.quantity("orchard_ring")==copies and p.gion_coins==0 and p.stack_count("orchard_ring#1")==1,"Every drop has its own slot and no automatic sale")
 		break
 	check(p.bag_count("orchard_ring") > 1,"Exercise duplicate accessory drops")
+
+func _prices() -> void:
+	var goods := ["herb","egg"] + Data.CAPSULES.keys() + Data.CLASS_OUTFITS.keys() + Data.GEAR_ITEMS.keys()
+	goods.append_array(Data.Quiz.ITEMS.keys())
+	goods.append_array(Data.Loot.GEAR.keys())
+	for recipes in Data.Work.RECIPES.values():
+		for row in recipes: goods.append(row[0])
+	for id in goods:
+		var coins := Vendor.price(id)
+		check(coins >= 1 and coins <= 1000,"Base price in range for " + id)
+	check(Vendor.price("Apple#2")==1 and Vendor.price("Holed Dragon Robe")==1000,"Price a single unit of common and high-end goods")
+	check(Vendor.price("not_a_drop")==0,"Unrecognized items have no offer")
+
+func _supply_sales() -> void:
+	var p := _traveler("Supply sales","Journeyman")
+	var area := Areas.new("gion")
+	p.spot = area.points.gion_09.landing
+	p.add_stack("herb",39)
+	check(not Vendor.sell(p,area,"gion_09","herb",1),"Cannot sell at the outdoor store entrance")
+	area = Areas.new("gion_09")
+	p.area = area.id
+	p.spot = Areas.Rooms.SPAWN
+	check(not Vendor.sell(p,area,"gion_09","herb",1),"Walk up to the shopkeeper first")
+	p.spot = area.points.gion_09.landing
+	check(not Vendor.sell(p,area,"gion_09","herb",40),"Protect the healer's herbs across stacks")
+	check(Vendor.sell(p,area,"gion_09","herb",39),"Sell surplus herbs at the shop counter")
+	p = _reload(p)
+	check(p.gion_coins==390 and p.stack_count("herb")==1 and p.stack_count("herb#1")==2,"Pay per herb and preserve the other stack")
+	check(not Vendor.sell(p,area,"gion_09","herb#1",1) and not Vendor.sell(p,area,"gion_09","stone",1),"Cannot sell free supplies from any slot")
+	p.add_stack("stone",2)
+	p.add_stack("capsule_2")
+	p.add_stack("capsule_3")
+	for key in ["stone","capsule_2","capsule_3"]:
+		check(Vendor.sell(p,area,"gion_09",key,2 if key=="stone" else 1),"Sell extra " + key)
+	p = _reload(p)
+	check(p.stones==5 and p.bag_count("capsule_2")==0 and p.bag_count("capsule_3")==0 and p.gion_coins==940,"Keep basic capsules and pay half the retail price")
+	p.level = 45
+	p.specialization = "Trader"
+	area = Areas.new("village")
+	p.area = area.id
+	p.spot = area.points.market.landing
+	p.add_stack("herb")
+	check(Vendor.sell(p,area,"market","herb",1) and _reload(p).gion_coins==953,"Sora honors Bargaining in Sell items")
 
 func _result() -> void:
 	var p := _traveler("Defeated monsters","Journeyman")
@@ -203,6 +248,7 @@ func _vendors(p: Data) -> void:
 	check(p.errands.angie==2 and not game.world.blocked,"Mark also accepts the errand handoff")
 	p.area = "village"
 	p.spot = Areas.new("village").points.market.landing
+	p.add_stack("stone",2)
 	game.enter_world(p)
 	await _settle()
 	game.interact("market")
@@ -216,3 +262,12 @@ func _vendors(p: Data) -> void:
 	await _click_sale("Sell one")
 	await _click_sale("Confirm sale")
 	check(_reload(p).bag_count("Apple")==44 and p.stack_count("Apple")==4,"Sell a single item from the selected stack at Sora")
+	shop._search.text = "capsule"
+	shop._search.text_changed.emit("capsule")
+	await process_frame
+	await _click_sale("Capsule 1 × 2")
+	await shot("vendor-surplus")
+	await _click_sale("Sell surplus  ·  2")
+	var balance := p.gion_coins
+	await _click_sale("Confirm sale")
+	check(_reload(p).stones==5 and p.gion_coins==balance+50,"Offer only surplus basic capsules and pay per capsule")

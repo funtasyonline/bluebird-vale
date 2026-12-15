@@ -77,6 +77,8 @@ const REQUESTS = ["Party","Trade","PvP"]
 # The original item key is also a save field, a quest reward and a shortcut.
 const CAPSULES := {"stone":20, "capsule_2":40, "capsule_3":60}
 const CAPSULE_PRICES := {"stone":50, "capsule_2":250, "capsule_3":750}
+const HERB_PRICE := 20
+const HEALER_RESERVE := {"herb":3, "stone":5}
 const HERO_ACTIONS = ["skill","strike","guard","herb","stone","capsule_2","capsule_3","eat","wave","map","bag"]
 const PET_ACTIONS = ["Assist","Guard","pet_skill","pet_spell","book"]
 const BAG_SIZE = 60
@@ -113,8 +115,8 @@ var level: int:
 var xp := 0
 var hp := 40
 var mp := 16
-var _herbs := 3
-var _stones := 5
+var _herbs: int = HEALER_RESERVE.herb
+var _stones: int = HEALER_RESERVE.stone
 var herbs: int:
 	get: return _herbs
 	set(value):
@@ -269,9 +271,9 @@ func mark_waypoint(index: int) -> bool:
 func herb_price(buying: bool) -> int:
 	if knows("bargaining"):
 		# Vale uses one vendor for buying and selling the same unlimited stock.
-		var purchase := Formulas.bargain(20,Formulas.rank(self),true)
-		return purchase if buying else mini(purchase,Formulas.bargain(20,Formulas.rank(self),false))
-	return 20 if buying else 10
+		var purchase := Formulas.bargain(HERB_PRICE,Formulas.rank(self),true)
+		return purchase if buying else mini(purchase,Formulas.bargain(HERB_PRICE,Formulas.rank(self),false))
+	return HERB_PRICE if buying else CustomItems.resale(HERB_PRICE)
 
 func trade_herb(buying: bool, area_data) -> bool:
 	if area != "village" or not area_data or area_data.id != area or not area_data.points.has("market") \
@@ -280,7 +282,7 @@ func trade_herb(buying: bool, area_data) -> bool:
 	var price := herb_price(buying)
 	if buying and herbs >= Work.MAX_ITEM_COUNT: return _reject("You cannot carry any more herbs.")
 	if buying and gion_coins < price: return _reject("Not enough coins.")
-	if not buying and herbs <= 3: return _reject("Keep the three herbs supplied by the healer.")
+	if not buying and herbs <= HEALER_RESERVE.herb: return _reject("Keep the three herbs supplied by the healer.")
 	var previous := _snapshot()
 	herbs += 1 if buying else -1
 	gion_coins += -price if buying else price
@@ -434,8 +436,8 @@ func rest() -> void:
 	meals = maxi(meals,3)
 	hp = max_hp()
 	mp = max_mp()
-	herbs = maxi(herbs, 3)
-	stones = maxi(stones, 5)
+	herbs = maxi(herbs, HEALER_RESERVE.herb)
+	stones = maxi(stones, HEALER_RESERVE.stone)
 
 func objective() -> String:
 	if quest == "new":

@@ -11,6 +11,7 @@ const Site = preload("res://scripts/work_site.gd")
 const WINDOW := Vector2(586,405)
 const ROWS := 6
 const INK := Color("#50371f")
+const STORES := {"mark":"gion","market":"village","gion_09":"gion_09"}
 var _profile: Data
 var _area: Areas
 var _npc: String
@@ -24,14 +25,35 @@ var _selected := ""
 var _page := 0
 
 static func in_range(p: Data, area: Areas, npc: String) -> bool:
-	return npc in ["mark","market"] and p.area == area.id and area.points.has(npc) \
+	return STORES.get(npc) == p.area and p.area == area.id and area.points.has(npc) \
 		and p.spot.distance_to(area.points[npc].landing) <= 15
+
+static func is_bound(key: String) -> bool:
+	var id := Data.base_id(key)
+	return id == "egg" or id in Data.Quiz.ITEMS or id in Data.CLASS_OUTFITS or id in Data.GEAR_ITEMS
 
 static func price(key: String) -> int:
 	var id := Data.base_id(key)
+	if id == "herb": return Data.CustomItems.resale(Data.HERB_PRICE)
+	if id in Data.CAPSULE_PRICES: return Data.CustomItems.resale(Data.CAPSULE_PRICES[id])
+	if is_bound(id): return 1 if id == "egg" else 5
 	if id in Data.CustomItems.items: return Data.CustomItems.resale(Data.CustomItems.items[id].price)
 	if id in Data.Loot.GEAR: return Data.Loot.VENDOR_PRICE[Data.Loot.GEAR[id].rarity]
-	return Data.Work.price(id)
+	return mini(Data.CustomItems.MAX_RESALE,Data.Work.price(id))
+
+static func base_price_label(key: String) -> String:
+	return "Base price  " + _coins(price(key))
+
+static func sellable_count(p: Data, key: String) -> int:
+	var id := Data.base_id(key)
+	if id in Data.HEALER_RESERVE:
+		var surplus := maxi(0,p.bag_count(id) - Data.HEALER_RESERVE[id])
+		return mini(p.stack_count(key),surplus)
+	return p.stack_count(key) if id in p.stacks else 0
+
+static func _offer(p: Data, npc: String, key: String) -> int:
+	if npc == "market" and Data.base_id(key) == "herb": return p.herb_price(false)
+	return price(key)
 
 # Mark supplies the town workshops. A full local material consignment
 # earns fame as well as the usual price. Imports never earn fame.
@@ -50,8 +72,8 @@ static func _coins(value: int) -> String:
 
 static func sell(p: Data, area: Areas, npc: String, key: String, count: int) -> bool:
 	if not in_range(p,area,npc): return p._reject("Visit the vendor to sell items.")
-	var value := price(key)
-	if key not in p.bag_slots or value <= 0 or count <= 0 or count > p.stack_count(key):
+	var value := _offer(p,npc,key)
+	if value <= 0 or count <= 0 or count > sellable_count(p,key):
 		return p._reject("That quantity is unavailable.")
 	var before := p._snapshot()
 	p._take_stack(key,count)
@@ -67,7 +89,8 @@ func setup(p: Data, area: Areas, npc: String, icon: Callable) -> void:
 	name = "Vendor"
 	add_theme_stylebox_override("panel",S.frame("indigo"))
 	S.tex(self,Rect2(14,10,37,37),S.texture("bag"))
-	S.label(self,Rect2(58,8,281,40),Areas.NPCS[npc][0] + "  ·  Sell items",21,S.GOLD,false,true)
+	var merchant: String = Areas.NPCS[npc][0] if npc in Areas.NPCS else area.points[npc].title
+	S.label(self,Rect2(58,8,304,40),merchant + "  ·  Sell items",21,S.GOLD,false,true)
 	S.tex(self,Rect2(374,16,24,24),S.texture("money"))
 	_wallet = S.label(self,Rect2(404,11,131,34),"",15,S.GOLD)
 	var close := S.button(self,Rect2(545,13,27,28),"×",closed.emit)
@@ -108,7 +131,7 @@ func _refresh() -> void:
 	var items: Array[String] = []
 	var query := _search.text.strip_edges()
 	for key in _profile.bag_slots:
-		if Data.base_id(key) in Data.CAPSULES or key in ["herb","egg"] or Data.base_id(key) not in _profile.stacks: continue
+		if sellable_count(_profile,key) == 0: continue
 		if query.is_empty() or _profile.item_name(key).containsn(query): items.append(key)
 	items.sort_custom(func(a,b): return _profile.bag_slots[a] < _profile.bag_slots[b])
 	var pages := maxi(1,ceili(items.size()/float(ROWS)))
@@ -135,9 +158,9 @@ func _tab_row(key: String, index: int) -> Button:
 	var row := S.button(_list,Rect2(0,index*38,285,36),"",_select.bind(key))
 	var id := Data.base_id(key)
 	var item := _profile.item_name(key)
-	var count := _profile.stack_count(key)
+	var count := sellable_count(_profile,key)
 	row.accessibility_name = "%s × %d" % [item,count]
-	row.tooltip_text = "%s  ·  Slot %d" % [item,_profile.bag_slots[key]+1]
+	row.tooltip_text = "%s  ·  Slot %d\n%s" % [item,_profile.bag_slots[key]+1,base_price_label(key)]
 	if key == _selected: row.add_theme_stylebox_override("normal",S.frame("jade"))
 	var tint := Data.Loot.color(Data.Loot.GEAR[id].rarity) if id in Data.Loot.GEAR else S.CREAM
 	var title := S.label(row,Rect2(43,0,192,36),item,13,tint)
@@ -153,20 +176,18 @@ func _details(pending := 0) -> void:
 	_clear(_card)
 	if _selected.is_empty():
 		S.tex(_card,Rect2(93,49,74,74),S.texture("bag"))
-		var note := S.label(_card,Rect2(20,128,220,105),"I buy materials, crafted goods and accessories from your travels.",15,INK,true)
+		var note := S.label(_card,Rect2(20,128,220,105),"I buy materials, crafted goods, accessories and spare supplies.",15,INK,true)
 		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		return
-	var count := _profile.stack_count(_selected)
-	var amount := price(_selected)
+	var count := sellable_count(_profile,_selected)
+	var amount := _offer(_profile,_npc,_selected)
 	var tile := S.plate(_card,Rect2(95,15,70,70),"inset")
 	_draw_item(tile,Rect2(6,6,58,58),_selected)
 	var title := S.label(_card,Rect2(9,90,242,47),"",15,INK,true,true)
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	title.text = _profile.item_name(_selected)
 	if title.get_minimum_size().y > 47: title.add_theme_font_size_override("font_size",12)
-	var place: int = _profile.bag_slots[_selected] + 1
-	var detail := "Slot %d   ·   %s" % [place,_coins(amount)]
-	if count > 1: detail += " each"
+	var detail := "Slot %d  ·  %s" % [_profile.bag_slots[_selected]+1,base_price_label(_selected)]
 	S.label(_card,Rect2(8,137,244,24),detail,13,INK,true)
 	if pending > 0:
 		var bonus:=fame(_npc,_selected,pending)
@@ -178,16 +199,22 @@ func _details(pending := 0) -> void:
 	else:
 		S.button(_card,Rect2(13,169,234,33),"Sell one",_details.bind(1),true)
 		if count > 1:
-			S.button(_card,Rect2(13,208,234,33),"Sell stack  ·  %d" % count,_details.bind(count))
-		S.label(_card,Rect2(5,252,250,30),"Sell 20 for fame here." if fame(_npc,_selected,20) else "Review the total before selling.",12,INK,true)
+			var action := "Sell stack" if count == _profile.stack_count(_selected) else "Sell surplus"
+			S.button(_card,Rect2(13,208,234,33),"%s  ·  %d" % [action,count],_details.bind(count))
+		var hint := "Review the total before selling."
+		if amount != price(_selected): hint = "Bargaining  ·  %s each" % _coins(amount)
+		elif count < _profile.stack_count(_selected): hint = "The healer’s supplies stay with you."
+		elif fame(_npc,_selected,20): hint = "Sell 20 for fame here."
+		S.label(_card,Rect2(5,252,250,30),hint,12,INK,true)
 
 func _sell(key: String, count: int) -> void:
 	var caption := _profile.item_name(key)
 	var entire_slot := _profile.stack_count(key) == count
+	var balance := _profile.gion_coins
 	if not sell(_profile,_area,_npc,key,count):
 		_message.text = _profile.error_message
 	else:
-		_message.text = "Sold %d × %s for %s." % [count,caption,_coins(count*price(key))]
+		_message.text = "Sold %d × %s for %s." % [count,caption,_coins(_profile.gion_coins-balance)]
 		var bonus:=fame(_npc,key,count)
 		if bonus: _message.text+="  +%d fame"%bonus
 		sold.emit(_message.text)

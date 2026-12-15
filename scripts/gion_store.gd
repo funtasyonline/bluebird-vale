@@ -63,7 +63,7 @@ static func open(game,notice:="",page:=0,merchant:="",back:=Callable()) -> void:
 	for i in mini(PAGE_SIZE,goods.size()-page*PAGE_SIZE):
 		var item: String = goods[page*PAGE_SIZE+i]
 		var row:=S.plate(panel,Rect2(14+295*floori(i/6.0),70+44*(i%6),287,41),"indigo")
-		var tooltip := "In your bag   %d"%p.bag_count(item)
+		var tooltip := "%s each\nIn your bag   %d" % [game.Vendor.base_price_label(item),p.bag_count(item)]
 		if item in p.CAPSULES:
 			S.tex(row,Rect2(6,5,30,30),game.hud.panels.item_icon(item))
 			S.label(row,Rect2(42,2,140,20),p.item_name(item),14,S.GOLD)
@@ -80,7 +80,7 @@ static func open(game,notice:="",page:=0,merchant:="",back:=Callable()) -> void:
 			var note: String = p.item_note(item)
 			if definition.description != "" and definition.description != note: note += "\n" + definition.description
 			tooltip = definition.name + "\n" + note + "\n" + tooltip
-			row.tooltip_text = tooltip
+		row.tooltip_text = tooltip
 		var buy:=S.button(row,Rect2(188,5,93,31),"%d coins"%price(p,item),_buy.bind(game,item,page,merchant,back),true)
 		buy.disabled=p.gion_coins<price(p,item)
 		buy.tooltip_text=tooltip
@@ -89,7 +89,7 @@ static func open(game,notice:="",page:=0,merchant:="",back:=Callable()) -> void:
 		footer.size.x -= 110
 		S.button(panel,Rect2(495,338,100,31),"Back",back)
 	if notice.is_empty():
-		notice = "Hover for details. Click a price to buy one." if merchant else "Sell surplus goods to Mark at the market."
+		notice = "Hover for details. Click a price to buy one." if merchant else "Hover for the base price per item. Click a price to buy the listed quantity."
 	var status := S.label(panel,footer,"",14,S.INK,true)
 	status.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	status.text = notice

@@ -18,6 +18,8 @@ func _catalog() -> void:
 	# More than one page of new items. Use the editor's actual write path
 	# in the isolated test directory, leaving project content untouched.
 	for i in 10: rows["item_%d" % i] = Items.defaults("material")
+	rows.item_0.price = 1
+	rows.item_1.price = 9999
 	var path := test_dir.path_join("items.json")
 	var file := FileAccess.open(path,FileAccess.WRITE)
 	file.store_string("{}")
@@ -25,6 +27,8 @@ func _catalog() -> void:
 	check(Items.ContentFile.save(path,rows,"{}".sha256_text()).error == "","Save item definitions")
 	Items.items = Items.load_items(path)
 	check(Items.validate(Items.items) == "","Round-trip each item type")
+	check(Vendor.price("item_0")==1 and Vendor.price("item_1#1")==1000,"Keep custom resale prices between 1 and 1,000 coins")
+	check(Vendor.price("item_book")==5 and Vendor.price("item_tea")==5,"Value archived gear and consumables")
 	for id in ["ring","item_","item_a#1","item_Upper","item_1-2"]:
 		check(Items.validate({id:rows.item_opal}) != "","Reject invalid ID " + id)
 	for change in [{"name":"   "},{"icon":"unknown"},{"price":1.5},{"price":0},{"archived":1},
@@ -61,10 +65,11 @@ func run() -> void:
 	game.enter_world(p)
 	await _settle()
 	var area: Areas = game.world.area
+	check(Store.price(p,"item_1")==9999,"Keep the merchant's original asking price")
 	check(not Store.purchase(p,area,"item_tea"),"Store requires proximity")
 	game.world.relocate(area.points.gion_09.landing)
 	check(not Store.purchase(p,area,"item_tea"),"Cannot buy outside the store")
-	game.interact("gion_09")
+	await _visit("gion_09")
 	area=game.world.area
 	game.world.relocate(area.points.gion_09.landing)
 	check(not Store.purchase(p,area,"item_book") and not Store.purchase(p,area,"item_missing"),"No archived or invalid purchases")

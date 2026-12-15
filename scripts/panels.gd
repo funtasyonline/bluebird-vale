@@ -6,6 +6,7 @@ signal pet_fed(id: String)
 signal drop_egg_requested
 signal field_skill(id: String)
 const Data = preload("res://scripts/profile.gd")
+const Vendor = preload("res://scripts/vendor.gd")
 const SkillBook = preload("res://scripts/skill_book.gd")
 const Combat = preload("res://scripts/combat.gd")
 const S = preload("res://scripts/skin.gd")
@@ -91,6 +92,7 @@ var _gear_buttons := {}
 var _preview_facing := 1
 var increases: Array[Button] = []
 var _item_name: Label
+var _item_price: Label
 var _item_note: Label
 var _cell := 55
 
@@ -697,11 +699,12 @@ func _inventory(f: Panel) -> void:
 	_scroll.page = 1
 	_scroll.value_changed.connect(func(value: float): change_page(int(value)))
 	var details := S.plate(f, Rect2(10,f.size.y-60,w-20,54), "inset")
-	_item_name = S.label(details, Rect2(8,2,w-112,24), "", 14, S.GOLD, false, true)
+	_item_name = S.label(details, Rect2(8,1,w-112,17), "", 14, S.GOLD, false, true)
 	_item_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	_item_note = S.label(details, Rect2(8,26,w-36,23), "", 12, S.CREAM)
+	_item_price = S.label(details, Rect2(8,18,w-123,17), "", 12, S.GOLD)
+	_item_note = S.label(details, Rect2(8,35,w-36,17), "", 12, S.CREAM)
 	_item_note.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	for label in [_item_name,_item_note]: label.mouse_filter = Control.MOUSE_FILTER_PASS
+	for label in [_item_name,_item_price,_item_note]: label.mouse_filter = Control.MOUSE_FILTER_PASS
 	item_action = S.button(details, Rect2(w-108,2,80,25), "", func(): use_item(item_key,_worn), true)
 	_offer_food = S.button(details,Rect2(w-108,27,80,23),"Feed pet",_from_bag)
 	_offer_food.tooltip_text = "Choose a companion and review the serving first."
@@ -759,6 +762,17 @@ func _equipment_grid(sheet: Panel) -> void:
 			b.accessibility_description = "%s  ·  %s\nUnequipping pauses %s." % [_gear_element(slot),profile.pet_name(holder),role.capitalize()]
 		b.tooltip_text += "\n" + b.accessibility_description
 
+func _sale_hint(key: String, worn: bool) -> String:
+	if Vendor.is_bound(key): return "Bound · Cannot sell"
+	if worn: return "Unequip to sell."
+	var id := Data.base_id(key)
+	var shops := "Sell at the Gion Store, to Mark in Gion or to Sora in Bluebird Village."
+	if id in Data.HEALER_RESERVE:
+		var count := Vendor.sellable_count(profile,key)
+		if count == 0: return "Keep %d in reserve. No extras to sell." % Data.HEALER_RESERVE[id]
+		return "Keep %d in reserve. You can sell %d from this stack.\n%s" % [Data.HEALER_RESERVE[id],count,shops]
+	return shops
+
 func _bind_use(b: Button, key: String, worn := false) -> void:
 	var id := Data.base_id(key)
 	var note := profile.item_note(id)
@@ -782,8 +796,11 @@ func _bind_use(b: Button, key: String, worn := false) -> void:
 		b.tooltip_text += "\n" + Data.Work.source(id)
 		var sources := Data.Loot.sources(id)
 		if not sources.is_empty(): b.tooltip_text += "  ·  " + sources
-	if not worn and id in profile.stacks and id not in Data.CAPSULES: b.tooltip_text += "\nSell to Mark in Gion or Sora in Bluebird Village."
-	if not worn and Data.stack_limit(id) > 1:
+	b.tooltip_text += "\n" + Vendor.base_price_label(key)
+	var stackable := Data.stack_limit(id) > 1
+	if stackable: b.tooltip_text += " each"
+	b.tooltip_text += "\n" + _sale_hint(key,worn)
+	if not worn and stackable:
 		b.tooltip_text += "\nStack %d / %d  ·  %d in inventory" % [profile.stack_count(key),Data.STACK_SIZE,profile.bag_count(id)]
 	b.gui_input.connect(func(e):
 		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_RIGHT:
@@ -942,6 +959,8 @@ func select_item(key: String, worn := false) -> void:
 	_item_name.add_theme_color_override("font_color",S.GOLD)
 	_item_name.tooltip_text = ""
 	_item_name.size.x = _item_name.get_parent().size.x - 16
+	_item_price.visible = not id.is_empty()
+	_item_note.tooltip_text = ""
 	_offer_food.hide()
 	_drop_egg.hide()
 	_item_note.size.x = _item_note.get_parent().size.x - 16
@@ -952,6 +971,8 @@ func select_item(key: String, worn := false) -> void:
 		return
 	_item_name.text = profile.item_name(id)
 	_item_name.tooltip_text = _item_name.text
+	_item_price.text = Vendor.base_price_label(key)
+	_item_price.tooltip_text = _sale_hint(key,worn)
 	var note := profile.item_note(id)
 	var gear := Data.gear_item(id,profile.job)
 	var effect := Data.item_effect(id)

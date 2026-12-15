@@ -42,7 +42,9 @@ Press **J** or click the book beside the objective to see active and completed q
 
 When the field reappears after a fight, review XP, coins, loot, quest progress and companion gains. Choose **Continue** to walk again. Open [Inventory](docs/funtasy/field/inventory-roster.webp) with **I** to find materials alongside equipment, supplies and crafted goods. Stackable goods fill slots in groups of 40. Each piece of gear gets its own slot, including duplicates. [See the quests and drop rules](project.md#milestone-2-quests-and-loot).
 
-To sell goods, visit **Mark in Gion** or choose **Sell items** at **Sora’s stall in Bluebird Village**. Select an item [at the vendor](docs/funtasy/milestone2/vendor.png), choose one item or the current stack and confirm the price. Equipped gear stays with you.
+Select an item in **Inventory** to see its **Base price**. A normal store pays that amount for one item, between 1 and 1,000 coins. Visit **Gion Store #9**, **Mark in Gion** or **Sora in Bluebird Village** to sell. Choose one item or the available stack and confirm the total.
+
+Unequip gear before selling it. Bound gifts and the Beast Egg stay with you. Vendors buy herbs beyond the first three and basic capsules beyond the first five.
 
 ## Gion companions
 
