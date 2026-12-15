@@ -2,14 +2,14 @@
 
 FUNTASY ONLINE is a 2.5D, class-based pet RPG in Godot 4.8. This offline prototype covers the first errand, from meeting Jeff in Town Center to capturing a wild pet in Gion. Use the same GitHub checkout after the name change.
 
-![Gion’s fountain and the revised HUD](docs/funtasy/spring.webp)
+![Gion’s fountain and the revised HUD](docs/funtasy/gion-review/plaza.png)
 
 ## Gion changes for December 15
 
 - The twelve starter appearances use the supplied Human, Elf and Dwarf portraits. [Traveler models](scripts/traveler_models.gd) shapes the hair, face, outfit and body on the shared rig. The portraits show one angle each. Side and back surfaces are interpretations. The optional Rowan model, save indices, dyes and equipment sockets remain available.
 - Starter clothing has no equipment attached. The inventory controls wearable gear. The [wardrobe tests](tests/wardrobe.gd) check that the correct layers show for each combination.
 - [Companion poses](scripts/gion_pet.gd) add individual idle gestures. The Wood Rat sniffs and flicks its bud, Metal Slug blinks its shutters in sequence, Water Spider taps one leg at a time, Fire Beetle fans its wings, Earth Slime slumps and rebounds, Light Bull lifts its chin and Dark Sheep looks over its shoulder. Walking and attack poses take priority.
-- The [shared theme](scripts/skin.gd) uses parchment, chestnut leather, stitched edges and brass details. The HUD retains its original controls and layout. Older screenshots below may show the previous palette.
+- The [shared theme](scripts/skin.gd) uses parchment, chestnut leather, stitched edges and brass details. The HUD retains its original controls and layout. The [character lineup](docs/funtasy/gion-review/travelers.png), [companion lineup](docs/funtasy/gion-review/companions.png) and [plaza](docs/funtasy/gion-review/plaza.png) are Godot development captures from this pass. They precede final adjustments to hair, clothing, chat and the minimap. Older walkthrough screenshots may show the previous palette.
 - [Gion](scripts/gion.gd) defines the rails, openings and safe rectangle in map coordinates. The [field](scripts/world.gd) and [overview](scripts/minimap.gd) draw the same spans. Each side has a single opening on the main road. The fence, the pond meadow and the village interior are safe. Leave before casting Dark Ritual. A rejected cast costs no mana.
 - Regular characters are the default. Ctrl+X shows skills earned by class, level and trials. At levels 10 and 60 the eligible class choices appear. The all-skills option still uses separate test saves.
 - The battle ends after its last animation. [Main](scripts/main.gd) restores the field and HUD, then opens [the results panel](scripts/battle_rewards.gd) after the fade. The panel keeps movement paused and allows a failed save to be retried without awarding loot twice.
@@ -57,7 +57,7 @@ Use **Play.cmd** or **F5** for the complete sequence. **Play Gion.cmd** and F6 o
 
 The [account gate](scripts/local_account.gd) runs in a thread. A local account file stores a random 16-byte salt and a 32-byte PBKDF2-HMAC-SHA256 verifier with 600,000 rounds. Character saves keep their original profile keys. This offline prototype has no online authentication service, email recovery or server authority. Local files are editable by anyone with filesystem access. Keep using a separate game-only password.
 
-[Compare the twelve starters](docs/funtasy/travelers-front.webp), [their class gear](docs/cast/rowan/travelers-geared.png) and [Rowan’s wardrobe](docs/cast/rowan/rowan-kits.png). The [model definitions](scripts/traveler_models.gd) mount the [Blender sculpts](docs/cast/rowan/README.md#playable-travelers) on a shared articulated body. Each starter has a fitted outfit. Equipped gear takes priority in each occupied slot. The saved model indexes and dyes are unchanged. At **Gion’s Tailor (5)**, Human males can switch between Tobi, Kale and Rowan. Diviners of every race can claim the [Wayfarer kit](docs/cast/rowan/README.md#rowan-and-the-wayfarer-kit) with four free bag slots.
+[Compare the twelve starters](docs/funtasy/gion-review/travelers.png), [their class gear](docs/cast/rowan/travelers-geared.png) and [Rowan’s wardrobe](docs/cast/rowan/rowan-kits.png). The [model definitions](scripts/traveler_models.gd) mount the [Blender sculpts](docs/cast/rowan/README.md#playable-travelers) on a shared articulated body. Each starter has a fitted outfit. Equipped gear takes priority in each occupied slot. The saved model indexes and dyes are unchanged. At **Gion’s Tailor (5)**, Human males can switch between Tobi, Kale and Rowan. Diviners of every race can claim the [Wayfarer kit](docs/cast/rowan/README.md#rowan-and-the-wayfarer-kit) with four free bag slots.
 
 | Race | Male 1 | Male 2 | Male 3 | Female 1 | Female 2 |
 | --- | --- | --- | --- | --- | --- |
@@ -87,7 +87,7 @@ The seven reference images informed the shapes and materials. The editable sculp
 
 ### Starter roster
 
-[See the seven miniature models](docs/funtasy/Gion-companions.png). The species list in [pet_stats.gd](scripts/pet_stats.gd) drives egg rolls, new preview companions and skill testing. New eggs roll once with a 1 in 7 chance per species. An egg already recorded in a save keeps its result. Earlier companions keep their stats, progress and collection entries.
+[See the seven miniature models](docs/funtasy/gion-review/companions.png). The species list in [pet_stats.gd](scripts/pet_stats.gd) drives egg rolls, new preview companions and skill testing. New eggs roll once with a 1 in 7 chance per species. An egg already recorded in a save keeps its result. Earlier companions keep their stats, progress and collection entries.
 
 | Pet | Look for it in Gion | Skill | Spell | Growth |
 | --- | --- | --- | --- | --- |
