@@ -120,6 +120,7 @@ static func field_error(p, id: String) -> String:
 	match row.effect:
 		"dark_ritual":
 			if p.area not in ["gion","village"] or p.quest != "complete": return "Use in Gion or Bluebird Village."
+			if p.area=="gion" and Areas.Gion.sheltered(p.spot): return "Leave the village gates to start a battle."
 		"chaos_gate","rainbow_bridge","town_portal":
 			if p.quest != "complete": return "Finish the Village Head’s errand first."
 		"bridge_of_light","home_portal":

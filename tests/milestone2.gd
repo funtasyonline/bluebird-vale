@@ -26,7 +26,7 @@ func _traveler(job: String, slot: int) -> Data:
 	p.hero_name = "Rowan"
 	p.job = job
 	p.starter_pool = ["light_bull"]
-	check(Journal.entries(p).size()==1 and not Journal.accept(p,"orchard"),"Tutorial gates Gion")
+	check(Journal.entries(p).is_empty() and not Journal.accept(p,"orchard"),"Tutorial gates Gion")
 	check(p.accept_quest(),"Accept tutorial")
 	p.area = "dungeon"
 	for chest in Data.CHESTS: check(p.claim(chest),"Open "+chest)
@@ -89,7 +89,7 @@ func _rules() -> void:
 		check(not Journal.turn_in(p,id).is_empty(),"Return to Mika for "+id)
 	check(Journal.accept(p,"lantern") and Journal.ready(p,"lantern"),"Use Coal from previous hunt")
 	check(not Journal.turn_in(p,"lantern").is_empty() and p.quantity("Coal")==1,"Leave extra Coal")
-	check(loaded.load_profile(1) and Journal.entries(loaded).size()==10+Data.Stories.ROUTES.size(),"Save and restore final story")
+	check(loaded.load_profile(1) and Journal.entries(loaded).size()==1+loaded.contracts.size(),"Save and restore final story")
 	var rank := Data.PetStats.MAX_LEVEL - 1
 	p.pet_progress[p.pet].level = rank
 	p.pet_progress[p.pet].xp = Data.PetStats.threshold(rank) - 1
@@ -116,7 +116,9 @@ func _journey() -> void:
 	await tap(KEY_J)
 	if not check(game.modal!=null,"J opens the journal"): return
 	await shot("available")
-	press(game.modal,"Find Mika")
+	check(Journal.active(p)=="" and Journal.entries(p).size()==1,"No available quests in journal")
+	game.close_modal()
+	await _visit("host")
 	await until_still()
 	await _settle()
 	if not check(game.modal!=null,"Walk to Mika"): return
@@ -151,7 +153,9 @@ func _journey() -> void:
 	await click_control(arena.target_button)
 	await tap(KEY_F7)
 	await until_acted()
-	if not check(arena.reward_panel!=null,"Results open after final impact"): return
+	check(game.receipt==null,"No panel during the return fade")
+	await until_revealed()
+	if not check(game.arena==null and game.receipt!=null and game.world.hero.visible and game.world.blocked,"Open results over the field"): return
 	await shot("rewards")
 	check(fight.player_xp==12 and fight.coins_awarded==12 and fight.drops.size()>=2 and p.quantity("orchard_ring")==1,"Show real gear, materials, coins and XP")
 	check(p.level==2 and fight.growth_awarded.size()==3 and fight.free_awarded==3,"Show level gains")
@@ -159,10 +163,10 @@ func _journey() -> void:
 	var saved := _resume()
 	check(saved.contracts==p.contracts and saved.random_growth==p.random_growth and saved.quantity("Apple")==1,"Saved while popup is open")
 	var old := p._snapshot()
-	arena.result()
+	await game.return_from_battle()
 	fight._reward()
-	check(old==p._snapshot() and arena.find_children("BattleRewards","Panel",true,false).size()==1,"Repeated callback pays once")
-	press(arena,"Spend attribute points")
+	check(old==p._snapshot() and game.modal.find_children("BattleRewards","Panel",true,false).size()==1,"Repeated callback pays once")
+	press(game.receipt,"Spend attribute points")
 	await until_revealed()
 	await _settle()
 	if not check(game.hud.panels.windows.has("status"),"Spend shortcut opens the sheet"): return
@@ -186,13 +190,14 @@ func _journey() -> void:
 	await click_control(arena.target_button)
 	await tap(KEY_F7)
 	await until_acted()
-	check(not arena.reward_panel.ensure_saved(),"Pending rewards block close while saving fails")
-	check(press(arena,"Retry save"),"Failure keeps a retryable receipt")
+	await until_revealed()
+	check(not game.receipt.ensure_saved(),"Pending rewards block close while saving fails")
+	check(press(game.receipt,"Retry save"),"Failure keeps a retryable receipt")
 	await shot("retry")
 	Data.save_root = test_dir
-	press(arena,"Retry save")
+	press(game.receipt,"Retry save")
 	check(_resume().quantity("Apple")==2,"Retry saves drops once")
-	press(arena,"Return to field")
+	press(game.receipt,"Continue")
 	await until_revealed()
 	game.world.relocate(game.world.area.points.host.landing)
 	game.interact("host")

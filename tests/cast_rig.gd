@@ -33,7 +33,9 @@ func _palette(figure: Figure, original := false) -> Dictionary:
 				_check(false, figure.kind + " lost its miniature lighting")
 				continue
 			var tint: Color = brush.get_shader_parameter("pigment")
-			if original and not source.albedo_color.is_equal_approx(tint):
+			# Cloth, iris and hair are fitted to the selected portrait at runtime.
+			var fitted := figure.traveler and (source.resource_name.begins_with("Hair") or source.resource_name in ["Linen","Cream","TailoredCloth","Pigment_225065","Pigment_55a2a6"])
+			if original and not fitted and not source.albedo_color.is_equal_approx(tint):
 				_check(false, "Changed original swatch " + source.resource_name)
 			result[source.resource_name] = tint
 	_check(not result.is_empty(), figure.kind + " uses imported geometry")
@@ -221,6 +223,9 @@ func _run() -> void:
 	_grip(plain.figure,"R","")
 	_poses(plain.figure)
 	var original := _palette(plain.figure, true)
+	_check(original.get("Hair")==Figure.Models.default_hair("human",false,0),"Tobi uses his natural hair pigment")
+	_check(original.get("Linen")==Color(Figure.Models.LOOKS.human[0][3]),"Tobi uses his undyed linen swatch")
+	_check(original.has("TailoredCloth"),"The plain outfit is fitted to the character")
 	for part in ["Cape", "Cloak", "Capelet", "Harness"]:
 		_check(plain.figure.body.find_child(part, true, false) == null, "Removed mesh absent from player rig: " + part)
 	var hand := plain.figure.elbows[0].get_node("HandL")

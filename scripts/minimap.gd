@@ -14,7 +14,7 @@ var work_labels := {}
 func _draw() -> void:
 	if not is_instance_valid(world): return
 	var area: Areas = world.area
-	draw_rect(Rect2(Vector2.ZERO,size),Color("#0b1320"))
+	draw_rect(Rect2(Vector2.ZERO,size),Color("#241810"))
 	var bounds := Rect2(area.floor_outline[0],Vector2.ZERO)
 	for p in area.floor_outline: bounds = bounds.expand(p)
 	scale_factor = minf((size.x-16)/bounds.size.x,(size.y-16)/bounds.size.y)
@@ -67,14 +67,14 @@ func _draw() -> void:
 			draw_arc(at,6.5,0,TAU,20,Color("#593618"),3.5,true)
 			draw_arc(at,6.5,0,TAU,20,S_GOLD,1.65,true)
 		var radius := 4.0 if overview else 2.4
-		draw_circle(at,radius+1,Color("#192643"),true,-1,true)
+		draw_circle(at,radius+1,Color("#39241a"),true,-1,true)
 		draw_circle(at,radius,color,true,-1,true)
 		if overview and (area.id!="gion" or key.begins_with("portal_")):
 			var title: String = point.title.split(" · ")[0]
 			if point.kind=="door" and not Areas.can_travel(world.profile,key): title+=" (locked)"
 			var width := get_theme_default_font().get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,11).x
 			var offset := Vector2(clampf(at.x-width/2,1,size.x-width),at.y+16 if at.y<size.y-22 and key!="hall" else at.y-9)
-			draw_string_outline(get_theme_default_font(),offset,title,HORIZONTAL_ALIGNMENT_LEFT,-1,11,3,Color("#18202a"))
+			draw_string_outline(get_theme_default_font(),offset,title,HORIZONTAL_ALIGNMENT_LEFT,-1,11,3,Color("#301c13"))
 			draw_string(get_theme_default_font(),offset,title,HORIZONTAL_ALIGNMENT_LEFT,-1,11,Color.WHITE)
 	var hero: Vector2 = origin + world.hero.position*scale_factor
 	if not world.path.is_empty():
@@ -84,7 +84,7 @@ func _draw() -> void:
 		draw_circle(route[-1],3.2,Color("#ffef97"))
 	var forward := Vector2.DOWN.rotated(-world.hero.facing*PI/4)
 	var side := forward.orthogonal()
-	draw_circle(hero,5,Color("#343249"))
+	draw_circle(hero,5,Color("#402619"))
 	draw_colored_polygon(PackedVector2Array([hero+forward*6,hero-forward*4+side*3.9,hero-forward*4-side*3.9]),Color.WHITE)
 
 func _gion() -> void:
@@ -94,6 +94,13 @@ func _gion() -> void:
 		var line := PackedVector2Array()
 		for p in Areas.Gion.vertices(road,1): line.append(origin+p*scale_factor)
 		draw_polyline(line,Color("#dec591"),maxf(1,road[0]*2*k),true)
+	# Draw exactly the same rails and gate openings as the walkable field.
+	for bay in world.area.scenery:
+		if bay.kind!="palisade": continue
+		var first:Vector2=origin+bay.pos*scale_factor
+		var last:Vector2=first+bay.span*scale_factor
+		draw_line(first,last,Color("#674024"),2.6 if overview else 1.4,true)
+		if overview: draw_line(first-Vector2.DOWN,last-Vector2.DOWN,Color("#ffdb88"),.9,true)
 	var pond := PackedVector2Array()
 	for p in Areas.Gion.vertices(Areas.Gion.SHORE): pond.append(origin+p*scale_factor)
 	draw_colored_polygon(pond,Color("#27869c"))

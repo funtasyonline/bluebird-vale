@@ -10,7 +10,7 @@ void vertex() {
 	tip = smoothstep(.016,.55,COLOR.b);
 	coord = VERTEX;
 	float phase = 11. * VERTEX.x + 4. * VERTEX.y + 12. * VERTEX.z + TIME*2.3;
-	VERTEX.x += tip*.079*sin(phase);
+	VERTEX.x += tip*.11*sin(phase);
 	VERTEX.y += tip*(.087*cos(phase*.84)+.049*sin(TIME*3.));
 }
 
@@ -20,5 +20,5 @@ void fragment() {
 	float thread=pow(ripple,6.);
 	vec3 shadow=mix(vec3(.055,.058,.118),vec3(.156,.106,.314),tip);
 	ALBEDO=shadow+vec3(.28,.26,.72)*(edge+.38*thread);
-	ALPHA=clamp((1.-tip*.91)*(.56+.35*edge+.18*thread),0.,.94);
+	ALPHA=clamp((1.-tip*.97)*(.43+.46*edge+.22*thread),0.,.94);
 }

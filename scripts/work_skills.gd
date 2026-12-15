@@ -130,7 +130,7 @@ static func lessons(building: String) -> Array:
 	return trades
 
 static func can_study(profile, area, skill: String) -> bool:
-	if not local_trade(skill) or profile.area not in ["gion",teacher(skill)] or area.id!=profile.area: return false
+	if not local_trade(skill) or profile.area != teacher(skill) or area.id!=profile.area: return false
 	var point: Dictionary=area.points.get(teacher(skill),{})
 	return point.get("kind")=="site" and profile.spot.distance_to(point.landing)<=RANGE
 
@@ -142,6 +142,7 @@ static func at_station(profile, area, skill: String, index := 0) -> bool:
 	var key := station(skill,index)
 	if not area.points.has(key): return false
 	var point: Dictionary = area.points[key]
+	if point.kind=="site" and profile.area!=key: return false
 	if point.kind=="work" and profile.spot.distance_to(point.pos)<=RANGE: return true
 	return profile.spot.distance_to(point.landing) <= RANGE
 

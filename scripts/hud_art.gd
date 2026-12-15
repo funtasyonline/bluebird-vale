@@ -58,7 +58,7 @@ static func field(parent: Node,r: Rect2,hint: String,limit: int) -> LineEdit:
 	edit.max_length = limit
 	edit.add_theme_font_size_override("font_size",12)
 	edit.add_theme_color_override("font_color",S.CREAM)
-	edit.add_theme_color_override("font_placeholder_color",Color("#acbfd4"))
+	edit.add_theme_color_override("font_placeholder_color",Color("#dfc29b"))
 	edit.add_theme_color_override("caret_color",S.GOLD)
 	var paper := S.frame("inset").duplicate() as StyleBoxFlat
 	paper.set_content_margin(SIDE_LEFT,6)
@@ -75,7 +75,7 @@ static func field(parent: Node,r: Rect2,hint: String,limit: int) -> LineEdit:
 
 static func meter(parent: Node,r: Rect2,fill: String) -> ProgressBar:
 	var gauge := S.bar(parent,r,0,100,Color.WHITE)
-	gauge.add_theme_stylebox_override("background",S.box(Color("#091627"),Color("#384960"),2))
+	gauge.add_theme_stylebox_override("background",S.box(Color("#29180f"),Color("#855637"),2))
 	gauge.add_theme_stylebox_override("fill",face(fill))
 	return gauge
 

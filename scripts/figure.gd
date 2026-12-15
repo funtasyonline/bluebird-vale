@@ -360,7 +360,7 @@ func _traveler(coat: Color, hair: Color, skin: Color, look: int, feminine: bool,
 	if not coat.is_equal_approx(Color("#286653")): dyes["Trim"] = coat
 	var look_data := Models.variant(kind,feminine,look)
 	model_id = look_data[0]
-	if not hair.is_equal_approx(Color(look_data[1])): dyes["Hair"] = hair
+	if model_id!="Rowan" or not hair.is_equal_approx(Color(look_data[1])): dyes["Hair"] = hair
 	if not skin.is_equal_approx(Color("#efbd95")): dyes["Skin"] = skin
 	var rig := ROWAN.instantiate() as Node3D
 	body = rig.get_node("Body")
@@ -378,7 +378,9 @@ func _traveler(coat: Color, hair: Color, skin: Color, look: int, feminine: bool,
 		source.free()
 		chest.add_child(head)
 		head.transform = socket
-		Models.fit(body,head,kind,feminine)
+	if model_id!="Rowan":
+		Models.fit(body,head,kind,feminine,model_id)
+		Models.bare_head(head,model_id)
 		if not equipment.has("chest"):
 			dyes["Linen"] = Color(look_data[3])
 			dyes["Cream"] = Color(look_data[3]).lerp(Color("#8b5a32"),.29)
@@ -395,7 +397,7 @@ func _traveler(coat: Color, hair: Color, skin: Color, look: int, feminine: bool,
 		arms.append(arm)
 		elbows.append(arm.get_node("Elbow" + side))
 	Gear.apply(self,equipment,job,dyes)
-	Models.tailor(self,look_data,coat,skin,equipment)
+	Models.tailor(self,look_data,coat,skin,equipment,hair)
 
 func _pet() -> void:
 	body = _model(PETS[kind])
@@ -522,7 +524,7 @@ func _traveler_pose(stride: float, walk: float, time: float, hit: float) -> void
 			elbow.rotation = Vector3(-0.65, 0, 0)
 		else:
 			arm.rotation = Vector3(0.074 * idle + 0.39 * swing + 0.028 * rest, 0,
-					side * (0.118 + 0.047 * walk + 0.022 * rest))
+					side * ((0.216 if model_id in ["Kilroy","Teddy","Faye"] else 0.157) + 0.047 * walk + 0.022 * rest))
 			elbow.rotation = Vector3(-0.31 + 0.12 * swing - 0.035 * rest, 0, 0)
 		if i == carry_hand:
 			arm.rotation.x -= maxf(0, hit) * 1.08

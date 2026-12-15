@@ -70,10 +70,10 @@ void fragment() {
 	} else if (finish < 2.5) {
 		// A sky band, a darker horizon and a narrow ground reflection.
 		float axis=n.y-.32*n.x;
-		color+=paint*(.125*smoothstep(.0,.42,axis)-.27*exp(-pow(abs(axis+.11)*6.,2.)));
+		color+=paint*(.165*smoothstep(.0,.42,axis)-.31*exp(-pow(abs(axis+.11)*6.,2.)));
 		color+=sky*(.138*soft+.27*sharp+.185*rim)+honey*.15*exp(-pow(abs(axis+.42)*11.,2.));
 		// Tiny nicks soften the reflected sky on cast metal.
-		color+=.034*grain+.074*pow(curve,23.);
+		color+=.05*grain+.113*pow(curve,23.);
 	} else if (finish < 3.5) {
 		color+=sky*(.11*soft+.28*sharp+.18*rim);
 		color+=paint*(.065+.33*pow(max(0.,dot(n,normalize(vec3(.1,-.82,.65)))),9.));
@@ -91,7 +91,7 @@ void fragment() {
 		float groove=abs(fract(line*.42)-.5);
 		float stroke=1.-smoothstep(.014,.064,groove);
 		float fade=clamp(1.-fwidth(line),0.,1.);
-		color*=1.-fade*stroke*(.17+.11*sin(local.y*40.+line));
+		color*=1.-fade*stroke*(.24+.17*sin(local.y*40.+line));
 		color+=honey*(.06*soft+.15*rim)+grain*.025;
 	} else if (finish==13.) {
 		color+=vec3(.22,.18,.8)*(.16+edge*.8+.13*sin(local.y*15.+local.z*9.-TIME*3.));
@@ -112,23 +112,23 @@ void fragment() {
 		float strength=(molten?1.:clamp(.72+.42*sin(p.y+p.x-2.*p.z),.12,1.));
 		float crack=seam*strength*intensity;
 		if (molten) {
-			float heat=exp(-4.8*(cell.y-cell.x));
-			color*=.49+cell.z*.54;
+			float heat=exp(-4.35*(cell.y-cell.x));
+			color*=.42+cell.z*.49;
 			color+=vec3(.71,.104,.01)*heat+grain*.03;
 			color=mix(color,vec3(1.24,.40+heat*.3+flare*.28,.029),crack);
 		} else if (dark) {
 			color+=vec3(.20,.19,.35)*soft+sky*.12*sharp;
-			color+=vec3(.31,.26,.86)*(crack*(.85+.24*sin(TIME*2.+local.y*4.)+flare)+rim*.65);
+			color+=vec3(.31,.26,.86)*(crack*(.96+.28*sin(TIME*2.+local.y*4.)+flare)+rim*.65);
 		} else if (frost) {
-			color*=.79+.32*cell.z;
+			color*=vec3(.88,1.,1.03)*(.78+.36*cell.z);
 			color+=sky*(.15*soft+.33*sharp+.24*edge);
-			color=mix(color,vec3(.062,.30,.48),.72*crack);
+			color=mix(color,vec3(.034,.152,.30),.9*crack);
 			color+=vec3(.24,.37,.46)*smoothstep(.66,.77,cell.z)*max(0.,n.y);
 		} else if (marble) {
 			color=mix(color,vec3(.115,.086,.17),crack*.97);
 			color+=grain*.04;
 		} else if (rock) {
-			color*=.84+.24*cell.z;
+			color*=vec3(.93,1.02,1.09)*(.82+.26*cell.z);
 			color+=honey*(.091*soft+.14*sharp+.089*rim)+grain*.043;
 			color=mix(color,vec3(.98,.69,.35),crack*.95);
 		} else {

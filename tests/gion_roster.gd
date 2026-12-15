@@ -78,8 +78,13 @@ func run() -> void:
 		p.spot=area.points[Work.station(id)].landing
 		check(not p.complete_work(area,id,0),"Working needs a lesson for "+id)
 		p.spot=area.points[Work.teacher(id)].landing
-		check(p.study(area,id) and Work.level(p,id)==1,"Learn "+id)
-		check(not p.study(area,id),"No duplicate learning")
+		check(not p.study(area,id),"No lessons through the door "+id)
+		p.area=Work.teacher(id)
+		var lesson:=Areas.new(p.area)
+		p.spot=lesson.points[p.area].landing
+		check(p.study(lesson,id) and Work.level(p,id)==1,"Learn "+id)
+		check(not p.study(lesson,id),"No duplicate learning")
+		p.area="gion"
 		for i in Work.RECIPES[id].size(): check(Work.available(p,id,i)==(Work.local_recipe(id,i) and Work.RECIPES[id][i][1]<=1),"Filter "+id)
 		p.work_xp[id]=Work.MAX_XP
 		for i in Work.RECIPES[id].size(): check(Work.available(p,id,i)==Work.local_recipe(id,i),"Unlock local recipe "+id)
@@ -135,6 +140,7 @@ func _roster_ui(p: Data) -> void:
 		if i<2: press(game.hud.tools.frame,"Next >")
 	game.hud.tools.close()
 	game.encounter_size=7
+	game.world.relocate(game.world.area.points.fire_beetle.landing)
 	await game.start_battle("fire_beetle")
 	var a=game.arena
 	await _settle()
@@ -172,6 +178,32 @@ func _visuals(p: Data) -> void:
 		pet.facing=1 if x<0 else 7
 		pet.preview=true
 		pet.setup(id,80 if i in [2,3] else 95 if i!=5 else 109)
+		var rig=pet.figure.local_pet
+		match id:
+			"wood_rat":
+				rig.pose(0.,false,.92,0.)
+				check(rig.tail.rotation.z>.24,"A sniff sets the bud in motion")
+				rig.pose(0.,true,.92,0.)
+				check(is_zero_approx(rig.tail.rotation.z),"Stride replaces the sniff")
+			"metal_slug":
+				rig.pose(0.,false,.34,0.)
+				check(rig.flaps[0].rotation.x-rig.flaps[1].rotation.x>.4,"Staggered optical shutters")
+			"water_spider":
+				rig.pose(0.,false,.255,0.)
+				check(rig.legs[6].rotation.x<-.10 and is_zero_approx(rig.legs[7].rotation.x),"A single test tap")
+			"fire_beetle":
+				rig.pose(0.,false,.6,0.)
+				check(rig.flaps[0].rotation.x<-.15 and rig.flaps[1].rotation.x<-.15,"Paired wing flare")
+			"earth_slime":
+				rig.pose(0.,false,.84,0.)
+				check(rig.body.scale.y<.85 and rig.body.scale.x>1.06,"Slump spreads the base")
+			"light_bull":
+				rig.pose(0.,false,.95,0.)
+				check(rig.head.rotation.x<-.3 and rig.head.rotation.y>.11,"Chin lift")
+			"dark_sheep":
+				rig.pose(0.,false,.675,0.)
+				check(rig.head.rotation.y<-.23 and rig.head.rotation.z>.1,"Sheep looks back")
+		rig.pose(0.,false,0.,0.)
 		models.append(pet)
 		S.label(canvas,Rect2(at+Vector2(-90,18),Vector2(180,25)),info.name,17,S.CREAM,true,true)
 		S.label(canvas,Rect2(at+Vector2(-90,43),Vector2(180,21)),info.moves[1],12,FX.Colors[info.element],true)

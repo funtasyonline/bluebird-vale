@@ -124,6 +124,7 @@ func _train(p: Data) -> void:
 	await tap(KEY_ESCAPE)
 
 func _win(p: Data, index: int) -> void:
+	game.world.relocate(game.world.area.points.earth_slime.landing)
 	await game.start_battle("earth_slime")
 	var arena = game.arena
 	arena.pace = .08
@@ -135,11 +136,11 @@ func _win(p: Data, index: int) -> void:
 		await until_acted()
 		if not fight.outcome.is_empty(): break
 	if not check(fight.outcome == "Victory" and fight.xp_awarded == 12 and p.pet in fight.participants,"Win with Maple"): return
-	if index == 5:
-		check(_shows(arena.reward_panel,"Maple") and _shows(arena.reward_panel,"HP +2") and _shows(arena.reward_panel,"MP +3"),"Show Maple's actual level-three gains")
-		await shot("pet-rewards")
-	await _click(arena,"Return to field")
 	await until_revealed()
+	if index == 5:
+		check(_shows(game.receipt,"Maple") and _shows(game.receipt,"HP +2") and _shows(game.receipt,"MP +3"),"Show Maple's actual level-three gains")
+		await shot("pet-rewards")
+	await _click(game.receipt,"Continue")
 	if p.hp <= 30 and p.herbs > 0:
 		await tap(KEY_F8)
 		await click_control(game.hud.panels.item_action)
@@ -163,7 +164,9 @@ func _promote(p: Data) -> void:
 func _seal(p: Data) -> void:
 	if p.hp < p.max_hp():
 		await _visit("gion_12")
+		await _visit("gion_12")
 		press(game.modal,"Thanks")
+		await _visit("courtyard")
 	var stock := p.stones
 	var count := p.roster.size()
 	await _visit("wood_rat")
@@ -188,9 +191,9 @@ func _seal(p: Data) -> void:
 	await until_acted()
 	if not check(fight.outcome == "Sealed" and p.stones == stock-1 and p.roster.size() == count+1,"Spend one stone to add a new individual"): return
 	check(p.pet_stats(p.pet).bond == bond+3,"Active rat earns the victory Bond")
-	if count == 2: await shot("pet-seal")
-	await _click(arena,"Return to field")
 	await until_revealed()
+	if count == 2: await shot("pet-seal")
+	await _click(game.receipt,"Continue")
 
 func _family(p: Data) -> void:
 	var maple := p.pet

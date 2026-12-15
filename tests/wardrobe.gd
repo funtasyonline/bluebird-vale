@@ -100,7 +100,7 @@ func _check_layers(actor: Actor, p: Data) -> void:
 		"Staff": staff, "GripR": staff, "GripL": slots.has("weapon") and not staff
 	}
 	for side: String in ["L","R"]:
-		layers["Leg" + side + "_Art"] = chest != "robe"
+		layers["Leg" + side + "_Art"] = chest != "robe" and (slots.has("chest") or actor.figure.model_id not in ["Rose","Faith","Hazel","Ariel","Lucee"])
 		for part in ["Calf","Sandal"]: layers[part + side] = not slots.has("feet")
 		for part in ["BootCuff","Boot","Bracer"]: layers[part + side] = false
 		for part in ["Boot","Cuff","Gloves"]:

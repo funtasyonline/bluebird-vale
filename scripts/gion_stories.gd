@@ -299,7 +299,7 @@ static func talk(game,key: String,asked:=false) -> bool:
 	var id: String=options[0]
 	var n:=step(p,id)
 	if selected!=id and (key in ["katz","lars","kirk"] and p.Errands.JOBS.has(selected)): return false
-	if n==0 and key=="gion_08" and not asked and selected!=id and p.area=="gion": return false
+	if n==0 and key=="gion_08" and not asked and selected!=id: return false
 	var final:=n+1==route(p,id).size()
 	var message: String=ROUTES[id][1] if n==0 else exchange(p,id,n)
 	if final: message+="  "+reward(p,id)

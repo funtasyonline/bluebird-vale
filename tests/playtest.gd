@@ -83,13 +83,13 @@ func _check_fade(entering: bool) -> void:
 		await process_frame
 	check(cover.color.a>0 and cover.color.a<1 and game.world.blocked,"New view fades in before movement resumes")
 	await until_revealed()
-	check(cover.color.a==0 and game.world.blocked==entering,"Fade clears and restores the correct movement state")
+	check(cover.color.a==0 and game.world.blocked and (entering or game.receipt!=null),"Fade clears and restores the correct movement state")
 	if entering: check(game.arena.time_left()>0,"First decision clock runs after reveal")
 
 func until_acted() -> void:
 	for i in range(300):
 		await process_frame
-		if not game.arena.busy:
+		if not game.arena or not game.arena.busy:
 			return
 	check(false,"Combat resolved within 300 frames")
 
@@ -512,8 +512,9 @@ func _village(p: Data) -> void:
 	await tap(KEY_F7)
 	await until_acted()
 	check(game.arena.fight.outcome=="Escaped","Escape")
-	press(game.arena,"Return to field")
 	await _check_fade(false)
+	press(game.receipt,"Continue")
+	check(not game.world.blocked,"Continue restores field input")
 	p.hp=1
 	await _visit("hare")
 	game.arena.pace=0.08
@@ -522,8 +523,8 @@ func _village(p: Data) -> void:
 	await tap(KEY_F7)
 	await until_acted()
 	check(game.arena.fight.outcome=="Defeated","Defeat")
-	press(game.arena,"Return to field")
 	await until_revealed()
+	press(game.receipt,"Continue")
 	check(p.quest=="complete" and p.spot==Areas.HOME.village and p.hp==p.max_hp(),"Safe return")
 	await _visit("hall",true)
 	check(p.area=="town","Village to town")

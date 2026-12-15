@@ -33,4 +33,4 @@ environment/defaults/default_clear_color=Color(0.009, 0.008, 0.015, 1)
 
 [testing]
 
-all_class_skills=true
+all_class_skills=false

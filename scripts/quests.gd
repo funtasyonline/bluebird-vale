@@ -108,18 +108,16 @@ static func ready(p, id: String) -> bool:
 	return id in p.contracts and p.contracts[id] != CLAIMED and progress(p,id) == _job(p,id).get("total",-1)
 
 static func active(p) -> String:
+	if p.quest == "new": return ""
 	if p.quest != "complete": return INTRO
-	if p.tracked_quest != "": return p.tracked_quest
+	var tracked: String=p.tracked_quest
+	if tracked!="" and (tracked in p.contracts or p.errands.get(tracked,0)>0 or p.stories.get(tracked,0)>0): return tracked
 	for id in p.stories:
 		if p.stories[id]>0: return id
 	for id in p.errands:
 		if p.errands[id] < 3: return id
 	for id in p.contracts:
 		if p.contracts[id] != CLAIMED: return id
-	# Suggest a first stop without accepting anything on the player's behalf.
-	if p.area == "gion":
-		for id in JOBS:
-			if unlocked(p,id) and id not in p.contracts: return id
 	return ""
 
 # Shared quests have one journal entry. Prefer a local contact, with the
@@ -331,6 +329,7 @@ static func entries(p) -> Array[Dictionary]:
 		"state":"Completed" if done else "Available" if p.quest=="new" else "Active",
 		"tracked":not done,"action":"" if done else "Go to objective"
 	}]
+	if p.quest=="new": rows.clear()
 	if not done: return rows
 	var selected := active(p)
 	for id in JOBS:
@@ -348,7 +347,7 @@ static func entries(p) -> Array[Dictionary]:
 			"state":["Available","Active","Active","Completed"][step],"tracked":id==selected,
 			"action":"" if step==3 else "Find "+giver if step==0 else "Track & walk"})
 	rows.append_array(p.Stories.entries(p,selected))
-	return rows
+	return rows.filter(func(row): return row.state in ["Active","Completed"])
 
 static func talk(game, key: String) -> bool:
 	var p = game.profile

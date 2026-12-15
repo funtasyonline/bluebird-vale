@@ -54,6 +54,7 @@ func _browse(p: Data) -> void:
 
 func _battle(p: Data) -> void:
 	game.encounter_size = 2
+	if game.profile.area=="gion": game.world.relocate(game.world.area.points.wood_rat.landing)
 	await game.start_battle("fox")
 	var arena = game.arena
 	if not check(arena != null,"Enter test battle"): return

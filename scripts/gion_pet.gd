@@ -81,6 +81,12 @@ func _sole(piece:MeshInstance3D) -> Vector3:
 	piece.mesh.set_meta("paw",sole)
 	return sole
 
+# A soft attack and release leave a quiet interval between accents.
+static func _gesture(time:float, cycle:float, duration:float) -> float:
+	var phase:=fposmod(time,cycle)
+	var u:=clampf(phase/duration,0.,1.)
+	return sin(PI*u)*sin(PI*u)
+
 var _pulse:=0.
 func pose(stride:float,walking:bool,time:float,hit:float) -> void:
 	var wave:=sin(stride) if walking else 0.
@@ -96,8 +102,13 @@ func pose(stride:float,walking:bool,time:float,hit:float) -> void:
 	body.position=Vector3(0,.047*spring,.18*hit)
 	body.rotation=Vector3(.088*hit,0,.042*wave)
 	crest.position=mark
+	var still:=0. if walking else clampf(1.-t*8.,0.,1.)
+	var breath:=_gesture(time,4.1,1.35)*still
 	var gleam:=force+.35*recoil
-	if gleam!=_pulse:
+	if id=="dark_sheep": gleam+=breath*.74
+	if id=="fire_beetle": gleam+=_gesture(time,3.5,1.2)*still*.62
+	if id=="light_bull": gleam+=_gesture(time,5.3,1.9)*still*.47
+	if gleam!=_pulse and DisplayServer.get_name()!="headless":
 		_pulse=gleam
 		for pivot in glints: pivot.set_instance_shader_parameter("flare",gleam)
 	if tail: tail.rotation.y=.37*sin(time*3.48)+.23*wave
@@ -131,6 +142,11 @@ func pose(stride:float,walking:bool,time:float,hit:float) -> void:
 			tail.rotation.x=.084*idle+.134*spring+.18*hit
 			tail.rotation.y=.18*drift+.076*wave
 			crest.rotation.x=.114*idle+.17*wave
+			# Nose tests the breeze, then the bud responds.
+			var sniff:=_gesture(time,3.75,.87)*still
+			head.rotation.x+=sniff*(.14+.08*sin(21.*time))
+			tail.rotation.z=.32*still*_gesture(time-.33,3.75,1.18)
+			flaps[1].rotation.z+=.20*sniff*sin(time*17.)
 		"metal_slug":
 			var stretch:=.064*wave+.022*idle
 			body.scale=Vector3(1.-stretch*.43,1.-stretch*.6,1.+stretch)
@@ -141,11 +157,21 @@ func pose(stride:float,walking:bool,time:float,hit:float) -> void:
 			for i in 2:
 				flaps[i].rotation.z=0.
 				flaps[i].rotation.x=.103*sin(time*2.52+i*1.24)+.24*force
+				# Close the brass shutters in sequence.
+				flaps[i].rotation.x+=.66*still*_gesture(time-i*.34,4.75,.68)
+			head.rotation.y+=still*.31*(_gesture(time,4.75,1.48)-_gesture(time-1.64,4.75,1.48))
+			crest.rotation.x-=.069*breath
 		"water_spider":
 			crest.rotation.z=.065*wave+.039*drift
 			crest.position.y+=.016*idle+.024*spring
 			for i in 2:
 				flaps[i].rotation.x=.19*sin(time*4.2+i*.88)-.41*force
+				# Test the ice with alternate forelegs.
+				var tap:=still*_gesture(time-i*.42,3.24,.51)
+				legs[6+i].position.y+=tap*.129
+				legs[6+i].rotation.x-=tap*.13
+			crest.rotation.z+=still*.115*sin(4.8*time)
+			head.rotation.y-=.17*breath
 		"fire_beetle":
 			# Elytra stay open. The actual flight wings lie between them.
 			for i in 2:
@@ -153,13 +179,20 @@ func pose(stride:float,walking:bool,time:float,hit:float) -> void:
 				flaps[i].rotation=Vector3(-.13*force,0.,spread*(1 if i==0 else -1))
 			head.rotation.x-=.31*force
 			crest.position.y+=.033*idle+.112*force
+			var fan:=still*_gesture(time,3.5,1.2)
+			for i in 2:
+				flaps[i].rotation.z+=(1. if i==0 else -1.)*fan*(.186+.082*sin(18.*time))
+				flaps[i].rotation.x-=.17*fan
 		"earth_slime":
-			var squash:=.027*idle+.112*wave-.124*t
+			# Compress into a puddle before a slow elastic rebound.
+			var slump:=still*(_gesture(time,4.65,1.68)-.47*_gesture(time-1.48,4.65,.79))
+			var squash:=.027*idle+.112*wave-.124*t-.19*slump
 			body.scale=Vector3(1.-squash*.49,1.+squash,1.-squash*.42)
 			body.position.y+=maxf(0.,wave)*.182
 			head.position.y=base.y+.008*idle
 			head.rotation*=.46
 			head.rotation.x-=.043
+			head.rotation.z+=.096*slump
 			for i in 2:
 				flaps[i].rotation.x=.065*idle+.105*wave-.37*force
 		"light_bull":
@@ -167,6 +200,11 @@ func pose(stride:float,walking:bool,time:float,hit:float) -> void:
 			crest.rotation.z=.091*drift+.21*wave
 			crest.rotation.x=-.051*idle-.16*spring-.36*force
 			tail.rotation.x=.219*idle
+			# Proud chin lift, with the pendant lagging behind.
+			var toss:=still*_gesture(time,5.3,1.9)
+			head.rotation.x-=.209*toss
+			crest.rotation.x+=.245*still*_gesture(time-.28,5.3,1.84)
+			head.rotation.y+=toss*.19
 			for i in 2:
 				flaps[i].rotation.x=(1 if i==0 else -1)*.46*wave-.42*force
 				flaps[i].rotation.z=(1 if i==1 else -1)*(.066*idle+.24*force)
@@ -175,4 +213,9 @@ func pose(stride:float,walking:bool,time:float,hit:float) -> void:
 			crest.rotation.z=.041*drift+.055*wave
 			crest.rotation.x=.051*idle+.078*spring+.14*force
 			head.rotation.x-=.065*idle+.098
+			# Watch over one shoulder as the fleece billows.
+			head.rotation.y-=.31*breath
+			head.rotation.z+=.13*breath
+			crest.rotation.z-=.13*still*_gesture(time-.26,4.1,1.36)
+			tail.rotation.z=.18*breath*sin(time*14.)
 			tail.rotation.x=.09*idle-.1*wave

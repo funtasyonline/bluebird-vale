@@ -24,7 +24,7 @@ func run() -> void:
 	game.enter_world(p)
 	await _settle()
 	var outside=game.world.area
-	check(Rooms.ROOMS.size()==18,"Every building outside Town Center")
+	check(Rooms.ROOMS.size()==19,"Every building outside Town Center")
 	for key in Rooms.ROOMS:
 		var room:=Areas.new(key)
 		check(room.walkable(Rooms.SPAWN),"Clear threshold "+key)
@@ -36,12 +36,11 @@ func run() -> void:
 		for id in Data.Work.lessons(key):
 			check(Data.Work.can_study(p,room,id),"Lesson in shop "+id)
 		p.area="gion"
-	for key in ["gion_12","gion_19","gion_08","gion_04","gion_09"]:
+	for key in ["gion_12","gion_19","gion_08","gion_04","gion_09","orchard_cottage"]:
 		var door:Vector2=outside.points[key].landing
-		game.world.relocate(door)
-		game.interact(key)
-		if not check(game.modal!=null,"Service at "+key): break
-		press(game.modal,"Enter")
+		game.world.relocate(door+Vector2(0,24))
+		check(game.world.navigate(door),"Walk to threshold "+key)
+		await until_still()
 		await _settle()
 		if not check(p.area==key and _resume().area==key,"Indoor save "+key): break
 		check(game.world.hero.position.is_equal_approx(Rooms.SPAWN),"Indoor arrival "+key)
