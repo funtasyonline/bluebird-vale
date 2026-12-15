@@ -147,6 +147,12 @@ const LANDING_RADIUS := 8.0
 static var _wild: Image
 static var wild_overlay: ImageTexture
 const MIRRORED := [1,6,7,13,14,19]
+const DOOR_OFFSET_RATIO := {
+	"leaf":.22, "rose":.22, "moss":.21, "acorn":.23, "willow":.22,
+	"butcher":.03, "farm":-.03, "tailor":.02, "tavern":.05,
+	"stall":0., "council":.03, "deli":.18, "healer":.17, "carpenter":0.,
+	"armorer":-.02, "smith":.26, "fish":.22
+}
 # Offset the building, collision and click area together. Keep the map pin
 # and arrival coordinates fixed, including on the return trip from a room.
 const FRONT_OFFSETS := {
@@ -225,6 +231,15 @@ static func _stamp(im: Image, p: Vector2, r: float, color: Color) -> void:
 		var rect := Rect2i(roundi(p.x)-w,roundi(p.y)+y,w*2+1,1).intersection(bounds)
 		if rect.has_area(): im.fill_rect(rect,color)
 
+static func _building(a, id: String, model: String, front: Vector2, width: float, flip := false) -> void:
+	a._add(model,front.x,front.y,width,Vector2.ZERO,flip)
+	var depth := width*.485
+	a._block(front+Vector2(0,2-depth*.5),Vector2(width*.83,depth+4))
+	var steps := front + Vector2(width*DOOR_OFFSET_RATIO[model]*(-1 if flip else 1),6)
+	a.thresholds[id] = Rect2(steps-Vector2(40,0),Vector2(80,32))
+	a.points[id].front = front
+	a.points[id].hit.position += front-a.points[id].pos
+
 static func build(a) -> void:
 	a.bounds = Vector2(6396,6396)
 	a.floor_outline = vertices(BOUNDARY)
@@ -237,19 +252,17 @@ static func build(a) -> void:
 		if row.size()>5: landing = Vector2(row[5],row[6])*TILE
 		var building := number<=19
 		var front: Vector2 = pin + FRONT_OFFSETS.get(number,Vector2.ZERO)*UNIT
+		var kind := "door" if number in [10,23] else "site"
+		a._point(key(number),row[2],pin,Vector2(width*.79,width*.79),landing-pin,kind)
 		if building:
 			_front_garden(a,number,front,width)
-		var kind := "door" if number in [10,23] else "site"
-		if number==24:
+			_building(a,key(number),row[3],front,width,number in MIRRORED)
+		elif number==24:
 			for x in range(402,480,2):
 				if x>426 and x<438: continue
 				a._block(Vector2(x,11.+.38*(x-432))*UNIT,Vector2(2.1,13.6)*UNIT)
 		else:
-			a._add(row[3],front.x,front.y,width,Vector2(width*.83,width*.57) if building else Vector2(width*.7,width*.25),number in MIRRORED)
-		a._point(key(number),row[2],pin,Vector2(width*.79,width*.79),landing-pin,kind)
-		if building:
-			a.points[key(number)].front = front
-			a.points[key(number)].hit.position += front-pin
+			a._add(row[3],front.x,front.y,width,Vector2(width*.7,width*.25))
 		a.points[key(number)].number=number
 		# Outer signposts lead through encounter territory.
 		if not building and kind == "site": a.points[key(number)].overland = true
@@ -297,9 +310,8 @@ static func build(a) -> void:
 		a._add("cow" if i%2==0 else "sheep",at[0]*UNIT,at[1]*UNIT,78 if i%2==0 else 52,Vector2(58,27),i%3==1)
 	# The second farmhouse is scenery on the reference legend. Give it a
 	# doorway without shifting the original 25 map numbers.
-	a._add("farm",COTTAGE.x,COTTAGE.y,336,Vector2(279,192))
 	a._point("orchard_cottage","Orchard Cottage",COTTAGE,Vector2(264,262),COTTAGE_STEP-COTTAGE,"site")
-	a.points.orchard_cottage.front=COTTAGE
+	_building(a,"orchard_cottage","farm",COTTAGE,336)
 	a._add("azalea",281*UNIT,186*UNIT,91)
 	for p in [Vector2(175,264),Vector2(211,266),Vector2(224,274),Vector2(191,282)]:
 		a._add("sign",p.x*UNIT,p.y*UNIT,67,Vector2(37,21))

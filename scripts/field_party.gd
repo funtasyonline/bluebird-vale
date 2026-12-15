@@ -287,7 +287,7 @@ func _tick(delta: float) -> void:
 		var key := Areas.route_to(profile.area,"gion" if destination in Areas.Rooms.ROOMS else destination)
 		if profile.area == "gion" and destination in Areas.Rooms.ROOMS: key = destination
 		if key in world.area.points and Areas.can_travel(profile,key):
-			var door: Vector2 = world.area.points[key].landing
+			var door: Vector2 = world.area.approach_point(key)
 			if world.hero.position.distance_to(door) < 12.: game._travel(key)
 			else: world.follow_to(door,0.)
 		return

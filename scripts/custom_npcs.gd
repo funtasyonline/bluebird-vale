@@ -75,6 +75,9 @@ static func position_error(area, pos: Vector2, maps: Dictionary, people: Diction
 	for entrance in area.LINKS.values():
 		if entrance[1] == area.id and pos.distance_to(entrance[2])<36:
 			return "Leave space for travelers arriving from another map."
+	var footprint := Rect2(pos-SIZE*.5,SIZE)
+	for door in area.thresholds.values():
+		if footprint.intersects(door): return "Leave the doorway clear."
 	for pin in area.points.values():
 		if pin.pos.distance_to(pos)<72 or pin.landing.distance_to(pos)<36 or pin.hit.has_point(pos-Vector2(0,30)):
 			return "Move farther from %s." % pin.title

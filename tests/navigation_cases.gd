@@ -27,7 +27,8 @@ func run(t) -> void:
 			if not w.approach(key) or w.path.is_empty():
 				t.check(false, label + " has an approach route")
 				continue
-			t.check(w.arrival == key and w.path[-1].distance_to(point.landing) <= 14, label + " ends in interaction range")
+			var in_range := w.area.thresholds[key].has_point(w.path[-1]) if key in w.area.thresholds else w.path[-1].distance_to(point.landing) <= 14
+			t.check(w.arrival == key and in_range, label + " ends in interaction range")
 			t.check(_clear(w), label + " clears props and walls")
 			if not rerouted:
 				rerouted = _reroute_at_edge(t, w, start, label)

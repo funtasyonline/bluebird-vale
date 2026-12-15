@@ -96,6 +96,7 @@ var style := "hall"
 var bounds: Vector2
 var floor_outline: PackedVector2Array
 var points := {}
+var thresholds: Dictionary[String, Rect2] = {}
 var scenery: Array[Dictionary] = []
 var blocks: Array[Rect2] = []
 
@@ -246,6 +247,13 @@ func wild_at(position: Vector2) -> bool:
 func _point(key: String, title: String, pos: Vector2, size: Vector2, approach: Vector2, kind: String) -> void:
 	points[key] = {"pos":pos,"title":title,"hit":Rect2(pos-Vector2(size.x/2,size.y-6),size),"landing":pos+approach,"kind":kind}
 
+func approach_point(key: String) -> Vector2:
+	return thresholds[key].get_center() if key in thresholds else points[key].landing
+
+func in_reach(key: String, at: Vector2) -> bool:
+	if key in thresholds: return thresholds[key].has_point(at)
+	return at.distance_to(points[key].landing) <= 15
+
 func _block(center: Vector2, size: Vector2) -> void:
 	blocks.append(Rect2(center-size/2,size))
 
@@ -259,6 +267,7 @@ func _hall() -> void:
 	floor_outline = PackedVector2Array([Vector2(240,312),Vector2(360,228),Vector2(948,228),Vector2(1044,300),Vector2(1452,300),Vector2(1452,516),Vector2(1164,516),Vector2(1164,636),Vector2(1008,756),Vector2(912,792),Vector2(600,792),Vector2(444,732),Vector2(240,576)])
 	_point("stairs","Newbie Dungeon",Vector2(1356,396),Vector2(132,132),Vector2(-72,48),"door")
 	_point("street","Gion",Vector2(768,768),Vector2(166,98),Vector2(0,-72),"door")
+	thresholds.street = Rect2(708,712,120,56)
 	_block(Vector2(1356,348),Vector2(116,108))
 	_add("desk",744,410,220,Vector2(208,78))
 	for x in [504,984]:

@@ -92,6 +92,8 @@ func set_area(id: String, draft: Dictionary, reset_view := true) -> void:
 		if entry.kind == "spring":
 			prop = preload("res://scripts/gion_square.gd").new()
 			prop.position = entry.pos
+		elif entry.kind == "palisade":
+			prop = preload("res://scripts/palisade.gd").new(entry.pos,entry.span)
 		else:
 			prop = factory.new(entry.kind,entry.pos,entry.width,entry.flip)
 		depth.add_child(prop)
@@ -291,6 +293,7 @@ func _draw_overlay() -> void:
 	_overlay.draw_polyline(outline,Color(UI.TEAL,.58),1.5,true)
 	if collisions or tool == "Block":
 		for r in area.blocks: _rect(r,Color(UI.RED,.58))
+		for door in area.thresholds.values(): _rect(door,UI.TEAL)
 	if area.id in data.maps:
 		for i in data.maps[area.id].blocks.size():
 			_rect(_block_rect(i),UI.GOLD if selected=="block" and index==i else UI.RED)

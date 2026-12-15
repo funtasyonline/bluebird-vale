@@ -319,7 +319,7 @@ func _follow_route(route: PackedVector2Array, intent: String) -> void:
 
 func approach(key: String, on_arrival := Callable()) -> bool:
 	if not area.points.has(key): return false
-	if not navigate(area.points[key].landing,key): return false
+	if not navigate(area.approach_point(key),key): return false
 	_on_arrival = on_arrival
 	return true
 
@@ -421,6 +421,19 @@ func freeze(value: bool) -> void:
 		ally.walk = false
 		queue_redraw()
 
+func _aimed_at_door(key: String, point: Vector2) -> bool:
+	var inward := SIDE_TOP if area.id=="gion" else SIDE_BOTTOM
+	return area.thresholds[key].grow_side(inward,hero._height).has_point(point)
+
+func steer_to(ground: Vector2) -> void:
+	var hit := _at(ground)
+	if hit in area.thresholds and _aimed_at_door(hit,ground):
+		ground = area.approach_point(hit)
+	elif not hit.is_empty():
+		return
+	if walkable(ground) and ground.distance_to(marker) > 9:
+		navigate(ground)
+
 func _physics_process(delta: float) -> void:
 	if _pet_rest.is_finite() and ally.position != _pet_rest:
 		ally.step_direction(_pet_rest-ally.position)
@@ -435,9 +448,7 @@ func _physics_process(delta: float) -> void:
 			hold_time += delta
 			if hold_time >= 0.27:
 				hold_time = 0.18
-				var ground := get_local_mouse_position()
-				if _at(ground).is_empty() and walkable(ground) and ground.distance_to(marker) > 9:
-					navigate(ground)
+				steer_to(get_local_mouse_position())
 	camera.position = camera.position.lerp(hero.position,1.0-exp(-delta*11))
 	hero.walk = not path.is_empty()
 	if not hero.walk:
@@ -465,6 +476,13 @@ func _physics_process(delta: float) -> void:
 	# Explicit pet challenges, quests and service routes keep their destination.
 	# A wilderness map pin counts just like clicking the ground.
 	if following: return
+	if arrival.is_empty():
+		for key in area.thresholds:
+			var door := area.thresholds[key]
+			if door.has_point(hero.position) and not door.has_point(previous) and _aimed_at_door(key,marker):
+				path.clear()
+				interact.emit(key)
+				return
 	if area.wild_at(hero.position) and (arrival.is_empty() or area.points[arrival].get("overland",false)):
 		if profile.specialization == "Trader" and profile.knows("picking"):
 			picking_distance += walked
@@ -491,18 +509,9 @@ func _physics_process(delta: float) -> void:
 		var callback := _on_arrival
 		_on_arrival = Callable()
 		queue_redraw()
-		if key.is_empty():
-			# Check at the end of a walk only. Returning through the same
-			# doorway or passing a shop should never trigger a second trip.
-			for id in area.points:
-				var door:Dictionary=area.points[id]
-				if not (door.has("front") or id==Areas.Rooms.DOOR or id=="street"): continue
-				if hero.position.distance_to(door.landing)<=15.:
-					interact.emit(id)
-					return
-			return
+		if key.is_empty(): return
 		var info: Dictionary = area.points[key]
-		if hero.position.distance_to(info.landing)>14: return
+		if not area.in_reach(key,hero.position): return
 		hero.step_direction(info.pos-hero.position)
 		if info.kind=="wild": _start(key)
 		elif callback.is_valid(): callback.call()
@@ -596,7 +605,8 @@ func _draw() -> void:
 				draw_circle(Vector2(x,728),6,Color("#ffce72"))
 			draw_polyline(PackedVector2Array([Vector2(697,730),Vector2(768,745),Vector2(839,730)]),Color("#ffc778"),3.5,true)
 	if _cursor != "" and _names:
-		draw_set_transform(area.points[_cursor].pos,0,Vector2(1,0.42))
+		var focus: Vector2 = area.approach_point(_cursor) if _cursor in area.thresholds else area.points[_cursor].pos
+		draw_set_transform(focus,0,Vector2(1,0.42))
 		draw_arc(Vector2.ZERO,25,0,TAU,40,Color("#4a302c98"),4,true)
 		draw_arc(Vector2.ZERO,25,0,TAU,40,Color("#fff19d"),2,true)
 		draw_set_transform(Vector2.ZERO,0,Vector2.ONE)

@@ -74,6 +74,9 @@ func run() -> void:
 	view = game.docs[2].view
 	await _layout("empty")
 	check(view.area_id=="gion" and not game.docs[2].dirty,"NPC tab does not create records on open")
+	var smith: Vector2 = view.canvas.area.points.gion_16.front
+	var placement := NPCs.position_error(view.canvas.area,smith+Vector2(100,44),view.canvas.data,{})
+	check(not placement.is_empty(),"Keep NPC footprints off the blacksmith's steps")
 	await click_control(game.tabs[0])
 	press(game,"Edit NPCs here")
 	await _layout("place")

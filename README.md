@@ -34,7 +34,9 @@ Press **I** and right-click the egg to hatch it. Use **P** or the animal icon be
 
 ![Fountain plaza](docs/funtasy/gion-review/plaza.png)
 
-Walk to a front door or click its building to enter. Talk to the attendant inside. Leave by the south doorway to return to the same doorstep. Visit the [Healer](docs/funtasy/inside-gion_12.webp) for supplies, [Turkey’s house](docs/funtasy/inside-gion_19.webp) for a look at the cottages or the Store for imported ingredients. Press **J** for local quests and requirements. Progress stops at the exit when the next region is unavailable. [Project notes and test routes](project.md#gion-playtest) cover the 24 quests, work sites and loot.
+In Gion, hold the left mouse button and steer onto a building’s front steps to enter. You can also click the building or choose it on the map. Walk through the south doorway to go back outside.
+
+Talk to the attendant inside. Visit the [Healer](docs/funtasy/inside-gion_12.webp) for supplies, [Turkey’s house](docs/funtasy/inside-gion_19.webp) for a look at the cottages or the Store for imported ingredients. Press **J** for local quests and requirements. Progress stops at the exit when the next region is unavailable. [Project notes and test routes](project.md#gion-playtest) cover the 24 quests, work sites and loot.
 
 ## Milestone 2 quests and loot
 

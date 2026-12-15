@@ -55,7 +55,7 @@ func _soldier_visit() -> void:
 	game.enter_world(p)
 	await _settle()
 	game.world.relocate(game.world.area.points.gion_05.landing)
-	game.interact("gion_05")
+	await _visit("gion_05")
 	await _visit("gion_05")
 	if not check(game.modal != null,"A Soldier can visit the Tailor"): return
 	for button in game.modal.find_children("*","Button",true,false):
@@ -100,7 +100,7 @@ func _tailor_visit(trial: bool) -> void:
 	game.enter_world(p)
 	await _settle()
 	game.world.relocate(game.world.area.points.gion_05.landing)
-	game.interact("gion_05")
+	await _visit("gion_05")
 	await _visit("gion_05")
 	if not check(game.modal != null,"Tailor is accessible"): return
 	var third: String = game.Actor.Figure.Models.variant("human",false,2)[0]

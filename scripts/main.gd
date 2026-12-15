@@ -306,8 +306,8 @@ func _stop_work() -> void:
 
 func interact(key: String) -> void:
 	if arena or modal or work_session or not world.area.points.has(key): return
+	if not world.area.in_reach(key,world.hero.position): return
 	var info: Dictionary=world.area.points[key]
-	if world.hero.position.distance_to(info.landing)>15: return
 	if profile.area=="gion" and key in Areas.Rooms.ROOMS:
 		_travel(key)
 		return

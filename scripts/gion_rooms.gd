@@ -32,6 +32,7 @@ static func build(a) -> void:
 	a.floor_outline=PackedVector2Array([Vector2(365,475),Vector2(703,275),Vector2(835,275),Vector2(1171,475),
 		Vector2(1171,536),Vector2(840,733),Vector2(696,733),Vector2(365,536)])
 	a._point(DOOR,"Gion",Vector2(768,711),Vector2(135,63),Vector2(0,-64),"door")
+	a.thresholds[DOOR] = Rect2(716,660,104,52)
 	var pos:Vector2=data[6]
 	a._point(a.id,data[0],pos,Vector2(57,90),Vector2(0,65),"site")
 	a.points[a.id].number=a.id.right(2).to_int()
