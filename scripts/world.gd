@@ -159,7 +159,7 @@ func _ready() -> void:
 	nav.setup(area)
 	if area.id=="gion":
 		camera.offset=Vector2(0,-48)
-	elif area.id in Areas.Rooms.ROOMS:
+	elif area.id in Areas.ROOM_PARENTS:
 		camera.offset=Vector2(0,-86)
 	elif area.id=="town":
 		camera.offset=Vector2(0,-19)
@@ -422,7 +422,7 @@ func freeze(value: bool) -> void:
 		queue_redraw()
 
 func _aimed_at_door(key: String, point: Vector2) -> bool:
-	var inward := SIDE_TOP if area.id=="gion" else SIDE_BOTTOM
+	var inward := SIDE_TOP if area.style=="meadow" else SIDE_BOTTOM
 	return area.thresholds[key].grow_side(inward,hero._height).has_point(point)
 
 func steer_to(ground: Vector2) -> void:
@@ -589,7 +589,7 @@ func _exit_tree() -> void:
 
 func _draw() -> void:
 	if _in_battle or not area: return
-	if area.id in Areas.Rooms.ROOMS:
+	if area.id in Areas.ROOM_PARENTS:
 		for i in 3:
 			var y:=705+i*8
 			draw_polyline(PackedVector2Array([Vector2(749,y),Vector2(768,y+5),Vector2(787,y)]),Color("82ffe6"),2.0,true)

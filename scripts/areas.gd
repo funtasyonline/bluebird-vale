@@ -7,9 +7,22 @@ const CustomNPCs = preload("res://scripts/custom_npcs.gd")
 const ContentFile = preload("res://scripts/content_file.gd")
 static var TITLES = {"gion":"Gion", "town":"Town Center", "dungeon":"Newbie Dungeon", "village":"Bluebird Village"}
 static var HOME = {"gion":Gion.HOME, "town":Vector2(768,540), "dungeon":Vector2(384,432), "village":Vector2(680,864)}
+static var ROOM_PARENTS: Dictionary[String, String] = {}
 const CHESTS = ["armory", "storeroom", "hatchery"]
 const MEADOW = Rect2(3024,552,800,700)
 const POND = Rect2(1490,1140,370,188)
+# Doors in the roofs atlas are offset from the center of each sprite.
+const VILLAGE_DOOR_OFFSET := {"inn":.03, "cottage":.11, "forge":.25}
+const VILLAGE_RETURN := Vector2(0,60)
+const VILLAGE_ROOMS := {
+	"west_inn": {"title":"West Inn", "model":"inn", "base":Vector2(967,1284), "width":457, "footprint":Vector2(404,223), "rug":"945135", "plan":"tavern"},
+	"south_cottage": {"title":"South Cottage", "model":"cottage", "base":Vector2(487,1488), "width":382, "footprint":Vector2(348,214), "rug":"85638c", "plan":"cottage"},
+	"north_cottage": {"title":"North Cottage", "model":"cottage", "base":Vector2(456,404), "width":366, "footprint":Vector2(318,104), "rug":"597c55", "plan":"orchard"},
+	"pond_cottage": {"title":"Pond Cottage", "model":"cottage", "base":Vector2(1668,702), "width":354, "footprint":Vector2(310,155), "rug":"377687", "plan":"study"},
+	"pottery": {"title":"Pottery Studio", "model":"forge", "base":Vector2(1980,486), "width":463, "footprint":Vector2(396,185), "rug":"a75035", "plan":"forge"},
+	"bridge_cottage": {"title":"Bridge Cottage", "model":"cottage", "base":Vector2(2220,732), "width":354, "footprint":Vector2(308,150), "rug":"875963", "plan":"spinner"},
+	"east_inn": {"title":"East Inn", "model":"inn", "base":Vector2(2100,1314), "width":440, "footprint":Vector2(384,202), "rug":"425d8c", "plan":"tavern"}
+}
 const ORIGINAL_NPCS = {
 	"stranger":["Strange old man","Traveler","gion",Vector2(29,279)*Gion.TILE,"head","human",0],
 	"granny":["Old woman","Orchard","gion",Vector2(84,49)*Gion.TILE,"resident","elf",1],
@@ -48,7 +61,7 @@ const ORIGINAL_NPCS = {
 	"gardener":["Ren", "Gardener", "village", Vector2(480,864), "resident", "human", 1],
 	"keeper":["Ivo", "Keeper", "village", Vector2(1536,816), "keeper", "dwarf", 0],
 	"market":["Sora", "Potter", "village", Vector2(1596,396), "merchant", "human", 0],
-	"trainer":["Kai", "Pet trainer", "village", Vector2(2262,862), "resident", "elf", 2]
+	"trainer":["Kai", "Pet trainer", "village", Vector2(2136,862), "resident", "elf", 2]
 }
 static var NPCS := ORIGINAL_NPCS.duplicate()
 const LINKS = {
@@ -93,6 +106,7 @@ const TALK = {
 
 var id: String
 var style := "hall"
+var rug_tint := Color.TRANSPARENT
 var bounds: Vector2
 var floor_outline: PackedVector2Array
 var points := {}
@@ -102,8 +116,13 @@ var blocks: Array[Rect2] = []
 
 static func _static_init() -> void:
 	for room in Rooms.ROOMS:
-		HOME[room]=Rooms.SPAWN
+		ROOM_PARENTS[room] = "gion"
 		TITLES[room]="Orchard Cottage" if room=="orchard_cottage" else Gion.PINS[room.right(2).to_int()-1][2]
+	for room in VILLAGE_ROOMS:
+		ROOM_PARENTS[room] = "village"
+		TITLES[room] = VILLAGE_ROOMS[room].title
+	for room in ROOM_PARENTS:
+		HOME[room] = Rooms.SPAWN
 	var problem := install_maps(ContentFile.read(CustomMaps.PATH))
 	if problem: push_warning("Ignoring %s. %s" % [CustomMaps.PATH,problem])
 	problem = install_npcs(ContentFile.read(CustomNPCs.PATH))
@@ -146,17 +165,19 @@ static func link_to(p,via:String) -> Array:
 	if via in CustomMaps.portals.get(p.area,{}):
 		var door: Dictionary = CustomMaps.portals[p.area][via]
 		return [p.area,door.to,door.landing]
+	if via==Rooms.DOOR and p.area in VILLAGE_ROOMS:
+		return [p.area,"village",_village_door(VILLAGE_ROOMS[p.area])+VILLAGE_RETURN]
 	if via==Rooms.DOOR and p.area in Rooms.ROOMS:
 		if p.area=="orchard_cottage": return [p.area,"gion",Gion.COTTAGE_STEP]
 		var row:Array=Gion.PINS[p.area.right(2).to_int()-1]
 		var at:=Vector2(row[5],row[6])*Gion.TILE if row.size()>5 else Vector2(row[0],row[1])*Gion.UNIT+Vector2(0,92)
 		return [p.area,"gion",at]
-	if p.area=="gion" and via in Rooms.ROOMS: return ["gion",via,Rooms.SPAWN]
+	if via in ROOM_PARENTS and p.area == ROOM_PARENTS[via]: return [p.area,via,Rooms.SPAWN]
 	return LINKS.get(via,[])
 
 static func can_travel(p, via: String) -> bool:
 	if via in CustomMaps.portals.get(p.area,{}): return p.quest=="complete"
-	if via in Rooms.ROOMS or via==Rooms.DOOR:
+	if via in ROOM_PARENTS or via==Rooms.DOOR:
 		return p.quest=="complete" and not link_to(p,via).is_empty()
 	if not LINKS.has(via) or LINKS[via][0] != p.area:
 		return false
@@ -168,7 +189,10 @@ static func can_travel(p, via: String) -> bool:
 # ordinary travel. Store the first step for each map reached by the search.
 static func route_to(source_area: String, target_area: String) -> String:
 	if source_area == target_area: return ""
-	if source_area in Rooms.ROOMS: return Rooms.DOOR
+	if source_area in ROOM_PARENTS: return Rooms.DOOR
+	if target_area in ROOM_PARENTS:
+		if source_area == ROOM_PARENTS[target_area]: return target_area
+		target_area = ROOM_PARENTS[target_area]
 	var first := {source_area:""}
 	var queue := [source_area]
 	while queue:
@@ -187,7 +211,7 @@ static func route_to(source_area: String, target_area: String) -> String:
 	return ""
 
 static func objective(p) -> String:
-	if p.area in Rooms.ROOMS: return p.area if p.Quests.target(p)==p.area else Rooms.DOOR
+	if p.area in ROOM_PARENTS: return p.Quests.target(p)
 	if p.quest == "complete":
 		var next: String = p.Quests.target(p)
 		if next != "": return next
@@ -218,6 +242,9 @@ func _init(area: String, include_custom := true):
 			Gion.build(self)
 		_:
 			if area in Rooms.ROOMS: Rooms.build(self)
+			elif area in VILLAGE_ROOMS:
+				var room: Dictionary = VILLAGE_ROOMS[area]
+				Rooms.furnish(self,TITLES.village,room.rug,room.plan)
 			elif include_custom and id in CustomMaps.data.maps: CustomMaps.build(self,CustomMaps.data.maps[id])
 	for key in (NPCS if include_custom else ORIGINAL_NPCS):
 		var n: Array = NPCS[key]
@@ -261,6 +288,12 @@ func _add(kind: String, x: float, y: float, width: float, solid := Vector2.ZERO,
 	scenery.append({"kind":kind,"pos":Vector2(x,y),"width":width,"flip":flip})
 	if solid.x > 0:
 		_block(Vector2(x,y-solid.y*0.35),solid)
+
+func _building(key: String, model: String, base: Vector2, width: float, footprint: Vector2, door: Vector2, flip := false) -> void:
+	_add(model,base.x,base.y,width,Vector2.ZERO,flip)
+	# Stop the wall just short of the walkable strip at the painted door.
+	_block(base+Vector2(0,2-footprint.y*.5),footprint+Vector2(0,4))
+	thresholds[key] = Rect2(door+Vector2(-40,6),Vector2(80,32))
 
 func _hall() -> void:
 	bounds = Vector2(1680,1056)
@@ -320,24 +353,26 @@ func _dungeon() -> void:
 	for pos in [Vector2(27,24),Vector2(112,45),Vector2(177,19),Vector2(40,76),Vector2(86,121),Vector2(106,207)]:
 		_add("lamp",pos.x*12,pos.y*12,44,Vector2(28,24))
 
+static func _village_door(room: Dictionary) -> Vector2:
+	return room.base + Vector2(roundf(room.width*VILLAGE_DOOR_OFFSET[room.model]),0)
+
 func _village() -> void:
 	bounds = Vector2(4176,1800)
 	floor_outline = PackedVector2Array([Vector2(204,300),Vector2(2364,300),Vector2(2436,432),Vector2(2436,792),Vector2(2700,792),Vector2(2700,492),Vector2(3012,336),Vector2(3792,336),Vector2(3996,492),Vector2(3996,1236),Vector2(3720,1452),Vector2(2880,1452),Vector2(2700,1272),Vector2(2700,936),Vector2(2436,936),Vector2(2436,1428),Vector2(2160,1560),Vector2(444,1560),Vector2(204,1416)])
-	_point("hall","Town Center",Vector2(600,744),Vector2(143,161),Vector2(0,60),"door")
+	var hall := Vector2(600,744)
+	_point("hall","Town Center",hall,Vector2(143,161),VILLAGE_RETURN,"door")
+	_building("hall","hall",hall,565,Vector2(493,234),hall)
+	for key in VILLAGE_ROOMS:
+		var room: Dictionary = VILLAGE_ROOMS[key]
+		var door := _village_door(room)
+		_point(key,room.title,door,Vector2(112,120),VILLAGE_RETURN,"door")
+		_building(key,room.model,room.base,room.width,room.footprint,door)
 	_point("fox","Cinder Fox",Vector2(3264,876),Vector2(56,45),Vector2(-48,0),"wild")
 	_point("hare","Clover Hare",Vector2(3648,1032),Vector2(48,43),Vector2(-48,0),"wild")
-	_add("hall",600,744,565,Vector2(493,275))
 	_add("fountain",1344,888,156,Vector2(142,76))
 	_add("sign",1452,924,56,Vector2(30,22))
 	_add("sign",2360,804,61,Vector2(30,21))
 	_add("sign",2856,745,60,Vector2(35,24))
-	_add("inn",967,1284,457,Vector2(404,262))
-	_add("cottage",487,1488,382,Vector2(348,252))
-	_add("cottage",456,404,366,Vector2(318,185))
-	_add("cottage",1668,702,354,Vector2(310,182))
-	_add("forge",1980,486,463,Vector2(396,218))
-	_add("cottage",2220,732,354,Vector2(308,176))
-	_add("inn",2100,1314,440,Vector2(384,238))
 	_add("fruit",1104,470,176,Vector2(156,88))
 	_add("wares",1500,402,156,Vector2(140,82))
 	_add("fruit",1074,676,164,Vector2(135,80),true)
@@ -349,7 +384,7 @@ func _village() -> void:
 	for i in 3:
 		_add("fence",298+84*i,1092,92,Vector2(83,26))
 		_add("fence",1710+84*i,1032,92,Vector2(83,26))
-	for x in [430,783,1600,1770,2050,2238]:
+	for x in [430,783,1600,1800,2050,2160]:
 		_add("bush",x,757 if x<800 else 730,80,Vector2(57,24))
 	for pos in [Vector2(293,723),Vector2(317,1140),Vector2(708,1300),Vector2(946,550),Vector2(1216,708),Vector2(1860,748),Vector2(1940,1354),Vector2(1480,1439),Vector2(2304,1197),Vector2(2904,684),Vector2(2796,1248),Vector2(3096,1404),Vector2(3840,1404),Vector2(3696,552),Vector2(3960,816)]:
 		_add("cherry" if int(pos.x)%3 else "oak",pos.x,pos.y,230,Vector2(63,50))

@@ -450,7 +450,7 @@ func objective() -> String:
 		if area in Areas.CustomMaps.exits:
 			var link := Areas.link_to(self,Areas.objective(self))
 			return "Travel to " + Areas.TITLES[link[1]]
-		if area in Rooms.ROOMS: return "Step outside into Gion"
+		if area in Areas.ROOM_PARENTS: return "Step outside into " + Areas.TITLES[Areas.ROOM_PARENTS[area]]
 		return {"town":"Step outside into Gion", "dungeon":"Climb back to Town Center",
 			"gion":"Explore Gion", "village":"Explore Bluebird Village"}[area]
 	if egg:

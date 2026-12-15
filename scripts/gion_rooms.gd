@@ -1,6 +1,6 @@
 extends RefCounted
-## A room shares its outdoor building key. Guests arrive just inside the
-## south door, with the attendant and work counter in the northern half.
+## A room shares its outdoor building key. Both villages use the same south
+## doorway and furniture plans. Gion attendants keep their numbered sites.
 const SPAWN := Vector2(768,622)
 const DOOR := "courtyard"
 # Name, persona, race, outfit, carpet, furniture plan, position at the counter.
@@ -28,21 +28,25 @@ const ROOMS := {
 
 static func build(a) -> void:
 	var data:Array=ROOMS[a.id]
-	a.bounds=Vector2(1536,960)
-	a.floor_outline=PackedVector2Array([Vector2(365,475),Vector2(703,275),Vector2(835,275),Vector2(1171,475),
-		Vector2(1171,536),Vector2(840,733),Vector2(696,733),Vector2(365,536)])
-	a._point(DOOR,"Gion",Vector2(768,711),Vector2(135,63),Vector2(0,-64),"door")
-	a.thresholds[DOOR] = Rect2(716,660,104,52)
+	furnish(a,"Gion",data[4],data[5])
 	var pos:Vector2=data[6]
 	a._point(a.id,data[0],pos,Vector2(57,90),Vector2(0,65),"site")
 	a.points[a.id].number=a.id.right(2).to_int()
 	a._block(pos,Vector2(39,25))
+
+static func furnish(a, outside: String, rug: String, plan: String) -> void:
+	a.rug_tint = Color(rug)
+	a.bounds=Vector2(1536,960)
+	a.floor_outline=PackedVector2Array([Vector2(365,475),Vector2(703,275),Vector2(835,275),Vector2(1171,475),
+		Vector2(1171,536),Vector2(840,733),Vector2(696,733),Vector2(365,536)])
+	a._point(DOOR,outside,Vector2(768,711),Vector2(135,63),Vector2(0,-64),"door")
+	a.thresholds[DOOR] = Rect2(716,660,104,52)
 	a._add("lamp",634,657,39,Vector2(27,21))
 	a._add("lamp",902,657,39,Vector2(27,21))
 	var west:=Vector2(572,426)
 	var east:=Vector2(958,428)
 	var plans:Array
-	match data[5]:
+	match plan:
 		"infirmary": plans=[["books",701,323,110],["desk",736,392,233],["plant",589,406,75],["plant",898,386,51],["bed",1012,493,136],["lamp",869,350,47],["chair",529,565,55],["table",542,499,101]]
 		"cottage": plans=[["bed",997,518,155],["books",636,378,99],["books",731,323,107],["plant",892,373,66],["lamp",550,426,47],["table",553,528,113],["chair",630,526,44],["closed",890,585,57]]
 		"study": plans=[["books",609,401,92],["books",697,348,97],["books",845,337,102],["desk",770,383,200],["chair",520,506,41],["table",573,552,87],["plant",1006,527,70],["lamp",959,407,43]]

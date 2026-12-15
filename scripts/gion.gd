@@ -232,11 +232,8 @@ static func _stamp(im: Image, p: Vector2, r: float, color: Color) -> void:
 		if rect.has_area(): im.fill_rect(rect,color)
 
 static func _building(a, id: String, model: String, front: Vector2, width: float, flip := false) -> void:
-	a._add(model,front.x,front.y,width,Vector2.ZERO,flip)
-	var depth := width*.485
-	a._block(front+Vector2(0,2-depth*.5),Vector2(width*.83,depth+4))
-	var steps := front + Vector2(width*DOOR_OFFSET_RATIO[model]*(-1 if flip else 1),6)
-	a.thresholds[id] = Rect2(steps-Vector2(40,0),Vector2(80,32))
+	var door := front + Vector2(width*DOOR_OFFSET_RATIO[model]*(-1 if flip else 1),0)
+	a._building(id,model,front,width,Vector2(width*.83,width*.485),door,flip)
 	a.points[id].front = front
 	a.points[id].hit.position += front-a.points[id].pos
 

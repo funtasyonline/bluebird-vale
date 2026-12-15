@@ -156,7 +156,7 @@ static func _destination(p, key: String) -> String:
 
 static func target(p) -> String:
 	var id := active(p)
-	if p.area in p.Rooms.ROOMS:
+	if p.area in p.Areas.ROOM_PARENTS:
 		if id in p.Stories.ROUTES and p.Stories.destination(p,id)==p.area: return p.area
 		return p.Rooms.DOOR
 	if id == "" or id == INTRO: return ""

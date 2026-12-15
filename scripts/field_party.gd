@@ -283,9 +283,7 @@ func _tick(delta: float) -> void:
 	if following < 0 or world.blocked: return
 	var leader: Dictionary = peers[following]
 	if leader.area != profile.area:
-		var destination: String = leader.area
-		var key := Areas.route_to(profile.area,"gion" if destination in Areas.Rooms.ROOMS else destination)
-		if profile.area == "gion" and destination in Areas.Rooms.ROOMS: key = destination
+		var key := Areas.route_to(profile.area,leader.area)
 		if key in world.area.points and Areas.can_travel(profile,key):
 			var door: Vector2 = world.area.approach_point(key)
 			if world.hero.position.distance_to(door) < 12.: game._travel(key)

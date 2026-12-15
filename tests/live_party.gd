@@ -107,14 +107,24 @@ func run() -> void:
 	check(party.selected == -1 and leader.profile.inbox.size()==before,"Cannot reuse stale selection")
 	# Stand near an actual entrance. Map transitions must keep the session,
 	# honor the normal door, and restore the follower lock in the new world.
-	var door: Vector2 = game.world.area.points.hall.landing
+	var door: Vector2 = game.world.area.points.west_inn.landing
 	game.world.relocate(door+Vector2(0,42))
 	leader.world.relocate(door)
 	await _frames()
-	check(party.select_at(door-Vector2(0,20)),"Meet at hall")
+	check(party.select_at(door-Vector2(0,20)),"Meet at West Inn")
 	game.hud.show_tool("Party")
 	await _frames()
 	check(party.following == 1,"Join before travel")
+	check(leader.world.navigate(leader.world.area.approach_point("west_inn")),"Walk into West Inn")
+	await _frames(75)
+	check(game.profile.area == "west_inn" and game.world.following,"Follow into a village room")
+	check(leader.world.navigate(leader.world.area.approach_point(Areas.Rooms.DOOR)),"Walk outside")
+	await _frames(75)
+	check(game.profile.area == "village" and game.world.following,"Follow back into Bluebird")
+	door = game.world.area.points.hall.landing
+	game.world.relocate(door+Vector2(0,42))
+	leader.world.relocate(door)
+	await _frames()
 	leader._travel("hall")
 	await _frames(75)
 	check(game.profile.area == "town" and game.world.following and party.following == 1,"Follow through a doorway")

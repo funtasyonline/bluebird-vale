@@ -83,7 +83,8 @@ func _draw() -> void:
 			var title: String = point.title.split(" · ")[0]
 			if point.kind=="door" and not Areas.can_travel(world.profile,key): title+=" (locked)"
 			var width := get_theme_default_font().get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,11).x
-			var offset := Vector2(clampf(at.x-width/2,1,size.x-width),at.y+16 if at.y<size.y-22 and key!="hall" else at.y-9)
+			var above: bool = at.y >= size.y-22 or (area.id == "village" and key in area.thresholds)
+			var offset := Vector2(clampf(at.x-width/2,1,size.x-width),at.y-9 if above else at.y+16)
 			draw_string_outline(get_theme_default_font(),offset,title,HORIZONTAL_ALIGNMENT_LEFT,-1,11,3,Color("#301c13"))
 			draw_string(get_theme_default_font(),offset,title,HORIZONTAL_ALIGNMENT_LEFT,-1,11,Color.WHITE)
 	var hero: Vector2 = origin + world.hero.position*scale_factor

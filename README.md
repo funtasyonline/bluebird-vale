@@ -34,9 +34,9 @@ Press **I** and right-click the egg to hatch it. Use **P** or the animal icon be
 
 ![Fountain plaza](docs/funtasy/gion-review/plaza.png)
 
-In Gion, hold the left mouse button and steer onto a building’s front steps to enter. You can also click the building or choose it on the map. Walk through the south doorway to go back outside.
+In Gion and Bluebird Village, hold the left mouse button and steer onto a building’s front steps to enter. You can also click the door or choose its pin on the map. Walk through the south doorway to go back outside. In Bluebird, the inns, cottages and pottery studio lead back to their own steps. Town Center’s south exit leads to Gion.
 
-Talk to the attendant inside. Visit the [Healer](docs/funtasy/inside-gion_12.webp) for supplies, [Turkey’s house](docs/funtasy/inside-gion_19.webp) for a look at the cottages or the Store for imported ingredients. Press **J** for local quests and requirements. Progress stops at the exit when the next region is unavailable. [Project notes and test routes](project.md#gion-playtest) cover the 24 quests, work sites and loot.
+In Gion, talk to the attendant inside. Visit the [Healer](docs/funtasy/inside-gion_12.webp) for supplies, [Turkey’s house](docs/funtasy/inside-gion_19.webp) for a look at the cottages or the Store for imported ingredients. Press **J** for local quests and requirements. Progress stops at the exit when the next region is unavailable. [Project notes and test routes](project.md#gion-playtest) cover the 24 quests, work sites and loot.
 
 ## Milestone 2 quests and loot
 

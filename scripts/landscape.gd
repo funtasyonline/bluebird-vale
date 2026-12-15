@@ -17,9 +17,8 @@ func _init(data: Areas):
 	if area.id.begins_with("map_"):
 		mat.set_shader_parameter("custom_bounds",b)
 		mat.set_shader_parameter("inset",float(Areas.CustomMaps.INSET))
-	if area.id in Areas.Rooms.ROOMS:
-		mat.set_shader_parameter("rug_tint",Color(Areas.Rooms.ROOMS[area.id][4]))
 	if area.style!="meadow":
+		mat.set_shader_parameter("rug_tint",area.rug_tint)
 		var lamps := PackedVector2Array()
 		for prop in area.scenery:
 			if prop.kind == "lamp" and lamps.size() < 6:
