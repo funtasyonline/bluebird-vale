@@ -68,7 +68,7 @@ func _rules() -> void:
 	# The later delivery expects just the Coal from the Fire Beetle hunt.
 	battle.rng.seed = 17
 	battle.enemy_hp = 1
-	check(not battle.resolve("seal","guard") and battle.resolve("attack","guard"),"Apprentice cannot capture")
+	check(battle.allowed("seal") and battle.resolve("attack","guard"),"Apprentice can choose to attack or capture")
 	check(not Journal.turn_in(p,"companion").is_empty() and not Journal.unlocked(p,"beastlore"),"Training stands alone")
 	p.reward(1100)
 	check(p.promote("Beastmaster") and Journal.accept(p,"beastlore"),"Beastmaster unlocks capture quest")
@@ -151,7 +151,7 @@ func _journey() -> void:
 			fight.rng.seed = roll
 			break
 	arena.dispatch("stone")
-	check(p.stones==5 and arena.pending!="seal","Shortcut cannot bypass the class check")
+	check(p.stones==5 and arena.pending=="seal","Shortcut queues the capsule")
 	await tap(KEY_F5)
 	await click_control(arena.target_button)
 	await tap(KEY_F7)

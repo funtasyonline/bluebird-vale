@@ -16,6 +16,7 @@ func _initialize() -> void:
 	_strikes()
 	_defense()
 	_capture_classes()
+	_capsules()
 	_pack()
 	_no_rewards()
 	_guests()
@@ -147,17 +148,59 @@ func _capture_classes() -> void:
 	preview.legacy = true
 	_check(preview.knows("ensnare"),"Skill preview can inspect Ensnare")
 	for owner in [trader,preview]:
-		var denied := Combat.new(owner,"fox")
-		denied.enemy_hp = 1
-		_check(not denied.allowed("seal") and not denied.resolve("seal") and owner.stones==5
-			and owner.roster.is_empty() and denied.round_no==1,"The class lock applies even at one HP and in skill preview")
+		var wild := Combat.new(owner,"fox")
+		wild.enemy_hp = 1
+		wild.rng.seed = 13
+		_check(wild.resolve("seal") and owner.stones==4 and owner.roster.size()==1,"Capsules are items for every class")
 	var beastlord := _beastmaster()
 	beastlord.level = 60
 	_check(beastlord.promote("Beastlord") and beastlord.knows("ensnare"),"Advanced class retains Ensnare")
+	beastlord.add_stack("capsule_3")
 	var allowed := Combat.new(beastlord,"fox")
 	allowed.enemy_hp = allowed.seal_limit()
 	allowed.rng.seed = 13 # First capture roll is below 0.07.
-	_check(allowed.resolve("seal") and beastlord.pet_species(beastlord.pet)=="fox" and beastlord.stones==4,"Advanced class can seal at the threshold")
+	_check(allowed.resolve("capsule_3") and beastlord.pet_species(beastlord.pet)=="fox" and beastlord.stones==5 and beastlord.bag_count("capsule_3")==0,"Advanced class can seal at the threshold")
+
+func _capsules() -> void:
+	var p := _owner()
+	p.local_profile = "Capsule limits"
+	p.quest = "complete"
+	p.claimed.assign(Data.CHESTS)
+	p.area = "gion_09"
+	p.gion_coins = 5000
+	var area := preload("res://scripts/areas.gd").new(p.area)
+	p.spot = area.points.gion_09.landing
+	var shop := preload("res://scripts/gion_store.gd")
+	for order in Combat.CAPSULE_ORDERS:
+		var item: String = Combat.CAPSULE_ORDERS[order]
+		var before := p.bag_count(item)
+		var coins := p.gion_coins
+		_check(shop.purchase(p,area,item) and p.bag_count(item) == before+1 and coins-p.gion_coins == shop.price(p,item),"Buy "+item)
+		p.add_stack(item,Data.STACK_SIZE)
+		_check(p.stack_count(item) == Data.STACK_SIZE and p.stack_count(item+"#1") == before+1,"Split "+item)
+		var fight := Combat.new(p,"wood_rat")
+		var target := fight.enemies[0]
+		target.hp = 1
+		var cap: int = {"seal":20,"capsule_2":40,"capsule_3":60}[order]
+		target.level = cap+1
+		_check(not fight.resolve(order,"guard") and fight.round_no == 1,"Over limit "+item)
+		target.level = cap
+		target.boss = true
+		_check(not fight.resolve(order,"guard"),"Reject boss "+item)
+		target.boss = false
+		_check(fight.unavailable(order,0) == "","Inclusive cap "+item)
+		var owned := p.bag_count(item)
+		fight.rng.seed = 13
+		_check(fight.resolve(order,"guard") and target.sealed and p.bag_count(item)==owned-1,"Catch spends exactly one "+item)
+		_check(p.stack_count(item) == Data.STACK_SIZE-1 and p.save_profile()==OK and p.load_profile(0) and p.bag_count(item)==owned-1,"Persist two stacks of "+item)
+		var miss := Combat.new(p,"wood_rat")
+		miss.enemy_hp = 1
+		for seed_value in 100:
+			miss.rng.seed = seed_value
+			if miss.rng.randf() > .95:
+				miss.rng.seed = seed_value
+				break
+		_check(miss.resolve(order,"guard") and not miss.enemies[0].sealed and p.bag_count(item)==owned-1,"Resisted catch keeps "+item)
 
 func _pack() -> void:
 	var p := _beastmaster("slime")

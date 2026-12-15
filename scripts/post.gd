@@ -2,6 +2,7 @@ extends RefCounted
 ## Only the other slots of the signed-in local profile are addressable.
 const Data = preload("res://scripts/profile.gd")
 var sender: Data
+var deliver_live: Callable
 
 func _init(p: Data) -> void:
 	sender = p
@@ -22,5 +23,9 @@ func send(recipient: String,message: String,kind := "Mail") -> String:
 	if matches.is_empty(): return "No other traveler with that name on this profile."
 	if matches.size()>1: return "Two travelers have that name. Delivery cancelled."
 	var target: Data = matches[0]
+	# A running traveler owns the latest state, including unsaved movement.
+	if deliver_live.is_valid():
+		var result = deliver_live.call(target.slot,message,kind)
+		if result != null: return result
 	if not target.receive_letter(sender.hero_name,message,kind): return target.error_message
 	return ""

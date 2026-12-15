@@ -112,7 +112,7 @@ func _cast(id: String, row: Array[int]) -> void:
 		if is_instance_valid(live_cast): animated = elapsed
 	check(not arena.busy,"Finish the entire round")
 	if id=="fireball":
-		check(animated>1.5 and animated<2.5,"Play one full-length animation for all three hits")
+		check(animated>.90 and animated<1.2,"Finish one short animation for all three hits")
 	else:
 		check(animated<.5,"Respect accelerated playback even when hits share a frame")
 	check(casts==1 and releases==1 and hits==row.size(),"Complete a single multi-target spell")

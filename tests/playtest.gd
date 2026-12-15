@@ -258,7 +258,7 @@ func _controls() -> void:
 	await tap(KEY_Z,true)
 	check(panels.windows.has_all(["status","bag"]),"Inventory with status")
 	await tap(KEY_X,true)
-	check(panels.windows.has_all(["work","bag"]) and not panels.windows.has("status"),"Work and Inventory")
+	check(panels.windows.has_all(["work","bag","status"]),"Class skills, inventory and status open independently")
 	await tap(KEY_C,true)
 	check(panels.windows.has_all(["book","bag"]),"Pet List and Inventory")
 	await _drag(panels.windows.bag)
@@ -564,7 +564,7 @@ func _beastmaster_capture() -> void:
 	p.rest()
 	var trial := Combat.new(p,"fox")
 	trial.enemy_hp = 1
-	check(not trial.resolve("seal","guard") and p.stones==5 and trial.round_no==1,"A level ten apprentice cannot seal")
+	check(trial.allowed("seal") and p.stones==5 and trial.round_no==1,"An apprentice can select a capsule without spending it")
 	if not check(p.promote("Beastmaster"),"Specialize in Beastlore"): return
 	game.enter_world(p)
 	await process_frame

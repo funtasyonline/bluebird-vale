@@ -47,7 +47,7 @@ func _spell_sound(ice: bool) -> AudioStreamWAV:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 931
 	var bytes := PackedByteArray()
-	var count := int(1.36 * RATE)
+	var count := int((MageCast.FLIGHT + MageCast.DECAY + .12) * RATE)
 	bytes.resize(count * 2)
 	var phase := 0.0
 	var wind := 0.0
@@ -55,7 +55,7 @@ func _spell_sound(ice: bool) -> AudioStreamWAV:
 	for i in count:
 		var t := float(i) / RATE
 		var impact := maxf(0., t - MageCast.FLIGHT)
-		var rush := smoothstep(0., .14, t) * (1. - smoothstep(.4, .79, t))
+		var rush := smoothstep(0., .14, t) * (1. - smoothstep(MageCast.FLIGHT, MageCast.FLIGHT+.25, t))
 		var strike := smoothstep(0., .012, impact) * exp(-5. * impact)
 		var noise := rng.randf_range(-1., 1.)
 		wind += (noise - wind) * (.07 + .28 * rush)

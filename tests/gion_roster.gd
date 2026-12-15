@@ -242,6 +242,8 @@ func _catalog_fx() -> void:
 		fx.seek(fx.duration)
 		fx.seek(fx.duration)
 		check(ids==[0,1],"One ordered impact per target "+row.id)
+		check(not fx.motif.is_empty(),"Named silhouette for "+row.id)
+		check(fx.duration <= 1.07,"Short cast for "+row.id)
 		fx.free()
 		total+=1
 	print("Visual coverage ",total," / ",Data.Skills.all().size())

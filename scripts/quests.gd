@@ -23,10 +23,10 @@ const JOBS := {
 	},
 	"beastlore":{
 		"title":"A Second Companion","category":"Beastlore","giver":"ranger","requires":["companion"],
-		"description":"Use a Seal Stone on a weakened pet in Gion and win the battle. The first pet you seal gains 2 extra Bond for this quest.",
+		"description":"Use a capsule on a weakened pet in Gion and win the battle. The first pet you seal gains 2 extra Bond for this quest.",
 		"kind":"capture","species":"earth_slime","total":1,"goal":"Seal a wild pet",
 		"xp":24,"coins":25,"item":"stone","amount":3,
-		"thanks":"A gentle hand goes a long way. Take these stones for the companions you’ll meet on the road."
+		"thanks":"A gentle hand goes a long way. Take these capsules for the companions you’ll meet on the road."
 	},
 	"nets":{
 		"title":"Thread for the Nets","category":"Delivery","giver":"angler",
@@ -77,7 +77,7 @@ static func restore_npcs(p) -> void:
 static func unlocked(p, id: String) -> bool:
 	if p.quest != "complete": return false
 	var job := _job(p,id)
-	if job.is_empty() or (job.kind == "capture" and not p.can_capture()): return false
+	if job.is_empty() or (job.kind == "capture" and p.specialization != "Beastmaster"): return false
 	for required in job.get("requires",[]):
 		if p.contracts.get(required) != CLAIMED: return false
 	return true

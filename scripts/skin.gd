@@ -107,8 +107,7 @@ static func label(parent: Node, r: Rect2, value: String, px: int = 16, color: Co
 	place(parent, l, r)
 	return l
 
-static func button(parent: Node, r: Rect2, title: String, callback: Callable, gold: bool = false) -> Button:
-	var b := Button.new()
+static func button(parent: Node, r: Rect2, title: String, callback: Callable, gold: bool = false, b := Button.new()) -> Button:
 	b.text = title
 	b.add_theme_font_size_override("font_size", 13)
 	b.add_theme_constant_override("outline_size", 1)

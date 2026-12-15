@@ -33,6 +33,9 @@ if /i "%~1"=="edit" (
     start "" "%ENGINE%" --path "%CD%" res://scenes/ContentEditor.tscn
 ) else if /i "%~1"=="gion" (
     start "" "%ENGINE%" --path "%CD%" res://scenes/Gion.tscn
+) else if /i "%~1"=="party" (
+    start "" "%ENGINE%" --path "%CD%" --windowed --resolution 800x600 --position 30,60 res://scenes/Gion.tscn -- --rowan
+    start "" "%ENGINE%" --path "%CD%" --windowed --resolution 800x600 --position 440,100 res://scenes/Gion.tscn -- --elara
 ) else if /i "%~1"=="lane" (
     start "" "%ENGINE%" --path "%CD%" res://scenes/SpringLane.tscn
 ) else (

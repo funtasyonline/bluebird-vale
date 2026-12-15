@@ -85,16 +85,19 @@ func _contracts() -> void:
 	check(again.resolve("guard","magic") and p.pet_stats(second).bond == 8,"Ready objective cannot pay again")
 	check(not Journal.turn_in(p,"companion").is_empty() and Journal.accept(p,"beastlore")
 		and p.pet_stats(second).bond == 8,"Hand-in cannot pay the Bond twice")
+	p.add_stack("capsule_3",2)
 	var seal := Combat.new(p,"wood_rat")
+	seal.enemies[0].level = 60
 	seal.enemy_hp = 1
 	seal.rng.seed = 13
-	check(seal.resolve("seal","guard") and Journal.ready(p,"beastlore"),"Complete A Second Companion")
+	check(seal.resolve("capsule_3","guard") and Journal.ready(p,"beastlore"),"Complete A Second Companion")
 	var third: String = p.roster.back()
 	check(p.pet_stats(third).bond == 2 and p.pet_stats(third).xp == 0 and p.pet_stats(second).bond == 11
 		and "A Second Companion" in seal.pet_rewards.back(),"Quest credits the captured individual without sharing XP")
 	check(p.save_profile() == OK and p.load_profile(0),"Reload after sealing")
 	var extra := Combat.new(p,"wood_rat")
+	extra.enemies[0].level = 60
 	extra.enemy_hp = 1
 	extra.rng.seed = 13
-	check(extra.resolve("seal","guard") and p.pet_stats(p.roster.back()).bond == 0
+	check(extra.resolve("capsule_3","guard") and p.pet_stats(p.roster.back()).bond == 0
 		and p.pet_stats(third).bond == 2,"Later seals cannot replay the quest reward")

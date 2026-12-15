@@ -4,10 +4,10 @@ extends Node2D
 signal released
 signal hit(index: int)
 
-const CHARGE := .38
-const FLIGHT := .64
-const STAGGER := .145
-const DECAY := .76
+const CHARGE := .21
+const FLIGHT := .31
+const STAGGER := .046
+const DECAY := .41
 const GOLD := Color("#ffdf54")
 const EMBER := Color("#ff4c13")
 const SKY := Color("#5feaff")
@@ -65,7 +65,7 @@ func _draw() -> void:
 	var strength := smoothstep(0., CHARGE, _time) * smoothstep(0., DECAY, _duration - _time)
 	var shade := Color("#06164b") if ice else Color("#290e28")
 	var field := get_global_transform_with_canvas().affine_inverse() * get_viewport_rect()
-	draw_rect(field, Color(shade, strength * (.51 if ice else .39)))
+	draw_rect(field, Color(shade, strength * (.16 if ice else .08)))
 	# The focus sits just ahead of the mage's hands, in formation coordinates.
 	var focus := source + Vector2(-36, -16)
 	_conjure(focus, ice)
@@ -93,7 +93,7 @@ func _star(p: Vector2, radius: float, tint: Color) -> void:
 
 func _conjure(p: Vector2, ice: bool) -> void:
 	var growth := smoothstep(0., CHARGE, _time)
-	var fade := 1. - smoothstep(CHARGE, CHARGE + .39, _time)
+	var fade := 1. - smoothstep(CHARGE, CHARGE + .18, _time)
 	if fade <= 0.: return
 	var color := SKY if ice else GOLD
 	var light := BLUE if ice else EMBER
@@ -193,11 +193,11 @@ func _eruption(base: Vector2, direction: Vector2, length: float, t: float, fade:
 
 # The storm is anchored to occupied positions, including separated survivors.
 func _squall(center: Vector2, index: int, strength: float) -> void:
-	var storm := smoothstep(.22, .76, _time) * strength
+	var storm := smoothstep(.1, CHARGE + FLIGHT, _time) * strength
 	if storm <= 0.: return
 	_glow(center, 137., BLUE, storm*.47)
 	var clock := _time + index*.23
-	for i in 34:
+	for i in 20:
 		var speed := .65 + (i%5)*.11
 		var t := fposmod(clock * speed + i*.618, 1.)
 		var p := center + Vector2(sin(i*12.7)*66., -83.) + FALL * (t-.32) * 65.
@@ -253,15 +253,15 @@ func _impact(center: Vector2, t: float, ice: bool) -> void:
 	var foot := center + Vector2(0, 26)
 	var burst := 1. - pow(1. - t, 4)
 	var fade := 1. - smoothstep(.41, 1., t)
-	_glow(center, 91. + burst*22., glow, fade*.92)
+	_glow(center, 61. + burst*17., glow, fade*.76)
 	draw_set_transform(foot, 0., Vector2(1., .31))
-	draw_arc(Vector2.ZERO, 18. + 55.*burst, 0., TAU, 60, Color(light, 1.-t), 4.-3.*t, true)
+	draw_arc(Vector2.ZERO, 15. + 39.*burst, 0., TAU, 60, Color(light, 1.-t), 4.-3.*t, true)
 	draw_set_transform(Vector2.ZERO)
 	var rise := smoothstep(0., .18, t)
 	for i in range(-2, 3):
 		var base := foot + Vector2(i * 8., -abs(i)*2.)
 		var direction := Vector2.UP.rotated(i * .38)
-		var length := (68. - absf(i)*11. + sin(i*14.)*10.) * rise
+		var length := (53. - absf(i)*11. + sin(i*14.)*10.) * rise
 		if ice:
 			_crystal(base, direction * length * (.7 + .3*fade), 11., fade)
 		elif rise > .01:

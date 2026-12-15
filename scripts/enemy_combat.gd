@@ -20,6 +20,13 @@ static func evasion(c, p, key: String) -> int:
 	evade += c.status(key,"counter")
 	return int(evade * F.factor(c,key,"evasion") / F.factor(c,key,"exposed"))
 
+static func defense_rating(owner) -> int:
+	var defense: int = 2 * owner.stats()[5]
+	var armor := F.support(owner,"armor")
+	if not armor.is_empty():
+		defense += int(defense * owner.pet_stats(armor).attributes[5] * 0.005)
+	return defense
+
 static func incoming(c, enemy: Dictionary, owner, key: String, spell: bool) -> int:
 	var stats: Array = owner.stats()
 	var power: int
@@ -33,10 +40,8 @@ static func incoming(c, enemy: Dictionary, owner, key: String, spell: bool) -> i
 		power = int(power / F.factor(c,key,"magic_defense"))
 	else:
 		power = melee_power(enemy)
-		var defense: int = 2 * stats[5]
-		var armor := F.support(owner,"armor")
-		if not armor.is_empty():
-			defense += int(defense * owner.pet_stats(armor).attributes[5] * 0.005)
+		var defense := defense_rating(owner)
+		if not F.support(owner,"armor").is_empty():
 			power = int(power * F.element(enemy.element,owner.pet_element("armor")))
 		if enemy.id < c.Techniques.front_size(c.enemies.size()): power = int(power * 1.2)
 		power = int(power / F.factor(c,enemy.key,"weakened"))

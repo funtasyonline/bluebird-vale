@@ -108,7 +108,7 @@ func _refresh() -> void:
 	var items: Array[String] = []
 	var query := _search.text.strip_edges()
 	for key in _profile.bag_slots:
-		if key in ["stone","herb","egg"] or Data.base_id(key) not in _profile.stacks: continue
+		if Data.base_id(key) in Data.CAPSULES or key in ["herb","egg"] or Data.base_id(key) not in _profile.stacks: continue
 		if query.is_empty() or _profile.item_name(key).containsn(query): items.append(key)
 	items.sort_custom(func(a,b): return _profile.bag_slots[a] < _profile.bag_slots[b])
 	var pages := maxi(1,ceili(items.size()/float(ROWS)))

@@ -165,7 +165,7 @@ static func cost(p,id: String) -> int:
 
 static func goods(items: Dictionary) -> String:
 	var names:=PackedStringArray()
-	for key in items: names.append("%d × %s"%[items[key],"Seal Stone" if key=="stone" else key])
+	for key in items: names.append("%d × %s"%[items[key],"Capsule 1" if key=="stone" else key])
 	return ", ".join(names)
 
 static func who_name(key: String) -> String:

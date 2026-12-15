@@ -1,5 +1,7 @@
 extends Control
 signal action(key: String)
+signal player_action(key: String)
+signal filters_changed
 signal route(key: String)
 const S = preload("res://scripts/skin.gd")
 const Areas = preload("res://scripts/areas.gd")
@@ -12,7 +14,9 @@ const Art = preload("res://scripts/hud_art.gd")
 const Data = preload("res://scripts/profile.gd")
 var conversation := preload("res://scripts/conversation.gd").new()
 var bar := preload("res://scripts/action_bar.gd").new()
-var tools := preload("res://scripts/field_tools.gd").new()
+const Tools = preload("res://scripts/field_tools.gd")
+var tools := Tools.new()
+var _tools: Array[Tools] = []
 var log_text: Panel
 var level_button: Button
 var glow: Tween
@@ -58,8 +62,7 @@ func _ready() -> void:
 	panels.profile = world.profile
 	add_child(panels)
 	panels.child_order_changed.connect(_fit_history,CONNECT_DEFERRED)
-	add_child(tools)
-	tools.setup(self)
+	_register_tool(tools)
 	get_viewport().size_changed.connect(_clamp_panels)
 	_fit_history()
 	refresh()
@@ -132,14 +135,44 @@ func _request_input(event: InputEvent,key: String) -> void:
 		requests[key].accept_event()
 		if not world.profile.toggle_preference(key): panels.changed.emit(world.profile.error_message)
 		refresh()
-		if tools.current==key: tools.open(key)
 
 func show_tool(key: String) -> void:
+	if key in requests:
+		player_action.emit(key)
+		return
 	close_guide()
 	bar.close_picker()
 	if mode==1: set_map(0)
-	if tools.current==key: tools.close()
-	else: tools.open(key)
+	var available: Tools
+	for window in _tools:
+		if window.current == key or (key=="mail" and window.current in ["letter","write"]):
+			window.close()
+			return
+		if window.current.is_empty(): available = window
+	if not available:
+		available = Tools.new()
+		_register_tool(available)
+		available.party_slots = tools.party_slots
+		available.post = tools.post
+	tools = available
+	tools.open(key)
+
+func _register_tool(window: Tools) -> void:
+	_tools.append(window)
+	add_child(window)
+	window.setup(self)
+	window.filters_changed.connect(func(): filters_changed.emit())
+
+func reading_letter() -> bool:
+	return _tools.any(func(window): return window.current == "letter")
+
+func refresh_inbox() -> void:
+	for window in _tools:
+		if window.current == "mail": window.open("mail")
+	refresh()
+
+func close_tools() -> void:
+	for window in _tools: window.close()
 
 func _clamp_panels() -> void:
 	_fit_history()
@@ -155,7 +188,7 @@ func _fit_history() -> void:
 	if not is_inside_tree(): return
 	var bottom := 0.0
 	for key in panels.windows:
-		if key != "bag": bottom = panels.windows[key].get_rect().end.y
+		if key != "bag": bottom = maxf(bottom,panels.windows[key].get_rect().end.y)
 	conversation.fit_history(get_viewport_rect().size,bottom)
 
 func _map_width() -> float:
@@ -196,7 +229,7 @@ func refresh() -> void:
 	for key in requests:
 		var reject: bool = not p.preferences[key]
 		crosses[key].visible = reject
-		requests[key].tooltip_text = "%s requests · %s\nRight-click to %s by default." % [key,"Decline" if reject else "Allow","allow" if reject else "decline"]
+		requests[key].tooltip_text = "%s requests · %s\nRight-click a nearby player first.\nRight-click this icon to %s requests." % [key,"Decline" if reject else "Allow","allow" if reject else "decline"]
 	var count: int = p.inbox.filter(func(letter): return letter.unread).size()
 	unread.text = str(count) if count else ""
 	xp.max_value = p.level*24

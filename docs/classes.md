@@ -29,9 +29,9 @@ Open **Ctrl+X** in the field. Select a class on the left to see its skills on th
 
 ### Wild capture
 
-Only a Journeyman who has promoted to **Beastmaster** can use a Seal Stone. **Beastlords** keep that ability. Browsing Beastlore in **Test all skills** does not promote a traveler. Every class can hatch the starter egg and keep, call and train companions.
+Every class can use an inventory capsule after hatching the starter egg. [Capsule levels](https://wmomusic.org/fl1/Ironwolves2020/Guides/oldbeastmasterguide.php) set the highest eligible pet level at 20, 40 and 60. Any class can call and train pets. Beastmaster and Beastlord retain their taming skills and optional quest.
 
-Ensnare raises the capture limit to 60% HP. Tame allows an attempt at full HP. Entrap reduces enemy CHA and Tame improves the capture roll. Hover to see the current limit or success chance. Press **F9**, choose the target and have your companion defend. Each attempt spends a stone, even when the creature breaks free. Finish the encounter to earn credit for Taro’s optional **A Second Companion** quest.
+Ensnare raises the capture limit to 60% HP. Tame allows an attempt at full HP. Entrap reduces enemy CHA and Tame improves the capture roll. Hover to see the current limit or success chance. Press **F9**, choose the target and have your companion defend. Only a successful catch spends a capsule. Finish the encounter to earn credit for Taro’s optional **A Second Companion** quest.
 
 ## Using a technique
 

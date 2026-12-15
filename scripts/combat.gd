@@ -18,6 +18,8 @@ var pet_sheets := {}
 var participants: Array[String] = []
 var trained_pets := {}
 var pet_rewards: Array[String] = []
+var pet_xp := {}
+var pet_updates: Array[String] = []
 var captured_ids: Array[String] = []
 var round_no := 1
 var outcome := ""
@@ -135,16 +137,35 @@ func available_skills(kind: String) -> Array[Dictionary]:
 			result.append(row)
 	return result
 
+# Keep "seal" as the original Capsule 1 order for old shortcuts.
+const CAPSULE_ORDERS := {"seal":"stone", "capsule_2":"capsule_2", "capsule_3":"capsule_3"}
+
+func capsule_error(action: String, target: int) -> String:
+	var item: String = CAPSULE_ORDERS[action]
+	var limit: int = Data.CAPSULES[item]
+	if not profile.can_capture(): return "Hatch your Beast Egg first."
+	if profile.bag_count(item) <= 0: return "No %s left." % profile.item_name(item)
+	var reason := "Choose a wild pet."
+	for e in enemies:
+		if e.hp <= 0 or (target != -1 and e.id != target): continue
+		if e.boss: reason = "Bosses cannot be captured."
+		elif e.level > limit:
+			reason = "%s works up to Lv. %d." % [profile.item_name(item),limit]
+		elif e.hp > seal_limit(e.id):
+			reason = "Weaken a pet first." if target == -1 else "Reduce this target to %d HP." % seal_limit(target)
+		else: return ""
+	return reason
+
 func action_name(action: String) -> String:
 	match action:
 		"skill": return Data.SKILL[profile.job]
 		"magic": return borrowed_spell()
-		"seal": return "Seal stone"
+		"seal","capsule_2","capsule_3": return profile.item_name(CAPSULE_ORDERS[action])
 	if action.begins_with("cast:"): return Data.Skills.get_skill(action.substr(5)).get("name","")
 	return action.capitalize()
 
 func target_mode(action: String) -> String:
-	if action in ["attack","skill","magic","seal"]: return "enemy"
+	if action in CAPSULE_ORDERS or action in ["attack","skill","magic"]: return "enemy"
 	if action.begins_with("cast:"):
 		match Data.Skills.get_skill(action.substr(5)).get("target",""):
 			"enemy","row","near","three": return "enemy"
@@ -280,13 +301,7 @@ func unavailable(action: String, target := -1) -> String:
 		"herb":
 			if profile.herbs<=0: return "No field herbs left."
 			if profile.hp>=profile.max_hp(): return "Your HP is already full."
-		"seal":
-			if not profile.can_capture(): return "Only Beastmasters and Beastlords can capture pets."
-			if not profile.can_recruit(): return "Hatch your Beast Egg first."
-			if profile.stones<=0: return "No seal stones left."
-			for e in enemies:
-				if (target<0 or target==e.id) and e.hp>0 and e.hp<=seal_limit(e.id): return ""
-			return "Weaken a target first." if target<0 else "Reduce this target to %d HP."%seal_limit(target)
+		"seal","capsule_2","capsule_3": return capsule_error(action,target)
 		"attack","guard","flee","timeout": pass
 		_: return "Unknown command."
 	return ""
@@ -416,10 +431,11 @@ func resolve(action: String, pet_action := "", target := 0, pet_target := 0) -> 
 				note("hero","hero","You escaped safely.","Escaped")
 				return true
 			note("hero","hero","Could not escape this round.","Run failed","miss")
-		"seal":
+		"seal","capsule_2","capsule_3":
 			var e := enemies[target]
 			if F.chance(rng,capture_chance(target)):
 				if not profile.recruit(e.species): return false
+				profile._take_stack(CAPSULE_ORDERS[action])
 				var captured: String = profile.roster.back()
 				_prepare_pet(captured)
 				captured_ids.append(captured)
@@ -429,7 +445,6 @@ func resolve(action: String, pet_action := "", target := 0, pet_target := 0) -> 
 				note("hero",e.key,"Captured %s."%name_of(target),"Sealed","seal")
 			else:
 				note("hero",e.key,name_of(target) + " broke free.","Resisted","miss")
-			profile.stones -= 1
 		"herb":
 			var heal := profile.use_herb()
 			note("hero","hero","Field herb restored %d HP."%heal,"+%d"%heal)
@@ -708,7 +723,10 @@ func _reward_pets(quest_credit: Dictionary) -> void:
 		var line := profile.pet_name(id)
 		var trained_xp: int = trained.xp - old.xp
 		for rank in range(old.level,trained.level): trained_xp += Data.PetStats.threshold(rank)
-		if trained_xp > 0: line += "  +%d XP" % trained_xp
+		if trained_xp > 0:
+			pet_xp[id] = trained_xp
+			line += "  +%d XP" % trained_xp
+		var xp_line := line
 		if leveled: line += "  Lv. %d → %d" % [old.level,trained.level]
 		if trained.bond > old.bond:
 			line += "  +%d Bond" % (trained.bond - old.bond)
@@ -720,3 +738,4 @@ func _reward_pets(quest_credit: Dictionary) -> void:
 			if leveled:
 				line += "\n" + Data.PetStats.gains(pet_sheets[id],profile.pet_stats(id))
 			pet_rewards.append(line)
+			if line != xp_line: pet_updates.append(profile.pet_name(id)+line.trim_prefix(xp_line))
