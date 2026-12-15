@@ -44,9 +44,9 @@ func _field_drops(p: Data) -> void:
 	var herbs := p.herbs
 	await tap(KEY_X,true)
 	var book: Control = game.hud.panels.skill_book
-	for name in ["Element Control","Spiritual Lance"]:
-		await _drag_skill(_button(book,name),bar.slots[0],false)
-		check(p.bindings[0][0] == "",name + " cannot be assigned")
+	check(_button(book,"Spiritual Lance")==null,"Hide Spiritual Lance until level 36")
+	await _drag_skill(_button(book,"Element Control"),bar.slots[0],false)
+	check(p.bindings[0][0] == "","Cannot drag a learned passive")
 	await _click(book,"›")
 	await _drag_skill(_button(book,"Blizzard"),bar.slots[5])
 	check(p.bindings[0][5] == "cast:blizzard","A learned spell can be assigned at low mana")
@@ -57,7 +57,7 @@ func _field_drops(p: Data) -> void:
 	await click_control(bar.tabs[0])
 	await _drag_skill(_detail(book),bar.slots[0],true,true)
 	check(p.bindings[0][0] == "cast:fireball" and bar.slots[0].tooltip_text.contains("Fireball"),"Book artwork fills an empty slot")
-	await _click(book,"Home Portal")
+	await _choose(book,"Home Portal")
 	await _drag_skill(_button(book,"Use in field"),bar.slots[6])
 	check(p.bindings[0][6] == "cast:home_portal" and p.area == "village","Dragging the use button does not teleport")
 	await _click(book,"Diviner")
@@ -121,7 +121,8 @@ func _shortcuts(p: Data) -> void:
 	await tap(KEY_F11)
 	await tap(KEY_F7)
 	await until_acted()
-	await game.return_from_battle()
+	await until_revealed()
+	press(game.receipt,"Continue")
 	check(_resume().bindings[0] == p.bindings[0],"Battle drops persist after returning to the field")
 	check(game.hud.bar.slots[1].modulate == Color.WHITE,"The saved Prayer slot returns to normal in the field")
 	game._process(5.)

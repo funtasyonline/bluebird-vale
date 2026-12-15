@@ -71,7 +71,8 @@ func _leave(a: Arena) -> void:
 	await tap(KEY_F11)
 	await tap(KEY_F7)
 	await until_acted()
-	await game.return_from_battle()
+	await until_revealed()
+	press(game.receipt,"Continue")
 
 func _spell_list() -> void:
 	var a := await _battle("Diviner","Priest")

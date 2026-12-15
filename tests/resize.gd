@@ -75,8 +75,8 @@ func run() -> void:
 	game.hud.panels.close_all()
 	if "--large" in OS.get_cmdline_user_args():
 		await _large_displays()
-	await click_control(game.hud.quest)
-	await until_still()
+	check(not game.hud.quest.visible,"No objective before the first conversation")
+	await _visit("head",true)
 	await click_caption(game.modal,"Accept quest")
 	check(game.profile.quest=="active","Objective walk and accept via UI")
 	await click_control(game.hud.quest)

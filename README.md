@@ -12,19 +12,19 @@ A playable, offline Godot 4.8 prototype. Create a traveler, take Jeff’s errand
 
 **Create maps, items and NPCs** with [Edit Content.cmd](Edit%20Content.cmd) or press **F6** on [ContentEditor.tscn](scenes/ContentEditor.tscn). Link maps with two-way portals, customize items and place characters who offer dialogue, quests and shops. Save each tab, then **Playtest** with a temporary traveler. [See the editor guide and screenshots](docs/content-editor.md).
 
-**Find a battle** by pressing **Ctrl+N** in Gion and clicking a gold patch on the outskirts. Walk through the yellow flowers until a battle starts. The minimap says **Wild grass** inside encounter territory. Streets, shops and the town center are safe. To challenge a specific pet, click an orange dot on the map or the pet’s name in the field.
+**Find a battle** by pressing **Ctrl+N** in Gion and clicking a gold patch on the outskirts. Walk through the yellow flowers until a battle starts. The minimap says **Wild grass** inside encounter territory. The fence has four gates, one on each main road. Everything inside is safe, including the pond. To challenge a specific pet, click an orange dot on the map or the pet’s name in the field.
 
 ## Explore Gion
 
 ![Fountain plaza](docs/funtasy/spring.webp)
 
-Choose **Enter** in a building’s greeting to walk inside. Visit the [Healer](docs/funtasy/inside-gion_12.webp) for supplies, [Turkey’s house](docs/funtasy/inside-gion_19.webp) for a look at the cottages or the Store for imported ingredients. Press **J** for local quests and requirements. Progress stops at the exit when the next region is unavailable. [Project notes and test routes](project.md#gion-playtest) cover the 24 quests, work sites and loot.
+Walk to a front door or click its building to enter. Talk to the attendant inside. Leave by the south doorway to return to the same doorstep. Visit the [Healer](docs/funtasy/inside-gion_12.webp) for supplies, [Turkey’s house](docs/funtasy/inside-gion_19.webp) for a look at the cottages or the Store for imported ingredients. Press **J** for local quests and requirements. Progress stops at the exit when the next region is unavailable. [Project notes and test routes](project.md#gion-playtest) cover the 24 quests, work sites and loot.
 
 ## Milestone 2 quests and loot
 
-Press **J** or click the book beside the objective to open the [Quest Journal](docs/funtasy/milestone2/journal.png). After Jeff opens Gion, choose **Available → Trouble in the Orchard → Find Mika**. Accept the quest, follow the objective to the Wood Rats, then report back to Mika. Taro offers companion training and Lio needs silk for fishing nets.
+Press **J** or click the book beside the objective to see active and completed quests. After Jeff opens Gion, speak to Mika for **Trouble in the Orchard**. Accept the quest, follow the objective to the Wood Rats, then report back to Mika. Taro offers companion training and Lio needs silk for fishing nets.
 
-After the last action, [Battle rewards](docs/funtasy/milestone2/rewards.png) shows XP, coins, loot, quest progress and companion gains. Open [Inventory](docs/funtasy/milestone2/loot.png) with **I** to find materials alongside equipment, supplies and crafted goods. Stackable goods fill slots in groups of 40. Each piece of gear gets its own slot, including duplicates. [See the quests and drop rules](project.md#milestone-2-quests-and-loot).
+When the field reappears after a fight, review XP, coins, loot, quest progress and companion gains. Choose **Continue** to walk again. Open [Inventory](docs/funtasy/milestone2/loot.png) with **I** to find materials alongside equipment, supplies and crafted goods. Stackable goods fill slots in groups of 40. Each piece of gear gets its own slot, including duplicates. [See the quests and drop rules](project.md#milestone-2-quests-and-loot).
 
 To sell goods, visit **Mark in Gion** or choose **Sell items** at **Sora’s stall in Bluebird Village**. Select an item [at the vendor](docs/funtasy/milestone2/vendor.png), choose one item or the current stack and confirm the price. Equipped gear stays with you.
 
@@ -44,15 +44,15 @@ The skill book covers all 23 classes. Cast an active technique in the field or i
 
 **[Delete a character](project.md#delete-a-character)** from character selection with **Delete → Delete character**. Turn **Test all skills** off first to manage regular characters. In test mode, **Delete** removes a test copy and **Clear** frees a preview slot while preserving the regular character.
 
-**Test all skills** starts **On** at server selection. This mode uses separate saves. New test travelers start in Gion with a pet and access to all 23 classes. Open **Ctrl+X** and select **Diviner → Mage** to try Fireball and Blizzard. Switch testing **Off** before choosing SnowWhite to play the regular tutorial and resume normal saves. [See how test saves work](docs/classes.md#testing-all-skills).
+**Test all skills** starts **Off** at server selection. The regular skill book lists learned techniques. To preview every class, switch testing **On**. This mode uses separate saves. New test travelers start in Gion with a pet and access to all 23 classes. Open **Ctrl+X** and select **Diviner → Mage** to try Fireball and Blizzard. Switch testing **Off** before choosing SnowWhite to play the regular tutorial and resume normal saves. [See how test saves work](docs/classes.md#testing-all-skills).
 
 Left-click to move or interact. Click the objective at the top of the screen for directions. **I** opens the inventory, **P** opens the pet list and **F2** hides the interface.
 
 ## Gather and craft in Gion
 
-Press **W** or click the hammer beside the whisper box. In **Teachers**, choose **#18 Fish Market**. On arrival, select **Fishing** and click **Learn Fishing**. The lesson is free. The book only lists recipes your learned trades can make at their current levels. Choose **Fishing → Fish → Walk to site**. At Lily Pond, click **Start**. Each four-second cycle adds a fish to your inventory. The **Working** title stays above your traveler until you press **Stop** to move again.
+Use **Ctrl+N** to walk to **#18 Fish Market**. Inside, speak to the fishmonger and choose **Work Skills → Learn Fishing**. Open your book with **W** or click the hammer beside the whisper box. The lesson is free. The book only lists recipes your learned trades can make at their current levels. Choose **Fishing → Fish → Walk to site**. At Lily Pond, click **Start**. Each four-second cycle adds a fish to your inventory. The **Working** title stays above your traveler until you press **Stop** to move again.
 
-Bring ten Mutton to **#11 Deli** to learn **Cooking**. Try **Processing → Cooking → Fish Fillet** next. Walk to the Deli, then start cooking. Press **I** to search your inventory, eat a fillet or equip crafted gear. The **Inventory** button in a recipe takes you to the finished item or an ingredient you already have. Click an ingredient to find its source. The [town map](docs/funtasy/Gion-map.webp) covers seven gathering sites.
+Bring ten Mutton to **#11 Deli** to learn **Cooking**. Try **Processing → Cooking → Fish Fillet** next. Walk to the Deli, then start cooking. Press **I** to search your inventory, eat a fillet or equip crafted gear. The **Inventory** button in a recipe takes you to the finished item or an ingredient you already have. Click an ingredient to open its recipe if you have learned it. The [town map](docs/funtasy/Gion-map.webp) covers seven gathering sites.
 
 [Watch all 30 trades in action](docs/funtasy/work-animations.mp4). Each site provides the tool shown in the recipe. Pick apples with scissors or till rice with a hoe. Your usual gear reappears when work pauses or you press **Stop**.
 

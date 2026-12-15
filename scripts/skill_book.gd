@@ -176,9 +176,9 @@ func _advancement(column: Panel, paths: Dictionary) -> void:
 		message = "Choose %s first. Advance again at level 60." % paths.find_key(selected_class)
 	elif not options.is_empty():
 		if profile.level >= options.values()[0]:
-			message = "Ready to advance. Select a class above to preview its skills."
+			message = "Ready to advance. Select a class above to choose your path."
 		else:
-			message = "Preview a class above. Choose your path at level %d." % options.values()[0]
+			message = "Your next class choice opens at level %d." % options.values()[0]
 	_text(footer,Rect2(6,3,172,58),message,S.CREAM)
 
 func _confirm(value: bool) -> void:

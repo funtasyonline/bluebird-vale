@@ -120,7 +120,7 @@ static func bare_head(head: Node3D, id: String) -> void:
 # Fitted elliptical sections. Each course is height, half-width, half-depth.
 # The mesh is reusable between independent saved characters.
 static var forms:Dictionary={}
-static func _cloth(f, pivot: Node3D, rows: Array, tint: Color, pleat:=0.) -> MeshInstance3D:
+static func _cloth(f, pivot: Node3D, rows: Array, tint: Color, pleat:=0., swatch:="Linen") -> MeshInstance3D:
 	var signature:=str(rows)+"/"+str(pleat)
 	if not forms.has(signature):
 		var vertices:=PackedVector3Array()
@@ -156,7 +156,7 @@ static func _cloth(f, pivot: Node3D, rows: Array, tint: Color, pleat:=0.) -> Mes
 		forms[signature]=mesh
 	var art:=MeshInstance3D.new()
 	art.mesh=forms[signature]
-	art.set_surface_override_material(0,f._brush(tint,.85,"Linen"))
+	art.set_surface_override_material(0,f._brush(tint,.85,swatch))
 	art.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	pivot.add_child(art)
 	return art
@@ -166,10 +166,9 @@ static func _lock(f, root:Node3D, start:Vector3, tip:Vector3, width:float, color
 	var tuft:=_cloth(f,root,[
 		Vector3(-length,.006,.006),Vector3(-length*.68,width*.5,width*.43),
 		Vector3(-length*.22,width,width*.81),Vector3(0,width*.8,width*.68)
-	],color)
+	],color,0.,"Hair")
 	tuft.position=start
 	tuft.quaternion=Quaternion(Vector3.DOWN,start.direction_to(tip))
-	tuft.set_surface_override_material(0,f._brush(color,.8,"Hair"))
 
 static func _hairline(f, id:String, hair:Color) -> void:
 	var root:Node3D=f.head
