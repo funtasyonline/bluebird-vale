@@ -199,6 +199,7 @@ func _process(delta: float) -> void:
 		var before := profile.satiety
 		var praying := profile.prayer_ticks
 		profile.advance_time(tick)
+		world.refresh_markers()
 		if profile.prayer_ticks != praying:
 			hud.refresh()
 			hud.panels.refresh()
