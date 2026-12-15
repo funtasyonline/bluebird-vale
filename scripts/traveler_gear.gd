@@ -148,8 +148,8 @@ static func apply(figure, equipment: Dictionary, job: String, dyes: Dictionary) 
 			if staff.visible and dyes.has("arms"):
 				figure._paint_model(staff,_item_dyes(weapon,dyes))
 		elif grip.visible:
-			if weapon in ["sword","dagger"]:
-				var hilt: Node3D = figure._weapon(hand,"Soldier" if weapon == "sword" else "Journeyman",dyes.get("arms",Color.TRANSPARENT))
+			if weapon in ["sword","dagger","axe","blade"]:
+				var hilt: Node3D = figure._weapon(hand,{"sword":"Soldier","dagger":"Journeyman"}.get(weapon,weapon),dyes.get("arms",Color.TRANSPARENT))
 				hilt.transform = grip.transform
 			var ring := hand.get_node("Ring") as Node3D
 			ring.transform = grip.transform * Transform3D(Basis(Vector3.RIGHT,PI/2),Vector3(-.079,-.026,.027))

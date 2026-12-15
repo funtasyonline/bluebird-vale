@@ -90,8 +90,9 @@ func _boundaries(t, w: World) -> void:
 		"dungeon":
 			for key in Areas.CHESTS:
 				t.check(w.area.points.has(key) and not w.walkable(w.area.points[key].pos), key + " coffer occupies floor")
-			t.check(not w.walkable(Vector2(911, 577)) and not w.walkable(Vector2(700, 709)), "Crates and cutaway walls block shortcuts")
-			t.check(not w.clear_segment(Vector2(816, 516), Vector2(828, 528)), "Two floor vertices cannot cross the cutaway corner")
+			t.check(not w.walkable(Vector2(66,26)*12) and not w.walkable(Vector2(100,82)*12),"Crates and cutaway walls block shortcuts")
+			t.check(not w.clear_segment(Vector2(138,56)*12,Vector2(104,132)*12),"No direct route through the east wall")
+			t.check(w.area.points.has("naco") and not w.area.wild_at(w.area.points.naco.landing),"Naco has a safe landing")
 		"village":
 			t.check(w.area.points.has("fox") and w.area.points.has("hare"), "Both wild pets have approach points")
 			t.check(not w.walkable(Areas.POND.get_center()), "Pond excludes travelers")

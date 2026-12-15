@@ -47,7 +47,7 @@ func _shows(parent: Node, title: String) -> bool:
 
 func _introduction(p: Data) -> void:
 	await _visit("head")
-	press(game.modal,"Accept quest")
+	await answer_head(3,3)
 	await _visit("stairs")
 	for chest in ["armory","storeroom","hatchery"]:
 		await _visit(chest)

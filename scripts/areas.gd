@@ -6,7 +6,7 @@ const CustomMaps = preload("res://scripts/custom_maps.gd")
 const CustomNPCs = preload("res://scripts/custom_npcs.gd")
 const ContentFile = preload("res://scripts/content_file.gd")
 static var TITLES = {"gion":"Gion", "town":"Town Center", "dungeon":"Newbie Dungeon", "village":"Bluebird Village"}
-static var HOME = {"gion":Gion.HOME, "town":Vector2(768,540), "dungeon":Vector2(456,384), "village":Vector2(680,864)}
+static var HOME = {"gion":Gion.HOME, "town":Vector2(768,540), "dungeon":Vector2(384,432), "village":Vector2(680,864)}
 const CHESTS = ["armory", "storeroom", "hatchery"]
 const MEADOW = Rect2(3024,552,800,700)
 const POND = Rect2(1490,1140,370,188)
@@ -42,7 +42,7 @@ const ORIGINAL_NPCS = {
 	"head":["Jeff", "Village Head", "town", Vector2(864,480), "head", "human", 1],
 	"clerk":["Garbon", "Archivist", "town", Vector2(1050,420), "merchant", "elf", 0],
 	"porter":["Oren", "Porter", "town", Vector2(1056,672), "resident", "dwarf", 2],
-	"guide":["Mina", "Dungeon guide", "dungeon", Vector2(552,360), "guide", "human", 2],
+	"naco":["Naco", "Healer", "dungeon", Vector2(564,348), "keeper", "human", 2],
 	"inn":["Emi", "Innkeeper", "village", Vector2(1200,1224), "merchant", "human", 2],
 	"wayfinder":["Yui", "Village guide", "village", Vector2(936,804), "guide", "elf", 1],
 	"gardener":["Ren", "Gardener", "village", Vector2(480,864), "resident", "human", 1],
@@ -52,7 +52,7 @@ const ORIGINAL_NPCS = {
 }
 static var NPCS := ORIGINAL_NPCS.duplicate()
 const LINKS = {
-	"stairs":["town","dungeon",Vector2(456,384)],
+	"stairs":["town","dungeon",Vector2(384,432)],
 	"up":["dungeon","town",Vector2(1284,456)],
 	"street":["town","gion",Gion.HOME],
 	"center":["gion","town",Vector2(768,648)],
@@ -82,9 +82,8 @@ const TALK = {
 	"host":"Welcome to Gion! Follow the road east to the fountain and healer. The pasture is northwest. Taro trains pets in the tall grass southwest of town.",
 	"angler":"You can see the fish market from here. They hang lanterns over the water for the last boats home.",
 	"ranger":"Walk through golden grass outside town to find wild pets. Roads and shops are safe. Use a capsule from your bag on a weakened pet.",
-	"clerk":"New arrivals sign the ledger with Jeff. Look for the gold diamond beside the reception desk.",
+	"clerk":"New arrivals sign the ledger with the Village Head. Look for the gold diamond beside the reception desk.",
 	"porter":"The stairwell is through the east passage. The red carpet leads outside once the elder has your report.",
-	"guide":"East for the armory, then south past the crates. The last chest opens when you have both sets of gear. These stairs are always open.",
 	"inn":"Walk east and you’ll find the lily pond. The lane turns north beyond it, all the way to the workshop.",
 	"wayfinder":"The fountain marks the crossroads. North for the market, south for the inn, east over the bridge for wild pets.",
 	"gardener":"That green roof belongs to Town Center. Cross its threshold to visit Jeff again.",
@@ -131,6 +130,16 @@ static func install_maps(source: Dictionary) -> String:
 		HOME[key] = Vector2(row.spawn[0],row.spawn[1])
 		TITLES[key] = row.name
 	return ""
+
+# The early quest sees the visitor's own village head. Jeff remains the
+# host for the later Gion stories. Never modify shared NPC templates.
+static func npc_for(key: String, p) -> Array:
+	var npc: Array = NPCS[key]
+	if key != "head" or p.quest == "complete" or p.race == "Human": return npc
+	var host := npc.duplicate()
+	host[0] = p.Quiz.HEADS[p.race]
+	host[5] = p.race.to_lower()
+	return host
 
 static func link_to(p,via:String) -> Array:
 	if via in CustomMaps.portals.get(p.area,{}):
@@ -212,7 +221,7 @@ func _init(area: String, include_custom := true):
 	for key in (NPCS if include_custom else ORIGINAL_NPCS):
 		var n: Array = NPCS[key]
 		if n[2] == id:
-			_point(key,n[0] + " · " + n[1],n[3],Vector2(48,74 if n[5]=="dwarf" else 84),Vector2(-60,24) if key in ["head","guide","keeper","wayfinder","porter"] else Vector2(0,48),"npc")
+			_point(key,n[0] + " · " + n[1],n[3],Vector2(48,74 if n[5]=="dwarf" else 84),Vector2(-60,24) if key in ["head","naco","keeper","wayfinder","porter"] else Vector2(0,48),"npc")
 			if key=="tree": points[key].hit=Rect2(n[3]-Vector2(96,233),Vector2(192,235))
 			_block(n[3],Vector2(72,36) if key=="tree" else CustomNPCs.SIZE)
 	if id == "gion":
@@ -225,6 +234,12 @@ func _init(area: String, include_custom := true):
 			_add("portal",portal.pos.x,portal.pos.y,CustomMaps.PORTAL_WIDTH)
 
 func wild_at(position: Vector2) -> bool:
+	if id == "dungeon":
+		# The stairs, healer, and the three chest alcoves are quiet.
+		if position.x < 900 and position.y < 720: return false
+		for key in CHESTS:
+			if position.distance_to(points[key].pos) < 170: return false
+		return walkable(position)
 	if id == "gion": return Gion.wild_at(position)
 	return id == "village" and MEADOW.has_point(position)
 
@@ -257,19 +272,44 @@ func _hall() -> void:
 	_add("plant",1130,502,48,Vector2(34,25))
 	_add("lamp",1220,354,40,Vector2(28,25))
 
+# The small reference map uses one unit per navigation cell. The east spur
+# doubles back to the entrance. The south path branches at the middle vault.
+const DUNGEON_PETS := {
+	"water_spider":["Water Spider",93,46],
+	"metal_slug":["Metal Slug",140,58],
+	"wood_rat":["Wood Rat",53,85],
+	"earth_slime":["Mud Slime",53,132],
+	"fire_beetle":["Red Beetle",81,177]
+}
+
 func _dungeon() -> void:
-	bounds = Vector2(2544,1416)
-	floor_outline = PackedVector2Array([Vector2(204,264),Vector2(1176,264),Vector2(1272,348),Vector2(1272,708),Vector2(2088,708),Vector2(2232,792),Vector2(2232,1092),Vector2(1980,1092),Vector2(1896,1008),Vector2(948,1008),Vector2(828,900),Vector2(828,516),Vector2(624,516),Vector2(552,468),Vector2(300,468),Vector2(204,408)])
-	_point("up","Town Center",Vector2(336,348),Vector2(128,198),Vector2(72,36),"door")
-	_block(Vector2(336,295),Vector2(126,108))
-	for row in [["armory","Armory",792,336],["storeroom","Storeroom",1152,804],["hatchery","Hatchery",2040,840]]:
-		var at := Vector2(row[2],row[3])
+	bounds = Vector2(2304,2904)
+	var rim := [
+		[7,21],[69,21],[74,26],[74,39],[108,39],[126,49],[164,49],[164,36],
+		[151,36],[148,32],[148,15],[152,12],[176,12],[181,16],[181,61],[176,66],
+		[124,66],[105,55],[49,55],[49,72],[62,78],[89,78],[96,85],[96,117],
+		[109,117],[114,122],[114,142],[110,146],[93,146],[90,142],[90,135],
+		[85,135],[85,172],[112,172],[124,180],[124,202],[131,202],[135,207],
+		[135,221],[130,226],[106,226],[101,221],[101,207],[106,202],[110,202],
+		[110,190],[104,187],[77,187],[70,181],[70,135],[65,135],[65,142],
+		[46,142],[42,138],[42,123],[47,118],[80,118],[80,93],[57,93],
+		[33,82],[33,42],[11,42],[6,37],[6,25]
+	]
+	for point in rim: floor_outline.append(Vector2(point[0],point[1])*12.)
+	_point("up","Gion Village House",Vector2(216,384),Vector2(128,178),Vector2(72,36),"door")
+	_block(Vector2(216,324),Vector2(126,114))
+	for row in [["armory","Armory",166,26],["storeroom","Storeroom",104,132],["hatchery","Hatchery",118,214]]:
+		var at := Vector2(row[2],row[3])*12.
 		_point(row[0],row[1],at,Vector2(67,57),Vector2(-60,24),"chest")
 		_block(at-Vector2(0,9),Vector2(63,42))
-	for pos in [Vector2(1000,350),Vector2(911,602),Vector2(1190,570),Vector2(911,856),Vector2(1350,795),Vector2(1680,958),Vector2(1910,801),Vector2(2160,944)]:
-		_add("stores",pos.x,pos.y,111,Vector2(106,66))
-	for pos in [Vector2(696,320),Vector2(1080,327),Vector2(1212,704),Vector2(1572,774),Vector2(2124,820)]:
-		_add("lamp",pos.x,pos.y,44,Vector2(28,24))
+	for species in DUNGEON_PETS:
+		var row: Array = DUNGEON_PETS[species]
+		var at := Vector2(row[1],row[2])*12.
+		_point(species,row[0]+" · Lv. 1",at,Vector2(58,52),Vector2(-48,12),"wild")
+	for pos in [Vector2(66,26),Vector2(154,20),Vector2(48,124),Vector2(131,208)]:
+		_add("stores",pos.x*12,pos.y*12,84,Vector2(76,44))
+	for pos in [Vector2(27,24),Vector2(112,45),Vector2(177,19),Vector2(40,76),Vector2(86,121),Vector2(106,207)]:
+		_add("lamp",pos.x*12,pos.y*12,44,Vector2(28,24))
 
 func _village() -> void:
 	bounds = Vector2(4176,1800)

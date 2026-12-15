@@ -3,6 +3,7 @@ extends Control
 ## and its children stop clicks before they can reach the walk controls.
 signal changed(message: String)
 signal pet_fed(id: String)
+signal drop_egg_requested
 signal field_skill(id: String)
 const Data = preload("res://scripts/profile.gd")
 const SkillBook = preload("res://scripts/skill_book.gd")
@@ -73,6 +74,7 @@ var showing_functions: bool:
 	get: return pet_page == PetPage.FUNCTIONS
 var _feed_item := ""
 var _offer_food: Button
+var _drop_egg: Button
 var item_key := ""
 var bag_held := ""
 var bag_page := 0
@@ -623,6 +625,8 @@ func item_icon(key: String) -> Texture2D:
 	if id in LOOT_ICONS: return Catalog.icon(id)
 	# A restricted item still needs its own icon in the inventory.
 	var visual: String = Data.gear_item(id,profile.job).get("visual","")
+	if visual in ["axe","blade"]:
+		return preload("res://scripts/skill_icons.gd").texture(visual+"_skill")
 	if visual in GEAR_ICONS: return GEAR_ICONS[visual]
 	if id in Data.CAPSULES: return Art.texture(id)
 	if id in ["egg","herb"]: return S.texture(id)
@@ -702,6 +706,9 @@ func _inventory(f: Panel) -> void:
 	_offer_food = S.button(details,Rect2(w-108,27,80,23),"Feed pet",_from_bag)
 	_offer_food.tooltip_text = "Choose a companion and review the serving first."
 	_offer_food.focus_mode = FOCUS_ALL
+	_drop_egg = S.button(details,Rect2(w-108,27,80,23),"Drop",drop_egg_requested.emit)
+	_drop_egg.tooltip_text = "Destroy this egg after confirmation."
+	_drop_egg.add_theme_stylebox_override("normal",S.frame("ruby"))
 	refresh_inventory()
 
 func _gear_element(slot: String) -> String:
@@ -936,6 +943,7 @@ func select_item(key: String, worn := false) -> void:
 	_item_name.tooltip_text = ""
 	_item_name.size.x = _item_name.get_parent().size.x - 16
 	_offer_food.hide()
+	_drop_egg.hide()
 	_item_note.size.x = _item_note.get_parent().size.x - 16
 	item_action.hide()
 	if id.is_empty():
@@ -982,6 +990,10 @@ func select_item(key: String, worn := false) -> void:
 			item_action.text = "Equip"
 	elif id == "egg":
 		item_action.text = "Hatch"
+		if profile.quest == "active":
+			_drop_egg.show()
+			_item_note.text = "Bound · Cannot trade"
+			_item_note.size.x -= 87
 	elif id == "herb":
 		item_action.text = "Use"
 		item_action.disabled = profile.hp >= profile.max_hp()

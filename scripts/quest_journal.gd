@@ -3,7 +3,7 @@ extends Control
 ## accept a quest or grant its reward.
 const S = preload("res://scripts/skin.gd")
 const Art = preload("res://scripts/hud_art.gd")
-const TABS := ["Active", "Completed"]
+var _tabs := ["Active", "Completed"]
 const SYMBOLS := {"Story":"map", "Errand":"mail", "Companion":"book", "Beastlore":"book", "Delivery":"bag"}
 const HUNT = preload("res://assets/gear/oak.svg")
 const COPPER := Color("#875120")
@@ -22,22 +22,26 @@ var _buttons := {}
 var _details: Control
 
 
-func setup(entries: Array[Dictionary], callback: Callable, close_modal: Callable) -> void:
+func setup(entries: Array[Dictionary], callback: Callable, close_modal: Callable, show_offers := false) -> void:
+	# Only an NPC conversation can offer a new quest.
+	if show_offers:
+		_tabs.insert(1,"Available")
+		_groups["Available"] = []
 	name = "QuestJournal"
 	_go = callback
 	_close = close_modal
 	for entry in entries:
-		if entry.state not in TABS: continue
+		if entry.state not in _tabs: continue
 		_groups[entry.state].append(entry)
 		if entry.tracked:
 			_tab = entry.state
 			_selected = entry.id
 	if _tab.is_empty():
-		for tab in TABS:
+		for tab in _tabs:
 			if not _groups[tab].is_empty():
 				_tab = tab
 				break
-	if _tab.is_empty(): _tab = TABS[0]
+	if _tab.is_empty(): _tab = _tabs[0]
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	resized.connect(_build)
 	_build()
@@ -68,9 +72,9 @@ func _build() -> void:
 	close.accessibility_name = "Close journal"
 	close.add_theme_stylebox_override("normal",S.frame("ruby"))
 	var split := floorf(bounds.x*.36)
-	var width := floorf((bounds.x-split-56)/TABS.size())
-	for i in TABS.size():
-		var tab: String = TABS[i]
+	var width := floorf((bounds.x-split-56)/_tabs.size())
+	for i in _tabs.size():
+		var tab: String = _tabs[i]
 		var b := S.button(_window,Rect2(split+i*width,13,width-5,34),tab,_filter.bind(tab),tab==_tab)
 		b.focus_mode = FOCUS_ALL
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT

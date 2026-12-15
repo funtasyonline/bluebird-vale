@@ -1,6 +1,6 @@
 # FUNTASY ONLINE
 
-FUNTASY ONLINE is a 2.5D, class-based pet RPG in Godot 4.8. This offline prototype covers the first errand, from meeting Jeff in Town Center to capturing a wild pet in Gion. Use the same GitHub checkout after the name change.
+FUNTASY ONLINE is a 2.5D, class-based pet RPG in Godot 4.8. This offline prototype covers the first errand, from meeting the village head in Town Center to capturing a wild pet in Gion. Use the same GitHub checkout after the name change.
 
 ![Gion with a ready hunt at Mika, a new errand at Stein and a full Mage hotbar](docs/funtasy/gion-quest-signs.png)
 
@@ -128,7 +128,7 @@ When adding a technique, assign its effect to an animation family and run [the r
 
 ### Milestone 2 quests and loot
 
-Open the [Quest Journal](docs/funtasy/milestone2/journal.png) with **J** or the book beside the gold objective. It covers Jeff’s introduction, the errands above and the quests below. Visit a quest giver to accept a job, follow **Track & walk** in the Active tab, then return for the reward. Finished jobs move to Completed. Progress counts for all active quests. Use **Local advice** for the original directions and Mika’s account balance.
+Open the [Quest Journal](docs/funtasy/milestone2/journal.png) with **J** or the book beside the gold objective. It covers the village head’s introduction, the errands above and the quests below. Visit a quest giver to accept a job, follow **Track & walk** in the Active tab, then return for the reward. Finished jobs move to Completed. Progress counts for all active quests. Use **Local advice** for the original directions and Mika’s account balance.
 
 | Giver | Quest | Goal | Reward |
 | --- | --- | --- | --- |
@@ -284,7 +284,7 @@ Mail and whispers can also reach offline slots. A live recipient handles their o
 ### Field and encounter features
 
 - The [login screen](docs/funtasy/arrival/login-1.webp) and Godot window use the new name. The [character creator](docs/funtasy/arrival/creator.webp) shows the live model, the class skill and the selected dye. Drag across the traveler or use the arrows to turn. Toggle **Walk** and **Stand** to check the gait. Returning travelers appear with their level, class and active pet.
-- Town Center has a jade registry desk, arched windows and warm herringbone paving. The [dungeon](docs/funtasy/dungeon.webp) uses slate, stone foundations and pools of lamplight. The tan and brown interface leaves the field visible around small parchment conversations.
+- Town Center has a jade registry desk, arched windows and warm herringbone paving. The [dungeon](docs/funtasy/dungeon/dungeon-map.webp) uses slate, stone foundations and pools of lamplight. The tan and brown interface leaves the field visible around small parchment conversations.
 - A click ends on the selected ground point. The minimap traces the current path. Hold the left button over open ground to steer as the camera follows. The pet retraces turns at a fixed distance.
 - Every class can use inventory capsules after hatching the starter egg. Hover over a weakened creature to check the chance. Select **Item → Capsule** or **F9** for Capsule 1, then select the target. Esc cancels a pending order.
 
@@ -306,14 +306,25 @@ From the field, use **Settings → Save and switch traveler**. On the server scr
 
 If a regular traveler appears in test mode before you have made a test copy, the button reads **Clear**. **Clear test slot** frees that slot for a new test character and keeps the regular save. The direct Gion preview uses a separate folder.
 
+### Village head rewards
+
+The two answer columns are independent. The random outfit is chosen once when the quiz is saved.
+
+| Answer | First question, middle chest | Second question, upper chest |
+| --- | --- | --- |
+| 1 | +2 INT ring and robe | Wand |
+| 2 | +2 STR ring and armor | Axe |
+| 3 | +2 DEX ring and leather armor | Blade |
+| 4 | +2 CON ring and a random one of those three outfits | Sword |
+
 ### First journey
 
 1. Choose Human, Elf or Dwarf and one of Soldier, Diviner or Journeyman. Customize the traveler, spend up to three bonus points and select **START**.
-2. In **Town Center**, click Jeff by the jade desk. Accept the errand. The blue street rug stays locked while the east passage opens. Click the gold objective in the top strip at any point to walk to the next interaction.
-3. Take the wooden stairs inside the east passage to the **Newbie Dungeon**. From Mina, walk east for the Armory, south around the crates for the Storeroom, then east along the lower passage for the Hatchery. Click each chest to approach and open it. You can go upstairs at any stage.
-4. The Armory supplies the class weapon and matching off-hand where available. The Storeroom contains class-specific headgear, chest protection, gloves and boots, plus a shared necklace and ring. [Compare the starter outfits](docs/cast/rowan/classes.png). Soldiers wear a crested helm and plate with a sword and shield. Diviners wear a pointed hat and Starlight Robes with a staff and spellbook. Journeymen wear a feathered cap and leather jerkin with a dagger and an empty off-hand slot. The Hatchery requires both gear chests and grants one Beast Egg. Wearing gear is optional.
-5. Open **Inventory** with **I**. Right-click the egg or select it and press **Hatch** either downstairs or in the hall. Each of the seven Gion species has an equal chance to hatch.
-6. Return to Jeff and choose **Report success**. This conversation opens the street. Walk across the blue rug into **Gion**. Re-enter the Town Center at pin 10.
+2. In **Town Center**, click the village head by the jade desk. Humans meet Jeff, Elves meet Pra and Dwarves meet Mulim in the same hall. Agree to defend Gion, answer the [ring question](docs/funtasy/dungeon/quiz-ring.webp), then answer the [weapon question](docs/funtasy/dungeon/quiz-weapon.webp). The east stairs open when both answers are saved. You can back out before the last choice.
+3. Enter the [Newbie Dungeon](docs/funtasy/dungeon/dungeon-map.webp). The number **1** marks the way back to Gion Village House and [Naco](docs/funtasy/dungeon/naco.webp), who restores HP and MP for free. The number **2** marks the chests. Use Ctrl+N to walk to a location or a wild pet. Water Spider, Metal Slug, Wood Rat, Mud Slime and Red Beetle are always level 1 here. Walking in the passages can trigger encounters. The entrance and chest alcoves are safe.
+4. Take the upper-right branch for the weapon. Double back to the south passage for the outfit and ring in the middle vault, then continue down to the Beast Egg. Wearing the equipment is optional. The [quiz table](scripts/village_quiz.gd) applies to every race and job.
+5. Press **I** and right-click the [egg](docs/funtasy/dungeon/egg.webp), or select **Hatch**. The seven Gion species have equal chances, independent of both equipment answers. Press **P** or click the animal icon below chat to see your companion. The egg cannot be sold or traded. Confirming **Drop** destroys it. Return to the Hatchery for a replacement with the same pet.
+6. Return upstairs and choose **Report success**. Walk south across the rug into **Gion**. Jeff handles Gion’s later stories. Re-enter Town Center at pin 10.
 7. Follow the cobbles east to the fountain and healer, then take the south road to the pasture west of the gate.
 8. Click a wild pet or walk through the gold-flowered grass. Clear a pack, wait for the field to return and review the rewards. Click **Continue** to resume play.
 9. Visit Gion Store #9 and open **Caravan goods**. On the second page, buy a capsule and look for it in **[Battle inventory](docs/funtasy/field/items.webp)**. Weaken the target, use the item and order your pet to defend. Open **P** after a successful catch to see your new pet.
@@ -390,6 +401,8 @@ The [capsule table](https://wmomusic.org/fl1/Ironwolves2020/Guides/oldbeastmaste
 ## Saves and migration
 
 [Character selection](scripts/entry.gd) offers deletion only for readable saves. The [profile code](scripts/profile.gd) checks the source path and SHA-256 digest again before removing a file. If it changed, the screen reloads the slots. Deletion never removes another mode's save. When automatic import would refill a cleared slot, a zero-byte `.empty` file blocks that fallback until the slot is reused. The [character slot tests](tests/character_slots.gd) use a temporary folder and exercise deletion, cancellation, save isolation, changed files, damaged saves and slot reuse.
+
+Version 10 keeps the quiz answers, resolved outfit and dropped egg state. Characters who already started the original class-based introduction keep their old chest contents and progress. A traveler saved on the previous dungeon map restarts safely by the stairs. See [the dungeon test](tests/gion_dungeon.gd) for the complete route, gear combinations, reloading and rollback checks.
 
 Version 9 assigns each pet a stable ID, preserves its earlier attributes and training, and maps support roles and shortcuts to individuals. Old slots gain the new records on save. [Migration tests](tests/profile_cases.gd) cover normal and Test all skills travelers.
 

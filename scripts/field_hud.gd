@@ -311,7 +311,7 @@ func toggle_guide() -> void:
 	scroll.add_child(list)
 	var index := 0
 	for key in Areas.NPCS:
-		var n: Array = Areas.NPCS[key]
+		var n: Array = Areas.npc_for(key,world.profile)
 		if (world.area.id=="gion" or world.area.id in Areas.Rooms.ROOMS) != (n[2]=="gion"): continue
 		var at: Vector2i = world.cell(n[3])
 		if n[2]=="gion": at=Vector2i((n[3]/Areas.Gion.TILE).round())

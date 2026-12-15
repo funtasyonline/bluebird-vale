@@ -57,6 +57,7 @@ func _init(traveler: Data, opponent: String, count := 1, allies: Array = [], ext
 	for id in traveler.roster: _prepare_pet(id)
 	# A zero count requests a wild pack. Gion has 21 equally likely
 	# templates (seven species at levels 1 to 3) and one or two enemies.
+	var dungeon := traveler.area == "dungeon"
 	var gion := opponent in Data.PetStats.GION
 	bull_trial = traveler.area=="gion" and opponent=="light_bull" and traveler.stories.get("bull")==1 and extra_levels==0
 	if bull_trial: count=1
@@ -65,6 +66,10 @@ func _init(traveler: Data, opponent: String, count := 1, allies: Array = [], ext
 	if random_pack:
 		count = rng.randi_range(1,2) if gion else rng.randi_range(1+party.size(),4+2*party.size())
 	var pool := Data.PetStats.GION if gion else Data.PetStats.LEGACY
+	if dungeon:
+		count = 1
+		pool = Data.Areas.DUNGEON_PETS.keys()
+		if opponent not in pool: opponent = pool[rng.randi_range(0,pool.size()-1)]
 	var ceiling := EnemyStats.MAX_WILD_LEVEL if random_pack else EnemyStats.MAX_ENCOUNTER_LEVEL
 	var base := mini(ceiling,start_level)
 	for i in clampi(count,1,8):
@@ -74,8 +79,9 @@ func _init(traveler: Data, opponent: String, count := 1, allies: Array = [], ext
 		# Vale revisits Gion through the whole campaign. Slide the original
 		# three-level range up with the traveler, then apply Dark Ritual.
 		var level := maxi(0,base-3) + rng.randi_range(1,3) if wild_gion else base
+		if dungeon: level = 1
 		if bull_trial: level=4
-		var enemy := EnemyStats.sheet(id,clampi(level + extra_levels,1,EnemyStats.MAX_ENCOUNTER_LEVEL))
+		var enemy := EnemyStats.sheet(id,clampi(level + (0 if dungeon else extra_levels),1,EnemyStats.MAX_ENCOUNTER_LEVEL))
 		# Sprite variation must never change HP or any other combat rating.
 		enemy.merge({"id":i,"key":"foe%d"%i,"species":id,"hp":enemy.maximum,
 			"scale":1.0 if i == 0 else rng.randf_range(.83,1.12),
@@ -106,6 +112,7 @@ func first_alive(strongest := false) -> int:
 
 func name_of(id: int) -> String:
 	var title: String = Data.PETS[enemies[id].species].name
+	if profile.area == "dungeon": title = Data.Areas.DUNGEON_PETS[enemies[id].species][0]
 	return title if enemies.size()==1 else "%s %d" % [title,id+1]
 
 func seal_limit(id := 0) -> int:

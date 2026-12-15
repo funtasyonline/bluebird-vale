@@ -8,11 +8,27 @@ The login, server and character screens use **Open Valley**. Compare [the 12 sta
 
 **Jump straight into Gion** with [Play Gion.cmd](Play%20Gion.cmd) on Windows or open [Gion.tscn](scenes/Gion.tscn) in Godot 4.8 and press **F6**. This uses an isolated preview traveler. Press **Ctrl+N** to walk to a numbered pin or choose a destination from the map legend. [View all 25 landmarks](docs/funtasy/Gion-map.webp).
 
-A playable, offline Godot 4.8 prototype. Create a traveler, take Jeff’s errand, hatch a companion and step into Gion.
+A playable, offline Godot 4.8 prototype. Create a traveler, answer the village head, hatch a companion and step into Gion.
 
 **Create maps, items and NPCs** with [Edit Content.cmd](Edit%20Content.cmd) or press **F6** on [ContentEditor.tscn](scenes/ContentEditor.tscn). Link maps with two-way portals, customize items and place characters who offer dialogue, quests and shops. Save each tab, then **Playtest** with a temporary traveler. [See the editor guide and screenshots](docs/content-editor.md).
 
 **Find a battle** by pressing **Ctrl+N** in Gion and clicking a gold patch on the outskirts. Walk through the yellow flowers until a battle starts. The minimap says **Wild grass** inside encounter territory. The fence has four gates, one on each main road. Everything inside is safe, including the pond. To challenge a specific pet, click an orange dot on the map or the pet’s name in the field.
+
+## The village head’s first quest
+
+Start a **regular character** with **Play.cmd**. The Gion preview and Test all skills start beyond this quest. In Town Center, agree to help the village head, choose a quality for your ring and outfit, then choose your weapon. Humans meet Jeff, Elves meet Pra and Dwarves meet Mulim. All three introductions currently share the Gion map.
+
+| [Choose a ring and outfit](docs/funtasy/dungeon/quiz-ring.webp) | [Choose a weapon](docs/funtasy/dungeon/quiz-weapon.webp) |
+| --- | --- |
+| ![Jeff offers four qualities and the matching rewards](docs/funtasy/dungeon/quiz-ring.webp) | ![Wand, axe, blade and sword choices](docs/funtasy/dungeon/quiz-weapon.webp) |
+
+Head down the east stairs. Talk to **Naco** for free healing. Use **Ctrl+N** to select a destination, or click a chest in the dungeon. Take the upper passage for your weapon. Return to the fork and head south for the middle chest with your outfit and ring. The last chest holds your Beast Egg.
+
+| [Dungeon overview](docs/funtasy/dungeon/dungeon-map.webp) | [Egg in inventory](docs/funtasy/dungeon/egg.webp) |
+| --- | --- |
+| ![Numbered map with the entrance, healer, three chests and five level-one creatures](docs/funtasy/dungeon/dungeon-map.webp) | ![The unhatched egg with Hatch and Drop controls](docs/funtasy/dungeon/egg.webp) |
+
+Press **I** and right-click the egg to hatch it. Use **P** or the animal icon below chat to see your companion. The egg is bound to your traveler. If you destroy it with **Drop**, revisit the last chest for a replacement with the same hidden pet. Report back upstairs to enter Gion.
 
 ## Explore Gion
 

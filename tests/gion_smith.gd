@@ -20,7 +20,7 @@ func run() -> void:
 	p.job = "Diviner"
 	p.look = 2
 	p.starter_pool = ["fox"]
-	check(p.accept_quest(),"Accept introduction")
+	check(p.accept_quest(1,1),"Choose the robe, INT ring and wand")
 	p.area = "dungeon"
 	for chest in Data.CHESTS: check(p.claim(chest),"Open " + chest)
 	p.area = "town"
@@ -64,8 +64,11 @@ func run() -> void:
 	await floor_click(pin + Vector2(94,-75))
 	await until_still()
 	await _settle()
-	await tap(KEY_F2)
-	if check(game.modal != null and w.hero.position.is_equal_approx(site.landing),"Click the shop and walk to its entrance"):
+	if not check(p.area == SHOP,"Click the shop to enter the workshop"):
+		finish()
+		return
+	await _visit(SHOP)
+	if check(game.modal != null,"Speak to the smith inside the workshop"):
 		await shot("smith-dialogue")
 		press(game.modal,"Work Skills")
 		if check(game.modal != null and game.modal.get_child(0).get_script() == game.WorkBook,"Open the blacksmith lessons"):
@@ -73,7 +76,9 @@ func run() -> void:
 			press(game.modal,"Learn Metal Working")
 			check("metalworking" in p.work_xp and "metalworking" in _resume().work_xp,"Save the local lesson")
 		game.close_modal()
-	check(not w.blocked and game.arena == null,"Return to a safe, playable street")
+	await _visit(Areas.Rooms.DOOR)
+	w = game.world
+	check(p.area == "gion" and not w.blocked and game.arena == null,"Return to a safe, playable street")
 	# Keep the live field scale. Pan only for the unobstructed comparison.
 	game.hud.hide()
 	w.show_tags(false)
