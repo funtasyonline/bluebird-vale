@@ -123,7 +123,7 @@ func _top() -> void:
 	quest.clip_text=true
 	quest.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	quest.tooltip_text = "Walk to the current objective"
-	var journal := Art.keycap(self,Rect2(size.x*.5+160,66,28,28),"album","Quest journal  ·  J",action.emit.bind("journal"))
+	var journal := Art.keycap(self,Rect2(size.x*.5+160,66,28,28),"journal","Quest journal  ·  J",action.emit.bind("journal"))
 	journal.name = "Journal"
 	journal.set_anchors_preset(PRESET_CENTER_TOP)
 
