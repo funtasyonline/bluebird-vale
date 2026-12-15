@@ -27,7 +27,7 @@ func build(p: Data,in_battle := false) -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 	var backing := Art.plate(self,Rect2(0,0,368,46))
 	for i in 8:
-		var b := Art.keycap(backing,Rect2(5+i*45,4,42,38),"","",activate.bind(i),"well")
+		var b := Art.keycap(backing,Rect2(4+i*45,2,44,42),"","",activate.bind(i),"well")
 		b.set_drag_forwarding(Callable(),_accept_skill,_drop_skill.bind(i))
 		if battle: b.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
 		b.gui_input.connect(func(event):
@@ -61,9 +61,16 @@ func _notification(what: int) -> void:
 			b.add_theme_stylebox_override("hover",Art.face("gold" if valid else "ruby"))
 	elif what == NOTIFICATION_DRAG_END and _dragging_skill:
 		_dragging_skill = false
-		for b in slots:
-			b.add_theme_stylebox_override("normal",Art.face("well"))
-			b.add_theme_stylebox_override("hover",Art.face("gold"))
+		for i in slots.size():
+			_face(slots[i],profile.bindings[bar][i])
+
+func _face(b: Button, id: String) -> void:
+	if id.begins_with("cast:"):
+		SkillIcons.mount(b,Data.Skills.get_skill(id.substr(5)))
+	else:
+		b.add_theme_stylebox_override("normal",Art.face("well" if id.is_empty() else "pearl"))
+		b.add_theme_stylebox_override("hover",Art.face("gold"))
+		b.add_theme_stylebox_override("pressed",Art.face("well"))
 
 func refresh() -> void:
 	for i in 2:
@@ -75,22 +82,17 @@ func refresh() -> void:
 			b.remove_child(child)
 			child.queue_free()
 		var id: String = profile.bindings[bar][i]
+		_face(b,id)
 		# Existing shortcuts keep their positions and remain replaceable.
 		var blocked := id=="stone" and not profile.can_capture()
 		b.modulate = Color(.72,.75,.82,.58) if blocked or _field_only(id) else Color.WHITE
 		var icon: TextureRect
 		if id.begins_with("cast:"):
 			var row := Data.Skills.get_skill(id.substr(5))
-			icon = SkillIcons.place(b,Rect2(4,2,34,34),row.id)
-			if not icon:
-				S.tex(b,Rect2(9,1,25,25),Art.texture("magic" if row.kind=="spell" else "skills"))
-				var initials := ""
-				for part in row.name.split(" "): initials += part.left(1)
-				if initials.length()==1: initials = row.name.left(3)
-				S.label(b,Rect2(0,22,42,15),initials.left(4),10,S.GOLD,true)
+			icon = SkillIcons.place(b,Rect2(4,3,36,36),row.id)
 		elif id!="":
-			S.tex(b,Rect2(6,3,31,31),Art.texture("book" if id in profile.pet_progress else ICONS.get(id,id)))
-		var number := S.label(b,Rect2(4,1,13,13),str(i+1),10,Color("#f7e2ae") if id else Color("#d4b986"))
+			icon = S.tex(b,Rect2(4,3,36,36),Art.texture("book" if id in profile.pet_progress else ICONS.get(id,id)))
+		var number := S.label(b,Rect2(1,1,12,13),str(i+1),10,Color("#f7e2ae") if id else Color("#d4b986"))
 		if icon: number.add_theme_constant_override("outline_size",3)
 		var side := "Pet" if bar else "Traveler"
 		var description := _name(id) if id else "Empty · Click to assign"
@@ -244,7 +246,8 @@ func _testing_picker(rows: Array) -> void:
 func _picker_row(parent: Control, rect: Rect2, row: Dictionary) -> Button:
 	var id: String = "cast:"+row.id
 	var b := S.button(parent,rect,_name(id),assign.bind(id))
-	SkillIcons.place(b,Rect2(58,2,23,23),row.id)
+	SkillIcons.place(b,Rect2(6,2,23,23),row.id)
+	SkillIcons.align_row(b,36)
 	SkillDrag.attach(b,profile,row)
 	b.tooltip_text = _details(id)
 	b.accessibility_description = b.tooltip_text
