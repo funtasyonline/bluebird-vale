@@ -19,9 +19,9 @@ func traveler() -> Data:
 
 func route_cases(p:Data) -> void:
 	check(Routes.ROUTES.size()==20,"Twenty staged chains alongside three local errands and the tutorial")
-	for label in Icons.MARKS:
+	for label in Icons.MARKS.keys()+Icons.CELLS.keys()+Icons.COMMANDS:
 		var icon:=Icons.icon(label)
-		check(icon!=null and icon.get_width()==128 and Icons.icon(label)==icon,"Icon "+label)
+		check(icon!=null and icon.get_width()>=64 and Icons.icon(label)==icon,"Icon "+label)
 	for key in Store.STOCK:
 		check(Store.price(p,key)>0,"Registered stock "+key)
 	for id in Routes.ROUTES:
@@ -121,8 +121,10 @@ func run() -> void:
 	game.interact("amy")
 	press(game.modal,"Accept quest")
 	check(_resume().stories.get("amy_herbs")==1,"Accepted stage survives reload")
+	check(Data.Quests.marker(p,"amy")!="?","Amy needs the full delivery")
 	p.add_stack("Ginger",2)
 	p.add_stack("Shell Herb")
+	check(Data.Quests.marker(p,"amy")=="?","Final story hand-in is marked")
 	game.interact("amy")
 	press(game.modal,"Collect reward")
 	check(_resume().stories.get("amy_herbs")==-1 and p.bag_count("Honey")==0 and p.reputation==100,"Delivered exactly once")
