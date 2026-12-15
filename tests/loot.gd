@@ -82,6 +82,7 @@ func _prices() -> void:
 	var goods := ["herb","egg"] + Data.CAPSULES.keys() + Data.CLASS_OUTFITS.keys() + Data.GEAR_ITEMS.keys()
 	goods.append_array(Data.Quiz.ITEMS.keys())
 	goods.append_array(Data.Loot.GEAR.keys())
+	goods.append_array(Data.ShopGear.ITEMS.keys())
 	for recipes in Data.Work.RECIPES.values():
 		for row in recipes: goods.append(row[0])
 	for id in goods:

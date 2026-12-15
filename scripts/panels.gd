@@ -780,7 +780,7 @@ func _bind_use(b: Button, key: String, worn := false) -> void:
 	var gear := Data.gear_item(id,profile.job)
 	if not gear.is_empty():
 		b.tooltip_text += "\n" + str(gear.slot).capitalize() + ("  ·  Equipped" if worn else "")
-		if gear.has("job") and gear.job == profile.job: b.tooltip_text += "\nClass   " + gear.job
+		if gear.has("job") and (gear.job == profile.job or id in Data.ShopGear.ITEMS): b.tooltip_text += "\nClass   " + gear.job
 		if gear.has("damage"): b.tooltip_text += "\nDamage   %d" % gear.damage
 		if gear.has("hit_rate"): b.tooltip_text += "\nHit rating   %d" % gear.hit_rate
 	if note != "": b.tooltip_text += "\n" + note
@@ -792,6 +792,8 @@ func _bind_use(b: Button, key: String, worn := false) -> void:
 		if not row.get("archived",false): b.tooltip_text += "\nGion Store  ·  Caravan goods"
 	elif id in Data.Loot.GEAR:
 		b.tooltip_text += "\n" + Data.Loot.GEAR[id].rarity + "  ·  " + Data.Loot.sources(id)
+	elif id in Data.ShopGear.ITEMS:
+		b.tooltip_text += "\nGion  ·  " + Data.Areas.TITLES[gear.merchant]
 	elif id in profile.stacks:
 		b.tooltip_text += "\n" + Data.Work.source(id)
 		var sources := Data.Loot.sources(id)
@@ -1003,7 +1005,7 @@ func select_item(key: String, worn := false) -> void:
 		elif not profile.can_equip(id):
 			item_action.text = "Restricted"
 			item_action.disabled = true
-			item_action.tooltip_text = "Requires %s" % gear.job
+			item_action.tooltip_text = profile.gear_requirement(gear)
 		elif profile.equipment.has(gear.slot):
 			item_action.text = "Swap"
 			item_action.tooltip_text = "Replace " + profile.item_name(profile.equipment[gear.slot])

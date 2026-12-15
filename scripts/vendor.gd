@@ -37,6 +37,7 @@ static func price(key: String) -> int:
 	if id == "herb": return Data.CustomItems.resale(Data.HERB_PRICE)
 	if id in Data.CAPSULE_PRICES: return Data.CustomItems.resale(Data.CAPSULE_PRICES[id])
 	if is_bound(id): return 1 if id == "egg" else 5
+	if id in Data.ShopGear.ITEMS: return Data.CustomItems.resale(Data.ShopGear.ITEMS[id].price)
 	if id in Data.CustomItems.items: return Data.CustomItems.resale(Data.CustomItems.items[id].price)
 	if id in Data.Loot.GEAR: return Data.Loot.VENDOR_PRICE[Data.Loot.GEAR[id].rarity]
 	return mini(Data.CustomItems.MAX_RESALE,Data.Work.price(id))

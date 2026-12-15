@@ -38,6 +38,18 @@ In Gion and Bluebird Village, hold the left mouse button and steer onto a buildi
 
 In Gion, talk to the attendant inside. Visit the [Healer](docs/funtasy/inside-gion_12.webp) for supplies, [Turkey’s house](docs/funtasy/inside-gion_19.webp) for a look at the cottages or the Store for imported ingredients. Press **J** for local quests and requirements. Progress stops at the exit when the next region is unavailable. [Project notes and test routes](project.md#gion-playtest) cover the 24 quests, work sites and loot.
 
+### Buy equipment in Gion
+
+Choose **Buy equipment** at a workshop counter to compare levels **1, 5 and 10**. Hover over a piece to compare it with what you’re wearing. Click its price to buy it, then equip it from **Inventory**. Your class and level must qualify for the piece.
+
+| Workshop | Equipment |
+| --- | --- |
+| Carpenter #14 | Diviner wands and staves, carved pendants and rings for all classes |
+| Blacksmith #16 | Soldier swords, axes, blades, armor, helms, shields, gauntlets and boots |
+| Tailor #5 | Diviner robes, Journeyman jerkins, hats, gloves and shoes for all classes |
+
+Each tier adds one more point to the item’s stat. Weapons and chest pieces cost 24, 60 and 120 coins. Other pieces cost 12, 36 and 72 coins. Normal stores pay half the purchase price for unequipped pieces.
+
 ## Milestone 2 quests and loot
 
 Press **J** or click the book beside the objective to see active and completed quests. After Jeff opens Gion, speak to Mika for **Trouble in the Orchard**. Accept the quest, follow the objective to the Wood Rats, then report back to Mika. Taro offers companion training and Lio needs silk for fishing nets.

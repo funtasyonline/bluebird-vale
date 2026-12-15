@@ -327,8 +327,8 @@ func interact(key: String) -> void:
 				var gate := "This trail leaves Gion. The next region is not open in this build."
 				if info.number==22 and profile.level<16: gate="The swamp guard admits travelers from level 16. Frog Swamp is not open yet."
 				dialog(info.title,gate)
-			elif key == "gion_05" and (profile.job == "Diviner" or profile.can_use_rowan()):
-				_tailor(info.title)
+			elif key in Data.ShopGear.STOCK:
+				_equipment_shop(key,info.title)
 			elif key=="gion_09":
 				dialog(info.title,"The caravan has arrived. Browse our supplies or sell goods from your bag at their base price.","Close")
 				var card := modal.get_child(0)
@@ -339,7 +339,8 @@ func interact(key: String) -> void:
 				dialog(info.title,Areas.Gion.NOTES[info.number-1] if key!=profile.area else Areas.Rooms.greeting(key))
 			var lessons := Work.lessons(key)
 			if not lessons.is_empty() and modal:
-				S.button(modal.get_child(0),Rect2(13,127,117 if key=="gion_08" else 221,31),"Work Skills",_work_book.bind(lessons[0]))
+				var narrow := key=="gion_08" or key in Data.ShopGear.STOCK
+				S.button(modal.get_child(0),Rect2(13,127,117 if narrow else 221,31),"Work Skills",_work_book.bind(lessons[0]))
 			if key=="gion_08" and profile.quest=="complete" and Data.Stories.requirement(profile,"deeca")=="" and Data.Stories.step(profile,"deeca")==0:
 				S.button(modal.get_child(0),Rect2(137,127,112,31),"Meet Deeca",Data.Stories.talk.bind(self,key,true))
 		"door":
@@ -414,15 +415,21 @@ func notify_level(before: int) -> void:
 		profile.level,levels * Data.RANDOM_POINTS_PER_LEVEL,levels * Data.FREE_POINTS_PER_LEVEL])
 	hud.panels.refresh()
 
-func _tailor(title: String) -> void:
-	var diviner := profile.job == "Diviner"
-	var styles := profile.can_use_rowan()
+func _equipment_shop(key: String, title: String) -> void:
+	var diviner := key == "gion_05" and profile.job == "Diviner"
+	var styles := key == "gion_05" and profile.can_use_rowan()
 	var owned := profile.has_wayfarer_kit()
-	var offer := "Choose your look. You can switch back here at any time."
+	var offer := Areas.Rooms.greeting(key)
 	if diviner:
 		offer = "Mix your Wayfarer kit with your Starlight gear." if owned else "Take a tunic, gloves, boots and staff. Swap each separately."
 		if styles: offer += "\nChoose a look or switch back here at any time."
-	dialog(title,offer)
+	elif styles:
+		offer += "\nYou can also change your look here."
+	var back := func():
+		close_modal()
+		interact(key)
+	dialog(title,offer,"Buy equipment",Store.open.bind(self,"",0,key,back))
+	if not diviner and not styles: return
 	var card := modal.get_child(0)
 	card.get_node("Dialogue").size.y = 60
 	if diviner:

@@ -1,7 +1,7 @@
 extends RefCounted
-## The Gion caravan sells imported bundles and all active custom items.
-## Individual merchants sell only their assigned custom inventory.
+## The caravan, workshop counters and custom shops share one purchase path.
 const S = preload("res://scripts/skin.gd")
+const ShopGear = preload("res://scripts/gion_equipment.gd")
 const CustomItems = preload("res://scripts/custom_items.gd")
 const CustomNPCs = preload("res://scripts/custom_npcs.gd")
 const PAGE_SIZE := 12
@@ -11,12 +11,14 @@ const STOCK := {
 }
 
 static func price(p,item: String) -> int:
+	if item in ShopGear.ITEMS: return ShopGear.ITEMS[item].price
 	if item in p.CAPSULE_PRICES: return p.CAPSULE_PRICES[item]
 	if item in STOCK: return 2 * STOCK[item] * p.Work.price(item)
 	var row: Dictionary = CustomItems.items.get(item,{})
 	return 0 if row.is_empty() or row.get("archived",false) else int(row.price)
 
 static func stock(merchant: String) -> Array:
+	if merchant in ShopGear.STOCK: return ShopGear.STOCK[merchant].duplicate()
 	var goods := STOCK.keys() + ["stone","capsule_2","capsule_3"] if merchant.is_empty() else []
 	var custom: Array = CustomItems.items.keys() if merchant.is_empty() else CustomNPCs.npcs.get(merchant,{}).get("shop",[])
 	for id in custom:
@@ -28,10 +30,13 @@ static func purchase(p,area,item: String,merchant := "") -> bool:
 	var key := "gion_09" if merchant.is_empty() else merchant
 	if area.id!=p.area or key not in area.points or p.spot.distance_to(area.points[key].landing)>15:
 		return p._reject("Visit the merchant to buy an item.")
-	if merchant.is_empty():
-		if p.area!="gion_09": return false
-	elif item not in stock(merchant):
+	if (merchant.is_empty() or merchant in ShopGear.STOCK) and p.area != key:
+		return p._reject("Visit the merchant inside the shop.")
+	if item not in stock(merchant):
 		return p._reject("That merchant does not sell this item.")
+	if item in ShopGear.ITEMS:
+		var requirement: String = p.gear_requirement(ShopGear.ITEMS[item])
+		if requirement: return p._reject(requirement + ".")
 	var total:=price(p,item)
 	if total<=0: return p._reject("That item is unavailable.")
 	if p.gion_coins<total: return p._reject("Not enough coins.")
@@ -44,6 +49,9 @@ static func purchase(p,area,item: String,merchant := "") -> bool:
 
 static func open(game,notice:="",page:=0,merchant:="",back:=Callable()) -> void:
 	game._open_modal()
+	if merchant in ShopGear.STOCK:
+		_equipment(game,merchant,notice,back)
+		return
 	var p=game.profile
 	var goods := stock(merchant)
 	var pages := maxi(1,ceili(goods.size() / float(PAGE_SIZE)))
@@ -93,6 +101,47 @@ static func open(game,notice:="",page:=0,merchant:="",back:=Callable()) -> void:
 	var status := S.label(panel,footer,"",14,S.INK,true)
 	status.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	status.text = notice
+
+# Keep each line in one row so the traveler can compare upgrades at a glance.
+static func _equipment(game, merchant: String, notice: String, back: Callable) -> void:
+	var p = game.profile
+	var goods := stock(merchant)
+	var columns := ShopGear.LEVELS.size()
+	var rows := ceili(float(goods.size())/columns)
+	var size := Vector2(770,127+rows*50)
+	var panel := S.plate(game.modal,Rect2(((game.modal.size-size)*.5).round(),size),"paper")
+	panel.set_anchors_preset(Control.PRESET_CENTER)
+	S.titlebar(panel,game.world.area.points[merchant].title + "   ·   Equipment",game.close_modal)
+	S.label(panel,Rect2(18,28,470,25),"%s   ·   Level %d" % [p.current_class(),p.level],15,S.INK,false,true)
+	var wallet := S.label(panel,Rect2(size.x-229,28,210,25),"%d coins" % p.gion_coins,15,S.INK,false,true)
+	wallet.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	for i in columns:
+		var level: int = ShopGear.LEVELS[i]
+		var bar := S.plate(panel,Rect2(14+248*i,56,244,24),"jade" if p.level >= level else "key")
+		S.label(bar,Rect2(0,0,244,24),"Level %d" % level,14,S.CREAM,true,true)
+	for i in goods.size():
+		var id: String = goods[i]
+		var gear: Dictionary = ShopGear.ITEMS[id]
+		var row := S.plate(panel,Rect2(14+248*(i%columns),83+50*floori(float(i)/columns),244,47),"indigo")
+		S.tex(row,Rect2(5,7,32,32),game.hud.panels.item_icon(id))
+		S.label(row,Rect2(41,2,125,22),gear.name,13,S.GOLD)
+		var stats := "+%d %s · %s" % [gear.bonus,p.ATTRIBUTES[gear.attribute],gear.get("job","All classes")]
+		S.label(row,Rect2(41,23,125,19),stats,12,S.CREAM)
+		var buy := S.button(row,Rect2(170,8,68,31),"%d coins" % gear.price,_buy.bind(game,id,0,merchant,back),true)
+		buy.accessibility_name = "Buy %s for %d coins" % [gear.name,gear.price]
+		var reason: String = p.gear_requirement(gear)
+		if reason.is_empty() and p.gion_coins < gear.price: reason = "Not enough coins"
+		buy.disabled = not reason.is_empty()
+		var tip := "%s   ·   %s\n%s\n%s" % [gear.name,gear.slot.capitalize(),p.item_note(id),game.Vendor.base_price_label(id)]
+		if p.bag_count(id): tip += "\nIn your bag   %d" % p.bag_count(id)
+		var current: String = p.equipment.get(gear.slot,"")
+		if current: tip += "\nWearing   %s   %s" % [p.item_name(current),p.item_note(current)]
+		if reason: tip += "\n" + reason
+		row.tooltip_text = tip
+		buy.tooltip_text = tip
+	if notice.is_empty(): notice = "Click a price to buy one item. Hover to compare with your gear."
+	S.label(panel,Rect2(18,size.y-40,610,31),notice,14,S.INK)
+	if back.is_valid(): S.button(panel,Rect2(size.x-115,size.y-40,100,31),"Back",back)
 
 static func _buy(game,item: String,page: int,merchant: String,back: Callable) -> void:
 	if purchase(game.profile,game.world.area,item,merchant):

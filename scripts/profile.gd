@@ -55,6 +55,7 @@ const CLASS_OUTFITS = {
 	"armour":{"Soldier":"scout_armour","Diviner":"starlight_robes","Journeyman":"trail_jerkin"}
 }
 const CustomItems = preload("res://scripts/custom_items.gd")
+const ShopGear = preload("res://scripts/gion_equipment.gd")
 const GEAR_ITEMS = CustomItems.Catalog.GEAR_ITEMS
 const ATTRIBUTES = PetStats.ATTRIBUTES
 const RANDOM_POINTS_PER_LEVEL := 3
@@ -139,7 +140,7 @@ var pet := ""
 var area := "town"
 var bag_slots := {"herb":0, "stone":1}
 var bag_size := BAG_SIZE
-# Unequipped totals for materials, consumables, crafted gear and monster drops.
+# Unequipped totals for materials, consumables, gear and monster drops.
 # Each physical copy of gear and each stack of supplies has its own bag slot.
 var stacks := {}
 # Only nonstandard distributions need storing, e.g. selling one from
@@ -420,7 +421,7 @@ func stats() -> Array:
 		result[i] += bonus[i] + growth[i] + random_growth[i]
 	for id in equipment.values():
 		var item := gear_item(id,job)
-		if item.has("attribute") and item.get("job",job) == job:
+		if item.has("attribute") and gear_requirement(item).is_empty():
 			result[item.attribute] += item.bonus
 	return result
 
@@ -466,6 +467,7 @@ func objective() -> String:
 static func gear_item(id: String, profession: String) -> Dictionary:
 	id = base_id(id)
 	if id in Quiz.ITEMS: return Quiz.ITEMS[id]
+	if id in ShopGear.ITEMS: return ShopGear.ITEMS[id]
 	if id in CustomItems.items: return CustomItems.gear(CustomItems.items[id])
 	if id in CLASS_OUTFITS: id = CLASS_OUTFITS[id].get(profession,"")
 	if id in GEAR_ITEMS: return GEAR_ITEMS[id]
@@ -476,9 +478,14 @@ static func gear_visual(id: String, profession: String) -> String:
 	var item := gear_item(id,profession)
 	return item.get("visual","") if item.get("job",profession) == profession else ""
 
+func gear_requirement(item: Dictionary) -> String:
+	if item.get("job",job) != job: return "Requires " + item.job
+	if item.get("equip_level",1) > level: return "Requires level %d" % item.equip_level
+	return ""
+
 func can_equip(id: String) -> bool:
 	var item := gear_item(id,job)
-	return not item.is_empty() and item.get("job",job) == job
+	return not item.is_empty() and gear_requirement(item).is_empty()
 
 func rewards_for(key: String) -> Array:
 	if not village_kit.is_empty(): return Quiz.rewards(village_kit,key)
@@ -598,8 +605,11 @@ func _resize_stacks(id: String, before: int, after: int, key := "") -> void:
 		bag_slots[_stack_key(id,i)] = index
 		index += 1
 
+static func _non_recipe_stock(id: String) -> bool:
+	return id in ["capsule_2","capsule_3"] or id in Loot.GEAR or id in ShopGear.ITEMS or id in CustomItems.items
+
 static func is_stock(id: String) -> bool:
-	return id in ["capsule_2","capsule_3"] or id in Loot.GEAR or id in CustomItems.items or not Work.find_item(id).is_empty()
+	return _non_recipe_stock(id) or not Work.find_item(id).is_empty()
 
 func add_stack(id: String, count := 1) -> int:
 	if count <= 0 or (id not in ["herb","stone"] and not is_stock(id)): return 0
@@ -628,7 +638,7 @@ func item_name(key: String) -> String:
 	var id := base_id(key)
 	if id in CustomItems.items: return CustomItems.items[id].name
 	if id in CAPSULES: return "Capsule %d" % int(CAPSULES[id] / 20.0)
-	if id in stacks and id not in Loot.GEAR: return id
+	if id in stacks and not _non_recipe_stock(id): return id
 	if id == "weapon" and specialization in Profession.WEAPONS: return Profession.WEAPONS[specialization]
 	var item := gear_item(id,job)
 	if not item.is_empty(): return item.name
@@ -639,6 +649,8 @@ func item_note(key: String) -> String:
 	if id == "egg": return "Right-click to hatch · Cannot trade"
 	if id in CAPSULES: return "Wild pets Lv. 1–%d · Use in battle" % CAPSULES[id]
 	var item := gear_item(id,job)
+	if id in ShopGear.ITEMS:
+		return "Lv. %d  ·  +%d %s" % [item.equip_level,item.bonus,ATTRIBUTES[item.attribute]]
 	if item.get("job",job) != job: return "Requires %s" % item.job
 	if item.has("note"): return item.note
 	if item.has("attribute"):
@@ -831,8 +843,8 @@ func equip(key: String) -> bool:
 	var item := gear_item(id,job)
 	if item.is_empty() or key not in bag_slots or is_equipped(id):
 		return _reject("That item cannot be equipped.")
-	if not can_equip(id):
-		return _reject("%s requires the %s class." % [item.name,item.job])
+	var requirement := gear_requirement(item)
+	if requirement: return _reject(requirement + ".")
 	var previous := _snapshot()
 	# Equipment always occupies one whole slot, including duplicate copies.
 	if equipment.has(item.slot):
@@ -1235,7 +1247,7 @@ func _read_inventory(cfg: ConfigFile, version: int) -> bool:
 	if not old:
 		CustomItems.recover(cfg.get_value("traveler","custom_items",{}))
 		for id in goods.keys():
-			if id not in Loot.GEAR and id not in CustomItems.items and id not in ["capsule_2","capsule_3"]: continue
+			if not id is String or not _non_recipe_stock(id): continue
 			if not goods[id] is int or goods[id] < 1 or goods[id] > Work.MAX_ITEM_COUNT: return false
 			goods.erase(id)
 	if not Work.valid_save(goods,progress): return false
@@ -1421,9 +1433,9 @@ func _read_traveler(cfg: ConfigFile) -> bool:
 	discarded_egg = version >= 10 and data.call("discarded_egg",false)
 	if not village_kit.is_empty() and not Quiz.valid(village_kit): return false
 	egg = data.call("egg",false)
+	_level = clampi(int(data.call("level",1)),1,999)
 	if not _read_inventory(cfg,version): return false
 	if not _read_equipment(data.call("equipment", {}),version): return false
-	_level = clampi(int(data.call("level",1)),1,999)
 	var defaults = get_script().new()
 	for key in CLASS_FIELDS:
 		set(key,data.call(key,null) if version >= 6 else defaults.get(key))

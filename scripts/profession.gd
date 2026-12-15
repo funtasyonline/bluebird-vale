@@ -86,7 +86,7 @@ static func equipment_error(p, id: String) -> String:
 		"whip_skill","god_of_beast_impact","abacus","magic_wand":
 			# An alternate staff can have its own mesh and still use Magic Wand.
 			var kind: String = p.gear_item(weapon,p.job).get("weapon_type",p.gear_visual(weapon,p.job))
-			if weapon in p.Quiz.WEAPONS:
+			if weapon in p.Quiz.WEAPONS or weapon in p.ShopGear.ITEMS:
 				var expected: String = {"Axeman":"axe","Bladesman":"blade","Swordsman":"sword"}.get(p.specialization,"staff" if p.job == "Diviner" else "")
 				if kind != expected: return "Equip your %s." % p.item_name("weapon")
 			elif kind != p.gear_visual("weapon",p.job): return "Equip your %s." % p.item_name("weapon")
