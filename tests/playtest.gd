@@ -589,8 +589,10 @@ func _beastmaster_capture() -> void:
 func finish() -> void:
 	if is_instance_valid(game):
 		game.free()
-	for file in DirAccess.get_files_at(test_dir):
-		DirAccess.remove_absolute(test_dir.path_join(file))
-	DirAccess.remove_absolute(test_dir)
+	var folder := test_dir.simplify_path()
+	if check(folder.is_absolute_path() and folder.get_base_dir() == OS.get_temp_dir().simplify_path(),"Use a dedicated temporary test folder"):
+		for file in DirAccess.get_files_at(folder):
+			DirAccess.remove_absolute(folder.path_join(file))
+		DirAccess.remove_absolute(folder)
 	print("PLAYTEST: %d checks, %d failures" % [checks,errors])
 	quit(1 if errors else 0)
