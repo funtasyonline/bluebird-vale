@@ -11,6 +11,8 @@ const HABITATS = {
 }
 const HOME := Vector2(37,194) * TILE
 const FOUNTAIN := Vector2(240,239)
+const COTTAGE := Vector2(270,185)*UNIT
+const COTTAGE_STEP := COTTAGE+Vector2(0,112)
 const WORK_TITLES := {
 	"farming":"Sunlit Orchard", "fishing":"Lily Pond", "harvesting":"Herb Garden",
 	"hunting":"Clover Meadow", "wool":"Sheepfold", "rice":"Rice Field", "woodcutting":"Crown Grove"
@@ -293,7 +295,11 @@ static func build(a) -> void:
 	for i in FIELDS.size():
 		var at: Array=FIELDS[i]
 		a._add("cow" if i%2==0 else "sheep",at[0]*UNIT,at[1]*UNIT,78 if i%2==0 else 52,Vector2(58,27),i%3==1)
-	a._add("farm",270*UNIT,185*UNIT,336,Vector2(279,192))
+	# The second farmhouse is scenery on the reference legend. Give it a
+	# doorway without shifting the original 25 map numbers.
+	a._add("farm",COTTAGE.x,COTTAGE.y,336,Vector2(279,192))
+	a._point("orchard_cottage","Orchard Cottage",COTTAGE,Vector2(264,262),COTTAGE_STEP-COTTAGE,"site")
+	a.points.orchard_cottage.front=COTTAGE
 	a._add("azalea",281*UNIT,186*UNIT,91)
 	for p in [Vector2(175,264),Vector2(211,266),Vector2(224,274),Vector2(191,282)]:
 		a._add("sign",p.x*UNIT,p.y*UNIT,67,Vector2(37,21))

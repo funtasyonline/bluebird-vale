@@ -28,7 +28,7 @@ static func purchase(p,area,item: String,merchant := "") -> bool:
 	if area.id!=p.area or key not in area.points or p.spot.distance_to(area.points[key].landing)>15:
 		return p._reject("Visit the merchant to buy an item.")
 	if merchant.is_empty():
-		if p.area not in ["gion","gion_09"]: return false
+		if p.area!="gion_09": return false
 	elif item not in stock(merchant):
 		return p._reject("That merchant does not sell this item.")
 	var total:=price(p,item)

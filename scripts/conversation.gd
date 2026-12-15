@@ -29,7 +29,7 @@ func build(p: Data) -> void:
 	history.bbcode_enabled = false
 	history.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	history.add_theme_font_size_override("normal_font_size",12)
-	history.add_theme_color_override("font_outline_color",Color("#221823"))
+	history.add_theme_color_override("font_outline_color",Color("#241209"))
 	history.add_theme_constant_override("outline_size",3)
 	history.add_theme_constant_override("line_separation",2)
 	history.mouse_filter = MOUSE_FILTER_IGNORE
@@ -90,7 +90,7 @@ func _send(value: String) -> void:
 	submitted.emit(channel,value.strip_edges(),recipient.text.strip_edges())
 
 func render(lines: Array) -> void:
-	var shade := Color("#0e1a2db5") if profile.preferences.mask else Color.TRANSPARENT
+	var shade := Color("#2a170fc4") if profile.preferences.mask else Color.TRANSPARENT
 	mask.add_theme_stylebox_override("panel",S.box(shade,Color("#a5b5ca48") if profile.preferences.mask else Color.TRANSPARENT,6,1))
 	history.clear()
 	for line in lines:

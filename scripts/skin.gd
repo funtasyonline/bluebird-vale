@@ -2,10 +2,10 @@ extends RefCounted
 
 const CREAM = Color("#fff1c7")
 const GOLD = Color("#f0cd80")
-const TEAL = Color("#203f43")
-const DEEP = Color("#172e34")
-const INK = Color("#40392d")
-const PALE = Color("#c5d9c6")
+const TEAL = Color("#54311d")
+const DEEP = Color("#311c13")
+const INK = Color("#432818")
+const PALE = Color("#eed5ad")
 const BORDER = Color("#bfa16d")
 
 static func box(fill: Color, border: Color = BORDER, radius: int = 6, stroke: int = 1) -> StyleBoxFlat:
@@ -29,21 +29,21 @@ static var frames := {}
 # Shared surfaces for the field, menus and the battle dock. These are drawn
 # at the output resolution so the one-pixel outlines survive display changes.
 const FINISHES = {
-	"indigo": ["101e32fa","bf9b60",9],
-	"azure":  ["162a40fa","bda16e",7],
-	"paper":  ["f3e0bc","be9253",7],
-	"key":    ["253f59","506984",4],
-	"sky":    ["315e77","f1cd84",4],
-	"amber":  ["865028","ecbf70",4],
-	"ruby":   ["5d3440","be8260",4],
-	"jade":   ["163d42","579188",6],
-	"inset":  ["0f1f32","394e67",4],
-	"slot":   ["102238","385267",4],
-	"rim":    ["102035f4","bc9d68",7],
-	"glass":  ["152d43","49657a",4],
-	"well":   ["0d1d30","40536a",4],
-	"gold":   ["ac7641","f9cf80",4],
-	"pearl":  ["223950","425d73",4]
+	"indigo":["402517fc","dda963",9],
+	"azure":["50311ffb","d4a467",7],
+	"paper":["f5e3bf","b8874d",7],
+	"key":["71462d","b58353",5],
+	"sky":["91562b","ffda93",5],
+	"amber":["8b481e","f7c574",5],
+	"ruby":["702e24","ce8854",5],
+	"jade":["46503a","b4a76a",5],
+	"inset":["301b13","875b37",4],
+	"slot":["3a2116","b58250",5],
+	"rim":["492b1cf6","dda464",7],
+	"glass":["603d26","ab7a49",5],
+	"well":["301d15","815735",4],
+	"gold":["996126","ffdb94",5],
+	"pearl":["653d29","c68b51",4]
 }
 static var display_face: SystemFont
 
@@ -52,8 +52,9 @@ static func frame(key: String) -> StyleBoxFlat:
 		var spec: Array = FINISHES.get(key,FINISHES.inset)
 		var style := box(Color(spec[0]),Color(spec[1]),spec[2])
 		style.set_content_margin_all(0)
+		if key in ["key","sky","amber","gold","jade","ruby"]: style.border_width_bottom=2
 		if key in ["indigo","azure","rim","paper"]:
-			style.shadow_color = Color("#030c1b66")
+			style.shadow_color = Color("#22100673")
 			style.shadow_size = 5 if key=="indigo" else 3
 			style.shadow_offset = Vector2(0,2)
 		frames[key] = style
@@ -63,7 +64,25 @@ static func plate(parent: Node, r: Rect2, key: String) -> Panel:
 	var tile := Panel.new()
 	tile.add_theme_stylebox_override("panel", frame(key))
 	place(parent, tile, r)
+	if key in ["azure","indigo","paper","rim"]:
+		tile.draw.connect(_binding.bind(tile,key=="paper"))
 	return tile
+
+# Beveled edge, tiny brass pins, and a leather seam around larger panels.
+static func _binding(tile: Panel, paper: bool) -> void:
+	var w:=tile.size.x
+	var h:=tile.size.y
+	if w<44 or h<18: return
+	var trim:=Color("8f582777") if paper else Color("ffe1a957")
+	tile.draw_line(Vector2(7,2),Vector2(w-7,2),trim,1.)
+	tile.draw_line(Vector2(6,h-2),Vector2(w-6,h-2),Color("26130780"),1.)
+	if w<102 or h<55: return
+	for x in [5.,w-5.]:
+		tile.draw_dashed_line(Vector2(x,12),Vector2(x,h-12),trim,1.,3.)
+		for y in [6.,h-6.]:
+			tile.draw_circle(Vector2(x,y),2.5,Color("5e351b"))
+			tile.draw_circle(Vector2(x,y-.4),1.7,Color("e9af59"))
+			tile.draw_circle(Vector2(x-.5,y-1.),.7,Color("fff2af"))
 
 static func panel(parent: Node, r: Rect2, fill: Color = TEAL, _border: Color = BORDER) -> Panel:
 	return plate(parent, r, "inset" if fill == DEEP else "azure")
@@ -72,7 +91,7 @@ static func label(parent: Node, r: Rect2, value: String, px: int = 16, color: Co
 	var l := Label.new()
 	l.text = value
 	l.add_theme_constant_override("outline_size", 0 if color == INK else 1)
-	l.add_theme_color_override("font_outline_color", Color("#322437"))
+	l.add_theme_color_override("font_outline_color", Color("#301709"))
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	l.add_theme_font_size_override("font_size", px)
 	l.add_theme_color_override("font_color", color)
@@ -93,11 +112,11 @@ static func button(parent: Node, r: Rect2, title: String, callback: Callable, go
 	b.text = title
 	b.add_theme_font_size_override("font_size", 13)
 	b.add_theme_constant_override("outline_size", 1)
-	b.add_theme_color_override("font_outline_color", Color("#392536"))
+	b.add_theme_color_override("font_outline_color", Color("#291305"))
 	for state in ["normal", "hover", "pressed", "disabled"]:
 		b.add_theme_stylebox_override(state, frame("inset" if state in ["pressed", "disabled"] else "sky" if state == "hover" else "amber" if gold else "key"))
 	b.add_theme_color_override("font_color", CREAM)
-	b.add_theme_color_override("font_disabled_color", Color("#96a5b6"))
+	b.add_theme_color_override("font_disabled_color", Color("#c5a789"))
 	b.add_theme_color_override("font_hover_color", Color.WHITE)
 	b.add_theme_stylebox_override("focus", box(Color.TRANSPARENT,GOLD,4,2))
 	b.focus_mode = Control.FOCUS_NONE

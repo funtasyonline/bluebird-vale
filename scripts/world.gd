@@ -469,6 +469,7 @@ func _record_step(at: Vector2) -> void:
 	ally.walk = true
 
 func _start(species: String) -> void:
+	if area.id=="gion" and Areas.Gion.sheltered(hero.position): return
 	last_species = species
 	picking_distance = 0.0
 	picking_steps = 0

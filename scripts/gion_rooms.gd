@@ -5,6 +5,7 @@ const SPAWN := Vector2(768,622)
 const DOOR := "courtyard"
 # Name, persona, race, outfit, carpet, furniture plan, position at the counter.
 const ROOMS := {
+	"orchard_cottage":["Orchard keeper","resident","dwarf",1,"94522f","orchard",Vector2(815,445)],
 	"gion_01":["Ahmi","resident","dwarf",1,"925851","spinner",Vector2(753,435)],
 	"gion_02":["Cloudie","resident","elf",2,"61927d","orchard",Vector2(846,455)],
 	"gion_03":["Butcher","merchant","dwarf",0,"9c4d33","provisions",Vector2(702,419)],
@@ -61,6 +62,7 @@ static func build(a) -> void:
 
 static func greeting(key:String) -> String:
 	match key:
+		"orchard_cottage": return "The apple trees are north of the fountain. Follow the road through the north gate and watch for wild pets."
 		"gion_01": return "One skein takes a whole morning. If you fancy helping, look for the sheepfold west of my house."
 		"gion_02": return "I keep the best apple in every basket for Goldie. She waits by the north road."
 		"gion_06": return "When the evening lamps come on, you can see the entire street from my window."

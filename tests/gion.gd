@@ -32,6 +32,24 @@ func run() -> void:
 	check(w.ally.position.distance_to(first_position)<=6.01,"Companion starts moving without jumping")
 	w.relocate(Areas.Gion.HOME)
 	NavigationCases.new().run(self)
+	const Plan = Areas.Gion
+	for vertical in [true,false]:
+		for side in ([Plan.WEST,Plan.EAST] if vertical else [Plan.NORTH,Plan.SOUTH]):
+			var gate:=Plan.GATE_Y if vertical else Plan.GATE_X
+			var at:=Vector2(side,gate) if vertical else Vector2(gate,side)
+			var normal:=Vector2.RIGHT if vertical else Vector2.DOWN
+			var across:=normal*Plan.UNIT*3.
+			check(w.clear_segment(at*Plan.UNIT-across,at*Plan.UNIT+across),"Open gate "+str(at))
+			for distance in [-60.,60.]:
+				var edge:Vector2=(at+normal.orthogonal()*distance)*Plan.UNIT
+				check(not w.walkable(edge) and not w.clear_segment(edge-across,edge+across),"Solid rails "+str(edge))
+	for x in range(100,391,7):
+		for y in range(95,387,7):
+			check(not w.area.wild_at(Vector2(x,y)*Plan.UNIT),"No encounters inside the fence")
+	w._start("wood_rat")
+	check(not w.blocked and not game.arena,"No challenge or movement lock inside the fence")
+	await game.start_battle("wood_rat")
+	check(game.arena==null and not w.blocked,"Town refuses a direct encounter")
 	check(not w.walkable(Vector2(340,360)*Areas.Gion.UNIT),"Lake collision")
 	check(not w.clear_segment(Vector2(280,363)*Areas.Gion.UNIT,Vector2(384,363)*Areas.Gion.UNIT),"No path across pond")
 	check(Areas.Gion.PINS.size()==25,"25 numbered locations")
@@ -120,8 +138,11 @@ func run() -> void:
 	w.relocate(Areas.Gion.HOME)
 	p.hp=1
 	await _visit("gion_12")
+	check(p.area=="gion_12" and game.modal==null,"Enter directly")
+	await _visit("gion_12")
 	check(p.hp==p.max_hp() and game.modal!=null,"Healer works")
 	game.close_modal()
+	await _visit("courtyard")
 	check(_resume().area=="gion" and _resume().spot==p.spot,"Gion save and reload")
 	for source in Data.Errands.JOBS:
 		var job: Dictionary=Data.Errands.JOBS[source]

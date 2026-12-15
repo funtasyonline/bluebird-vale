@@ -116,9 +116,9 @@ func run(t) -> void:
 	await t.click_control(a.target_button)
 	await t.until_acted()
 	t.check(c.outcome=="Victory" and p.xp==xp+12 and p.stones==stones and p.roster==[p.pet] and p.pet_species(p.pet)=="hare","Diviner wins without a capture")
-	await t.shot("24-diviner-victory")
-	t.press(a,"Return to field")
 	await t.until_revealed()
+	await t.shot("24-diviner-victory")
+	t.press(t.game.receipt,"Continue")
 
 func capture(t) -> void:
 	var a: Arena = t.game.arena
@@ -188,7 +188,7 @@ func capture(t) -> void:
 	a.tick_clock()
 	a.dispatch("guard")
 	t.check(a.time_left()==0 and c.outcome=="Sealed" and p.xp==xp+60,"Results lock input and rewards")
-	await t.shot("27-captured")
-	t.press(a,"Return to field")
 	await t.until_revealed()
+	await t.shot("27-captured")
+	t.press(t.game.receipt,"Continue")
 	t.check(not is_instance_valid(t.game.arena) and t.game.hud.visible and t.game.world.ally.visible,"Return restores field HUD and follower")

@@ -5,7 +5,7 @@ const Data = preload("res://scripts/profile.gd")
 const S = preload("res://scripts/skin.gd")
 const BASE := Vector2(800, 600)
 const HILLS := preload("res://assets/creation.webp")
-const NAVY := Color("#101e36")
+const NAVY := Color("#382113")
 const BRASS := Color("#d8b56b")
 var draft := Data.new()
 var test_all_skills := false
@@ -46,8 +46,8 @@ const Account = preload("res://scripts/local_account.gd")
 const MASCOT = preload("res://assets/arrival/mascot.webp")
 const WORD = preload("res://assets/arrival/word.webp")
 const LANDSCAPE = preload("res://assets/arrival/valley.webp")
-const OCEAN := Color("#063b55")
-const SUN := Color("#ffcd28")
+const OCEAN := Color("#5b3621")
+const SUN := Color("#f3be63")
 const MILK := Color("#fff9e6")
 # The shipped login, realm and character pages share Open Valley.
 static var layout := 0
@@ -128,7 +128,7 @@ func _surface(parent: Node, rect: Rect2, fill: Color, edge: Color, radius := 22)
 	var panel := Panel.new()
 	var type := S.box(fill,edge,radius,3)
 	type.shadow_size = 6
-	type.shadow_color = Color("#08243766")
+	type.shadow_color = Color("#36160666")
 	type.shadow_offset = Vector2(0,4)
 	panel.add_theme_stylebox_override("panel",type)
 	S.place(parent,panel,rect)
@@ -139,14 +139,14 @@ func _button(parent: Node, rect: Rect2, caption: String, callback: Callable, pri
 	b.focus_mode = Control.FOCUS_ALL
 	var gold := SUN if primary else OCEAN
 	var ink := OCEAN if primary else MILK
-	var edge := Color("#062b42") if primary else Color("#3984a1")
+	var edge := Color("#59351c") if primary else Color("#c9955a")
 	for state in ["normal","hover","pressed","disabled"]:
 		var fill := gold.lightened(.14) if state=="hover" else gold.darkened(.14) if state=="pressed" else gold
 		var style := S.box(fill,edge,14,2)
 		style.border_width_bottom = 2 if state=="pressed" else 4
 		b.add_theme_stylebox_override(state,style)
 		b.add_theme_color_override("font_color" if state=="normal" else "font_"+state+"_color",ink)
-	b.add_theme_stylebox_override("focus",S.box(Color.TRANSPARENT,Color("#75dfff"),14,2))
+	b.add_theme_stylebox_override("focus",S.box(Color.TRANSPARENT,Color("#ffdf89"),14,2))
 	b.add_theme_constant_override("outline_size",0)
 	b.add_theme_font_size_override("font_size",16 if primary else 14)
 	return b
@@ -166,11 +166,11 @@ func _field(panel: Panel, y: float, hint: String) -> LineEdit:
 	var field := input_box(panel,Rect2(22,y,264,42),"",32 if hint=="Account" else 128)
 	field.placeholder_text = hint
 	field.accessibility_name = hint
-	field.add_theme_color_override("font_placeholder_color",Color("#517183"))
+	field.add_theme_color_override("font_placeholder_color",Color("#7e6345"))
 	field.add_theme_color_override("font_color",OCEAN)
 	field.add_theme_color_override("caret_color",OCEAN)
 	for state in ["normal","focus"]:
-		var box := S.box(MILK,SUN if state=="focus" else Color("#20718a"),13,2)
+		var box := S.box(MILK,SUN if state=="focus" else Color("#b57f41"),13,2)
 		box.content_margin_left = 16
 		box.content_margin_right = 14
 		field.add_theme_stylebox_override(state,box)
@@ -181,12 +181,12 @@ func sign_in() -> void:
 	authenticated = false
 	stage = "login"
 	backdrop()
-	var fill: Color = [Color("#063c56ef"),Color("#ffe5aced"),Color("#031d39d6")][layout]
-	var border: Color = [Color("#50b5d5"),Color("#925022"),Color("#6db8d7")][layout]
+	var fill: Color = [Color("#492b1af6"),Color("#ffe5aced"),Color("#3c2012d6")][layout]
+	var border: Color = [Color("#e3b368"),Color("#925022"),Color("#c89251")][layout]
 	var panel := _surface(page,Rect2(246,194 if layout==1 else 216,308,269),fill,border,22)
 	if layout==0:
 		panel.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
-		_surface(panel,Rect2(12,211,284,47),Color("#073349d9"),Color.TRANSPARENT,15)
+		_surface(panel,Rect2(12,211,284,47),Color("#391f0ed9"),Color.TRANSPARENT,15)
 	_logo(layout!=1)
 	name_edit = _field(panel,53,"Account")
 	name_edit.text = local_profile
@@ -245,8 +245,8 @@ func realm() -> void:
 	var pale := layout==1
 	var ink := S.INK if pale else MILK
 	var accent := OCEAN if pale else S.GOLD
-	var fill: Color = [Color("#063550f2"),Color("#ffedc9f7"),Color("#031d39e8")][layout]
-	var border: Color = [Color("#62b4c7"),Color("#a35b30"),Color("#6db8d7")][layout]
+	var fill: Color = [Color("#452817f2"),Color("#ffedc9f7"),Color("#3c2012e8")][layout]
+	var border: Color = [Color("#dbad6d"),Color("#a35b30"),Color("#c89251")][layout]
 	var f := _surface(page,Rect2(400-width*.5,207,width,271),fill,border)
 	S.label(f,Rect2(0,10,width,34),"Choose a server",21,ink,true,true)
 	var row := _surface(f,Rect2(18,53,width-36,79),OCEAN if pale else Color("#fff3d7"),SUN,16)
@@ -307,7 +307,7 @@ func _focus_slot(i: int) -> void:
 	S.place(page,focus_card,Rect2(Vector2.ZERO,BASE))
 	var side := layout == 2
 	var x := 529 if side else 400
-	var selector := _surface(focus_card,Rect2(26,173,237,235) if side else Rect2(39,87,192,96),OCEAN,Color("#55a9ba"),17)
+	var selector := _surface(focus_card,Rect2(26,173,237,235) if side else Rect2(39,87,192,96),OCEAN,Color("#ce9659"),17)
 	S.label(selector,Rect2(5,6,227 if side else 182,33),"SnowWhite",17,S.GOLD,true,true)
 	for j in 3:
 		var caption := str(j+1) if pages[j] else "?"
@@ -322,12 +322,12 @@ func _focus_slot(i: int) -> void:
 	if t:
 		_slot_model(focus_card,Vector2(x,403),t,0,1.45 if side else 1.27)
 	else:
-		var token := _surface(focus_card,Rect2(x-45,280,90,90),Color("#063550c5"),SUN,45)
+		var token := _surface(focus_card,Rect2(x-45,280,90,90),Color("#452817c5"),SUN,45)
 		S.label(token,Rect2(0,0,90,89),"?" if selected in blocked_slots else "+",44,MILK,true,true)
 	for step in [-1,1]:
 		var b := _button(focus_card,Rect2(x+step*155-22,305,44,44),"<" if step<0 else ">",_focus_slot.bind(selected+step))
 		b.tooltip_text = "Previous slot" if step<0 else "Next slot"
-	var card := _surface(focus_card,Rect2(x-182,423,364,110),OCEAN,Color("#58adbf"),19)
+	var card := _surface(focus_card,Rect2(x-182,423,364,110),OCEAN,Color("#cf9753"),19)
 	var title := "Slot %d" % (selected+1)
 	var info := "Create your next character"
 	if t:

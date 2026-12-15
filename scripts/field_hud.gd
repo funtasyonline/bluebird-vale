@@ -117,7 +117,7 @@ func _top() -> void:
 			b.gui_input.connect(_request_input.bind(key))
 	quest = S.button(self,Rect2(size.x*.5-156,67,312,26),"",action.emit.bind("objective"))
 	quest.set_anchors_preset(PRESET_CENTER_TOP)
-	quest.add_theme_stylebox_override("normal",S.box(Color("#101d30e3"),Color("#bc9d68d0"),5))
+	quest.add_theme_stylebox_override("normal",S.box(Color("#3c2317ec"),Color("#bc9d68d0"),5))
 	quest.add_theme_font_size_override("font_size",12)
 	quest.add_theme_color_override("font_color",Color("#ffdc94"))
 	quest.clip_text=true

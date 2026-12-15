@@ -63,6 +63,10 @@ func run() -> void:
 	var area: Areas = game.world.area
 	check(not Store.purchase(p,area,"item_tea"),"Store requires proximity")
 	game.world.relocate(area.points.gion_09.landing)
+	check(not Store.purchase(p,area,"item_tea"),"Cannot buy outside the store")
+	game.interact("gion_09")
+	area=game.world.area
+	game.world.relocate(area.points.gion_09.landing)
 	check(not Store.purchase(p,area,"item_book") and not Store.purchase(p,area,"item_missing"),"No archived or invalid purchases")
 	check(not p.can_equip("item_book") and Data.gear_visual("item_book","Diviner") == "book","Template class restriction")
 	var before := p._snapshot()
@@ -99,6 +103,8 @@ func run() -> void:
 	panels.show_item("item_opal#1")
 	check(panels._item_note.text == "Collected in the river" and not panels.item_action.visible,"Show custom material in inventory")
 	panels.close_all()
+	await _visit("courtyard")
+	area=game.world.area
 	game.world.relocate(area.points.mark.landing)
 	check(Vendor.sell(p,area,"mark","item_opal",2) and p.gion_coins == 124,"Vendor pays half price rounded down")
 	check(_resume().stack_count("item_opal") == 38 and p.stack_count("item_opal#1") == 5,"Keep split stacks")

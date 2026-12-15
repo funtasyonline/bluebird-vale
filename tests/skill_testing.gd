@@ -45,14 +45,17 @@ func _check_live_battle() -> void:
 	await tap(KEY_F7)
 	await until_acted()
 	check(fight.outcome == "Escaped","Finish the test battle")
-	await game.return_from_battle()
+	await until_revealed()
+	press(game.receipt,"Continue")
 
 func _check_fork() -> void:
 	var original := _seed(0,"Rowan")
 	var neighbor := _seed(1,"Finch")
 	var before := FileAccess.get_sha256(original.file_path())
 	var before_neighbor := FileAccess.get_sha256(neighbor.file_path())
-	check(game.entry.test_all_skills,"Test all skills is enabled on launch")
+	check(not game.entry.test_all_skills,"Regular progression by default")
+	press(game.entry,"Off")
+	check(game.entry.test_all_skills,"Opt in to test all skills")
 	await shot("realm-on")
 	_sign_in()
 	check(game.entry.pages[0].hero_name == original.hero_name and game.entry.pages[0].testing_skills(),"Existing traveler appears in test mode")
@@ -61,6 +64,8 @@ func _check_fork() -> void:
 	await process_frame
 	var p: Data = game.profile
 	check(p.testing_skills() and p.level == 1 and p.current_class() == "Soldier" and p.skill_book().size() == 180,"Unpromoted traveler can test every class")
+	check(not p.field_error("dark_ritual").is_empty(),"Cannot challenge inside the gates")
+	game.world.relocate(game.world.area.points.wood_rat.landing)
 	check(p.area == "gion" and p.pet != "" and p.field_error("dark_ritual").is_empty(),"Battle, pet and travel skills ready immediately")
 	check(p.file_path() != original.file_path(),"Use a separate filename")
 	check(p.assign_slot(0,0,"cast:prayer") and p.assign_slot(0,1,"cast:blizzard"),"Bind across classes")

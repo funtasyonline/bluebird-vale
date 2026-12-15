@@ -69,6 +69,7 @@ func _training_list() -> void:
 	var frame:=S.plate(body,Rect2(10,68,716,344),"inset")
 	S.label(frame,Rect2(14,121,688,32),"No work skills learned",20,S.GOLD,true,true)
 	S.label(frame,Rect2(14,155,688,32),"Speak to a teacher inside a Gion workshop to take your first lesson.",14,S.CREAM,true)
+	S.button(frame,Rect2(284,204,148,30),"Inventory",inventory.emit.bind(""))
 
 func _learn() -> void:
 	if profile.study(area,skill):
@@ -150,6 +151,10 @@ func _render() -> void:
 	for child in body.get_children():
 		body.remove_child(child)
 		child.queue_free()
+	if directory:
+		search.hide()
+		_training_list()
+		return
 	var x := 10
 	for category in Work.GROUPS.keys() + ["Here"]:
 		var local: bool = category == "Here"
@@ -164,9 +169,6 @@ func _render() -> void:
 	search.visible=not directory and skill in profile.work_xp
 	if not search.visible:
 		S.label(body,Rect2(479,33,124,26),"Work skills",13,S.PALE)
-	if directory:
-		_training_list()
-		return
 	_trades()
 	if skill not in profile.work_xp:
 		_lesson()

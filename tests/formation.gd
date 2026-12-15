@@ -168,8 +168,8 @@ func capture_in_pack() -> void:
 	await tap(KEY_F11)
 	await tap(KEY_F7)
 	await until_acted()
-	press(a,"Return to field")
 	await until_revealed()
+	press(game.receipt,"Continue")
 
 func run() -> void:
 	for arg in OS.get_cmdline_user_args():
@@ -281,8 +281,8 @@ func run() -> void:
 	await tap(KEY_F7)
 	await until_acted()
 	check(c.outcome=="Escaped","Run with companion action")
-	press(a,"Return to field")
 	await until_revealed()
+	press(game.receipt,"Continue")
 	var saved:=Data.new()
 	check(saved.load_profile(0) and saved.pet==slime and h.conversation.get_parent()==h,"Store chosen pet and restore dock")
 	check(h.conversation.get_index()==chat_index and h.conversation.get_index()<h.panels.get_index(),"Returning chat is behind field windows")
@@ -302,7 +302,7 @@ func run() -> void:
 	await tap(KEY_F11)
 	await until_acted()
 	check(a.fight.outcome=="Escaped","Petless Run acts immediately")
-	press(a,"Return to field")
 	await until_revealed()
+	press(game.receipt,"Continue")
 	await capture_in_pack()
 	finish()

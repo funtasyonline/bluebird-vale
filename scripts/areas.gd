@@ -103,7 +103,7 @@ var blocks: Array[Rect2] = []
 static func _static_init() -> void:
 	for room in Rooms.ROOMS:
 		HOME[room]=Rooms.SPAWN
-		TITLES[room]=Gion.PINS[room.right(2).to_int()-1][2]
+		TITLES[room]="Orchard Cottage" if room=="orchard_cottage" else Gion.PINS[room.right(2).to_int()-1][2]
 	var problem := install_maps(ContentFile.read(CustomMaps.PATH))
 	if problem: push_warning("Ignoring %s. %s" % [CustomMaps.PATH,problem])
 	problem = install_npcs(ContentFile.read(CustomNPCs.PATH))
@@ -137,6 +137,7 @@ static func link_to(p,via:String) -> Array:
 		var door: Dictionary = CustomMaps.portals[p.area][via]
 		return [p.area,door.to,door.landing]
 	if via==Rooms.DOOR and p.area in Rooms.ROOMS:
+		if p.area=="orchard_cottage": return [p.area,"gion",Gion.COTTAGE_STEP]
 		var row:Array=Gion.PINS[p.area.right(2).to_int()-1]
 		var at:=Vector2(row[5],row[6])*Gion.TILE if row.size()>5 else Vector2(row[0],row[1])*Gion.UNIT+Vector2(0,92)
 		return [p.area,"gion",at]

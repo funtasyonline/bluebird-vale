@@ -68,7 +68,7 @@ func _notification(what: int) -> void:
 func refresh() -> void:
 	for i in 2:
 		tabs[i].add_theme_stylebox_override("normal",Art.face("gold" if i==bar else "rim"))
-		tabs[i].self_modulate = Color.WHITE if i==bar else Color("#afc5df")
+		tabs[i].self_modulate = Color.WHITE if i==bar else Color("#d0b388")
 	for i in 8:
 		var b := slots[i]
 		for child in b.get_children():
@@ -90,7 +90,7 @@ func refresh() -> void:
 				S.label(b,Rect2(0,22,42,15),initials.left(4),10,S.GOLD,true)
 		elif id!="":
 			S.tex(b,Rect2(6,3,31,31),Art.texture("book" if id in profile.pet_progress else ICONS.get(id,id)))
-		var number := S.label(b,Rect2(4,1,13,13),str(i+1),10,Color("#f7e2ae") if id else Color("#b2c2d3"))
+		var number := S.label(b,Rect2(4,1,13,13),str(i+1),10,Color("#f7e2ae") if id else Color("#d4b986"))
 		if icon: number.add_theme_constant_override("outline_size",3)
 		var side := "Pet" if bar else "Traveler"
 		var description := _name(id) if id else "Empty · Click to assign"

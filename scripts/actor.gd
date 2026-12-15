@@ -308,6 +308,7 @@ func _process(delta: float) -> void:
 	_gesture_time = maxf(0.,_gesture_time-delta)
 	_hit = move_toward(_hit, 0.0, delta / ACTION_SECONDS)
 	var fps := 24.0 if walk or work_motion or changing else 12.0 if preview else 7.0
+	if figure.local_pet and not walk and not changing: fps=24. if preview else 16.
 	if figure.traveler and not work_motion:
 		fps = 30.0 if walk or changing else 15.0
 	var frame := floori((_age + phase) * fps)

@@ -113,7 +113,7 @@ func enter_world(traveler: Data) -> void:
 	_build_area()
 	log_line("Welcome, %s.   %s." % [profile.hero_name,profile.objective()])
 	if profile.testing_skills():
-		log_line("Test save · Ctrl+X for all skills. Use Dark Ritual outdoors to start a battle.")
+		log_line("Test save · Ctrl+X for all skills. Use Dark Ritual beyond the village gates.")
 
 func _build_area() -> void:
 	_clear_area()
