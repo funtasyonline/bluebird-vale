@@ -81,7 +81,7 @@ const TALK = {
 	"bernard":"Once your Farming reaches 40, I can use your help.",
 	"host":"Welcome to Gion! Follow the road east to the fountain and healer. The pasture is northwest. Taro trains pets in the tall grass southwest of town.",
 	"angler":"You can see the fish market from here. They hang lanterns over the water for the last boats home.",
-	"ranger":"Walk through golden grass outside town to find wild pets. Roads and shops are safe. Only Beastmasters and Beastlords can capture wild pets with Seal Stones.",
+	"ranger":"Walk through golden grass outside town to find wild pets. Roads and shops are safe. Use a capsule from your bag on a weakened pet.",
 	"clerk":"New arrivals sign the ledger with Jeff. Look for the gold diamond beside the reception desk.",
 	"porter":"The stairwell is through the east passage. The red carpet leads outside once the elder has your report.",
 	"guide":"East for the armory, then south past the crates. The last chest opens when you have both sets of gear. These stairs are always open.",
@@ -89,7 +89,7 @@ const TALK = {
 	"wayfinder":"The fountain marks the crossroads. North for the market, south for the inn, east over the bridge for wild pets.",
 	"gardener":"That green roof belongs to Town Center. Cross its threshold to visit Jeff again.",
 	"market":"I fire these pots in the workshop east of here. The back lane loops around to the inn.",
-	"trainer":"Look for golden flowers across the bridge. Beastmasters and Beastlords can check a wild pet’s capture limit in battle before using a Seal Stone."
+	"trainer":"Look for golden flowers across the bridge. Check a pet’s level before using a capsule. A failed catch leaves it in your bag."
 }
 
 var id: String

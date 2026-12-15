@@ -7,8 +7,8 @@ const Art = preload("res://scripts/hud_art.gd")
 const SkillBook = preload("res://scripts/skill_book.gd")
 const SkillIcons = preload("res://scripts/skill_icons.gd")
 const SkillDrag = preload("res://scripts/skill_drag.gd")
-const SEAL_LOCKED := "Only Beastmasters and Beastlords can capture pets."
-const NAMES = {"pet_skill":"Pet skill","pet_spell":"Pet spell","Assist":"Attack","Guard":"Defend","stone":"Seal","herb":"Field herb","bag":"Inventory","book":"Pet list"}
+const SEAL_LOCKED := "Hatch your Beast Egg first."
+const NAMES = {"pet_skill":"Pet skill","pet_spell":"Pet spell","Assist":"Attack","Guard":"Defend","herb":"Field herb","bag":"Inventory","book":"Pet list"}
 const ICONS = {"pet_skill":"skills","pet_spell":"magic","wave":"motions","Assist":"strike","Guard":"guard"}
 var profile: Data
 var bar := 0
@@ -84,7 +84,7 @@ func refresh() -> void:
 		var id: String = profile.bindings[bar][i]
 		_face(b,id)
 		# Existing shortcuts keep their positions and remain replaceable.
-		var blocked := id=="stone" and not profile.can_capture()
+		var blocked := id in Data.CAPSULES and not profile.can_capture()
 		b.modulate = Color(.72,.75,.82,.58) if blocked or _field_only(id) else Color.WHITE
 		var icon: TextureRect
 		if id.begins_with("cast:"):
@@ -120,6 +120,7 @@ func _name(id: String) -> String:
 		if profile.testing_skills(): return "%s · Free" % row.name
 		if row.id == "prayer": return "Prayer · %d HP" % profile.prayer_cost()
 		return "%s · %d MP" % [row.name,Data.Skills.mana(profile,row,not battle)]
+	if id in Data.CAPSULES: return profile.item_name(id)
 	if id=="skill": return Data.SKILL[profile.job]
 	if id in profile.pet_progress: return "Call "+profile.pet_name(id)
 	return NAMES.get(id,id.capitalize())
@@ -137,7 +138,7 @@ func switch(index: int) -> void:
 func activate(index: int) -> void:
 	if locked: return
 	var command: String = profile.bindings[bar][index]
-	if command=="stone" and not profile.can_capture():
+	if command in Data.CAPSULES and not profile.can_capture():
 		notice.emit(SEAL_LOCKED)
 		return
 	if _field_only(command):
@@ -166,7 +167,8 @@ func configure(index: int) -> void:
 	move_to_front()
 	editing = index
 	var commands := Data.HERO_ACTIONS.duplicate() if bar==0 else Data.PET_ACTIONS + Array(profile.roster)
-	if not profile.can_capture(): commands.erase("stone")
+	for item in Data.CAPSULES:
+		if profile.bag_count(item)==0: commands.erase(item)
 	if bar == 0 and (profile.testing_skills() or not (battle and profile.job == "Diviner" and profile.specialization == "")):
 		commands.append("Class skills")
 	var rows := ceili(commands.size()/2.0)
@@ -197,7 +199,8 @@ func configure(index: int) -> void:
 			b.tooltip_text = b.text
 			b.focus_mode = FOCUS_ALL
 		if id == "skill": SkillDrag.attach(b,profile,{"action":id,"name":_name(id)})
-		if id in ["skill","guard","strike","stone"]: b.tooltip_text = "Battle command"
+		if id in ["skill","guard","strike"]: b.tooltip_text = "Battle command"
+		if id in Data.CAPSULES: b.tooltip_text = profile.item_note(id)
 	S.button(picker,Rect2(83,height-30,138,24),"Clear slot",assign.bind(""),true)
 
 func _class_picker(page := 0) -> void:

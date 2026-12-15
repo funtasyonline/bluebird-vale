@@ -39,6 +39,15 @@ static func icon(key: String) -> Texture2D:
 		tile.region = Rect2(Vector2(i%4,floori(i/4.0))*cell,cell)
 		tile.filter_clip = true
 		cache[key] = tile
+	elif key in ["stone","capsule_2","capsule_3"]:
+		var tier := ["stone","capsule_2","capsule_3"].find(key)
+		var hue: Array = [["93fff1","24c7ba","136587"],["b3dfff","5385eb","4532a5"],["ffe4b2","fe8b56","b5265c"]][tier]
+		var defs := Art.gradient("glass",hue[0],hue[1],hue[2]) + Art.gradient("rim","fff4c7","eeb456","b5681e")
+		var art := '<g stroke="#412331" stroke-width="3"><circle cx="32" cy="32" r="27" fill="url(#glass)"/><path fill="url(#rim)" d="M5 27Q32 36 59 27V36Q32 45 5 36Z"/><circle cx="32" cy="34" r="9" fill="url(#rim)"/><circle cx="32" cy="34" r="4" fill="#fffdda"/></g>'
+		art += '<path d="M14 23Q19 13 29 12" stroke="#fff9de" stroke-width="4" fill="none" stroke-linecap="round"/>'
+		for i in tier+1:
+			art += '<rect x="%d" y="45" width="4" height="9" rx="2" fill="#fff3af" stroke="#4d2931"/>' % (30-tier*4+i*8)
+		cache[key] = Art.raster(defs,art)
 	elif key in COMMANDS:
 		cache[key] = S.texture(key)
 	elif key in MARKS:

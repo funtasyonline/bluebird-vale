@@ -2,12 +2,10 @@ extends Panel
 ## A read-only receipt. Retrying a disk write never resolves combat or rolls
 ## loot again. Keep the totals and return button visible even for large packs.
 const S = preload("res://scripts/skin.gd")
-const Art = preload("res://scripts/hud_art.gd")
 const Data = preload("res://scripts/profile.gd")
 const Combat = preload("res://scripts/combat.gd")
-const WIDTH := 486
-const MINT := Color("#94e4c9")
-const MUTED := Color("#bad0df")
+const WIDTH := 332
+var _paper: Panel
 var _details := ScrollContainer.new()
 var _content := Control.new()
 var _footer := Control.new()
@@ -23,70 +21,70 @@ var _y := 0
 
 func setup(fight: Combat, icon: Callable, save_result: Callable, leave: Callable) -> void:
 	name = "BattleRewards"
+	size.x = WIDTH
 	add_theme_stylebox_override("panel",S.frame("indigo"))
 	_save = save_result
 	_return = leave
-	_header(fight)
+	_paper = S.plate(self,Rect2(),"paper")
 	add_child(_details)
 	_details.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_details.follow_focus = true
 	_details.add_child(_content)
+	_header(fight)
 	_breakdown(fight,icon)
 	_content.custom_minimum_size = Vector2(WIDTH-48,_y)
 	add_child(_footer)
-	_back = S.button(_footer,Rect2(0,0,181,33),"Continue",_exit.bind(false),true)
+	_back = S.button(_footer,Rect2(0,0,109,33),"Continue",_exit.bind(false),true)
 	_back.focus_mode = Control.FOCUS_ALL
 	if fight.free_awarded > 0:
 		_spend = S.button(_footer,Rect2(0,0,188,33),"Spend attribute points",_exit.bind(true))
 		_spend.focus_mode = Control.FOCUS_ALL
-	_error = S.label(_footer,Rect2(0,0,285,33),"Progress unsaved. Retry to keep rewards.",12,Color("#ffb491"))
+	_error = S.label(_footer,Rect2(0,0,191,33),"Unsaved. Retry to keep rewards.",12,Color("#ffb491"))
 	ensure_saved()
 	get_parent().resized.connect(_fit)
 	_back.grab_focus()
 
 func _header(fight: Combat) -> void:
 	var p := fight.profile
-	var band := Art.plate(self,Rect2(7,7,WIDTH-14,51),"pearl")
-	var emblem := "sun" if fight.xp_awarded>0 else "flee" if fight.outcome=="Escaped" else "moon"
-	S.tex(band,Rect2(11,4,42,42),S.texture(emblem))
-	var title := "Battle rewards" if fight.xp_awarded else "Battle results"
-	S.label(band,Rect2(64,0,218,51),title,23,S.GOLD,false,true)
-	var rounds := "%s   ·   Round %02d" % [fight.outcome, fight.round_no]
-	var heading := S.label(band,Rect2(275,0,180,51),rounds,14,S.CREAM)
-	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	var stats := S.plate(self,Rect2(13,66,WIDTH-26,70),"inset")
-	S.label(stats,Rect2(13,4,195,27),"Experience    +%d XP" % fight.player_xp,15,MINT)
-	S.tex(stats,Rect2(309,6,23,23),S.texture("money"))
-	S.label(stats,Rect2(337,4,118,27),"+%d coins" % fight.coins_awarded,15,S.GOLD)
-	var rank := "Lv. %d" % p.level
-	S.label(stats,Rect2(13,32,77,28),rank,14,S.CREAM,false,true)
-	var gauge := Art.meter(stats,Rect2(79,39,367,15),"xp")
-	gauge.max_value = p.level*24
-	gauge.value = p.xp
-	var xp := S.label(stats,Rect2(79,32,367,28),"%d / %d XP" % [p.xp,p.level*24],12,Color.WHITE,true)
-	xp.add_theme_constant_override("outline_size",3)
-	_top = 141
+	S.titlebar(self,"Fight Result   ·   " + fight.outcome,_exit.bind(false),false)
+	var rows := [[p.hero_name,fight.player_xp,"sun"]]
+	for id in fight.pet_xp:
+		rows.append([p.pet_name(id),fight.pet_xp[id],"egg"])
+	for i in maxi(5,rows.size()):
+		var strip := S.plate(self,Rect2(11,30+i*24,WIDTH-22,23),"paper")
+		if i >= rows.size():
+			strip.modulate.a = .74
+			continue
+		var row: Array = rows[i]
+		S.tex(strip,Rect2(5,1,21,21),S.texture(row[2]))
+		var name_tag := S.label(strip,Rect2(32,1,162,21),row[0],14,S.INK,false,true)
+		name_tag.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		var xp := S.label(strip,Rect2(195,1,101,21),"+ %d XP" % row[1],13,S.INK)
+		xp.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_top = 32+maxi(rows.size(),5)*24
+	S.label(self,Rect2(10,_top,WIDTH-20,23),"Lv. %d   ·   %d / %d XP     ·     Round %d" % [p.level,p.xp,p.level*24,fight.round_no],12,S.GOLD,true)
+	_top += 25
 	if fight.free_awarded > 0:
-		var growth := S.plate(self,Rect2(13,_top+2,WIDTH-26,56),"jade")
-		S.label(growth,Rect2(12,2,214,25),"Level up   %d → %d" % [fight.start_level,p.level],16,S.GOLD,false,true)
-		var free := S.label(growth,Rect2(208,2,239,25),"+%d points to spend" % fight.free_awarded,14,MINT)
-		free.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		_line("Level up   %d → %d     +%d points to spend" % [fight.start_level,p.level,fight.free_awarded])
 		var earned := PackedStringArray()
 		for stat: String in fight.growth_awarded:
 			earned.append("%s +%d" % [stat,fight.growth_awarded[stat]])
-		S.label(growth,Rect2(12,26,438,24),"Random gains     "+"    ".join(earned),12,S.CREAM)
-		_top += 62
+		_line("Random gains    "+"    ".join(earned))
+	if fight.coins_awarded > 0:
+		S.tex(_content,Rect2(3,_y,23,23),S.texture("money"))
+		S.label(_content,Rect2(34,_y,238,23),"You receive %d coins." % fight.coins_awarded,14,S.INK)
+		_y += 25
 
 func _section(title: String) -> void:
-	S.label(_content,Rect2(2,_y,427,27),title,14,S.GOLD,false,true)
-	_y += 27
+	S.label(_content,Rect2(3,_y,WIDTH-52,23),title,14,S.INK,false,true)
+	_y += 23
 
-func _line(value: String, tint := MUTED) -> void:
-	var label := S.label(_content,Rect2(4,_y,430,23),"",13,tint)
+func _line(value: String) -> void:
+	var label := S.label(_content,Rect2(4,_y,WIDTH-56,21),"",13,S.INK)
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.text = value
-	label.size.x = 430
-	_y += maxi(23,ceili(label.get_combined_minimum_size().y)) + 1
+	label.size.x = WIDTH-56
+	_y += maxi(21,ceili(label.get_combined_minimum_size().y)) + 1
 
 func _breakdown(fight: Combat, icon: Callable) -> void:
 	if fight.outcome=="Defeated":
@@ -96,50 +94,47 @@ func _breakdown(fight: Combat, icon: Callable) -> void:
 	elif fight.xp_awarded==0:
 		_line("The pack fled before you could earn a reward.")
 	if not fight.drops.is_empty():
-		_section("Loot received")
 		for drop in fight.drops:
-			var tile := S.plate(_content,Rect2(0,_y,436,36),"glass")
+			var tile := S.plate(_content,Rect2(1,_y,WIDTH-49,29),"glass")
 			var tint := Data.Loot.color(drop.rarity)
-			S.tex(tile,Rect2(5,3,30,30),icon.call(drop.id))
-			var item := S.label(tile,Rect2(44,0,169,36),"%s ×%d" % [drop.name,drop.count],13,tint)
+			S.tex(tile,Rect2(3,2,25,25),icon.call(drop.id))
+			var item := S.label(tile,Rect2(34,0,241,29),"%s ×%d" % [drop.name,drop.count],13,tint)
 			item.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-			S.label(tile,Rect2(211,0,81,36),drop.rarity,12,tint,true)
-			var where := S.label(tile,Rect2(293,0,134,36),"",11,MUTED)
-			where.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			where.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-			where.text = drop.note
-			tile.tooltip_text = drop.name + "  ·  " + drop.note
-			_y += 39
+			tile.tooltip_text = drop.name + "  ·  " + drop.rarity + "\n" + drop.note
+			if drop.note != "Inventory":
+				item.text += "  ·  " + drop.note
+			_y += 31
 	if not fight.quest_updates.is_empty():
 		_section("Quest progress")
-		for line in fight.quest_updates: _line(line,MINT)
-	if not fight.captured_ids.is_empty() or not fight.pet_rewards.is_empty():
+		for line in fight.quest_updates: _line(line)
+	if not fight.captured_ids.is_empty() or not fight.pet_updates.is_empty():
 		_section("Companions")
 		var captured := PackedStringArray()
 		for id in fight.captured_ids: captured.append(fight.profile.pet_name(id))
-		if not captured.is_empty(): _line("Sealed    " + ", ".join(captured),MINT)
-		for line in fight.pet_rewards: _line(line,S.CREAM)
+		if not captured.is_empty(): _line("Sealed    " + ", ".join(captured))
+		for line in fight.pet_updates: _line(line)
 	if not fight.discoveries.is_empty():
-		_section("Doll album")
-		_line("New    " + ", ".join(fight.discoveries))
+		_line("New doll    " + ", ".join(fight.discoveries))
 	_y += 5
 
 func _fit() -> void:
 	var bounds: Vector2 = get_parent().size
-	var height := mini(_top + _y + 57,mini(660,int(bounds.y)-22))
+	var height := mini(_top + maxi(_y,128) + 66,mini(456,int(bounds.y)-22))
 	size = Vector2(WIDTH,height)
 	position = ((bounds-size)*.5).round()
-	_details.position = Vector2(19,_top)
-	_details.size = Vector2(WIDTH-33,height-_top-57)
+	_paper.position = Vector2(11,_top)
+	_paper.size = Vector2(WIDTH-22,height-_top-56)
+	_details.position = Vector2(17,_top+5)
+	_details.size = Vector2(WIDTH-33,height-_top-66)
 	_footer.position = Vector2(13,height-46)
 	_error.visible = not _saved
 	_back.text = "Continue" if _saved else "Retry save"
-	_back.position.x = (WIDTH-26-181)*.5
+	_back.position.x = WIDTH-26-_back.size.x
 	if _spend:
 		_spend.visible = _saved
-		_spend.position.x = 39
-		_back.position.x = 240
-	if not _saved: _back.position.x = 279
+		_spend.position.x = 0
+		_back.position.x = 197
+	if not _saved: _back.position.x = 197
 
 func ensure_saved() -> bool:
 	if not _saved:

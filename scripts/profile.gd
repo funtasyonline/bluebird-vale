@@ -72,7 +72,10 @@ const V8_FIELDS = V7_FIELDS + ["stacks", "bag_size"]
 const FIELDS = V8_FIELDS + ["pet_key"]
 const CHANNELS = ["Local","Whisper","Party","Guild"]
 const REQUESTS = ["Party","Trade","PvP"]
-const HERO_ACTIONS = ["skill","strike","guard","herb","stone","eat","wave","map","bag"]
+# The original item key is also a save field, a quest reward and a shortcut.
+const CAPSULES := {"stone":20, "capsule_2":40, "capsule_3":60}
+const CAPSULE_PRICES := {"stone":50, "capsule_2":250, "capsule_3":750}
+const HERO_ACTIONS = ["skill","strike","guard","herb","stone","capsule_2","capsule_3","eat","wave","map","bag"]
 const PET_ACTIONS = ["Assist","Guard","pet_skill","pet_spell","book"]
 const BAG_SIZE = 60
 const BAG_PAGE_SIZE := 15
@@ -497,12 +500,16 @@ static func base_id(key: String) -> String:
 static func stack_limit(key: String) -> int:
 	var id := base_id(key)
 	if id in CustomItems.items: return 1 if CustomItems.items[id].kind == "gear" else STACK_SIZE
-	if id in ["herb","stone"]: return STACK_SIZE
+	if id=="herb" or id in CAPSULES: return STACK_SIZE
 	var recipe := Work.find_item(id)
 	return STACK_SIZE if not recipe.is_empty() and recipe[0] not in Work.PATTERNS else 1
 
 static func _stack_key(id: String, index: int) -> String:
 	return id if index == 0 else id + "#" + str(index)
+
+static func _stack_index(key: String) -> int:
+	# Without a delimiter get_slice may return the entire numeric item name.
+	return key.get_slice("#",1).to_int() if "#" in key else 0
 
 static func _stack_slots(id: String, count: int) -> int:
 	return ceili(float(count) / stack_limit(id))
@@ -520,7 +527,7 @@ func quantity(key: String) -> int:
 
 func stack_count(key: String) -> int:
 	if key not in bag_slots: return 0
-	var index := key.get_slice("#",1).to_int()
+	var index := _stack_index(key)
 	var id := base_id(key)
 	if id in split_counts: return split_counts[id][index]
 	var limit := stack_limit(key)
@@ -565,7 +572,7 @@ func _resize_split(id: String, before: int, delta: int, selected: int) -> int:
 func _resize_stacks(id: String, before: int, after: int, key := "") -> void:
 	var start: int = split_counts[id].size() if id in split_counts else _stack_slots(id,before)
 	var end := _stack_slots(id,after)
-	var selected := key.get_slice("#",1).to_int() if key != "" else -1
+	var selected := _stack_index(key) if key != "" else -1
 	if id in split_counts or (selected >= 0 and selected < start-1 and stack_limit(id) > 1):
 		end = _resize_split(id,before,after-before,selected)
 	if start == end: return
@@ -583,7 +590,7 @@ func _resize_stacks(id: String, before: int, after: int, key := "") -> void:
 		index += 1
 
 static func is_stock(id: String) -> bool:
-	return id in Loot.GEAR or id in CustomItems.items or not Work.find_item(id).is_empty()
+	return id in ["capsule_2","capsule_3"] or id in Loot.GEAR or id in CustomItems.items or not Work.find_item(id).is_empty()
 
 func add_stack(id: String, count := 1) -> int:
 	if count <= 0 or (id not in ["herb","stone"] and not is_stock(id)): return 0
@@ -611,14 +618,16 @@ func _take_stack(key: String, count := 1, exact := true) -> void:
 func item_name(key: String) -> String:
 	var id := base_id(key)
 	if id in CustomItems.items: return CustomItems.items[id].name
+	if id in CAPSULES: return "Capsule %d" % int(CAPSULES[id] / 20.0)
 	if id in stacks and id not in Loot.GEAR: return id
 	if id == "weapon" and specialization in Profession.WEAPONS: return Profession.WEAPONS[specialization]
 	var item := gear_item(id,job)
 	if not item.is_empty(): return item.name
-	return {"egg":"Beast Egg", "herb":"Field Herb", "stone":"Seal Stone"}.get(id, id.capitalize())
+	return {"egg":"Beast Egg", "herb":"Field Herb"}.get(id, id.capitalize())
 
 func item_note(key: String) -> String:
 	var id := base_id(key)
+	if id in CAPSULES: return "Wild pets Lv. 1–%d · Use in battle" % CAPSULES[id]
 	var item := gear_item(id,job)
 	if item.get("job",job) != job: return "Requires %s" % item.job
 	if item.has("note"): return item.note
@@ -627,7 +636,6 @@ func item_note(key: String) -> String:
 	match id:
 		"egg": return "Hatch a companion"
 		"herb": return "Restores 18 HP"
-		"stone": return "Check the target’s capture limit" if can_capture() else "Requires Beastmaster"
 	if id in CustomItems.items and CustomItems.items[id].kind == "material":
 		var description: String = CustomItems.items[id].description
 		return description if not description.is_empty() else "Material"
@@ -899,8 +907,8 @@ func can_recruit() -> bool:
 	return legacy or not hatched_species.is_empty()
 
 func can_capture() -> bool:
-	# Beastlords retain Beastlore. The all-skills preview alone grants no pets.
-	return job == "Journeyman" and specialization == "Beastmaster" and level >= 10
+	# Beastlore improves the odds. The item itself is usable by every class.
+	return can_recruit()
 
 func pet_species(id: String) -> String:
 	return pet_progress[id].species if id in pet_progress else ""
@@ -1198,7 +1206,7 @@ func _read_inventory(cfg: ConfigFile, version: int) -> bool:
 	if not old:
 		CustomItems.recover(cfg.get_value("traveler","custom_items",{}))
 		for id in goods.keys():
-			if id not in Loot.GEAR and id not in CustomItems.items: continue
+			if id not in Loot.GEAR and id not in CustomItems.items and id not in ["capsule_2","capsule_3"]: continue
 			if not goods[id] is int or goods[id] < 1 or goods[id] > Work.MAX_ITEM_COUNT: return false
 			goods.erase(id)
 	if not Work.valid_save(goods,progress): return false

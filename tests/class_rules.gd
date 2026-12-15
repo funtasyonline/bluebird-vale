@@ -150,7 +150,7 @@ func _soldier() -> void:
 
 func _journeyman() -> void:
 	var p := player("Journeyman","Beastmaster")
-	var c := Combat.new(p,"fox")
+	var c := _sparring(p)
 	check(not c.allowed("cast:synchron"),"Joint attack needs a companion")
 	check(c.seal_limit()>floori(c.enemy_max*.5),"Ensnare improves capture")
 	check(c.resolve("cast:tame") and c.seal_limit()==c.enemy_max,"Tame makes a healthy target capturable")
@@ -255,7 +255,7 @@ func _trials() -> void:
 	c = Combat.new(p,"hare")
 	c.rng.seed = 0
 	c.enemy_hp = 1
-	check(not c.resolve("seal") and p.sealed_count == 9,"A dark caster cannot make a tenth capture")
+	check(not c.resolve("seal") and p.sealed_count == 9,"A level 80 pet exceeds the capsule limit")
 	check(c.resolve("cast:nightmare"),"Demonstrate Nightmare")
 	c.rng.seed = 13
 	check(c.resolve("attack") and p.knows("chaos_gate"),"Win with Nightmare to earn Chaos Gate")

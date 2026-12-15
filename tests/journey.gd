@@ -117,7 +117,7 @@ func run() -> void:
 	await linger(0.8)
 	await click_control(a.commands[4])
 	await linger(1.3)
-	check(a.command_menu.choices.size()==1 and not a.fight.allowed("seal"),"Diviner can use items but cannot seal")
+	check(a.command_menu.choices.size()==2 and a.fight.allowed("seal"),"Diviner can use a capsule from Items")
 	await linger(0.75)
 	await tap(KEY_ESCAPE)
 	await tap(KEY_F6)

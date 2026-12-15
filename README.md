@@ -24,7 +24,7 @@ Walk to a front door or click its building to enter. Talk to the attendant insid
 
 Press **J** or click the book beside the objective to see active and completed quests. After Jeff opens Gion, speak to Mika for **Trouble in the Orchard**. Accept the quest, follow the objective to the Wood Rats, then report back to Mika. Taro offers companion training and Lio needs silk for fishing nets.
 
-When the field reappears after a fight, review XP, coins, loot, quest progress and companion gains. Choose **Continue** to walk again. Open [Inventory](docs/funtasy/milestone2/loot.png) with **I** to find materials alongside equipment, supplies and crafted goods. Stackable goods fill slots in groups of 40. Each piece of gear gets its own slot, including duplicates. [See the quests and drop rules](project.md#milestone-2-quests-and-loot).
+When the field reappears after a fight, review XP, coins, loot, quest progress and companion gains. Choose **Continue** to walk again. Open [Inventory](docs/funtasy/field/inventory-roster.webp) with **I** to find materials alongside equipment, supplies and crafted goods. Stackable goods fill slots in groups of 40. Each piece of gear gets its own slot, including duplicates. [See the quests and drop rules](project.md#milestone-2-quests-and-loot).
 
 To sell goods, visit **Mark in Gion** or choose **Sell items** at **Sora’s stall in Bluebird Village**. Select an item [at the vendor](docs/funtasy/milestone2/vendor.png), choose one item or the current stack and confirm the price. Equipped gear stays with you.
 
@@ -46,7 +46,11 @@ The skill book covers all 23 classes. Cast an active technique in the field or i
 
 **Test all skills** starts **Off** at server selection. The regular skill book lists learned techniques. To preview every class, switch testing **On**. This mode uses separate saves. New test travelers start in Gion with a pet and access to all 23 classes. Open **Ctrl+X** and select **Diviner → Mage** to try Fireball and Blizzard. Switch testing **Off** before choosing SnowWhite to play the regular tutorial and resume normal saves. [See how test saves work](docs/classes.md#testing-all-skills).
 
-Left-click to move or interact. Click the objective at the top of the screen for directions. **I** opens the inventory, **P** opens the pet list and **F2** hides the interface.
+Left-click to move or interact. Click the objective for directions. **I** opens Inventory and **P** opens the Pet List. Drag each window by its title bar and use **Esc** to dismiss the front window. **F2** hides the interface.
+
+| [Inventory and Pet List](docs/funtasy/field/inventory-roster.webp) | [Close view](docs/funtasy/field/close-view.webp) |
+| --- | --- |
+| ![A traveler surrounded by equipment above a four-column bag](docs/funtasy/field/inventory-roster.webp) | ![Inspecting the Wood Rat while Inventory stays open](docs/funtasy/field/close-view.webp) |
 
 ## Gather and craft in Gion
 
@@ -72,7 +76,7 @@ Press **F6** in battle to see your learned actions. [Drag a skill or spell](docs
 
 ## Train a companion
 
-Each hatch and successful capture adds an individual companion. Press **P** and select **Stats** to inspect one without changing your follower. **Care** lets you rename a pet, mark a favorite and share a meal. **Compare** shows today's attributes beside each companion's growth over six levels. See the [progression and Bond guide](docs/pet-system.md).
+Each hatch and successful catch adds an individual companion. In **Pet List**, click a portrait to turn the pet, preview its walk or watch it strike. Use the five small icons beside a name for Arms, Armor, Magic, Soul and Rest. **Call** makes that pet your combat companion. Choose **Stats** for growth and **Functions** for Bond requirements. **Care** lets you rename, favorite or feed a pet. **Compare** shows two pets side by side.
 
 Open **Functions** to assign a companion. Combat makes the pet follow you and take its own turn. Wins build Bond and unlock Arms at 30, Armor at 50, Magic at 60 and Soul at 80. **Rest** clears an assignment. **Call** puts that pet back into Combat.
 
@@ -104,9 +108,13 @@ Choose **Compact**, **Balanced** or **Large** for the interface. Field zoom adju
 
 Hover over an enemy to highlight its ring. **Click once for your traveler and again for your Combat pet.** The two attacks can hit different targets. If all pets are resting or supporting you, your first action commits immediately. The gold marker shows whose action you are choosing. Press **Esc** to undo an order before the round starts.
 
-Only **Beastmasters** and their **Beastlord** promotion can [capture wild pets](docs/funtasy/milestone2/beastmaster.png). Turn **Test all skills** off and promote a level 10 Journeyman with **Ctrl+X**. Hover over the creature, weaken it to the capture limit, choose **Item → Seal stone** or **F9**, select the target and choose **Defend** for your companion. Every class can hatch, train and call companions. **F10** lets you change pets in battle.
+After hatching the starter egg, every class can catch wild pets. Weaken the creature and use **Item → Capsule**. [Capsules 1, 2 and 3](https://wmomusic.org/fl1/Ironwolves2020/Guides/oldbeastmasterguide.php) cover levels 1–20, 1–40 and 1–60. The game spends one capsule on a successful catch. **F9** selects Capsule 1. Buy more at **Gion Store #9 → Caravan goods**. Use **F10** to switch pets during a fight.
 
-For a party, create another traveler under your local profile. Open **Join party** in the field and choose **Add to party**. Your ally and their active pet join the next fight automatically.
+Run **[Play Party.cmd](Play%20Party.cmd)** on Windows for a two-window Gion preview with separate saves. Stand next to the other player, right-click their character and left-click **Party** beside the pigeon. Walk in the leader’s window to see the follower move. Use **Leave party** to walk independently or **Disband** as leader. You can also run separate travelers on the same local profile. Trade and PvP send invitations to the selected nearby player.
+
+| [Choosing a capsule](docs/funtasy/field/items.webp) | [Fight result](docs/funtasy/field/fight-result.webp) |
+| --- | --- |
+| ![The battle inventory lists carried capsules and level limits](docs/funtasy/field/items.webp) | ![Experience per participant, coins, loot and growth](docs/funtasy/field/fight-result.webp) |
 
 ## Try the new controls
 

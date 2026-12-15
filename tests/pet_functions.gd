@@ -150,7 +150,7 @@ func _windows() -> void:
 	var book: Panel = panels.windows.book
 	check(panels.inspected_pet==slime and game.world.ally.visible,"Pet stats open on the follower")
 	await shot("pet-stats")
-	await click_control(_button(book,"Stats"))
+	await click_control(_button(book.find_child("Inspect_"+fox,true,false).get_parent(),"Stats"))
 	check(panels.inspected_pet==fox and p.pet==slime,"Inspecting leaves the follower alone")
 	await click_control(_button(book,"Stats"))
 	check(panels.inspected_pet==slime,"Select the original pet")
@@ -180,8 +180,9 @@ func _windows() -> void:
 	await click_control(a.target_button)
 	await until_acted()
 	check(a.fight.outcome=="Victory" and a.fight.pet_rewards.size()==3,"All enabled functions train together")
+	await until_revealed()
 	await shot("pet-rewards")
-	await game.return_from_battle()
+	press(game.receipt,"Continue")
 	await process_frame
 	var saved := Data.new()
 	check(saved.load_profile(0) and saved.pet=="" and saved.pet_roles==p.pet_roles and saved.pet_progress[slime].level==6,"Progress and functions save on return")

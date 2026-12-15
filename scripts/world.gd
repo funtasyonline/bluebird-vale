@@ -31,6 +31,8 @@ var marker := Vector2.ZERO
 var arrival := ""
 var _on_arrival := Callable()
 var blocked := false
+var party
+var following := false
 var working := false
 var work_tag: Label
 var _fishing_line: Node2D
@@ -268,13 +270,40 @@ func clear_segment(a: Vector2, b: Vector2) -> bool:
 	return nav.clear_segment(a,b)
 
 func navigate(point: Vector2, intent := "") -> bool:
-	if blocked: return false
+	if blocked or following: return false
 	var route := nav.route(hero.position,point)
 	if route.is_empty():
 		invalid_ground.emit()
 		return false
 	_follow_route(route, intent)
 	return true
+
+func lock_follow(value: bool) -> void:
+	if following == value: return
+	following = value
+	steering = false
+	path.clear()
+	arrival = ""
+	_on_arrival = Callable()
+	hero.walk = false
+	queue_redraw()
+
+func follow_to(at: Vector2, gap: float) -> void:
+	if not following or blocked: return
+	if hero.position.distance_to(at) <= gap and clear_segment(hero.position,at):
+		path.clear()
+		return
+	var route := nav.route(hero.position,at)
+	while gap > 0 and not route.is_empty():
+		var prev := route[-2] if route.size()>1 else hero.position
+		var distance := prev.distance_to(route[-1])
+		if distance > gap:
+			route[-1] = route[-1].move_toward(prev,gap)
+			break
+		gap -= distance
+		route.remove_at(route.size()-1)
+	if route.is_empty(): path.clear()
+	else: _follow_route(route,"")
 
 func _follow_route(route: PackedVector2Array, intent: String) -> void:
 	_on_arrival = Callable()
@@ -314,6 +343,10 @@ func _at(p: Vector2) -> String:
 func _unhandled_input(event: InputEvent) -> void:
 	if blocked or not visible or not (event is InputEventMouseButton and event.pressed): return
 	var point: Vector2 = get_global_transform_with_canvas().affine_inverse()*event.position
+	if event.button_index == MOUSE_BUTTON_RIGHT and party and party.select_at(point):
+		get_viewport().set_input_as_handled()
+		return
+	if following: return
 	if event.button_index==MOUSE_BUTTON_LEFT or (event.button_index==MOUSE_BUTTON_RIGHT and _at(point)=="keeper"):
 		steering = event.button_index == MOUSE_BUTTON_LEFT and _at(point).is_empty() and walkable(point)
 		hold_time = 0.0
@@ -407,7 +440,7 @@ func _physics_process(delta: float) -> void:
 		ally.walk = false
 		return
 	var previous := hero.position
-	var step := SPEED*delta
+	var step := SPEED*delta*(1.12 if following else 1.)
 	while step>0.0 and not path.is_empty():
 		var target := path[0]
 		var diff := target-hero.position
@@ -427,6 +460,7 @@ func _physics_process(delta: float) -> void:
 	queue_redraw()
 	# Explicit pet challenges, quests and service routes keep their destination.
 	# A wilderness map pin counts just like clicking the ground.
+	if following: return
 	if area.wild_at(hero.position) and (arrival.is_empty() or area.points[arrival].get("overland",false)):
 		if profile.specialization == "Trader" and profile.knows("picking"):
 			picking_distance += walked

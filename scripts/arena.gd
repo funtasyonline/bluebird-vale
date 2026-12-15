@@ -15,7 +15,7 @@ const COMMANDS = [
 	["guard","guard","Defend  ·  F7"],
 	["magic","magic","Spell"],
 	["skills","skills","Skill"],
-	["bag","bag","Item  ·  Herb F8  /  Seal F9"],
+	["bag","bag","Item  ·  Herb F8  /  Capsule 1 F9"],
 	["pets","book","Change pet  ·  F10"],
 	["flee","flee","Run  ·  F11"]
 ]
@@ -285,9 +285,16 @@ func _inspect(id: int) -> void:
 	var e := fight.enemies[id]
 	var can_seal := fight.profile.can_capture()
 	var hint := "Capture at %d HP or less"%fight.seal_limit(id) if can_seal else ""
-	if can_seal and e.hp<=fight.seal_limit(id):
-		hint=fight.unavailable("seal",id)
-		if hint=="": hint="%d%% capture chance   ·   Item → Seal stone" % roundi(fight.capture_chance(id) * 100)
+	if can_seal and (pending in Combat.CAPSULE_ORDERS or e.hp<=fight.seal_limit(id)):
+		var order := pending
+		if order not in Combat.CAPSULE_ORDERS:
+			order = ""
+			for candidate in Combat.CAPSULE_ORDERS:
+				if fight.unavailable(candidate,id).is_empty():
+					order = candidate
+					break
+		hint = fight.unavailable(order,id) if order != "" else "No suitable capsule"
+		if hint=="": hint="%d%% catch   ·   Item → %s" % [roundi(fight.capture_chance(id)*100),fight.action_name(order)]
 	if companion!="" and pending=="magic":
 		var sheet: Dictionary = fight.pet_sheets[companion]
 		hint = "%d base damage" % sheet.magic
@@ -311,10 +318,11 @@ func _inspect(id: int) -> void:
 		if amount > 0:
 			var source := _melee_hint(e.element) if role=="arms" else fight.profile.pet_element(role)+" orb"
 			hint = "%s   ·   +%d damage" % [source,amount]
-			if can_seal: hint += "   ·   Seal at %d HP" % fight.seal_limit(id)
+			if can_seal: hint += "   ·   Catch at %d HP" % fight.seal_limit(id)
 	var move := "Spell" if fight.wild_casts(id) else "Attack"
-	if pending.is_empty() and companion.is_empty() and not can_seal:
-		hint = _melee_hint(e.element)
+	if pending.is_empty() and companion.is_empty() and (not can_seal or e.hp > fight.seal_limit(id)):
+		var matchup := _melee_hint(e.element)
+		if not matchup.is_empty(): hint = matchup
 		var armor := fight.profile.pet_element("armor")
 		if move == "Attack" and not armor.is_empty():
 			move = "Attack vs %s armor ×%.1f" % [armor,Combat.F.element(e.element,armor)]
@@ -357,7 +365,7 @@ func _show_plan() -> void:
 		if pending=="":
 			prompt.text="Click to attack   ·   Esc to undo"
 			if hero_order=="flee": prompt.text="Run queued   ·   Pick a pet action"
-			elif hero_order=="seal": prompt.text="Seal queued   ·   Pick a pet action"
+			elif hero_order in Combat.CAPSULE_ORDERS: prompt.text=fight.action_name(hero_order)+" queued   ·   Pick a pet action"
 			elif hero_order.begins_with("cast:"): prompt.text="Queued   ·   "+fight.action_name(hero_order)
 	if panel_key in ["skills","magic"]:
 		prompt.text="Choose a %s   ·   Esc to cancel"%("skill" if panel_key=="skills" else "spell")
@@ -458,13 +466,14 @@ func dispatch(key: String) -> void:
 	if not _accepts_input(): return
 	quick.close_picker()
 	hud.tools.close()
-	if companion!="" and key in ["bag","herb","stone","pets","book","flee"]:
+	if companion!="" and (key in Data.CAPSULES or key in ["bag","herb","pets","book","flee"]):
 		message.emit("Choose a pet action or press Esc to change your own.")
 		return
 	match key:
 		"strike": select_action("attack")
 		"guard","herb","flee": select_action(key)
 		"stone": select_action("seal")
+		"capsule_2","capsule_3": select_action(key)
 		"skill": show_panel("magic" if companion=="" and fight.profile.job=="Diviner" else "skills")
 		"magic","skills","bag","pets": show_panel(key)
 		"book": show_panel("pets")

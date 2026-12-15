@@ -136,12 +136,12 @@ Open the [Quest Journal](docs/funtasy/milestone2/journal.png) with **J** or the 
 | Mika | Sparks in the Meadow | After the orchard, defeat 3 Fire Beetles | 54 XP, 60 coins, Clover Loop |
 | Lio | Thread for the Nets | Deliver 2 Silk Cocoons | 32 XP, 35 coins, Tide Charm |
 | Taro | Better Together | Clear a Gion encounter with a participating pet | 24 XP, 25 coins, 3 herbs |
-| Taro | A Second Companion | After training, seal a wild pet and finish the battle as a Beastmaster or Beastlord | 24 XP, 25 coins, 3 Seal Stones |
+| Taro | A Second Companion | After training, catch a pet and finish the battle as a Beastmaster or Beastlord | 24 XP, 25 coins, 3 × Capsule 1 |
 | Mika | A Lantern for Home | After Sparks, Nets and Better Together, deliver 2 Coal | 72 XP, 100 coins, Moon Charm |
 
 Bring materials already in your inventory or follow the journal to their source. Delivery removes only the requested quantity at hand-in. The [quest definitions](scripts/quests.gd) specify prerequisites, objectives and payouts. The capture quest is optional for the entire story.
 
-[Battle rewards](docs/funtasy/milestone2/rewards.png) opens after the final action. Each defeated enemy in a cleared pack grants a material and rolls separately for an accessory. Sealed enemies grant XP and coins. Sealed or fleeing enemies give no drops or hunt credit. Escape and defeat give no battle payout. The game saves victories while the panel is open. **Retry save** keeps the same payout if writing fails.
+[Fight Result](docs/funtasy/field/fight-result.webp) opens after the final action. Each defeated enemy in a cleared pack grants a material and rolls separately for an accessory. Sealed enemies grant XP and coins. Sealed or fleeing enemies give no drops or hunt credit. Escape and defeat give no battle payout. The game saves victories while the panel is open. **Retry save** keeps the same payout if writing fails.
 
 | Species | Material | Accessory | Chance |
 | --- | --- | --- | --- |
@@ -218,15 +218,23 @@ The [field controller](scripts/world.gd) rolls 135–215 world units for the fir
 
 Random encounters and clicks on wild creatures trigger a short fade through black. The first turn’s timer starts once the arena is fully visible. The game fades back automatically. Review the rewards on the map and click **Continue** to resume. Both directions use the same [fade timings](scripts/battle_fade.gd).
 
-Hover over a wild creature or its ring to check HP and element. Beastmasters and Beastlords also see the HP threshold or the success chance for a seal attempt. Click it to queue a basic attack. With a companion out, click a second target or the same one for its basic attack. The **gold arrow** follows the actor awaiting input. A **blue ring** marks the traveler’s queued target and the **gold enemy ring** marks the current selection. The portrait, action counter and shortcut bar change for the pet’s turn. Without a pet the first action commits immediately.
+Hover over a wild creature or its ring to check HP and element. Hovering a weakened pet shows its catch chance when you have a suitable capsule. Click it to queue a basic attack. With a companion out, click a second target or the same one for its basic attack. The **gold arrow** follows the actor awaiting input. A **blue ring** marks the traveler’s queued target and the **gold enemy ring** marks the current selection. The portrait, action counter and shortcut bar change for the pet’s turn. Without a pet the first action commits immediately.
 
-| [Local party](docs/funtasy/party.webp) | [Choosing the pet’s target](docs/funtasy/pet-turn.webp) |
+| [Party following](docs/funtasy/field/local-party.webp) | [Choosing the pet’s target](docs/funtasy/pet-turn.webp) |
 | --- | --- |
-| ![Add two local allies](docs/funtasy/party.webp) | ![Send the traveler and pet to different enemies](docs/funtasy/pet-turn.webp) |
+| ![Following Elara with Leave party visible](docs/funtasy/field/local-party.webp) | ![Send the traveler and pet to different enemies](docs/funtasy/pet-turn.webp) |
+
+### Battle presentation
+
+Encounter entry cycles through [shutters](docs/funtasy/field/shutters.webp), a diamond iris and a tiled wipe, with short synthesized noise sweeps. Each switches scenes under full black. Return uses a plain fade. The [results window](docs/funtasy/field/fight-result.webp) separates traveler and pet XP from the loot and growth log. Long results scroll while the buttons stay visible.
+
+Active techniques use their skill silhouettes, movement paths and elemental effects. Rank 25 adds another wave and rank 50 or a quest unlock adds orbiting accents, as seen in [Meteor Blast](docs/funtasy/field/meteor_blast.webp). Most casts last 0.77–1.07 seconds at normal speed. Fireball and Blizzard have separate timelines. Timings shorten for crowded rounds.
 
 ### Bring a party
 
-Create up to two more travelers under the same profile. Each traveler can hatch a pet and choose an active companion before switching characters. From the field, left-click the party icon beside the pigeon and select **Add to party** or **Remove**. A red X on the other traveler’s party preference blocks joining. These choices last for the current session and clear when switching travelers. Sending a letter is separate from forming the local party.
+**Play Party.cmd** opens Rowan and Elara side by side in Gion using separate preview slots. For regular play, open a second game window and select a different slot on the same local profile, with the same skill-test setting. Each player needs their own slot. The [local session](scripts/field_party.gd) uses loopback UDP on one computer.
+
+Stand beside a player, right-click their character, then left-click **Party** at the top right. Distance, walls, current area, active session and request preferences are checked. Empty ground and distant selections do nothing. A party has one leader and up to two followers. The leader controls movement, doors and encounters. **Leave party** restores your movement. **Disband** or a leader disconnect releases everyone.
 
 The prototype loads temporary copies of party members for each encounter. They fight automatically with their own appearances, stats and equipped pets. They target the healthiest enemy after your two actions. A fallen ally and its companion stop acting. Damage, captures and rewards never write to the allies’ saves. Live multiplayer remains future work.
 
@@ -258,7 +266,7 @@ On smaller displays the menu explains when available space limits a choice. The 
 - **Top left** shows green HP, blue MP and yellow Food. Click Food to eat one meal for up to 30 satiety. Travelers start with three meals. Resting with Ivo restores the gauges and restocks meals. Satiety falls by one every 30 game minutes. There is no penalty at zero in this build.
 - **Level** pulses while points remain. Each level after the first adds +1 to three distinct random attributes and three points to [assign freely](docs/funtasy/milestone2/attributes.png). Put them in one stat, split them or save them for later. Creation bonuses stay separate. Click the level or Attributes, then a **+** beside STR, DEX, INT, CHA, LUK or CON. Hover over a plus for its effect. Each click saves immediately.
 - **Top center** shows the date and clock above EXP. In the field one real second advances one game minute. Each season lasts 30 days. The sun appears at 06:00 and the moon at 18:00. The clock pauses in battle, in Display settings and while signed out.
-- **Top right** holds pigeon mail, party, trade, PvP and the collection book. Left-click an invitation icon to write a request. Right-click it to reject incoming requests of that kind by default. A red X marks each blocked type. Right-click again to allow it. Hatching unlocks a card and doll, sealing unlocks a card and victory unlocks a doll. Each set starts with seven Gion species and displays older discoveries on additional pages.
+- **Top right** holds pigeon mail, party, trade, PvP and the collection book. Right-click a nearby traveler and left-click Party, Trade or PvP. Right-click it to reject incoming requests of that kind by default. A red X marks each blocked type. Right-click again to allow it. Hatching unlocks a card and doll, sealing unlocks a card and victory unlocks a doll. Each set starts with seven Gion species and displays older discoveries on additional pages.
 - **Minimap** shows the area, current coordinates, facing, route and objective. Select Map to enlarge it and click a pin to walk there.
 - **Chat** sits above the ten shortcuts. The sliders button opens the background mask and separate filters for Local, Whisper, Party, Guild and System messages. Use the channel selector beside it. For a whisper, type the name in the lower field and press Enter, then type the message above.
 - **Bottom left** opens Attributes, Class skills, Pets, Friends, Inventory, Map, Emotes, Motions, Settings and Work Skills in that order. Settings includes Display, nameplates, the objective shortcut, NPC guide, chat options and traveler switching.
@@ -269,16 +277,16 @@ On smaller displays the menu explains when available space limits a choice. The 
 1. Create two differently named travelers under one local profile. **Settings → Save and switch traveler** returns to selection.
 2. Open Friends on the first traveler. Choose **Mail** for a letter or **Tell** for a whisper. Send the message and switch to the recipient.
 3. Click the pigeon to read, reply or delete. The counter tracks unread mail. A mailbox holds 50 messages of up to 300 characters. Duplicate recipient names stop delivery.
-4. Right-click Trade on the recipient, switch back and try sending a trade invitation. The sender should see a decline and the recipient should receive no letter.
+4. In another window, open the other slot. Right-click Trade on the recipient to block requests. Stand next to them, right-click their character and left-click Trade in the sender’s window. Turn requests back on and repeat to receive a letter.
 
-Mail, whispers, friends and invitations use the other two save slots on the same computer and profile. Use one game instance at a time. Party and Guild chat are local previews. Invitations do not start a multiplayer party, item exchange or duel. A future server will need to own identity, message delivery and invite permissions.
+Mail and whispers can also reach offline slots. A live recipient handles their own save. Party and Guild chat are local previews. Trade and PvP send invitations only. Online accounts, shared battles, exchanges and duels are future work.
 
 ### Field and encounter features
 
 - The [login screen](docs/funtasy/arrival/login-1.webp) and Godot window use the new name. The [character creator](docs/funtasy/arrival/creator.webp) shows the live model, the class skill and the selected dye. Drag across the traveler or use the arrows to turn. Toggle **Walk** and **Stand** to check the gait. Returning travelers appear with their level, class and active pet.
-- Town Center has a jade registry desk, arched windows and warm herringbone paving. The [dungeon](docs/funtasy/dungeon.webp) uses slate, stone foundations and pools of lamplight. The blue and gold interface leaves the field visible around small parchment conversations.
+- Town Center has a jade registry desk, arched windows and warm herringbone paving. The [dungeon](docs/funtasy/dungeon.webp) uses slate, stone foundations and pools of lamplight. The tan and brown interface leaves the field visible around small parchment conversations.
 - A click ends on the selected ground point. The minimap traces the current path. Hold the left button over open ground to steer as the camera follows. The pet retraces turns at a fixed distance.
-- As a Beastmaster or Beastlord, hover over a wild pet to see its element, health and capture threshold. Use **Item → Seal stone** or **F9** and [confirm the target](docs/funtasy/battle.webp). Press **Esc** to cancel targeting or undo the traveler’s queued action.
+- Every class can use inventory capsules after hatching the starter egg. Hover over a weakened creature to check the chance. Select **Item → Capsule** or **F9** for Capsule 1, then select the target. Esc cancels a pending order.
 
 [Earlier milestone recording](docs/milestone/first-journey.mp4) · [Earlier screenshots](docs/milestone/README.md) · [Earlier art and audio notes](docs/milestone/assets.md)
 
@@ -308,7 +316,7 @@ If a regular traveler appears in test mode before you have made a test copy, the
 6. Return to Jeff and choose **Report success**. This conversation opens the street. Walk across the blue rug into **Gion**. Re-enter the Town Center at pin 10.
 7. Follow the cobbles east to the fountain and healer, then take the south road to the pasture west of the gate.
 8. Click a wild pet or walk through the gold-flowered grass. Clear a pack, wait for the field to return and review the rewards. Click **Continue** to resume play.
-9. For [wild capture](docs/funtasy/milestone2/beastmaster.png), turn **Test all skills** off before server selection. Promote a level 10 Journeyman to Beastmaster with **Ctrl+X**. Weaken a target to the HP limit shown on hover. Press **F9**, click the target and choose **Defend** for your companion. A resisted seal spends one stone. After a successful capture, finish the battle and open **P** to call the new companion. Beastlords retain wild capture.
+9. Visit Gion Store #9 and open **Caravan goods**. On the second page, buy a capsule and look for it in **[Battle inventory](docs/funtasy/field/items.webp)**. Weaken the target, use the item and order your pet to defend. Open **P** after a successful catch to see your new pet.
 
 ## Controls
 
@@ -322,19 +330,19 @@ If a regular traveler appears in test mode before you have made a test copy, the
 | Level or Ctrl+Z | Open attributes to spend saved points. |
 | 1 through 8 | Activate the selected traveler or pet bar. |
 | I or Ctrl+B | Open Inventory on the right. Search by name or change pages. Left-click an item and another slot to move or swap. Right-click to use or equip. Right-click equipped gear to remove it. |
-| Ctrl+Z, Ctrl+X, Ctrl+C or P | Switch the left window between Player Status, Class skills and Pet List. The Collection tab shows numbered species discoveries. |
+| Ctrl+Z, Ctrl+X, Ctrl+C or P | Independently toggle Attributes, Class skills and the Pet List. The album opens the species collection. |
 | W | Open learned trades, search unlocked recipes and walk to work sites in Gion. Press Stop to move again. |
 | M, Ctrl+N | M toggles map visibility. Ctrl+N cycles compact, overview and hidden. Select a pin in overview to walk there. Gold rings indicate objectives. Red doors are locked. |
 | Esc | Close the current dialog or panel, then open the traveler switcher. |
 | Alt+Enter | Toggle fullscreen and restore the previous window. |
 | F2 | Hide or restore the field HUD and nameplates. The Working title and Stop button stay visible during work. |
 | F5 through F12 | Inventory, Pet List, map, herb, egg, local chat, wave and status. |
-| Drag a title bar | Reposition a window. Inventory and the left window can stay open together. |
+| Drag a title bar | Reposition a window. Click to bring it forward. Esc closes the front window. |
 | Enter | Focus chat or send to the selected channel. Text editing takes priority over game shortcuts. |
 
 ### Pet growth and functions
 
-Press **P** and select **Stats** for an owned pet. Inspecting another companion leaves the follower in place. Select **Functions** to assign the pet. Each pet can hold one function and each function can have one pet. Replacing a holder lets it rest. The **Rest** button clears a function. **Call** returns that pet to Combat.
+Press **P**. Click a portrait for the [close view](docs/funtasy/field/close-view.webp). Use the icons on a row to assign Arms, Armor, Magic, Soul or Rest directly. **Stats** opens a detail sheet and **Functions** explains each requirement. One pet can hold each role. Replacing the holder lets it rest. **Call** returns that pet to Combat.
 
 | Function | Bond required | Effect |
 | --- | ---: | --- |
@@ -369,7 +377,7 @@ One 25-second clock covers both actions. It sits above the traveler’s green HP
 | Defend · F7 | Skip the current actor’s attack and reduce incoming damage. Use twice to hold back both actors. |
 | Spell | Diviners choose from Fire Bolt and learned battle spells. Other travelers can borrow an elemental spell through Magic. A Combat pet can cast its own spell on its turn. |
 | Skill | Choose a learned technique. F6 opens Skill for Soldiers, Journeymen and pets, or Spell for Diviners. |
-| Item | Use a field herb for up to 18 HP with F8. Beastmasters and Beastlords can use F9 to select a seal stone and click a creature within the capture limit shown on hover. |
+| Item | F8 uses a field herb for up to 18 HP. F9 selects Capsule 1. All carried capsule tiers can be selected from the inventory or bound to shortcuts. |
 | Pet · F10 | Use the traveler’s action to call a different collected pet, then choose that pet’s move. Calling ends its support function once confirmed. Switching back preserves its remaining battle HP and MP. |
 | Run · F11 | Queue an escape attempt, then choose the pet’s action if present. Success ends the fight immediately. Failure spends the traveler’s action and the pet and remaining units act normally. |
 
@@ -377,7 +385,7 @@ One 25-second clock covers both actions. It sits above the traveler’s green HP
 
 [Class skills](docs/classes.md) unlock by path, level and quest. Impact costs 10 MP, multiplies its starting power by 2.5 and lowers the target’s evasion. See the [skill formula notes](docs/foe-formulas/vale.md) for costs, damage and status rules. Fire Bolt and Feint cost 3 MP. Feint leaves at least 1 HP. Pets refill HP and MP each encounter. At level 1 each pet has 9 MP. A pet skill or spell costs 3 MP from that pet’s pool. Basic attacks are free. Defend redirects up to the pet’s Guard value from each hit to the pet’s HP, leaving the pet at least 1 HP. A tired pet can still hold back for a capture.
 
-A seal attempt spends one stone. Success removes only the selected enemy. A resisted attempt leaves it in battle. A pet whose target fell or was captured redirects to a surviving enemy. Choose Defend to avoid that follow-up. Each defeated or captured creature grants 12 XP below level 10, then 6 × its level. Coins start at 12 × enemy level. An escape grants no XP. Captures already made remain in the collection. Run succeeds on a 1–100 roll at or below 38 + 4 × LUK, capped at 95%. Defeat restores the player at the safe village landing.
+The [capsule table](https://wmomusic.org/fl1/Ironwolves2020/Guides/oldbeastmasterguide.php) sets inclusive pet ranges of 1–20, 1–40 and 1–60. Bosses cannot be caught. Success spends one capsule and removes only the selected creature. A resisted attempt uses the action and retains the item. Existing stone stacks and shortcuts count as Capsule 1. A pet whose target fell or was captured redirects to a surviving enemy. Choose Defend to avoid that follow-up. Each defeated or captured creature grants 12 XP below level 10, then 6 × its level. Coins start at 12 × enemy level. An escape grants no XP. Captures already made remain in the collection. Run succeeds on a 1–100 roll at or below 38 + 4 × LUK, capped at 95%. Defeat restores the player at the safe village landing.
 
 ## Saves and migration
 
@@ -431,7 +439,7 @@ The Blender scale study uses a 1.78 m human in boots and 44 world units per metr
 
 The [16-icon toolbar](assets/vale/toolbar.webp), title illustration, registry cutout, four-surface masonry atlas and four nine-slice UI frames are original generated assets in [assets/vale](assets/vale). The UI bindings atlas is lossless, with the two window styles above the two button styles. In the masonry atlas, each floor texture is above its matching wall. The [current screenshots](docs/funtasy) come from the Godot playtest. The previous milestone media retains its original branding.
 
-Networking and server authority are future work. Chat and party play are local. Gion has seven starter species. The quest, movement, equipment, recruitment and battle rules run offline.
+Network play beyond the same computer and server authority are future work. Gion has seven starter species. Quest, movement, equipment, recruitment and battle rules run offline.
 
 ## Verification
 

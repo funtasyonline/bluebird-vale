@@ -1,0 +1,111 @@
+extends "res://tests/playtest.gd"
+## Exercise the controls at the smallest supported viewport using disposable saves.
+func run() -> void:
+	test_dir = OS.get_temp_dir().path_join("field-windows-%d" % Time.get_ticks_usec())
+	DirAccess.make_dir_recursive_absolute(test_dir)
+	Data.save_root = test_dir
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--shots="): shots = arg.trim_prefix("--shots=")
+	if DisplayServer.get_name()=="headless": root.size = Vector2i(800,600)
+	var p := Data.new()
+	p.hero_name = "Rowan"
+	p.legacy = true
+	p.quest = "complete"
+	p.claimed.assign(Data.CHESTS)
+	p.area = "village"
+	p.spot = Vector2(3396,924)
+	p.job = "Diviner"
+	p.equipment = p.starter_equipment()
+	p.gion_coins = 1284
+	for species in ["wood_rat","fox","water_spider","metal_slug"]:
+		p.recruit(species)
+		p.pet_progress[p.roster.back()].bond = 84
+	for item in ["capsule_2","capsule_3","Fish","Fish Fillet","Mutton"]:
+		p.add_stack(item,3)
+	p.rest()
+	check(p.save_profile()==OK,"Save traveler")
+	game = preload("res://scenes/Main.tscn").instantiate()
+	root.add_child(game)
+	await process_frame
+	game.enter_world(p)
+	await process_frame
+	await tap(KEY_I)
+	await tap(KEY_P)
+	var panels = game.hud.panels
+	var book: Panel = panels.windows.book
+	var bag: Panel = panels.windows.bag
+	check(not book.get_rect().intersects(bag.get_rect()),"Roster clears equipment")
+	for button in panels.bag_grid.get_children():
+		check(bag.get_global_rect().encloses(button.get_global_rect()),"Bag contains cell")
+		for gear in panels._gear_buttons.values():
+			check(not gear.get_global_rect().intersects(button.get_global_rect()),"No overlap with equipment")
+	var second := p.roster[1]
+	var first := p.pet
+	var portrait: Button = book.find_child("Inspect_"+second,true,false)
+	await click_control(portrait.get_parent().get_node("Role_arms"))
+	check(p.active_pet("arms")==second and p.pet==first,"Equip from roster with one click")
+	panels.select_item("capsule_2")
+	await shot("inventory-roster")
+	await click_control(book.find_child("Inspect_"+first,true,false))
+	check(book.has_node("PetCloseup"),"Open close view")
+	await shot("close-view")
+	await tap(KEY_ESCAPE)
+	await click_control(book.find_child("Inspect_"+second,true,false).get_parent().get_node("Role_magic"))
+	check(p.active_pet("magic")==second and p.active_pet("arms")=="","Change roles directly")
+	await shot("inventory-orb")
+	await tap(KEY_P)
+	check(panels.windows.has("bag") and not panels.windows.has("book"),"Independent close")
+	game.dispatch("friends")
+	var contacts: Panel = game.hud.tools.frame
+	game.dispatch("album")
+	var album: Panel = game.hud.tools.frame
+	game.dispatch("status")
+	check(contacts.visible and album.visible and panels.windows.has_all(["bag","status"]),"Social windows remain independent")
+	await tap(KEY_ESCAPE)
+	check(not panels.windows.has("status") and contacts.visible and album.visible,"Escape closes only the front window")
+	game.dispatch("friends")
+	check(contacts.get_parent()==null and album.visible,"Close only friends")
+	panels.close_all()
+	game.encounter_size = 1
+	game.start_battle("fox")
+	for i in 7: await process_frame
+	await shot("shutters")
+	await until_revealed()
+	var a = game.arena
+	a.use_clock(func(): return 0.)
+	if DisplayServer.get_name() != "headless" and not shots.is_empty():
+		var hero: Vector2 = a.actors.hero.position
+		var target: Vector2 = a.actors.foe0.position
+		for id in ["impact","wrath_of_the_land","meteor_blast"]:
+			var fx = preload("res://scripts/technique_fx.gd").new()
+			a.stage.add_child(fx)
+			fx.setup(Data.Skills.get_skill(id),hero+Vector2.UP*38,[target+Vector2.UP*30])
+			fx.seek(.48)
+			await shot(id)
+			fx.free()
+	a.fight.enemy_hp = 1
+	await click_control(a.commands[4])
+	check(a.command_menu.choices.size() == 4,"Three capsules in inventory alongside herb")
+	await shot("items")
+	await tap(KEY_ESCAPE)
+	a.fight.rng.seed = 13
+	a.pace = .1
+	await click_control(a.target_button)
+	await click_control(a.commands[1])
+	await until_acted()
+	await until_revealed()
+	check(game.receipt != null,"Reward window after fight")
+	if game.receipt:
+		await shot("fight-result")
+		press(game.receipt,"Continue")
+	var fade = game.battle_fade
+	var seen := [fade.variant]
+	var sounds := [fade.sweep.stream.data]
+	for i in 2:
+		await fade.play(func():
+			check(fade.cover.color == Color.BLACK,"Transition covers scene swap")
+		)
+		check(fade.variant not in seen and fade.sweep.stream.data not in sounds,"Distinct shape and rush")
+		seen.append(fade.variant)
+		sounds.append(fade.sweep.stream.data)
+	finish()

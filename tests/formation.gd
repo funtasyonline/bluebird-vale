@@ -110,7 +110,7 @@ func rules_for_packs(p: Data) -> void:
 	resisted.rng.seed=14 # First roll 0.996, above the chance at the HP limit.
 	stones=p.stones
 	check(resisted.resolve("seal","guard") and resisted.captured_ids.is_empty() and resisted.enemy_hp>0
-		and p.stones==stones-1 and resisted.round_no==2,"A resisted seal spends a stone and a turn")
+		and p.stones==stones and resisted.round_no==2,"A resisted catch only spends a turn")
 
 func capture_in_pack() -> void:
 	var p:=beastmaster()
@@ -194,15 +194,11 @@ func run() -> void:
 	await process_frame
 	var h=game.hud
 	h.show_tool("Party")
-	h.tools._party(1)
-	check(h.tools.party_members().is_empty(),"Reject flag respected for local parties")
+	check(h.tools.party_members().is_empty() and not h.tools.frame,"No remote invitations")
 	elf.toggle_preference("Party")
-	h.tools.open("Party")
-	press(h.tools.frame,"Add to party")
-	press(h.tools.frame,"Add to party")
+	# Inject an established roster for the combat formation exercise.
+	game.party_slots.assign([1,2])
 	check(h.tools.party_members().size()==2,"Both local travelers joined")
-	await shot("local-party")
-	h.tools.close()
 	var chat_index: int = h.conversation.get_index()
 	game.encounter_size=8
 	await game.start_battle("fox")

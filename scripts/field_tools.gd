@@ -6,7 +6,7 @@ const Post = preload("res://scripts/post.gd")
 const Actor = preload("res://scripts/actor.gd")
 const TITLES = {
 	"mail":"Pigeon mail","write":"Write a letter","letter":"Read letter","album":"Cards & dolls",
-	"Party":"Join party","Trade":"Trade","PvP":"PvP duel","friends":"Friends",
+	"friends":"Friends",
 	"mask":"Chat mask","channel":"Choose channel","emotes":"Emotes","motions":"Motions","settings":"Settings"
 }
 var current := ""
@@ -38,25 +38,32 @@ func _contain() -> void:
 func close() -> bool:
 	if not is_instance_valid(frame): return false
 	frame.hide()
+	frame.get_parent().remove_child(frame)
 	frame.queue_free()
 	frame = null
 	current = ""
 	return true
 
 func open(key: String) -> void:
+	var previous: Vector2 = frame.position if is_instance_valid(frame) else Vector2.INF
 	close()
 	current = key
 	move_to_front()
-	var height: int = {"channel":176,"mask":260,"motions":145,"emotes":145,"Party":360,"settings":278,"mail":313,"write":298,"letter":283,"album":294,"friends":241}.get(key,210)
+	var height: int = {"channel":176,"mask":260,"motions":145,"emotes":145,"settings":278,"mail":313,"write":298,"letter":283,"album":294,"friends":241}.get(key,210)
 	var at := Vector2((size.x-364)*.5,(size.y-height)*.5)
 	if key in ["channel","mask","motions","emotes"]: at = Vector2(6,size.y-72-height)
-	frame = S.plate(self,Rect2(at.round(),Vector2(364,height)),"indigo")
+	var parent: Control = self if in_battle else hud.panels
+	if not in_battle:
+		if previous.is_finite(): at = previous
+		else: at += Vector2(22,18)*(parent.get_child_count()%4)
+		at = at.clamp(Vector2.ZERO,size-Vector2(364,height))
+	frame = S.plate(parent,Rect2(at.round(),Vector2(364,height)),"indigo")
+	if not in_battle: frame.set_meta("close_tool",close)
 	S.titlebar(frame,TITLES[key],close)
 	match key:
 		"mail": _mail()
 		"write": _write()
 		"friends": _friends()
-		"Party","Trade","PvP": _invite(key)
 		"album": _album()
 		"mask","channel","settings": _options(key)
 		"emotes","motions": _expression(key)
@@ -259,54 +266,22 @@ func _write() -> void:
 	S.place(frame,body,Rect2(16,97,332,124))
 	note = _line(224,"Local delivery · Letters wait until the next sign-in.")
 	S.button(frame,Rect2(16,254,130,29),"Inbox",open.bind("mail"))
-	S.button(frame,Rect2(178,254,170,29),"Send pigeon",_send.bind("Mail"),true)
-
-func _invite(key: String) -> void:
-	_address()
-	_line(94,"Incoming requests",S.GOLD)
-	var enabled: bool = profile.preferences[key]
-	S.button(frame,Rect2(99,119,166,26),"Allow" if enabled else "Decline",_toggle.bind(key),enabled)
-	note = _line(149,"Local invites only. Online play is pending.")
-	S.button(frame,Rect2(86,174,192,26),"Send invitation",_send.bind(key),true)
-
-	if key=="Party":
-		_line(207,"Local battle party   ·   This session",S.GOLD)
-		var contacts := post.directory()
-		if contacts.is_empty(): _line(251,"Create a second traveler to fight together.")
-		for i in contacts.size():
-			var other := contacts[i]
-			var row := S.plate(frame,Rect2(12,235+43*i,340,41),"inset")
-			var active := other.slot in party_slots
-			S.label(row,Rect2(8,1,202,20),other.hero_name,13,S.GOLD).clip_text=true
-			var detail: String = other.current_class() + (" · "+other.pet_name(other.pet) if other.pet!="" else "")
-			S.label(row,Rect2(8,19,202,18),detail,11,S.CREAM).clip_text=true
-			var b := S.button(row,Rect2(211,6,122,29),"Remove" if active else "Add to party",_party.bind(other.slot),active)
-			if not active and not other.preferences.Party:
-				b.text="Declined"
-				b.disabled=true
-		_line(325,"Allies and pets fight automatically.")
-
-func _party(slot: int) -> void:
-	if slot in party_slots: party_slots.erase(slot)
-	else:
-		for other in post.directory():
-			if other.slot==slot and other.preferences.Party: party_slots.append(slot)
-	open("Party")
+	S.button(frame,Rect2(178,254,170,29),"Send pigeon",_send,true)
 
 func party_members() -> Array[Data]:
 	# Fresh snapshots keep ally damage out of their independent save slots.
 	var team: Array[Data] = []
 	if party_slots.is_empty(): return team
 	for other in post.directory():
-		if other.slot in party_slots and other.preferences.Party: team.append(other)
+		if other.slot in party_slots: team.append(other)
 	return team
 
-func _send(kind: String) -> void:
-	var message := body.text if kind=="Mail" else "%s sent you a %s invitation. Reply by pigeon mail." % [profile.hero_name,kind]
+func _send() -> void:
+	var message := body.text
 	if message.length()>300:
 		note.text = "Shorten the message to 300 characters."
 		return
-	var reason := post.send(address.text,message,kind)
+	var reason := post.send(address.text,message)
 	if reason!="":
 		note.text = reason
 		return

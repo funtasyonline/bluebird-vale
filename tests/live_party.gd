@@ -1,0 +1,126 @@
+extends "res://tests/playtest.gd"
+const Main = preload("res://scenes/Main.tscn")
+const FieldParty = preload("res://scripts/field_party.gd")
+
+func _spawn(slot: int, point: Vector2):
+	var p := Data.new()
+	p.local_profile = "Table"
+	p.slot = slot
+	p.hero_name = ["Rowan","Elara","Bram"][slot]
+	p.race = Data.RACES[slot]
+	p.job = Data.JOBS[slot]
+	p.equipment = p.starter_equipment()
+	p.legacy = true
+	p.quest = "complete"
+	p.claimed.assign(Data.CHESTS)
+	p.area = "village"
+	p.spot = point
+	p.rest()
+	check(p.save_profile()==OK,"Save traveling hero")
+	var other = Main.instantiate()
+	if slot == 0: root.add_child(other)
+	else:
+		var viewport := SubViewport.new()
+		viewport.size = Vector2i(800,600)
+		viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		root.add_child(viewport)
+		viewport.add_child(other)
+	other.enter_world(p)
+	return other
+
+func _frames(count := 16) -> void:
+	for i in count: await process_frame
+
+func run() -> void:
+	test_dir = OS.get_temp_dir().path_join("local-party-%d" % Time.get_ticks_usec())
+	DirAccess.make_dir_recursive_absolute(test_dir)
+	Data.save_root = test_dir
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--shots="): shots = arg.trim_prefix("--shots=")
+	var home := Vector2(3396,924)
+	game = _spawn(0,home)
+	var leader = _spawn(1,home+Vector2(42,0))
+	var third = _spawn(2,home+Vector2(80,0))
+	await _frames(30)
+	var party: FieldParty = game.party
+	if not check(party.peers.size() == 2,"Discover both local travelers"):
+		finish()
+		return
+	var target: Vector2 = leader.world.hero.position-Vector2(0,22)
+	for key in Data.REQUESTS: game.hud.show_tool(key)
+	check(not game.hud.tools.frame and not game.world.following,"Unselected action does nothing")
+	check(not party.select_at(third.world.hero.position-Vector2(0,22)),"Beyond adjacency")
+	leader.profile.toggle_preference("Party")
+	await _frames()
+	check(party.select_at(target),"Select nearby traveler")
+	game.hud.show_tool("Party")
+	await _frames()
+	check(party.following < 0,"Respect party preference")
+	leader.profile.toggle_preference("Party")
+	await _frames()
+	var mouse := InputEventMouseButton.new()
+	mouse.button_index = MOUSE_BUTTON_RIGHT
+	mouse.pressed = true
+	mouse.position = game.world.get_global_transform_with_canvas()*target
+	game.world._unhandled_input(mouse)
+	check(party.selected == 1,"Right click selects a specific live player")
+	await click_control(game.hud.requests.Trade)
+	await click_control(game.hud.requests.PvP)
+	await _frames()
+	check(leader.profile.inbox.size()==2 and third.profile.inbox.is_empty(),"Deliver both invitations only to selected player")
+	var coins: int = leader.profile.gion_coins + 7
+	leader.profile.gion_coins = coins
+	check(game.hud.tools.post.send("Elara","Meet at the fountain.")=="","Mail an active traveler")
+	await _frames()
+	var saved := Data.new()
+	saved.local_profile = "Table"
+	check(saved.load_profile(1) and saved.gion_coins == coins and saved.inbox.size()==3,"Recipient saves mail with latest local changes")
+	await click_control(game.hud.requests.Party)
+	await _frames()
+	check(party.following == 1 and leader.party_slots == [0],"Join with one click")
+	check(not game.world.navigate(home) and not game.world.steering,"Manual movement locked")
+	leader.party.select_at(home)
+	leader.hud.show_tool("Party")
+	check(leader.party.following == -1,"No cycles")
+	check(third.party.select_at(target),"Second follower selects the leader")
+	third.hud.show_tool("Party")
+	await _frames()
+	check(leader.hud.tools.party_members().size()==2 and third.party.following==1,"Two followers with one leader")
+	leader.world.roaming = 9999
+	game.world.roaming = 0
+	check(leader.world.navigate(home+Vector2(156,0)),"Leader walks")
+	await _frames(100)
+	await shot("local-party")
+	check(game.world.hero.position.distance_to(home)>68 and game.world.hero.position.distance_to(leader.world.hero.position)<48,"Follow and stop nearby")
+	check(not game.arena and not game.battle_fade.visible,"Followers do not roll encounters")
+	await click_control(party._leave)
+	await _frames()
+	check(not game.world.following and leader.party_slots == [2],"Leave restores movement")
+	leader.party.leave()
+	await _frames()
+	check(not third.world.following,"Disband releases followers")
+	leader.world.relocate(home+Vector2(280,0))
+	await _frames()
+	var before: int = leader.profile.inbox.size()
+	game.hud.show_tool("Trade")
+	await _frames()
+	check(party.selected == -1 and leader.profile.inbox.size()==before,"Cannot reuse stale selection")
+	# Stand near an actual entrance. Map transitions must keep the session,
+	# honor the normal door, and restore the follower lock in the new world.
+	var door: Vector2 = game.world.area.points.hall.landing
+	game.world.relocate(door+Vector2(0,42))
+	leader.world.relocate(door)
+	await _frames()
+	check(party.select_at(door-Vector2(0,20)),"Meet at hall")
+	game.hud.show_tool("Party")
+	await _frames()
+	check(party.following == 1,"Join before travel")
+	leader._travel("hall")
+	await _frames(75)
+	check(game.profile.area == "town" and game.world.following and party.following == 1,"Follow through a doorway")
+	leader.party.stop()
+	await _frames()
+	check(not game.world.following and party.following == -1,"Disconnect releases follower")
+	third.party.stop()
+	game.party.stop()
+	finish()

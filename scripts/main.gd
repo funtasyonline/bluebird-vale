@@ -37,6 +37,7 @@ var receipt: Rewards
 # Optional authored encounter size. Zero rolls a wild pack.
 var encounter_size := 0
 var party_slots: Array[int] = []
+var party := preload("res://scripts/field_party.gd").new()
 var logs: Array = []
 var _clock_elapsed := 0.0
 var last_saved_spot := Vector2.ZERO
@@ -45,6 +46,7 @@ var _elapsed := 0.0
 var _previous_mode := 0
 
 func _ready() -> void:
+	add_child(party)
 	get_tree().auto_accept_quit = false
 	add_child(ui)
 	add_child(battle_fade)
@@ -71,6 +73,7 @@ func to_entry() -> void:
 		dialog("Progress is unsaved",profile.error_message,"Try again",to_entry)
 		return
 	close_modal()
+	party.stop()
 	_clear_area()
 	profile = null
 	entry = Entry.new()
@@ -107,6 +110,7 @@ func enter_world(traveler: Data) -> void:
 		profile.area = "gion"
 		profile.spot = Areas.HOME.gion
 	party_slots.clear()
+	party.start(self,profile)
 	logs.clear()
 	_clock_elapsed = 0.0
 	_previous_mode=0
@@ -138,7 +142,8 @@ func _build_area() -> void:
 	hud.world=world
 	ui.add_child(hud)
 	hud.tools.party_slots = party_slots
-	hud.tools.filters_changed.connect(func(): hud.conversation.render(logs))
+	party.attach()
+	hud.filters_changed.connect(func(): hud.conversation.render(logs))
 	hud.action.connect(dispatch)
 	hud.route.connect(_route)
 	hud.panels.changed.connect(_changed)
@@ -358,9 +363,9 @@ func interact(key: String) -> void:
 			elif key=="keeper":
 				profile.rest()
 				cue.cue("heal")
-				_changed("Ivo restored your HP, MP, meals, herbs and seal stones.")
+				_changed("Ivo restored your HP, MP, meals, herbs and capsules.")
 				hud.panels.refresh()
-				if save(): dialog(info.title,"You and your companion are ready for the road. I’ve packed meals, herbs and stones, too.","Thanks",close_modal,"keeper")
+				if save(): dialog(info.title,"You and your companion are ready for the road. I’ve packed meals, herbs and capsules, too.","Thanks",close_modal,"keeper")
 			else: dialog(info.title,Areas.TALK[key],"Continue",close_modal,key if key!="tree" else "")
 
 func add_local_advice(key: String) -> void:
@@ -515,6 +520,7 @@ func _cast_field(id: String, destination := "") -> void:
 	close_modal()
 	if arena or battle_fade.visible: return
 	var row := Data.Skills.get_skill(id)
+	if world.following and row.effect in ["dark_ritual","rainbow_bridge","town_portal","home_portal","bridge_of_light","chaos_gate"]: return
 	if not profile.cast_field(id,destination):
 		log_line(profile.error_message)
 		return
@@ -659,7 +665,7 @@ func _open_modal() -> void:
 	world.camera.force_update_scroll()
 	world.freeze(true)
 	hud.chat.release_focus()
-	hud.tools.close()
+	hud.close_tools()
 	hud.bar.close_picker()
 	hud.close_guide()
 	if hud.mode==1: hud.set_map(0)
@@ -723,7 +729,6 @@ func dispatch(key: String) -> void:
 	if key in ["friends","settings","motions","emotes","mail","album","mask","channel"]:
 		hud.show_tool(key)
 		return
-	hud.tools.close()
 	hud.bar.close_picker()
 	match key:
 		"display": _open_display()
@@ -742,7 +747,7 @@ func dispatch(key: String) -> void:
 		"bag","book","work","status","collection":
 			hud.close_guide()
 			hud.panels.toggle(key)
-		"egg","herb","stone": hud.panels.show_item(key)
+		"egg","herb","stone","capsule_2","capsule_3": hud.panels.show_item(key)
 		"money": hud.panels.toggle("status")
 		"smile","wave": dispatch("show:Wave")
 		"strike","skill","guard": log_line("Use this command in a battle.")
@@ -752,7 +757,7 @@ func dispatch(key: String) -> void:
 		"switch": dialog("Traveler","Return to server selection and choose a different traveler?","Save and switch travelers",to_entry)
 
 func start_battle(species: String) -> void:
-	if arena or battle_fade.visible or work_session: return
+	if arena or battle_fade.visible or work_session or world.following: return
 	if profile.area not in ["gion","village"] or profile.quest!="complete" or species not in Data.PETS: return
 	if profile.area=="gion" and Areas.Gion.sheltered(world.hero.position):
 		if not modal: world.freeze(false)
@@ -771,7 +776,7 @@ func _show_battle(species: String, extra_levels := 0) -> void:
 		prayer.finish()
 		cue.stop()
 	hud.panels.close_all()
-	hud.tools.close()
+	hud.close_tools()
 	hud.bar.close_picker()
 	hud.close_guide()
 	hud.chat.release_focus()
@@ -788,7 +793,7 @@ func return_from_battle() -> void:
 	if battle_fade.visible or not arena or arena.busy or arena.fight.outcome.is_empty(): return
 	var result:=arena.fight
 	var show_receipt:=arena.returning
-	await battle_fade.play(_show_field)
+	await battle_fade.play(_show_field,0.,false)
 	if not show_receipt:
 		world.freeze(false)
 		save()
@@ -830,7 +835,6 @@ func _unhandled_key_input(e: InputEvent) -> void:
 	if e.keycode==KEY_ESCAPE:
 		if receipt: receipt._exit(false)
 		elif modal: close_modal()
-		elif hud.tools.close(): pass
 		elif hud.bar.close_picker(): pass
 		elif hud.close_guide(): pass
 		elif hud.mode==1: hud.set_map(0)
