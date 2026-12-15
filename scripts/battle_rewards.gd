@@ -34,7 +34,7 @@ func setup(fight: Combat, icon: Callable, save_result: Callable, leave: Callable
 	_breakdown(fight,icon)
 	_content.custom_minimum_size = Vector2(WIDTH-48,_y)
 	add_child(_footer)
-	_back = S.button(_footer,Rect2(0,0,181,33),"Return to field",_exit.bind(false),true)
+	_back = S.button(_footer,Rect2(0,0,181,33),"Continue",_exit.bind(false),true)
 	_back.focus_mode = Control.FOCUS_ALL
 	if fight.free_awarded > 0:
 		_spend = S.button(_footer,Rect2(0,0,188,33),"Spend attribute points",_exit.bind(true))
@@ -133,7 +133,7 @@ func _fit() -> void:
 	_details.size = Vector2(WIDTH-33,height-_top-57)
 	_footer.position = Vector2(13,height-46)
 	_error.visible = not _saved
-	_back.text = "Return to field" if _saved else "Retry save"
+	_back.text = "Continue" if _saved else "Retry save"
 	_back.position.x = (WIDTH-26-181)*.5
 	if _spend:
 		_spend.visible = _saved

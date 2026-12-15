@@ -27,10 +27,7 @@ var quick := QuickBar.new()
 var actors: Dictionary
 var target_button: Button
 var commands: Array[Button] = []
-const Rewards = preload("res://scripts/battle_rewards.gd")
-var reward_panel: Rewards
-var save_rewards: Callable
-var spend_on_return := false
+var returning := false
 var chat: LineEdit
 var round_text: Label
 var time_label: Label
@@ -632,21 +629,12 @@ func _play_turn() -> void:
 	else: result()
 
 func result() -> void:
-	if reward_panel or busy or fight.outcome.is_empty(): return
+	if returning or busy or fight.outcome.is_empty(): return
+	returning=true
 	turn_name.text = fight.outcome
 	prompt.text = "Round %02d" % _round
 	turn_name.get_parent().hide()
 	inspect.hide()
 	hud.tools.close()
 	chat.release_focus()
-	var dim := S.shade(self,.41,true)
-	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	reward_panel = Rewards.new()
-	dim.add_child(reward_panel)
-	# Defeat is saved on the field after recovery and relocation.
-	var commit := Callable() if fight.outcome=="Defeated" else save_rewards
-	reward_panel.setup(fight,hud.panels.item_icon,commit,_leave_result)
-
-func _leave_result(spend: bool) -> void:
-	spend_on_return = spend
 	finished.emit()

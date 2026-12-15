@@ -108,7 +108,37 @@ const SHORE := [299,370,310,357,326,353,332,337,348,335,358,343,358,351,375,359,
 const GLADE := Rect2(43,389,141,51)
 const ORCHARD := Rect2(332,98,49,34)
 # Plan units. Follow the village fences, skirting the pasture and pond.
-const TOWN := [145,94,391,94,391,312,367,331,293,331,264,350,260,387,99,387,99,179,145,161]
+const WEST := 99.
+const EAST := 391.
+const NORTH := 94.
+const SOUTH := 387.
+const GATE_X := 240.
+const GATE_Y := 239.
+const OPENING := 10.
+const TOWN := [WEST,NORTH,EAST,NORTH,EAST,SOUTH,WEST,SOUTH]
+
+static func sheltered(at: Vector2) -> bool:
+	var v := at/UNIT
+	return v.x>=WEST and v.x<=EAST and v.y>=NORTH and v.y<=SOUTH
+
+# One solid footprint per run, shared with the bay positions.
+static func _perimeter(a) -> void:
+	for vertical in [false,true]:
+		var gate := GATE_Y if vertical else GATE_X
+		for edge in ([WEST,EAST] if vertical else [NORTH,SOUTH]):
+			for side in [-1,1]:
+				var low:float=(NORTH if vertical else WEST) if side<0 else gate+OPENING
+				var high:float=gate-OPENING if side<0 else (SOUTH if vertical else EAST)
+				var start:=Vector2(edge,low) if vertical else Vector2(low,edge)
+				var end:=Vector2(edge,high) if vertical else Vector2(high,edge)
+				a._block((start+end)*.5*UNIT,((end-start)*UNIT)+Vector2(24,24))
+				var count:=ceili((high-low)*UNIT/(55. if vertical else 85.))
+				for j in count:
+					var v:=start.lerp(end,float(j)/count)*UNIT
+					a.scenery.append({"kind":"palisade","pos":v,"span":(end-start)*UNIT/count,"width":84,"flip":false})
+				var pillar:=end if side<0 else start
+				a._add("cedar_lantern",pillar.x*UNIT,pillar.y*UNIT,73)
+
 const MAP_SIZE := 480
 const ROAD_MARGIN := 3.0
 const LANDING_RADIUS := 8.0
@@ -173,7 +203,7 @@ static func prepare_wilds(points: Dictionary) -> void:
 
 static func wild_at(position: Vector2) -> bool:
 	var p := Vector2i((position / UNIT).floor())
-	return _wild != null and Rect2i(0,0,MAP_SIZE,MAP_SIZE).has_point(p) and _wild.get_pixelv(p).a > .5
+	return not sheltered(position) and _wild != null and Rect2i(0,0,MAP_SIZE,MAP_SIZE).has_point(p) and _wild.get_pixelv(p).a > .5
 
 static func paint_roads(im: Image, ratio: float, color: Color, margin := 0.0) -> void:
 	for road in ROADS:
@@ -235,7 +265,7 @@ static func build(a) -> void:
 	for site in WORK_SITES:
 		var at: Vector2 = WORK_SITES[site]*UNIT
 		# Leave space for both nameplates. The angler stands at the water's edge.
-		var approach := Vector2(-136 if site=="hunting" else 136,18)
+		var approach := Vector2(-136 if site in ["hunting","harvesting"] else 136,18)
 		if site=="fishing": approach = Vector2(128,28)
 		var trade := "farming" if site in ["wool","rice"] else str(site)
 		a._point(site,trade.capitalize()+" · "+WORK_TITLES[site],at,Vector2(62,80),approach,"work")
@@ -267,12 +297,7 @@ static func build(a) -> void:
 	a._add("azalea",281*UNIT,186*UNIT,91)
 	for p in [Vector2(175,264),Vector2(211,266),Vector2(224,274),Vector2(191,282)]:
 		a._add("sign",p.x*UNIT,p.y*UNIT,67,Vector2(37,21))
-	for x in range(99,391,6):
-		if x<224 or x>255:
-			for y in [94,387]:
-				a._add("fence",x*UNIT,y*UNIT,84,Vector2(77,17))
-	for x in range(331,383,6):
-		a._add("fence",x*UNIT,97*UNIT,83,Vector2(81,18))
+	_perimeter(a)
 	for i in 4:
 		for d in range(0,484,8):
 			for layer in 2:

@@ -226,7 +226,7 @@ func skill_book() -> Array[Dictionary]:
 	else:
 		classes.append_array([specialization,paths[specialization]])
 	for row in Skills.all().values():
-		if row.job in classes: entries.append(row)
+		if row.job in classes and knows(row.id): entries.append(row)
 	return entries
 
 func skill_lock(id: String) -> String:

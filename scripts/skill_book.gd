@@ -79,6 +79,12 @@ func refresh() -> void:
 	for row in profile.skill_book():
 		if not by_class.has(row.job): by_class[row.job] = []
 		by_class[row.job].append(row)
+	if not profile.testing_skills():
+		for path in [profile.job,profile.current_class(),profile.specialization]:
+			if path!="" and not by_class.has(path): by_class[path]=[]
+		var options := profile.class_options()
+		for path in options:
+			if profile.level>=options[path] and not by_class.has(path): by_class[path]=[]
 	if not by_class.has(selected_class):
 		selected_class = profile.current_class()
 		selected_index = 0
@@ -101,7 +107,7 @@ func _paths(by_class: Dictionary) -> void:
 	for path in paths:
 		if path in by_class:
 			levels[path] = 10
-			levels[paths[path]] = 60
+			if paths[path] in by_class: levels[paths[path]] = 60
 	var y := 25
 	for path in levels:
 		var tier: int = levels[path]
@@ -188,6 +194,7 @@ func _promote() -> void:
 		promoted.emit(profile.error_message)
 
 func _skills(rows: Array) -> void:
+	selected_index=clampi(selected_index,0,maxi(0,rows.size()-1))
 	var page := floori(selected_index / float(PER_PAGE))
 	var count := ceili(rows.size() / float(PER_PAGE))
 	var column := S.plate(self,Rect2(200,29,298,331),"inset")
@@ -214,7 +221,11 @@ func _skills(rows: Array) -> void:
 		SkillIcons.place(b,Rect2(72,2,22,22),row.id)
 		SkillDrag.attach(b,profile,row)
 		S.label(b,Rect2(230,1,54,24),state,11,S.GOLD if learned else CAUTION,true)
-	_details(column,rows[selected_index])
+	if rows.is_empty():
+		var message := "Choose this class to learn its skills." if selected_class in profile.class_options() else "No skills learned yet."
+		S.label(column,Rect2(6,111,286,48),message,13,S.CREAM,true)
+	else:
+		_details(column,rows[selected_index])
 
 func _preview_passive(fx: Node2D) -> void:
 	await fx.play()

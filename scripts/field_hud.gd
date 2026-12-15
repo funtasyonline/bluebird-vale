@@ -192,7 +192,7 @@ func refresh() -> void:
 		level_button.add_theme_stylebox_override("normal",Art.face("glass"))
 	quest.text = "◆   "+p.objective()
 	quest.tooltip_text = p.objective()+"\nWalk to the current objective"
-	quest.visible = p.preferences.objective and not world.working
+	quest.visible = p.preferences.objective and not world.working and p.Quests.active(p)!=""
 	for key in requests:
 		var reject: bool = not p.preferences[key]
 		crosses[key].visible = reject

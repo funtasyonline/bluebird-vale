@@ -50,6 +50,9 @@ func setup(traveler, field, preferred := "", recipe := 0) -> void:
 		else:
 			_directory()
 			return
+	if preferred not in profile.work_xp and preferred not in lessons:
+		_directory()
+		return
 	_select(preferred,recipe,preferred in lessons)
 
 func _known(category: String) -> Array:
@@ -64,37 +67,8 @@ func _directory() -> void:
 
 func _training_list() -> void:
 	var frame:=S.plate(body,Rect2(10,68,716,344),"inset")
-	S.label(frame,Rect2(14,6,680,25),"Gion teachers",16,S.GOLD,false,true)
-	S.label(frame,Rect2(14,31,690,22),"Select a building to walk there. Choose a lesson when you arrive.",13,S.CREAM)
-	var buildings := []
-	for id in Work.NAMES:
-		if not Work.local_trade(id): continue
-		var key := Work.teacher(id)
-		if key not in buildings: buildings.append(key)
-	buildings.sort()
-	var i:=0
-	for building in buildings:
-		var trades:=Work.lessons(building)
-		var names := PackedStringArray()
-		var next: String=trades[0]
-		for id in trades:
-			names.append(Work.NAMES[id])
-			if next in profile.work_xp and id not in profile.work_xp: next=id
-		var n:int=building.right(2).to_int()
-		var title: String=Gion.PINS[n-1][2]
-		var b:=S.button(frame,Rect2(12+(i%3)*232,62+floori(i/3.)*57,226,51),"",_visit_teacher.bind(next))
-		b.disabled=(profile.area!="gion" and profile.area not in profile.Rooms.ROOMS)
-		b.accessibility_name=title
-		b.tooltip_text=", ".join(names)
-		S.label(b,Rect2(5,2,216,23),"#%d   %s"%[n,title],14,S.GOLD,true)
-		_line(b,Rect2(10,24,207,21),", ".join(names),S.PALE)
-		i+=1
-	if (profile.area!="gion" and profile.area not in profile.Rooms.ROOMS): S.label(frame,Rect2(15,296,420,33),"Visit Gion to learn work skills.",13,LOW)
-	S.button(frame,Rect2(533,297,166,33),"Inventory",inventory.emit.bind(""))
-
-func _visit_teacher(id: String) -> void:
-	if id in lessons: _select(id,0,true)
-	else: walk.emit(id,-1)
+	S.label(frame,Rect2(14,121,688,32),"No work skills learned",20,S.GOLD,true,true)
+	S.label(frame,Rect2(14,155,688,32),"Speak to a teacher inside a Gion workshop to take your first lesson.",14,S.CREAM,true)
 
 func _learn() -> void:
 	if profile.study(area,skill):
@@ -163,7 +137,7 @@ func _ingredient(item: String) -> void:
 	history.append([skill,index])
 	var origin := Work.find_item(item)
 	if origin.is_empty(): return
-	if origin[0] in profile.work_xp and not Work.available(profile,origin[0],origin[1]):
+	if not Work.available(profile,origin[0],origin[1]):
 		history.pop_back()
 		return
 	_select(origin[0],origin[1],origin[0] in lessons)
@@ -190,7 +164,6 @@ func _render() -> void:
 	search.visible=not directory and skill in profile.work_xp
 	if not search.visible:
 		S.label(body,Rect2(479,33,124,26),"Work skills",13,S.PALE)
-	S.button(body,Rect2(618,32,108,28),"Teachers",_directory,directory)
 	if directory:
 		_training_list()
 		return
@@ -311,10 +284,10 @@ func _details() -> void:
 			b.accessibility_name = "Find " + input
 			var source := Work.find_item(input)
 			var distant: bool = not source.is_empty() and not Work.local_recipe(source[0],source[1])
-			var blocked: bool = distant or (not source.is_empty() and source[0] in profile.work_xp and not Work.available(profile,source[0],source[1]))
+			var blocked: bool = distant or (not source.is_empty() and not Work.available(profile,source[0],source[1]))
 			b.disabled=blocked
 			b.tooltip_text = "Find %s  ·  %s" % [input,Work.source(input)]
-			if blocked: b.tooltip_text = "Imported material. Check the Store." if distant else "Improve "+Work.source(input)+" to unlock this material."
+			if blocked: b.tooltip_text = "Imported material. Check the Store." if distant else "Learn the required trade and reach the recipe level."
 			_line(b,Rect2(5,0,144,24),input,S.CREAM)
 			S.label(b,Rect2(148,0,78,24),"%d / %d" % [have,need],11,LOW if have<need else MINT,true)
 			y += 26

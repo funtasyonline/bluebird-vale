@@ -66,6 +66,9 @@ func _ready() -> void:
 	depth.y_sort_enabled = true
 	var scenery := GionProp if area.id == "gion" else Prop
 	for s in area.scenery:
+		if s.kind=="palisade":
+			depth.add_child(preload("res://scripts/palisade.gd").new(s.pos,s.span))
+			continue
 		if s.kind=="bed":
 			depth.add_child(preload("res://scripts/gion_bed.gd").new(s.pos,s.width))
 			continue
@@ -430,7 +433,16 @@ func _physics_process(delta: float) -> void:
 		var callback := _on_arrival
 		_on_arrival = Callable()
 		queue_redraw()
-		if key.is_empty(): return
+		if key.is_empty():
+			# Check at the end of a walk only. Returning through the same
+			# doorway or passing a shop should never trigger a second trip.
+			for id in area.points:
+				var door:Dictionary=area.points[id]
+				if not (door.has("front") or id==Areas.Rooms.DOOR or id=="street"): continue
+				if hero.position.distance_to(door.landing)<=15.:
+					interact.emit(id)
+					return
+			return
 		var info: Dictionary = area.points[key]
 		if hero.position.distance_to(info.landing)>14: return
 		hero.step_direction(info.pos-hero.position)

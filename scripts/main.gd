@@ -32,6 +32,8 @@ var modal: Control
 var work_session: WorkSession
 var prayer: PrayerCast
 var arena: Arena
+const Rewards = preload("res://scripts/battle_rewards.gd")
+var receipt: Rewards
 # Optional authored encounter size. Zero rolls a wild pack.
 var encounter_size := 0
 var party_slots: Array[int] = []
@@ -213,8 +215,8 @@ func _process(delta: float) -> void:
 
 func _notification(what: int) -> void:
 	if what != NOTIFICATION_WM_CLOSE_REQUEST: return
-	if arena and arena.reward_panel and not arena.reward_panel.ensure_saved(): return
-	if profile and not arena and not save():
+	if receipt and not receipt.ensure_saved(): return
+	if profile and not arena and not receipt and not save():
 		dialog("Progress is unsaved",profile.error_message,"Try again",_retry_close)
 		return
 	get_tree().quit()
@@ -250,13 +252,21 @@ func _work_book(skill := "", index := 0) -> void:
 func _walk_to_work(skill: String, index: int) -> void:
 	if work_session or arena or (profile.area!="gion" and profile.area not in Areas.Rooms.ROOMS): return
 	close_modal()
-	if profile.area in Areas.Rooms.ROOMS and Work.teacher(skill)!=profile.area:
+	var site := Work.station(skill,index) if index>=0 and skill in profile.work_xp else Work.teacher(skill)
+	if profile.area in Areas.Rooms.ROOMS and site!=profile.area:
 		_travel(Areas.Rooms.DOOR)
 		if profile.area!="gion": return
 	hud.panels.close_all()
-	var site := Work.station(skill,index) if index>=0 and skill in profile.work_xp else Work.teacher(skill)
-	if not world.approach(site,_work_book.bind(skill,index)):
+	if profile.area=="gion" and site in Areas.Rooms.ROOMS:
+		if not world.approach(site,_enter_workshop.bind(site,skill,index)):
+			log_line("That workshop is unreachable.")
+	elif not world.approach(site,_work_book.bind(skill,index)):
 		log_line("That work site is unreachable.")
+
+func _enter_workshop(site: String, skill: String, index: int) -> void:
+	_travel(site)
+	if profile.area==site and not world.approach(site,_work_book.bind(skill,index)):
+		log_line("That counter is unreachable.")
 
 func _start_work(skill: String, index: int) -> void:
 	if work_session or arena or battle_fade.visible or display.is_open(): return
@@ -291,6 +301,9 @@ func interact(key: String) -> void:
 	if arena or modal or work_session or not world.area.points.has(key): return
 	var info: Dictionary=world.area.points[key]
 	if world.hero.position.distance_to(info.landing)>15: return
+	if profile.area=="gion" and key in Areas.Rooms.ROOMS:
+		_travel(key)
+		return
 	if info.kind in ["npc","site","door"] and Data.Stories.talk(self,key): return
 	match info.kind:
 		"work":
@@ -313,8 +326,6 @@ func interact(key: String) -> void:
 				dialog(info.title,"The caravan has arrived. We sell imported crafting materials and ingredients in small bundles.","Caravan goods",Store.open.bind(self))
 			else:
 				dialog(info.title,Areas.Gion.NOTES[info.number-1] if key!=profile.area else Areas.Rooms.greeting(key))
-			if profile.area=="gion" and key in Areas.Rooms.ROOMS and modal:
-				S.button(modal.get_child(0),Rect2(8,3,88,21),"Enter",_enter_room.bind(key),true)
 			var lessons := Work.lessons(key)
 			if not lessons.is_empty() and modal:
 				S.button(modal.get_child(0),Rect2(13,127,117 if key in ["gion_09","gion_08"] else 221,31),"Work Skills",_work_book.bind(lessons[0]))
@@ -429,11 +440,6 @@ func _gate_notice() -> String:
 		var fee := 0 if profile.level<=10 else profile.level*10
 		return "Rainbow pass active. Fare: %d coins when the crossing opens. The local route to Bluebird is open."%fee
 	return "Speak to Moore for a Rainbow City pass. Rainbow City and the Garden of Dreams are closed. The local route to Bluebird is open."
-
-func _enter_room(key:String) -> void:
-	if not key in Areas.Rooms.ROOMS or profile.area!="gion" or world.hero.position.distance_to(world.area.points[key].landing)>15: return
-	close_modal()
-	_travel(key)
 
 func _take_portal() -> void:
 	close_modal()
@@ -747,6 +753,9 @@ func dispatch(key: String) -> void:
 func start_battle(species: String) -> void:
 	if arena or battle_fade.visible or work_session: return
 	if profile.area not in ["gion","village"] or profile.quest!="complete" or species not in Data.PETS: return
+	if profile.area=="gion" and Areas.Gion.sheltered(world.hero.position):
+		if not modal: world.freeze(false)
+		return
 	world.freeze(true)
 	if not save():
 		dialog("Encounter postponed",profile.error_message)
@@ -769,7 +778,6 @@ func _show_battle(species: String, extra_levels := 0) -> void:
 	world.battle_view(true)
 	arena=Arena.new()
 	arena.hud=hud
-	arena.save_rewards = save
 	arena.message.connect(log_line)
 	arena.fight=Combat.new(profile,species,encounter_size,hud.tools.party_members(),extra_levels)
 	ui.add_child(arena)
@@ -777,12 +785,25 @@ func _show_battle(species: String, extra_levels := 0) -> void:
 
 func return_from_battle() -> void:
 	if battle_fade.visible or not arena or arena.busy or arena.fight.outcome.is_empty(): return
+	var result:=arena.fight
+	var show_receipt:=arena.returning
 	await battle_fade.play(_show_field)
-	world.freeze(false)
+	if not show_receipt:
+		world.freeze(false)
+		save()
+		return
+	_open_modal()
+	receipt=Rewards.new()
+	modal.add_child(receipt)
+	receipt.setup(result,hud.panels.item_icon,save,_dismiss_receipt)
+
+func _dismiss_receipt(spend: bool) -> void:
+	receipt=null
+	close_modal()
+	if spend: dispatch("status")
 
 func _show_field() -> void:
 	var fight := arena.fight
-	var spend := arena.spend_on_return
 	if fight.outcome=="Defeated":
 		profile.rest()
 		world.relocate(Areas.HOME[profile.area])
@@ -795,19 +816,19 @@ func _show_field() -> void:
 	hud.show()
 	hud.bar.bar = int(profile.preferences.pet_bar)
 	hud.bar.refresh()
-	_changed(fight.outcome+" · Back in the village.")
+	_changed(fight.outcome+" · Back in the field.")
 	for id in fight.captured_ids: log_line("%s joined your companions." % profile.pet_name(id))
 	for line in fight.quest_updates: log_line(line)
 	if fight.free_awarded: notify_level(fight.start_level)
-	save()
-	if spend: dispatch("status")
+	world.refresh()
 
 func _unhandled_key_input(e: InputEvent) -> void:
 	if not (e is InputEventKey and e.pressed and not e.echo) or not world or arena or display.is_open(): return
 	var focus := get_viewport().gui_get_focus_owner()
 	if focus is LineEdit or focus is TextEdit: return
 	if e.keycode==KEY_ESCAPE:
-		if modal: close_modal()
+		if receipt: receipt._exit(false)
+		elif modal: close_modal()
 		elif hud.tools.close(): pass
 		elif hud.bar.close_picker(): pass
 		elif hud.close_guide(): pass

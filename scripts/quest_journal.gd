@@ -3,14 +3,14 @@ extends Control
 ## accept a quest or grant its reward.
 const S = preload("res://scripts/skin.gd")
 const Art = preload("res://scripts/hud_art.gd")
-const TABS := ["Active", "Available", "Completed", "Locked"]
+const TABS := ["Active", "Completed"]
 const SYMBOLS := {"Story":"map", "Errand":"mail", "Companion":"book", "Beastlore":"book", "Delivery":"bag"}
 const HUNT = preload("res://assets/gear/oak.svg")
 const COPPER := Color("#875120")
 const JADE := Color("#215f55")
 
 var heading := "Quest Journal"
-var _groups := {"Active":[], "Available":[], "Completed":[], "Locked":[]}
+var _groups := {"Active":[], "Completed":[]}
 var _tab := ""
 var _selected := ""
 var _go: Callable
@@ -27,6 +27,7 @@ func setup(entries: Array[Dictionary], callback: Callable, close_modal: Callable
 	_go = callback
 	_close = close_modal
 	for entry in entries:
+		if entry.state not in TABS: continue
 		_groups[entry.state].append(entry)
 		if entry.tracked:
 			_tab = entry.state
