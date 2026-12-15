@@ -34,7 +34,7 @@ func _drag_skill(source: Control, slot: Button, draggable := true, screenshot :=
 
 func _detail(panel: Control) -> TextureRect:
 	for icon in panel.find_children("*","TextureRect",true,false):
-		if icon.size.x >= 60 and icon.texture and icon.texture.resource_path == "res://assets/skills/fireball.png":
+		if icon.size.x >= 60 and icon.texture and icon.texture == preload("res://scripts/skill_icons.gd").texture("fireball"):
 			return icon
 	return null
 

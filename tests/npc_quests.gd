@@ -62,6 +62,7 @@ func run() -> void:
 	check(p.add_stack("item_tea",1)==1 and Q.progress(p,id)==1 and not Q.ready(p,id),"Inventory drives progress")
 	check(Q.turn_in(p,id,"npc_kira").is_empty(),"No reward for a partial delivery")
 	p.add_stack("item_tea",2)
+	check(Q.marker(p,"npc_kira")=="?","A ready delivery takes priority over another offer")
 	check(Q.ready(p,id) and Areas.objective(p)=="npc_kira" and Q.for_npc(p,"npc_kira")[1].ready,"Return to the NPC when the goods are ready")
 	p.area = "gion"
 	p.spot = Areas.HOME.gion

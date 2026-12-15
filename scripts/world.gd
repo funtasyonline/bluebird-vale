@@ -41,6 +41,8 @@ var camera := Camera2D.new()
 var depth := Node2D.new()
 var units := {}
 var signs := {}
+const QuestMark=preload("res://scripts/quest_marker.gd")
+var quest_marks:Dictionary={}
 var chests := {}
 var large: Array[Node2D] = []
 var roaming := 0.0
@@ -207,15 +209,26 @@ func refresh() -> void:
 		if t.kind == "chest" and key in profile.claimed:
 			caption = "Opened"
 			col = Color("#c6d2da")
-		if (key in Data.Errands.JOBS and profile.errands.get(key,0)==0) or Data.Quests.has_offer(profile,key) or Data.Stories.has_offer(profile,key):
-			caption="!  "+caption
-			col=Color("#ffdc82")
 		if key == target:
 			caption = "◆   "+caption
 			col = Color("#ffe579")
 		label.text = caption
 		label.add_theme_color_override("font_color",col)
+	refresh_markers()
 	queue_redraw()
+
+func refresh_markers() -> void:
+	for key in area.points:
+		var point:Dictionary=area.points[key]
+		if point.kind!="npc" and key!=area.id and key not in Areas.Rooms.ROOMS: continue
+		var state:=Data.Quests.marker(profile,key)
+		var mark:QuestMark=quest_marks.get(key)
+		if not mark:
+			if state=="": continue
+			mark=QuestMark.new()
+			signs[key].add_child(mark)
+			quest_marks[key]=mark
+		mark.set_state(state)
 
 func show_tags(value: bool) -> void:
 	_names = value
@@ -278,6 +291,11 @@ func approach(key: String, on_arrival := Callable()) -> bool:
 	return true
 
 func _at(p: Vector2) -> String:
+	# Clicking the mark should follow the same path as clicking its owner.
+	for id in quest_marks:
+		var mark:QuestMark=quest_marks[id]
+		var tag:Label=signs[id]
+		if mark.is_visible_in_tree() and tag.modulate.a>.5 and Rect2(tag.position+mark.position,mark.size).has_point(p): return id
 	# Residents in front of a shop take precedence over its broad roof hit area.
 	for id in area.points:
 		var info: Dictionary=area.points[id]

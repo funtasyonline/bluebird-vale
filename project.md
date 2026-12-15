@@ -2,7 +2,17 @@
 
 FUNTASY ONLINE is a 2.5D, class-based pet RPG in Godot 4.8. This offline prototype covers the first errand, from meeting Jeff in Town Center to capturing a wild pet in Gion. Use the same GitHub checkout after the name change.
 
-![Gion’s fountain and the revised HUD](docs/funtasy/gion-review/plaza.png)
+![Gion with a ready hunt at Mika, a new errand at Stein and a full Mage hotbar](docs/funtasy/gion-quest-signs.png)
+
+## Skill buttons and quest signs
+
+- Press **Ctrl+X** and drag a learned active skill by its icon, row or detail card to a traveler slot. Press **1–8** or click the button to use it. Right-click to change or clear it. The field and battle bars share the same bindings. Dropping a spell never casts it. Passive skills and the separate pet bar keep their existing rules.
+- The [180 class icons](docs/funtasy/skill-tiles.png) use distinct silhouettes, element colors and small accents. The [class book and drag preview](docs/funtasy/skill-drag.png), picker and [battle menu](docs/funtasy/mage-hotbar.png) use the same icons. The colored brass frames belong to the buttons. Existing characters keep their saved skill IDs and new bars start empty.
+- A gold **!** over a name means there is a new quest. A mint **?** means a quest can be handed in. Click the sign to approach the giver. Turn-ins take priority. A quest in progress keeps its journal objective. Spending a required item removes its turn-in sign until you replace it. **F2** hides or restores the HUD, including visible names and their markers.
+- The toolbar uses the village illustrations with a slime for Pets, a satchel for Inventory and a sealed scroll for the quest journal. The collection album keeps its red book. The [icon guide](docs/skill-icons.md) covers new artwork and how to run the visual check.
+- Reference material included the supplied skill and HUD photos and the [Ironwolves tables](https://wmomusic.org/fl1/Ironwolves2020/). The symbols are original drawings. Class eligibility, costs and effects are unchanged, including the existing Priest and Pontifex paths.
+
+[Earlier plaza view](docs/funtasy/gion-review/plaza.png)
 
 ## Gion changes for December 15
 

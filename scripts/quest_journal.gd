@@ -60,7 +60,7 @@ func _build() -> void:
 	_buttons.clear()
 	var bounds := (size - Vector2(32,48)).min(Vector2(834,502))
 	_window = S.plate(self,Rect2(((size-bounds)*.5).floor(),bounds),"indigo")
-	S.tex(_window,Rect2(12,8,45,45),Art.texture("album"))
+	S.tex(_window,Rect2(12,8,45,45),Art.texture("journal"))
 	var title := S.label(_window,Rect2(66,8,210,43),"",21,S.GOLD,false,true)
 	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	title.text = heading

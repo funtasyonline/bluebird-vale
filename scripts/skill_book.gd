@@ -218,7 +218,8 @@ func _skills(rows: Array) -> void:
 		b.tooltip_text = description(row,profile.testing_skills()) if learned else reason
 		b.accessibility_description = "%s. %s" % [state,b.tooltip_text]
 		S.label(b,Rect2(2,1,49,24),"Rank %d" % row.rank,11,S.PALE,true)
-		SkillIcons.place(b,Rect2(72,2,22,22),row.id)
+		SkillIcons.place(b,Rect2(51,2,22,22),row.id)
+		SkillIcons.align_row(b,78,58)
 		SkillDrag.attach(b,profile,row)
 		S.label(b,Rect2(230,1,54,24),state,11,S.GOLD if learned else CAUTION,true)
 	if rows.is_empty():
@@ -241,10 +242,10 @@ func _details(column: Panel, row: Dictionary) -> void:
 		fx.setup(row,Vector2.ZERO,[Vector2.ZERO])
 		_preview_passive(fx)
 	pulse=false
-	var icon := SkillIcons.place(card,Rect2(9,8,84,84),row.id)
-	var inset := 92 if icon else 0
+	SkillIcons.place(card,Rect2(7,12,74,74),row.id)
+	var inset := 78
 	var usage: String = {"battle":"Battle","field":"Field","both":"Field & battle","passive":"Passive"}[row.use]
-	S.label(card,Rect2(7+inset,2,272-inset,22),"%s  ·  %s" % [row.group,usage],13,S.GOLD,true,true)
+	_card_line(card,Rect2(7+inset,2,272-inset,22),"%s  ·  %s" % [row.group,usage],true)
 	var costs := PackedStringArray()
 	if row.element != "": costs.append(row.element)
 	if row.use != "passive": costs.append(Skills.TARGETS[row.target])
@@ -258,7 +259,7 @@ func _details(column: Panel, row: Dictionary) -> void:
 		if row.coins < 0: costs.append("%d coins × enemy level" % -row.coins)
 		if row.quest: costs.append("Quest")
 	if costs.is_empty(): costs.append("Automatic")
-	S.label(card,Rect2(5+inset,25,276-inset,19),"   ·   ".join(costs),12,S.PALE,true)
+	_card_line(card,Rect2(5+inset,25,276-inset,19)," · ".join(costs),false)
 	var detail := description(row,profile.testing_skills())
 	if row.whip_rank > 0 and not profile.testing_skills(): detail += " Requires Whip %d and Merge." % row.whip_rank
 	_text(card,Rect2(9+inset,44,268-inset,56),detail,S.CREAM)
@@ -277,6 +278,15 @@ func _details(column: Panel, row: Dictionary) -> void:
 		_text(card,Rect2(8,102,270,43),hint,S.GOLD)
 	else:
 		_text(card,Rect2(8,102,270,43),reason,CAUTION)
+
+func _card_line(card: Panel, rect: Rect2, line: String, heading: bool) -> void:
+	var px := 13 if heading else 12
+	var label := S.label(card,rect,"",px,S.GOLD if heading else S.PALE,true,heading)
+	var font := label.get_theme_font("font")
+	while px > 10 and font.get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x > rect.size.x:
+		px -= 1
+	label.add_theme_font_size_override("font_size",px)
+	label.text = line
 
 func _text(parent: Node, rect: Rect2, caption: String, color: Color) -> void:
 	var label := S.label(parent,rect,"",12,color,true)

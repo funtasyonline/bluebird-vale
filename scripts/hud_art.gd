@@ -37,7 +37,8 @@ static func plate(parent: Node,r: Rect2,finish := "rim") -> Panel:
 	return p
 
 static func texture(key: String) -> Texture2D:
-	if key in Icons.MARKS: return Icons.icon(key)
+	var illustration := Icons.icon(key)
+	if illustration: return illustration
 	return S.texture(key)
 
 static func keycap(parent: Node,r: Rect2,icon: String,tip: String,callback: Callable,finish := "pearl") -> Button:

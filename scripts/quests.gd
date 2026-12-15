@@ -268,6 +268,32 @@ static func cleared(p, enemies: Array, before: Dictionary, participants: Array, 
 					pet_credit[captures.front()] = job.title
 	return {"lines":lines,"pet_credit":pet_credit}
 
+# The mark is derived from live save state, including current inventory.
+# Prefer a hand-in over another job the same resident can offer.
+static func marker(p,key:String) -> String:
+	if p.quest!="complete":
+		if p.area!="town" or key!="head": return ""
+		return "?" if p.quest=="ready" else "!" if p.quest=="new" else ""
+	if key in p.Areas.CustomNPCs.npcs:
+		var npc:Dictionary=p.Areas.CustomNPCs.npcs[key]
+		if npc.area!=p.area: return ""
+		var available:=false
+		for id in _assignments(key,npc):
+			if not unlocked(p,id): continue
+			if ready(p,id): return "?"
+			if id not in p.contracts: available=true
+		return "!" if available else ""
+	if p.area not in ["gion","town"] and p.area!=key: return ""
+	if p.area=="gion":
+		if p.errands.get(key,0)==2: return "?"
+		for id in JOBS:
+			if JOBS[id].giver==key and ready(p,id): return "?"
+	for id in p.Stories.ROUTES:
+		if p.Stories.contact(p,id)==key and p.Stories.can_report(p,id): return "?"
+	if p.area=="gion" and key in p.Errands.JOBS and p.errands.get(key,0)==0: return "!"
+	if has_offer(p,key) or p.Stories.has_offer(p,key): return "!"
+	return ""
+
 static func has_offer(p, key: String) -> bool:
 	if key in p.Areas.CustomNPCs.npcs:
 		var row: Dictionary = p.Areas.CustomNPCs.npcs[key]
@@ -351,7 +377,13 @@ static func entries(p) -> Array[Dictionary]:
 
 static func talk(game, key: String) -> bool:
 	var p = game.profile
+	var options:=JOBS.keys()
 	for id in JOBS:
+		if JOBS[id].giver==key and ready(p,id):
+			options.erase(id)
+			options.push_front(id)
+			break
+	for id in options:
 		var job: Dictionary = JOBS[id]
 		if key != job.giver or not unlocked(p,id) or p.contracts.get(id) == CLAIMED: continue
 		var title: String = NPC[key]+"  ·  "+job.title

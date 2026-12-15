@@ -274,9 +274,20 @@ static func bull_result(p,result: String) -> void:
 	p.stories.bull=2
 	p.tracked_quest="bull"
 
+# Only the last conversation can pay out. An empty bag, pending story
+# stage or unfinished regional handoff must not advertise a turn-in.
+static func can_report(p,id:String) -> bool:
+	var n:=step(p,id)
+	if n<=0 or n+1!=route(p,id).size(): return false
+	if ":" in contact(p,id) or cost(p,id)>p.gion_coins: return false
+	var items:=materials(p,id)
+	for item in items:
+		if p.bag_count(item)<items[item]: return false
+	return true
+
 static func has_offer(p,key: String) -> bool:
 	for id in ROUTES:
-		if contact(p,id)==key and requirement(p,id)=="": return true
+		if step(p,id)==0 and contact(p,id)==key and requirement(p,id)=="": return true
 	return false
 
 static func talk(game,key: String,asked:=false) -> bool:
@@ -287,18 +298,19 @@ static func talk(game,key: String,asked:=false) -> bool:
 		game.dialog(ROUTES[selected][0],goal(p,selected)+". This road continues beyond the prototype. Your place in the quest is saved.")
 		if key=="bluebird": S.button(game.modal.get_child(0),Rect2(20,127,221,31),"Visit Bluebird",game._take_portal)
 		return true
+	if p.area=="gion" and p.errands.get(key,0)==2: return false
 	var options: Array=[]
 	for id in ROUTES:
 		if key!=contact(p,id) or requirement(p,id)!="": continue
-		if selected==id:
+		if can_report(p,id):
 			options.push_front(id)
 			break
-		if step(p,id)>0: options.push_front(id)
+		if selected==id or (step(p,id)>0 and selected not in options): options.push_front(id)
 		else: options.append(id)
 	if options.is_empty(): return false
 	var id: String=options[0]
 	var n:=step(p,id)
-	if selected!=id and (key in ["katz","lars","kirk"] and p.Errands.JOBS.has(selected)): return false
+	if selected!=id and not can_report(p,id) and (key in ["katz","lars","kirk"] and p.Errands.JOBS.has(selected)): return false
 	if n==0 and key=="gion_08" and not asked and selected!=id: return false
 	var final:=n+1==route(p,id).size()
 	var message: String=ROUTES[id][1] if n==0 else exchange(p,id,n)

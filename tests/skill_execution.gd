@@ -157,6 +157,9 @@ func _battle(p: Data, row: Dictionary) -> void:
 	battle_count += 1
 
 func _field(p: Data, row: Dictionary) -> void:
+	if row.id == "dark_ritual":
+		_check(not p.cast_field(row.id),"Dark Ritual respects the village fence")
+		p.spot = Areas.new("gion").points.wood_rat.landing
 	var destination := "town"
 	if row.effect == "rainbow_bridge":
 		destination = "0"
