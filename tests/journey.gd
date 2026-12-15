@@ -49,7 +49,7 @@ func run() -> void:
 	press(game.modal,"Back")
 	await walk_to("head")
 	await linger(3.2)
-	press(game.modal,"Accept quest")
+	await answer_head(1,1)
 	await linger(0.9)
 	Engine.time_scale=1.32
 	await walk_to("stairs")

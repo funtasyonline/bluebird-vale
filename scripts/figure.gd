@@ -234,6 +234,24 @@ func _weapon(hand: Node3D, job: String, tint := Color.TRANSPARENT) -> Node3D:
 		oval(hilt, -0.033, 1.068, 0.085, 0.052, 0.052, 0.052, Color.WHITE)
 		return hilt
 	hilt.rotation = Vector3(1.48, -0.36, 0.274)
+	if job in ["axe","blade"]:
+		var edge := tint if tint.a > 0.0 else SILVER
+		stripe(hilt,Vector3.DOWN*.21,Vector3.UP*.73,.072,LEATHER)
+		oval(hilt,0,-.19,0,.13,.11,.13,BRASS)
+		if job == "axe":
+			for side: float in [-1.,1.]:
+				var wing := joint(hilt,Vector3(0,.63,0))
+				wing.rotation.z = PI*.5*side
+				taper(wing,Vector3.UP*.135,Vector3(.44,.26,.13),.56,.21,edge,6)
+				oval(wing,0,.25,0,.51,.095,.09,IVORY)
+			oval(hilt,0,.63,0,.19,.2,.16,GOLD)
+		else:
+			oval(hilt,0,.15,0,.33,.10,.17,BRASS)
+			for n in 5:
+				var curve := joint(hilt,Vector3(n*n*.006,.24+n*.15,0))
+				curve.rotation.z = -.08*n
+				taper(curve,Vector3.ZERO,Vector3(.24,.20,.094),.04 if n==4 else .53,.47,edge,4)
+		return hilt
 	var length := 0.853 if job == "Soldier" else 0.46
 	stripe(hilt, Vector3.DOWN * 0.181, Vector3.UP * 0.175, 0.08, SOLE)
 	oval(hilt, 0, -0.164, 0, 0.131, 0.138, 0.131, BRASS)

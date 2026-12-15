@@ -147,6 +147,7 @@ func _build_area() -> void:
 	hud.action.connect(dispatch)
 	hud.route.connect(_route)
 	hud.panels.changed.connect(_changed)
+	hud.panels.drop_egg_requested.connect(_confirm_drop_egg)
 	hud.panels.pet_fed.connect(func(id: String):
 		if id == profile.pet: world.ally.perform("Heart"))
 	hud.panels.field_skill.connect(_field_skill)
@@ -360,6 +361,17 @@ func interact(key: String) -> void:
 				dialog(info.title,Areas.TALK[key]+"  •  %d coins, %d reputation."%[profile.gion_coins,profile.reputation],"Continue",close_modal,key)
 			elif key=="head": _head()
 			elif key=="market": _herb_shop()
+			elif key=="naco":
+				var previous := profile._snapshot()
+				profile.hp = profile.max_hp()
+				profile.mp = profile.max_mp()
+				if not profile._commit(previous):
+					dialog(info.title,profile.error_message)
+					return
+				cue.cue("heal")
+				_changed("Naco restored your HP and MP.")
+				hud.panels.refresh()
+				dialog(info.title,"All better! Follow the upper passage east for your weapon. Come back to this fork, then head south for the other two chests.","Thanks",close_modal,"naco")
 			elif key=="keeper":
 				profile.rest()
 				cue.cue("heal")
@@ -583,10 +595,10 @@ func _head_route() -> void:
 	_route("up" if profile.area=="dungeon" else "head")
 
 func _head() -> void:
-	var title := "Jeff   ·   Village Head"
+	var title := "%s   ·   Village Head" % Areas.npc_for("head",profile)[0]
 	match profile.quest:
 		"new":
-			dialog(title,"A traveler needs a companion. Take the east stairs inside this hall. Find your gear in the first two chests, then hatch the Beast Egg from the third. Come back and show me who chose you.","Accept quest",_accept,"head")
+			dialog(title,"Wild pets have been coming closer to the village. Will you help us protect Gion? I have two questions to help me choose your equipment for the dungeon.","Accept quest",_quiz,"head")
 		"active":
 			var task := "Find the %s chest downstairs." % _missing()
 			if profile.egg: task="Your egg is warm! Open Inventory, select the Beast Egg, then choose Hatch."
@@ -601,13 +613,64 @@ func _missing() -> String:
 		if key not in profile.claimed: return key.capitalize()
 	return "Hatchery"
 
-func _accept() -> void:
-	if not profile.accept_quest():
-		dialog("Quest not saved",profile.error_message,"Try again",_accept)
+func _quiz(trait_answer := 0) -> void:
+	_open_modal()
+	var second := trait_answer != 0
+	var host := Areas.npc_for("head",profile)
+	var box := Vector2(510,301)
+	var card := S.plate(modal,Rect2(((modal.size-box)*.5).round(),box),"paper")
+	card.set_anchors_preset(Control.PRESET_CENTER)
+	card.name = "VillageQuiz"
+	S.titlebar(card,"%s   ·   Defend Gion" % host[0],close_modal,false)
+	var portrait := Actor.new()
+	card.add_child(portrait)
+	portrait.position = Vector2(62,164)
+	portrait.persona = host[4]
+	portrait.preview = true
+	portrait.setup(host[5],103,host[6])
+	S.label(card,Rect2(12,171,100,22),host[0],16,S.INK,true,true)
+	S.label(card,Rect2(12,194,100,20),"Village Head",12,S.INK,true)
+	var step := "2   /   2      ·      Weapon" if second else "1   /   2      ·      Ring and outfit"
+	S.label(card,Rect2(121,32,378,20),step,13,S.INK)
+	var question := "Which weapon would you carry?" if second else "Which quality will you rely on most?"
+	S.label(card,Rect2(120,53,380,27),question,17,S.INK,false,true)
+	for i in 4:
+		var item: String = Data.Quiz.WEAPONS[i] if second else Data.Quiz.RINGS[i]
+		var reward: String = profile.item_name(item) if second else ["Robe","Armor","Leather armor","Random armor"][i]
+		var title: String = ["Wand","Axe","Blade","Sword"][i] if second else ["Intelligence","Strength","Dexterity","Constitution"][i]
+		var action := _accept.bind(trait_answer,i+1) if second else _quiz.bind(i+1)
+		var b := S.button(card,Rect2(120,86+42*i,374,38),"",action)
+		b.name = "Answer%d" % (i+1)
+		b.focus_mode = Control.FOCUS_ALL
+		var bonus := profile.item_note(item)
+		b.accessibility_name = title+"  ·  "+bonus+"  ·  "+reward
+		b.tooltip_text = profile.item_name(item)+"  ·  "+bonus
+		S.tex(b,Rect2(7,4,30,30),hud.panels.item_icon(item))
+		S.label(b,Rect2(45,2,133,34),title,15,S.CREAM,false,true)
+		S.label(b,Rect2(174,2,68,34),bonus,12,S.GOLD,true)
+		S.label(b,Rect2(240,2,126,34),reward,12,S.CREAM,true)
+	S.button(card,Rect2(16,257,92,29),"Back",_quiz if second else _head)
+	var note := "Your weapon will be in the upper chest." if second else "Your ring and outfit will be in the middle chest."
+	S.label(card,Rect2(120,257,374,29),note,12,S.INK,true)
+
+func _accept(trait_answer: int, weapon_answer: int) -> void:
+	if not profile.accept_quest(trait_answer,weapon_answer):
+		dialog("Quest not saved",profile.error_message,"Try again",_accept.bind(trait_answer,weapon_answer))
 		return
 	close_modal()
 	cue.cue("heal")
-	_changed("Quest accepted. Take the east stairs to the Newbie Dungeon.")
+	_changed("Take the east stairs. Open the upper chest first, then follow the south passage.")
+
+func _confirm_drop_egg() -> void:
+	dialog("Drop Beast Egg?","Dropping destroys this egg. You can collect a replacement from the Hatchery. It will hatch the same pet.","Destroy egg",_drop_egg)
+
+func _drop_egg() -> void:
+	if not profile.discard_egg():
+		dialog("Egg kept",profile.error_message)
+		return
+	close_modal()
+	hud.panels.refresh()
+	_changed("Egg destroyed. Return to the Hatchery for a replacement.")
 
 func _report() -> void:
 	if not profile.report():
@@ -682,7 +745,7 @@ func dialog(title: String, message: String, caption := "Continue", confirm: Call
 	if not npc.is_empty():
 		x=93
 		var portrait:=Actor.new()
-		var n: Array=Areas.NPCS[npc]
+		var n: Array=Areas.npc_for(npc,profile)
 		panel.add_child(portrait)
 		portrait.position=Vector2(51,135)
 		portrait.persona=n[4]
@@ -758,7 +821,9 @@ func dispatch(key: String) -> void:
 
 func start_battle(species: String) -> void:
 	if arena or battle_fade.visible or work_session or world.following: return
-	if profile.area not in ["gion","village"] or profile.quest!="complete" or species not in Data.PETS: return
+	if profile.area == "dungeon":
+		if profile.quest == "new" or species not in Areas.DUNGEON_PETS: return
+	elif profile.area not in ["gion","village"] or profile.quest!="complete" or species not in Data.PETS: return
 	if profile.area=="gion" and Areas.Gion.sheltered(world.hero.position):
 		if not modal: world.freeze(false)
 		return

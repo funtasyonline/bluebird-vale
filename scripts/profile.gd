@@ -32,7 +32,8 @@ const PetStats = preload("res://scripts/pet_stats.gd")
 const PETS = PetStats.SPECIES
 const PET_ROLES = PetStats.ROLES
 const START = Vector2(768, 540)
-const SAVE_VERSION = 9
+const SAVE_VERSION = 10
+const Quiz = preload("res://scripts/village_quiz.gd")
 const CHESTS = ["armory", "storeroom", "hatchery"]
 # Slots are stable save keys. Different item IDs can share a slot or a visual.
 # Resolve starter gear by the base job so promotions and older saves keep the same pieces.
@@ -69,7 +70,8 @@ const V5_FIELDS = V3_FIELDS + ["pet_progress","pet_roles","pending_gear"]
 const CLASS_FIELDS = ["specialization","advanced","trials","sealed_count","waypoints","encounter_charm","charm_until","prayer_ticks"]
 const V7_FIELDS = V5_FIELDS + CLASS_FIELDS
 const V8_FIELDS = V7_FIELDS + ["stacks", "bag_size"]
-const FIELDS = V8_FIELDS + ["pet_key"]
+const V9_FIELDS = V8_FIELDS + ["pet_key"]
+const FIELDS = V9_FIELDS + ["village_kit","discarded_egg"]
 const CHANNELS = ["Local","Whisper","Party","Guild"]
 const REQUESTS = ["Party","Trade","PvP"]
 # The original item key is also a save field, a quest reward and a shortcut.
@@ -146,6 +148,8 @@ var equipment := {}
 var pending_gear := []
 var quest := "new"
 var claimed: Array[String] = []
+var village_kit: Array = []
+var discarded_egg := false
 var egg_roll := ""
 var hatched_species := ""
 var starter_pool: Array = PetStats.GION.duplicate()
@@ -451,6 +455,7 @@ func objective() -> String:
 		return "Open Inventory → Beast Egg → Hatch"
 	if area == "town":
 		return "Take the stairs to the Newbie Dungeon"
+	if discarded_egg: return "Collect a replacement egg from the Hatchery"
 	for id in CHESTS:
 		if id not in claimed:
 			return "Open the %s chest" % id.capitalize()
@@ -458,6 +463,7 @@ func objective() -> String:
 
 static func gear_item(id: String, profession: String) -> Dictionary:
 	id = base_id(id)
+	if id in Quiz.ITEMS: return Quiz.ITEMS[id]
 	if id in CustomItems.items: return CustomItems.gear(CustomItems.items[id])
 	if id in CLASS_OUTFITS: id = CLASS_OUTFITS[id].get(profession,"")
 	if id in GEAR_ITEMS: return GEAR_ITEMS[id]
@@ -473,6 +479,7 @@ func can_equip(id: String) -> bool:
 	return not item.is_empty() and item.get("job",job) == job
 
 func rewards_for(key: String) -> Array:
+	if not village_kit.is_empty(): return Quiz.rewards(village_kit,key)
 	var items: Array = REWARDS.get(key,[]).duplicate()
 	if key == "armory" and OFFHANDS.has(job): items.append(OFFHANDS[job])
 	return items
@@ -627,6 +634,7 @@ func item_name(key: String) -> String:
 
 func item_note(key: String) -> String:
 	var id := base_id(key)
+	if id == "egg": return "Right-click to hatch · Cannot trade"
 	if id in CAPSULES: return "Wild pets Lv. 1–%d · Use in battle" % CAPSULES[id]
 	var item := gear_item(id,job)
 	if item.get("job",job) != job: return "Requires %s" % item.job
@@ -634,7 +642,6 @@ func item_note(key: String) -> String:
 	if item.has("attribute"):
 		return (job + "  " if id == "weapon" else "") + "+%d %s" % [item.bonus, ATTRIBUTES[item.attribute]]
 	match id:
-		"egg": return "Hatch a companion"
 		"herb": return "Restores 18 HP"
 	if id in CustomItems.items and CustomItems.items[id].kind == "material":
 		var description: String = CustomItems.items[id].description
@@ -672,10 +679,15 @@ func _commit(previous: Dictionary) -> bool:
 		set(key, previous[key])
 	return _reject("Could not save. Your items and quest are unchanged. Try again.")
 
-func accept_quest() -> bool:
+# The no-argument form preserves the class kits used by pre-quiz fixtures.
+# The village head always supplies both choices after the player agrees.
+func accept_quest(trait_answer := 0, weapon_answer := 0) -> bool:
 	if area != "town" or quest != "new":
 		return _reject("Speak to the Village Head in Town Center.")
+	var kit := Quiz.choose(trait_answer,weapon_answer)
+	if (trait_answer != 0 or weapon_answer != 0) and kit.is_empty(): return _reject("Answer both questions first.")
 	var previous := _snapshot()
+	village_kit = kit
 	quest = "active"
 	return _commit(previous)
 
@@ -750,6 +762,8 @@ func _roll() -> String:
 func claim(id: String) -> bool:
 	if id not in CHESTS or area != "dungeon" or quest != "active" or id in claimed:
 		return _reject("This chest is unavailable.")
+	if not village_kit.is_empty() and id == "storeroom" and "armory" not in claimed:
+		return _reject("Open the weapon chest at the top right first.")
 	if id == "hatchery" and ("armory" not in claimed or "storeroom" not in claimed):
 		return _reject("Open the Armory and Storeroom chests first.")
 	var layout := bag_slots.duplicate()
@@ -760,7 +774,7 @@ func claim(id: String) -> bool:
 			var count := rewards.size()
 			return _reject("Free an inventory slot." if count == 1 else "This chest needs %d free slots." % count)
 		layout[item] = index
-	var roll := _roll() if id == "hatchery" else ""
+	var roll := (egg_roll if discarded_egg else _roll()) if id == "hatchery" else ""
 	if id == "hatchery" and roll.is_empty():
 		return _reject("The egg is not ready. Try again later.")
 	var previous := _snapshot()
@@ -768,7 +782,19 @@ func claim(id: String) -> bool:
 	claimed.append(id)
 	if id == "hatchery":
 		egg_roll = roll
+		discarded_egg = false
 		egg = true
+	return _commit(previous)
+
+func discard_egg() -> bool:
+	if not egg or not bag_slots.has("egg") or quest != "active" or "hatchery" not in claimed:
+		return _reject("There is no quest egg to drop.")
+	var previous := _snapshot()
+	egg = false
+	bag_slots.erase("egg")
+	# Reopen just the last chest. The replacement keeps the original roll.
+	claimed.erase("hatchery")
+	discarded_egg = true
 	return _commit(previous)
 
 func hatch() -> bool:
@@ -783,6 +809,7 @@ func hatch() -> bool:
 	return _commit(previous)
 
 func _hatch_starter() -> void:
+	discarded_egg = false
 	egg = false
 	bag_slots.erase("egg")
 	hatched_species = egg_roll
@@ -1362,11 +1389,11 @@ func _read_traveler(cfg: ConfigFile) -> bool:
 				return false
 		if data.call("area","village") not in ["basement","village"]:
 			return false
-	elif not version is int or version not in [2,3,4,5,6,7,8,SAVE_VERSION]:
+	elif not version is int or version not in [2,3,4,5,6,7,8,9,SAVE_VERSION]:
 		return false
 	else:
 		var required: Array = {2:BASE_FIELDS, 3:V3_FIELDS, 4:V3_FIELDS + ["pet_progress"], 5:V5_FIELDS,
-			6:V7_FIELDS, 7:V7_FIELDS, 8:V8_FIELDS, SAVE_VERSION:FIELDS}[version]
+			6:V7_FIELDS, 7:V7_FIELDS, 8:V8_FIELDS, 9:V9_FIELDS, SAVE_VERSION:FIELDS}[version]
 		for key in required:
 			if not cfg.has_section_key("traveler", key):
 				return false
@@ -1388,6 +1415,9 @@ func _read_traveler(cfg: ConfigFile) -> bool:
 				return false
 			bonus[i] = clampi(int(saved_bonus[i]),0,pool)
 			pool -= bonus[i]
+	village_kit = data.call("village_kit",[]) if version >= 10 else []
+	discarded_egg = version >= 10 and data.call("discarded_egg",false)
+	if not village_kit.is_empty() and not Quiz.valid(village_kit): return false
 	egg = data.call("egg",false)
 	if not _read_inventory(cfg,version): return false
 	if not _read_equipment(data.call("equipment", {}),version): return false
@@ -1439,6 +1469,7 @@ func _read_traveler(cfg: ConfigFile) -> bool:
 	if not _read_pending_gear(cfg,version) or not _valid_quest(): return false
 	if version < 3 and not hatched_species.is_empty():
 		dolls.append(hatched_species)
+	if version < 10 and area == "dungeon": spot = Areas.HOME.dungeon
 	if unversioned:
 		area = "town" if area == "basement" else "village"
 		spot = START if area == "town" else Vector2(680,864)
@@ -1499,6 +1530,12 @@ func _read_pets(cfg: ConfigFile, version: int) -> bool:
 	return true
 
 func _valid_quest() -> bool:
+	if not village_kit.is_empty():
+		if legacy or quest == "new" or ("storeroom" in claimed and "armory" not in claimed): return false
+		var kit := rewards_for("armory") + rewards_for("storeroom")
+		for id in Quiz.ITEMS:
+			if id not in kit and (quantity(id)>0 or id in pending_gear): return false
+	if discarded_egg and (legacy or egg or quest!="active" or "hatchery" in claimed or claimed.size()!=2 or egg_roll not in PETS): return false
 	if egg and (egg_roll not in PETS or not hatched_species.is_empty()):
 		return false
 	if not hatched_species.is_empty() and (hatched_species != egg_roll or first_pet(hatched_species).is_empty()):
@@ -1512,7 +1549,7 @@ func _valid_quest() -> bool:
 	if "hatchery" in claimed:
 		if claimed.size() != CHESTS.size() or (not egg and hatched_species.is_empty()):
 			return false
-	elif egg or not egg_roll.is_empty() or not hatched_species.is_empty():
+	elif egg or (not discarded_egg and not egg_roll.is_empty()) or not hatched_species.is_empty():
 		return false
 	if hatched_species.is_empty():
 		return roster.is_empty() and (quest == "active" or (quest == "new" and claimed.is_empty()))

@@ -62,7 +62,7 @@ static func _quests(game, key: String, page: int) -> void:
 	var journal := Journal.new()
 	journal.heading = CustomNPCs.npcs[key].name + "   ·   Quests"
 	game.modal.add_child(journal)
-	journal.setup(rows,_act.bind(game,key,page,offers),talk.bind(game,key,page))
+	journal.setup(rows,_act.bind(game,key,page,offers),talk.bind(game,key,page),true)
 
 static func _act(id: String, game, key: String, page: int, offers: Dictionary) -> void:
 	var p = game.profile

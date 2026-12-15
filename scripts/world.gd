@@ -101,7 +101,7 @@ func _ready() -> void:
 					unit.position = t.pos
 					unit.phase = unit.position.x
 					if t.kind == "npc":
-						var n: Array = Areas.NPCS[key]
+						var n: Array = Areas.npc_for(key,profile)
 						unit.persona = n[4]
 						unit.setup(n[5],Actor.field_height(n[5]),n[6])
 					else:
@@ -174,7 +174,7 @@ func _ready() -> void:
 	relocate(profile.spot)
 	picking_distance = 0.0
 	picking_steps = 0
-	roaming = randf_range(FIRST_ENCOUNTER.x,FIRST_ENCOUNTER.y)
+	roaming = _encounter_distance(true)
 
 func set_field_zoom(value: float) -> void:
 	_field_zoom = value
@@ -201,6 +201,10 @@ func refresh() -> void:
 	for key in area.points:
 		var t: Dictionary = area.points[key]
 		var label: Label = signs[key]
+		if key == "head":
+			var host := Areas.npc_for(key,profile)
+			t.title = host[0]+" · "+host[1]
+			if units[key].model != host[5]: units[key].setup(host[5],Actor.field_height(host[5]),host[6])
 		var caption: String = t.title.get_slice(" · ",0) if t.kind=="npc" and area.id=="gion" else t.title
 		var col := Color("#f3eed6")
 		if t.kind == "work": col = Color("#aaffe1")
@@ -474,7 +478,9 @@ func _physics_process(delta: float) -> void:
 			walked *= 1.5 if profile.encounter_charm == "magnet" else 0.5
 		roaming -= walked
 		if roaming<=0:
-			if area.id=="gion":
+			if area.id=="dungeon":
+				_start(Areas.DUNGEON_PETS.keys().pick_random())
+			elif area.id=="gion":
 				_start(Data.PetStats.GION.pick_random())
 			else:
 				_start("hare" if last_species=="fox" else "fox")
@@ -520,12 +526,17 @@ func _record_step(at: Vector2) -> void:
 	ally.position = next
 	ally.walk = true
 
+func _encounter_distance(first: bool) -> float:
+	if area.id=="dungeon": return randf_range(680.,980.)
+	var span := FIRST_ENCOUNTER if first else NEXT_ENCOUNTER
+	return randf_range(span.x,span.y)
+
 func _start(species: String) -> void:
 	if area.id=="gion" and Areas.Gion.sheltered(hero.position): return
 	last_species = species
 	picking_distance = 0.0
 	picking_steps = 0
-	roaming = randf_range(NEXT_ENCOUNTER.x,NEXT_ENCOUNTER.y)
+	roaming = _encounter_distance(false)
 	freeze(true)
 	encounter.emit(species)
 

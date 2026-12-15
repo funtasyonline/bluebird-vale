@@ -348,10 +348,10 @@ static func entries(p) -> Array[Dictionary]:
 	var done: bool = p.quest == "complete"
 	var intro_count: int = 6 if done else int(p.quest != "new")+p.claimed.size()+int(p.quest=="ready")
 	var rows: Array[Dictionary] = [{
-		"id":INTRO,"title":"Defend Gion","category":"Story","giver":"Jeff",
-		"description":"Meet the Village Head, open three chests in the Newbie Dungeon and hatch your Beast Egg. Return to the hall to introduce your companion.",
+		"id":INTRO,"title":"Defend Gion","category":"Story","giver":p.Quiz.HEADS[p.race],
+		"description":"Answer the Village Head, then visit the upper, middle and lower chests. Right-click the egg in Inventory and report back.",
 		"objective":"Reported to the Village Head" if done else p.objective(),
-		"reward":"Class gear, a companion and access to Gion","count":intro_count,"total":6,
+		"reward":"Starter gear, a companion and access to Gion","count":intro_count,"total":6,
 		"state":"Completed" if done else "Available" if p.quest=="new" else "Active",
 		"tracked":not done,"action":"" if done else "Go to objective"
 	}]

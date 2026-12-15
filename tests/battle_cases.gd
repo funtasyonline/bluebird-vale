@@ -103,7 +103,7 @@ func run(t) -> void:
 	await _shot_in_motion(t,"23-fire-bolt",6)
 	t.check(a.actors.hero.position==start,"Fire Bolt is cast from the formation ring")
 	await t.until_acted()
-	t.check(c.enemy_hp==17 and c.enemy_hp<=c.seal_limit() and a.mana_bar.value==mana-3,"Fire Bolt and the hare weaken the fox below half HP")
+	t.check(c.enemy_hp==16 and c.enemy_hp<=c.seal_limit() and a.mana_bar.value==mana-3,"Fire Bolt and the hare weaken the fox below half HP")
 	t.check(c.allowed("seal"),"A Diviner can use a capsule on a weakened foe")
 	await t.tap(KEY_F9)
 	t.check(a.pending=="seal" and p.stones==stones and c.captured_ids.is_empty(),"F9 selects a capsule without spending it")

@@ -188,6 +188,13 @@ func _settle() -> void:
 	await process_frame
 	await process_frame
 
+func answer_head(trait_answer: int, weapon_answer: int) -> void:
+	if not press(game.modal,"Accept quest"): return
+	for i in [trait_answer,weapon_answer]:
+		var option := game.modal.get_node_or_null("VillageQuiz/Answer%d" % i) as Button
+		if not check(option != null, "Answer available"): return
+		await click_control(option)
+
 func _visit(key: String, mouse := false) -> void:
 	if not check(game.world.area.points.has(key),"Present on this map: "+key): return
 	if mouse:
@@ -381,7 +388,7 @@ func run() -> void:
 	press(game.modal,"Back")
 	check(p.quest=="new","Back out of the offer")
 	await _visit("head",true)
-	press(game.modal,"Accept quest")
+	await answer_head(1,1)
 	check(p.quest=="active" and Areas.can_travel(p,"stairs") and not Areas.can_travel(p,"street"),"Only stairs unlocked")
 	await _walk(Vector2(1152,420))
 	await shot("04-east-stairs")
@@ -391,7 +398,7 @@ func run() -> void:
 		return
 	await _match_view("05-dungeon")
 	await _visit("armory",true)
-	check("weapon" in p.bag_slots and _resume().claimed==["armory"],"Armory")
+	check("gion_wand" in p.bag_slots and _resume().claimed==["armory"],"Armory")
 	await shot("06-armory")
 	await tap(KEY_ESCAPE)
 	await _visit("armory")
@@ -415,11 +422,11 @@ func run() -> void:
 	var panels=game.hud.panels
 	for id in p.starter_equipment().values():
 		await click_control(panels.bag_grid.get_child(p.bag_slots[id]),MOUSE_BUTTON_RIGHT)
-	check(p.equipment.has_all(Data.GEAR),"Equip each starter slot")
-	await click_control(panels._gear_buttons.book,MOUSE_BUTTON_RIGHT)
-	check(not p.is_equipped("book") and p.bag_slots.has("book") and p.is_equipped("weapon"),"Remove only the book")
-	await click_control(panels.bag_grid.get_child(p.bag_slots.book),MOUSE_BUTTON_RIGHT)
-	check(p.equipment == p.starter_equipment(),"Carry the book again")
+	check(p.equipment == {"weapon":"gion_wand","chest":"gion_robe","ring":"gion_int"},"Equip exactly the chosen starter gear")
+	await click_control(panels._gear_buttons.gion_int,MOUSE_BUTTON_RIGHT)
+	check(not p.is_equipped("gion_int") and p.bag_slots.has("gion_int") and p.is_equipped("gion_wand"),"Remove only the quiz ring")
+	await click_control(panels.bag_grid.get_child(p.bag_slots.gion_int),MOUSE_BUTTON_RIGHT)
+	check(p.equipment == p.starter_equipment(),"Wear the ring again")
 	await tap(KEY_Z,true)
 	await shot("09-equipment")
 	panels.close_all()
