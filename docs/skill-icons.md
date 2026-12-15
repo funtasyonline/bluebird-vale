@@ -1,6 +1,6 @@
 # Skill and spell icon style
 
-Use [the battle sheet](../assets/vale/icons.png) for the light, edge and color treatment and [the toolbar](../assets/vale/toolbar.webp) for the rounded proportions. Compare each new icon with these three in the game before adding it.
+Use [the battle sheet](../assets/vale/icons.png) for the light, edge and color treatment and [the toolbar](../assets/vale/toolbar.webp) for the rounded proportions. The [current gallery](funtasy/skill-tiles.png) shows the complete set. These early painted studies remain references for the bevel and shading.
 
 | Reference | Silhouette | Color and material |
 | --- | --- | --- |
@@ -17,11 +17,12 @@ Use [the battle sheet](../assets/vale/icons.png) for the light, edge and color t
 
 ## Adding it to Godot
 
-1. Save the transparent PNG as `assets/skills/<skill_id>.png`. Keep the catalog ID stable so existing shortcuts keep working.
-2. Import with mipmaps enabled and a 256-pixel size limit. Register it once in [SkillIcons.ICONS](../scripts/skill_icons.gd). The book, battle menu, drag preview, picker and hotbar all read from that registry.
-3. Check the 22–26 px rows, 32–34 px drag and hotbar icons, and 64–84 px detail cards. Inspect the normal, selected and unavailable states against their actual backgrounds. Check the hotkey number at 800 × 600. Run `godot --path . --resolution 800x600 --fixed-fps 60 --script res://tests/skill_icons.gd` with a graphical display.
+1. Keep the skill ID from [the catalog](../scripts/class_skills.gd). Add a palette, main silhouette and optional secondary symbol to [SkillIcons.RECIPES](../scripts/skill_icons.gd). The palette colors the emblem. The school colors its button.
+2. Draw any new silhouette in [Emblems.SHAPES](../scripts/emblems.gd) on a 64-unit square. Use a closed SVG path for the body, then optional inset and highlight paths. Godot renders the transparent artwork at 192 px with mipmaps on first use and caches it. The original PNG studies can stay in the art directory.
+3. Inspect the 22–26 px rows, 32 px drag preview, 36 px hotbar icons and larger detail cards. Keep each slot number visible. Check the hover, pressed and unavailable states.
+4. Run `godot --path . --resolution 800x600 --fixed-fps 60 --script res://tests/skill_icons.gd -- --shots=/tmp/funtasy-icons` on a graphical display. The test checks transparent corners, duplicate designs at 32 px, saved bindings, combat targeting and a clickable hand-in. Run `tests/skill_drag.gd` with the same options to exercise native drag and drop.
 
-[See the battle menu](funtasy/mage-icons.png) · [See a drag in progress](funtasy/skill-drag.png) · [Watch Prayer in the field](funtasy/prayer.mp4)
+[Battle menu](funtasy/mage-hotbar.png) · [Drag preview](funtasy/skill-drag.png) · [Gion field bar](funtasy/gion-quest-signs.png)
 
 ## Prayer prompt
 
