@@ -4,7 +4,7 @@
 
 **Start with [Play.cmd](Play.cmd) or F5 in Godot 4.8.** Enter a local account name and a game-only password. The first login sets the password on this computer. To find previous characters, use the same local profile name as before. Choose **SnowWhite** on the server screen. An empty account goes straight to creation.
 
-The login, server and character screens use **Open Valley**. Compare [the 12 starters](docs/funtasy/travelers-front.webp) or [try Rowan and the Wayfarer kit](docs/cast/rowan/README.md#rowan-and-the-wayfarer-kit).
+The login, server and character screens use **Open Valley**. Compare [the 12 starters](docs/funtasy/gion-review/travelers.png) or [try Rowan and the Wayfarer kit](docs/cast/rowan/README.md#rowan-and-the-wayfarer-kit).
 
 **Jump straight into Gion** with [Play Gion.cmd](Play%20Gion.cmd) on Windows or open [Gion.tscn](scenes/Gion.tscn) in Godot 4.8 and press **F6**. This uses an isolated preview traveler. Press **Ctrl+N** to walk to a numbered pin or choose a destination from the map legend. [View all 25 landmarks](docs/funtasy/Gion-map.webp).
 
@@ -16,7 +16,7 @@ A playable, offline Godot 4.8 prototype. Create a traveler, take Jeff’s errand
 
 ## Explore Gion
 
-![Fountain plaza](docs/funtasy/spring.webp)
+![Fountain plaza](docs/funtasy/gion-review/plaza.png)
 
 Walk to a front door or click its building to enter. Talk to the attendant inside. Leave by the south doorway to return to the same doorstep. Visit the [Healer](docs/funtasy/inside-gion_12.webp) for supplies, [Turkey’s house](docs/funtasy/inside-gion_19.webp) for a look at the cottages or the Store for imported ingredients. Press **J** for local quests and requirements. Progress stops at the exit when the next region is unavailable. [Project notes and test routes](project.md#gion-playtest) cover the 24 quests, work sites and loot.
 
@@ -32,7 +32,7 @@ To sell goods, visit **Mark in Gion** or choose **Sell items** at **Sora’s sta
 
 New eggs have an equal chance to hatch a Wood Rat, Metal Slug, Water Spider, Fire Beetle, Earth Slime, Light Bull or Dark Sheep. You can also find all seven in Gion. Existing pets and eggs with a saved result stay with their travelers.
 
-![Seven Gion companions and their elemental spells](docs/funtasy/Gion-companions.png)
+![Seven Gion companions and their elemental spells](docs/funtasy/gion-review/companions.png)
 
 **Inspect a pet** by clicking its portrait in Pets or Collection. Drag horizontally to turn it. The arrow buttons turn it 45 degrees. Try **Walk** and **Strike** without leaving town. Only collected Gion pets have [a close-up view](docs/funtasy/gion-closeup.webp).
 

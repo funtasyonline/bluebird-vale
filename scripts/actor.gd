@@ -41,6 +41,7 @@ var preview := false
 var show_magic_orb := false
 var magic_orb: MagicOrb
 var portrait: SubViewport
+var _camera: Camera3D
 var figure: Figure
 var art: Sprite2D
 var shadow: Sprite2D
@@ -78,13 +79,11 @@ func _stage() -> void:
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color.TRANSPARENT
 	portrait.world_3d.environment = env
-	var camera := Camera3D.new()
-	portrait.add_child(camera)
-	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
-	camera.size = FRUSTUM
-	var aim := Vector3.UP * FOCUS
-	camera.look_at_from_position(aim + Vector3(0, sin(ELEVATION), cos(ELEVATION)) * 8, aim, Vector3.UP)
-	camera.current = true
+	_camera = Camera3D.new()
+	portrait.add_child(_camera)
+	_camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	_camera.size = FRUSTUM
+	_camera.current = true
 	if not _outline:
 		_outline = _ink("""
 			varying vec4 tint;
@@ -141,7 +140,12 @@ func _resize_portrait() -> void:
 	# A fox at full extension needs another tail's width at headings 2/6.
 	var width := 384 if work_skill != "" else 336 if model == "fox" or model in Figure.LocalPets.IDS else 256
 	portrait.size = Vector2i(roundi(width * 1.5), 432) if big else Vector2i(width, 288)
-	var origin := Vector2(0.5, 0.5 + FOCUS * cos(ELEVATION) / FRUSTUM)
+	# Lift the crop for taller silhouettes, including a geared elf's plume.
+	# Offset the sprite by the same projected amount so the soles stay put.
+	var focus := 1.43 if model=="elf" else (1.29 if model=="human" else FOCUS)
+	var aim := Vector3.UP * focus
+	_camera.look_at_from_position(aim + Vector3(0, sin(ELEVATION), cos(ELEVATION)) * 8, aim, Vector3.UP)
+	var origin := Vector2(0.5, 0.5 + focus * cos(ELEVATION) / FRUSTUM)
 	art.offset = -origin * Vector2(portrait.size)
 	var native: float = HEIGHTS.get(model, 2.30)
 	var k := _height * FRUSTUM / (portrait.size.y * native)
