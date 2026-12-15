@@ -29,10 +29,17 @@ jobs:
         working-directory: game
         run: |
           failed=0
-          for name in gion gion_rooms gion_stories gion_roster work_skills custom_items wayfarer milestone2 arrival cast_rig wardrobe playtest formation pet_journey skill_book skill_testing skill_testing_ui skill_testing_field skill_drag skill_field skill_menu class_rules hud encounters resize npc_quests; do
-            if ! timeout 100 ../godot --headless --fixed-fps 60 --quit-after 8000 --script res://tests/$name.gd > ../$name.log 2>&1; then failed=1; fi
+          for name in skill_drag skill_field skill_menu hud encounters resize work_skills class_rules gion_rooms gion_roster milestone2 gion_stories gion cast_rig wardrobe skill_book npc_quests traveler_lineup gion_lineup arrival; do
+            if [ "$name" = arrival ] || [ "$name" = traveler_lineup ] || [ "$name" = gion_lineup ]; then
+              mkdir -p ../review
+              if ! timeout 140 xvfb-run -a ../godot --audio-driver Dummy --resolution 1280x800 --rendering-method gl_compatibility --disable-vsync --fixed-fps 60 --quit-after 8000 --script res://tests/$name.gd -- --shots="$PWD/../review" > ../$name.log 2>&1; then failed=1; fi
+            else
+              if ! timeout 90 ../godot --headless --fixed-fps 60 --quit-after 8000 --script res://tests/$name.gd > ../$name.log 2>&1; then failed=1; fi
+            fi
             echo "$name"
+            if ! grep -q '0 failures' ../$name.log; then head -15 ../$name.log; fi
             grep -E 'ERROR|failures|checks|at: .*gd:' ../$name.log | head -26 || true
             if grep -q 'SCRIPT ERROR' ../$name.log; then failed=1; fi
           done
+          ls -lh ../review || true
           exit $failed

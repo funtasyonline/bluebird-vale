@@ -4,12 +4,22 @@ FUNTASY ONLINE is a 2.5D, class-based pet RPG in Godot 4.8. This offline prototy
 
 ![Gion’s fountain and the revised HUD](docs/funtasy/spring.webp)
 
+## Gion changes for December 15
+
+- The twelve starter appearances use the supplied Human, Elf and Dwarf portraits. [Traveler models](scripts/traveler_models.gd) shapes the hair, face, outfit and body on the shared rig. The portraits show one angle each. Side and back surfaces are interpretations. The optional Rowan model, save indices, dyes and equipment sockets remain available.
+- Starter clothing has no equipment attached. The inventory controls wearable gear. The [wardrobe tests](tests/wardrobe.gd) check that the correct layers show for each combination.
+- [Companion poses](scripts/gion_pet.gd) add individual idle gestures. The Wood Rat sniffs and flicks its bud, Metal Slug blinks its shutters in sequence, Water Spider taps one leg at a time, Fire Beetle fans its wings, Earth Slime slumps and rebounds, Light Bull lifts its chin and Dark Sheep looks over its shoulder. Walking and attack poses take priority.
+- The [shared theme](scripts/skin.gd) uses parchment, chestnut leather, stitched edges and brass details. The HUD retains its original controls and layout. Older screenshots below may show the previous palette.
+- [Gion](scripts/gion.gd) defines the rails, openings and safe rectangle in map coordinates. The [field](scripts/world.gd) and [overview](scripts/minimap.gd) draw the same spans. Each side has a single opening on the main road. The fence, the pond meadow and the village interior are safe. Leave before casting Dark Ritual. A rejected cast costs no mana.
+- Regular characters are the default. Ctrl+X shows skills earned by class, level and trials. At levels 10 and 60 the eligible class choices appear. The all-skills option still uses separate test saves.
+- The battle ends after its last animation. [Main](scripts/main.gd) restores the field and HUD, then opens [the results panel](scripts/battle_rewards.gd) after the fade. The panel keeps movement paused and allows a failed save to be retried without awarding loot twice.
+
 ## Gion playtest
 
 Use **Play Gion.cmd** on Windows for the isolated town preview. On other platforms open the Gion scene and press **F6**. Use **F5** to test a regular character and the complete introduction. The preview has a separate save. Do not use it to check progress on an existing account.
 
-- Open **Ctrl+N** to walk to one of [25 numbered landmarks](docs/funtasy/Gion-map.webp). Each of the 18 new businesses and homes has an **Enter** button in its greeting. Walk to the host or click **Gion** to return outside. The Town Center at 10 retains its own dungeon and street doors. These room plans share the same furniture library and some layouts. The [healer](docs/funtasy/inside-gion_12.webp) and [Turkey’s house](docs/funtasy/inside-gion_19.webp) show two different plans.
-- Press **J**. The 24 Gion entries comprise Defend Gion, three courier errands and [20 staged stories](scripts/gion_stories.gd). Other FUNTASY contracts are still available. Use **Locked** to see requirements. Tracking a story sets the preferred conversation when a resident has multiple offers. The objective shows the local exit, then the regional contact and coordinates where known. Off-map stages cannot be completed or rewarded until their destination exists.
+- Open **Ctrl+N** to walk to one of [25 numbered landmarks](docs/funtasy/Gion-map.webp). Walk to a building’s front door to enter automatically. Talk to the host inside. Walk to the south door to return to the same spot outside. The second farmhouse is now Orchard Cottage and keeps its unnumbered location. The Town Center at 10 retains its own dungeon and street doors. These room plans share the same furniture library and some layouts. The [healer](docs/funtasy/inside-gion_12.webp) and [Turkey’s house](docs/funtasy/inside-gion_19.webp) show two different plans.
+- Press **J**. The 24 Gion entries comprise Defend Gion, three courier errands and [20 staged stories](scripts/gion_stories.gd). Other FUNTASY contracts are still available. The journal stays empty until you accept a quest. Discover offers by talking to residents. Tracking a story sets the preferred conversation when a resident has multiple offers. The objective shows the local exit, then the regional contact and coordinates where known. Off-map stages cannot be completed or rewarded until their destination exists.
 - Try a Human after the introduction. Talk to Jeff, the strange old man, the old woman and Jeff again. Check for three lesser healing potions. At level 5 take The Gloves to the north exit and reload. The unresolved step should still name Vins. A traveler of any race can visit Amy with two Ginger, one Shell Herb and one Honey. That earns enough fame to unlock several local errands.
 - At level 3 ask Al about the bull, then click the Light Bull northwest of the plaza. This encounter overrides the normal group size and level. Return to Al for 500 coins on success or 300 on defeat. Running keeps the encounter pending.
 - The five gathering trades cover 15 local resources. Processing lessons cost 20 Shell Herb at the Healer, 10 Rice at the Tavern, 10 Mutton at the Deli, 10 Copper Ore at the Blacksmith or 10 Sheep Wool at the Tailor. Processing recipes stop before level 30 here. Mining and Gem Cutting remain in the wider catalog. Equipment training stays at the relevant workshops under the project’s building-based learning rule.
@@ -41,7 +51,7 @@ Use **Play.cmd** or **F5** for the complete sequence. **Play Gion.cmd** and F6 o
 
 1. **Open Valley** is the fixed login, server and character layout. The old comparison screens remain available to developers through the arrival test.
 2. Enter a local account name and a game-only password. The first login sets a password for that name on this computer. Existing players should use their previous local profile name, including Guest if they used that default. The password field clears on submission.
-3. Select **SnowWhite**. It is the only local server. **Test all skills** selects the separate testing slots. Turn it off for normal progression. With no characters, the game opens creation directly. Damaged saves still appear as unavailable.
+3. Select **SnowWhite**. It is the only local server. **Test all skills** selects the separate testing slots. It starts off for normal progression. With no characters, the game opens creation directly. Damaged saves still appear as unavailable.
 4. Choose a race, sex and model. Human males have a third model, **Rowan**. Turn the character or preview a walk while choosing colors, class and starting attributes. **Start** saves the traveler. **Exit** returns to the slots. [View the creator](docs/funtasy/arrival/creator.webp).
 5. **Save and switch traveler** returns to the server screen under the same account. Choose **Sign out** to change accounts.
 
@@ -101,14 +111,14 @@ When adding a technique, assign its effect to an animation family and run [the r
 
 - **Blacksmith (16)** uses a [Blender exterior with an animated forge](docs/gion-smith/README.md). Click the arched door to open the workshop and choose **Work Skills**.
 - **Start directly** with Play Gion.cmd or F6 on scenes/Gion.tscn. A new Rowan starts with a random Gion companion and uses the gion_preview subfolder of the project save directory. The preview resumes separately from normal slots. Saving and switching travelers restores access to the regular slots. Use F5 for the complete character and quest flow.
-- **Navigate** with the existing field controls. Ctrl+N opens the [numbered overview](docs/funtasy/Gion-guide.webp). Click a pin or its entry in the legend. Use the NPC Guide for the nine residents. The gold objective points to the tracked quest or suggests a first stop. F2 hides the HUD.
+- **Navigate** with the existing field controls. Ctrl+N opens the [numbered overview](docs/funtasy/Gion-guide.webp). Click a pin or its entry in the legend. Use the NPC Guide for the nine residents. The gold objective appears when you have an active quest. F2 hides the HUD.
 - **Test the field** at the healer (12), in the southwest meadow and on the grassy outskirts in every direction. Press **Ctrl+N** and click gold grass to walk there, or select an orange pet marker for a direct challenge. Cows and sheep are scenery. Defeat returns the traveler to the Town Center steps.
 - **Try the errands** by speaking to Stein, Angie or Katz. Deliver the message to Kirk, trade fruit with Mark or take rice to Lars. Return to the giver. These three optional routes pay 500 XP and 10 reputation, 300 XP and 10 reputation, or 500 XP and 100 coins respectively. The original XP amounts advance several levels in this prototype. Mika reports balances. Spend coins on Trader techniques or herbs at Sora’s stall in Bluebird Village. Each step and reward saves atomically in an optional Gion section. Older saves start with empty errands.
 - **Scope** includes all 19 building interiors, the Newbie Dungeon and the existing Bluebird Village route. The five regional roads and Rainbow City service remain closed. Pin 23 still links to Bluebird for testing.
 
 ### Milestone 2 quests and loot
 
-Open the [Quest Journal](docs/funtasy/milestone2/journal.png) with **J** or the book beside the gold objective. It covers Jeff’s introduction, the errands above and the quests below. **Available** shows unlocked offers. Visit the giver to accept, follow **Track & walk**, then return for the reward. Progress counts for all active quests. Use **Local advice** for the original directions and Mika’s account balance.
+Open the [Quest Journal](docs/funtasy/milestone2/journal.png) with **J** or the book beside the gold objective. It covers Jeff’s introduction, the errands above and the quests below. Visit a quest giver to accept a job, follow **Track & walk** in the Active tab, then return for the reward. Finished jobs move to Completed. Progress counts for all active quests. Use **Local advice** for the original directions and Mika’s account balance.
 
 | Giver | Quest | Goal | Reward |
 | --- | --- | --- | --- |
@@ -140,7 +150,7 @@ Any class can wear the rings and necklaces in the [loot table](scripts/loot.gd).
 
 ### Work Skills
 
-Press **W** and choose **Teachers** to walk to the building for a trade. Choose the trade on arrival and click **Learn**. Each lesson is free and starts at trade level 1. Existing trades with saved XP stay learned, including those with zero XP. The book, search results and recipe links unlock as each trade levels up. Character level does not unlock trade recipes.
+Enter the building for a trade and speak to its instructor. Choose **Work Skills**, select a trade and click **Learn**. The instructor lists required supplies. A new trade starts at level 1. Press **W** to open your learned trades. Existing trades with saved XP stay learned, including those with zero XP. The book, search results and recipe links unlock as each trade levels up. Character level does not unlock trade recipes.
 
 The five gathering lessons take place in town. Learn Hunting at the Butcher (3), Farming at the Farmhouse (4), Harvesting at the Farmhouse (4), Woodcutting at the Carpenter (14), and Fishing at the Fish Market (18). Practice at the outdoor sites below. The 23 other local trades are taught and practiced at the same workshop.
 
@@ -196,7 +206,7 @@ The [field controller](scripts/world.gd) rolls 135–215 world units for the fir
 
 ![Eight wild creatures face a three-traveler party](docs/funtasy/formation.webp)
 
-Random encounters and clicks on wild creatures trigger a short fade through black. The first turn’s timer starts once the arena is fully visible. Choose **Return to field** on the results screen to fade back. Both directions use the same [fade timings](scripts/battle_fade.gd).
+Random encounters and clicks on wild creatures trigger a short fade through black. The first turn’s timer starts once the arena is fully visible. The game fades back automatically. Review the rewards on the map and click **Continue** to resume. Both directions use the same [fade timings](scripts/battle_fade.gd).
 
 Hover over a wild creature or its ring to check HP and element. Beastmasters and Beastlords also see the HP threshold or the success chance for a seal attempt. Click it to queue a basic attack. With a companion out, click a second target or the same one for its basic attack. The **gold arrow** follows the actor awaiting input. A **blue ring** marks the traveler’s queued target and the **gold enemy ring** marks the current selection. The portrait, action counter and shortcut bar change for the pet’s turn. Without a pet the first action commits immediately.
 
@@ -287,7 +297,7 @@ If a regular traveler appears in test mode before you have made a test copy, the
 5. Open **Inventory** with **I**. Right-click the egg or select it and press **Hatch** either downstairs or in the hall. Each of the seven Gion species has an equal chance to hatch.
 6. Return to Jeff and choose **Report success**. This conversation opens the street. Walk across the blue rug into **Gion**. Re-enter the Town Center at pin 10.
 7. Follow the cobbles east to the fountain and healer, then take the south road to the pasture west of the gate.
-8. Click a wild pet or walk through the gold-flowered grass. Clear a pack, review your rewards, then press **J** in the field to follow a quest.
+8. Click a wild pet or walk through the gold-flowered grass. Clear a pack, wait for the field to return and review the rewards. Click **Continue** to resume play.
 9. For [wild capture](docs/funtasy/milestone2/beastmaster.png), turn **Test all skills** off before server selection. Promote a level 10 Journeyman to Beastmaster with **Ctrl+X**. Weaken a target to the HP limit shown on hover. Press **F9**, click the target and choose **Defend** for your companion. A resisted seal spends one stone. After a successful capture, finish the battle and open **P** to call the new companion. Beastlords retain wild capture.
 
 ## Controls
@@ -303,7 +313,7 @@ If a regular traveler appears in test mode before you have made a test copy, the
 | 1 through 8 | Activate the selected traveler or pet bar. |
 | I or Ctrl+B | Open Inventory on the right. Search by name or change pages. Left-click an item and another slot to move or swap. Right-click to use or equip. Right-click equipped gear to remove it. |
 | Ctrl+Z, Ctrl+X, Ctrl+C or P | Switch the left window between Player Status, Class skills and Pet List. The Collection tab shows numbered species discoveries. |
-| W | Find teachers, search unlocked recipes and walk to work sites in Gion. Press Stop to move again. |
+| W | Open learned trades, search unlocked recipes and walk to work sites in Gion. Press Stop to move again. |
 | M, Ctrl+N | M toggles map visibility. Ctrl+N cycles compact, overview and hidden. Select a pin in overview to walk there. Gold rings indicate objectives. Red doors are locked. |
 | Esc | Close the current dialog or panel, then open the traveler switcher. |
 | Alt+Enter | Toggle fullscreen and restore the previous window. |

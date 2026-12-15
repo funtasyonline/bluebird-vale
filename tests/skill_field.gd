@@ -211,7 +211,8 @@ func _ritual() -> void:
 	await tap(KEY_F7)
 	await until_acted()
 	check(fight.outcome == "Escaped","Leave the summoned battle")
-	await game.return_from_battle()
+	await until_revealed()
+	press(game.receipt,"Continue")
 	check(game.arena == null and not game.world.blocked and p.mp == mana-10,"Return to the field with no second charge")
 
 func run() -> void:

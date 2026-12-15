@@ -41,15 +41,16 @@ func setup(traveler, field, preferred := "", recipe := 0) -> void:
 	S.place(self,body,Rect2(Vector2.ZERO,WINDOW))
 	body.mouse_filter = MOUSE_FILTER_IGNORE
 	for id in Work.RECIPES:
-		if Work.can_study(profile,area,id): lessons.append(id)
+		if not preferred.is_empty() and Work.can_study(profile,area,id): lessons.append(id)
 		if Work.at_station(profile,area,id) and id in profile.work_xp: nearby.append(id)
 	if preferred.is_empty():
-		if not lessons.is_empty(): preferred=lessons[0]
-		elif not nearby.is_empty(): preferred=nearby[0]
+		if not nearby.is_empty(): preferred=nearby[0]
 		elif not profile.work_xp.keys().filter(Work.local_trade).is_empty(): preferred=profile.work_xp.keys().filter(Work.local_trade)[0]
 		else:
 			_directory()
 			return
+	if preferred not in profile.work_xp and preferred not in lessons and not profile.work_xp.keys().filter(Work.local_trade).is_empty():
+		preferred=profile.work_xp.keys().filter(Work.local_trade)[0]
 	if preferred not in profile.work_xp and preferred not in lessons:
 		_directory()
 		return

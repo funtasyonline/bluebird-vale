@@ -60,10 +60,11 @@ func run() -> void:
 	await _safe("Central street",Vector2(240,175),Vector2(240,196))
 	await _safe("Northern road",Vector2(248,44),Vector2(232,30))
 	await _safe("Shop row",Vector2(301,238),Vector2(322,238))
+	await _safe("Pond meadow",Vector2(282,357),Vector2(261,370))
 	await _safe("South road",Vector2(240,356),Vector2(242,379))
 	for row in [
 		["west",38,343,63,343],["north",266,57,291,57],["east",400,211,425,211],
-		["south",385,430,410,430],["pond",282,357,261,370],["meadow",120,423,145,423]
+		["south",385,430,410,430],["meadow",120,423,145,423]
 	]:
 		var start := Vector2(row[1],row[2])*UNIT
 		var target := Vector2(row[3],row[4])*UNIT

@@ -147,7 +147,8 @@ func run() -> void:
 	game.arena.dispatch("flee")
 	await tap(KEY_F7)
 	await until_acted()
-	await game.return_from_battle()
+	await until_revealed()
+	press(game.receipt,"Continue")
 	await process_frame
 	check(saved.load_profile(0) and saved.bindings[1][0]=="Guard" and game.hud.bar.bar==1,"Save shortcut on safe return")
 	finish()
