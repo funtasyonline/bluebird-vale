@@ -76,8 +76,12 @@ func run() -> void:
 	if "--large" in OS.get_cmdline_user_args():
 		await _large_displays()
 	check(not game.hud.quest.visible,"No objective before the first conversation")
+	var mark = game.world.quest_marks.head
+	check(mark.is_visible_in_tree() and mark.state=="!","Jeff offers the tutorial above his name")
+	check(game.world._at(mark.get_global_rect().get_center())=="head","Clicking the sign targets Jeff")
 	await _visit("head",true)
 	await click_caption(game.modal,"Accept quest")
+	check(not mark.visible,"An accepted quest no longer shows as new")
 	check(game.profile.quest=="active","Objective walk and accept via UI")
 	await click_control(game.hud.quest)
 	await until_still()
