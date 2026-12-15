@@ -100,6 +100,25 @@ func _inspect(kit: String, p: Data, normal: Actor, active: Actor) -> void:
 	check(_colors(active) == initial,"Restore the entire original " + kit + " palette")
 	_assign(p,active,"fox","hare")
 
+func _mixed_workshop_gear(studio: Control) -> void:
+	const Finish = preload("res://scripts/gear_finish.gd")
+	var p := _wearer("Diviner")
+	p.level = 10
+	p.equipment = {"weapon":"shop_wand_10","ring":"shop_ring_1","necklace":"shop_pendant_5",
+		"chest":"shop_robe_5","head":"shop_hat_10"}
+	var actor := _actor(studio,"human",Vector2.ZERO,120,p)
+	var initial := _colors(actor)
+	var tiers := {"Ring_Art":1,"Necklace_Art":5,"Robe_Art":5,"Staff_Art":10,"Hat_Art":10}
+	for mesh in tiers:
+		check(initial.get(mesh + "/Gold") == Finish.palette(tiers[mesh]).trim,mesh + " has its own trim")
+	var active := _assign(p,actor,"fox","hare")
+	check(active["Staff_Art/Jade"] == Data.PetStats.TINTS[p.pet_element("arms")],"Pet tints the wand jewel")
+	check(active["Robe_Art/Pigment_6555a8"] == Data.PetStats.TINTS[p.pet_element("armor")],"Pet tints the robe")
+	for key in initial:
+		if key.ends_with("/Gold") or key in ["Ring_Art/Jade","Necklace_Art/Jade","Hat_Art/Jade"]:
+			check(active.get(key) == initial[key],"Pet keeps workshop finish on " + key)
+	actor.free()
+
 func _element_sheet() -> void:
 	var studio := _studio()
 	var ids := Data.PetStats.GION
@@ -130,6 +149,7 @@ func run() -> void:
 		quit(1)
 		return
 	var studio := _studio()
+	_mixed_workshop_gear(studio)
 	var cell := studio.size / Vector2(KITS.size(),2)
 	var height := minf(cell.x*.91,cell.y*.62)
 	var actors: Array[Actor] = []

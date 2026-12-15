@@ -48,8 +48,6 @@ static func _shade(original: Color, base: Color, dye: Color) -> Color:
 	return result
 
 func _finish(source: BaseMaterial3D, bases: Dictionary, dyes: Dictionary) -> ShaderMaterial:
-	if _palette.has(source):
-		return _palette[source]
 	if source.resource_name in ["WayfarerFace","WayfarerPaint"]:
 		var paint := ShaderMaterial.new()
 		paint.shader = preload("res://assets/cast/wayfarer.gdshader")
@@ -61,13 +59,11 @@ func _finish(source: BaseMaterial3D, bases: Dictionary, dyes: Dictionary) -> Sha
 			if dyes.has("Hair"):
 				paint.set_shader_parameter("dye_locks",true)
 				paint.set_shader_parameter("hair",dyes.Hair)
-		_palette[source] = paint
 		return paint
 	for group: String in bases:
 		if source.resource_name.begins_with(group):
 			var color := _shade(source.albedo_color, bases[group], dyes[group])
-			_palette[source] = _brush(color, source.roughness, source.resource_name)
-			return _palette[source]
+			return _brush(color, source.roughness, source.resource_name)
 	if not _originals.has(source):
 		_originals[source] = _brush(source.albedo_color, source.roughness, source.resource_name)
 	return _originals[source]
@@ -91,13 +87,16 @@ func _paint_model(model: Node3D, dyes: Dictionary) -> void:
 					# The nape lining has a shade swatch, but the base is painted.
 					bases.Hair = Color("#823c20")
 
-	# Override each surface on the instance to preserve the shared mesh
-	# and the colors of other travelers using the same scene.
+	# Reuse a dyed swatch only within this model. A ring and a staff may
+	# share the same original gold but have different workshop finishes.
+	var paints := {}
 	for piece: MeshInstance3D in pieces:
 		piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		for index in piece.mesh.get_surface_count():
 			var source := piece.mesh.surface_get_material(index) as BaseMaterial3D
-			piece.set_surface_override_material(index, _finish(source, bases, dyes))
+			if not paints.has(source):
+				paints[source] = _finish(source, bases, dyes)
+			piece.set_surface_override_material(index, paints[source])
 
 func _piece(parent: Node3D, mesh: Mesh, at: Vector3, dims: Vector3, tint: Color) -> MeshInstance3D:
 	var piece := MeshInstance3D.new()

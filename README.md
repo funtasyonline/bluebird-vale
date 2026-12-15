@@ -42,6 +42,8 @@ In Gion, talk to the attendant inside. Visit the [Healer](docs/funtasy/inside-gi
 
 Choose **Buy equipment** at a workshop counter to compare levels **1, 5 and 10**. Hover over a piece to compare it with what you’re wearing. Click its price to buy it, then equip it from **Inventory**. Your class and level must qualify for the piece.
 
+[Compare the three tiers in the bag and on a traveler](docs/funtasy/gion-review/gear-tiers.png). Level 1 uses leather and copper, level 5 adds teal and silver, and level 10 pairs indigo with gold trim and ruby accents. You can mix tiers in the same outfit.
+
 | Workshop | Equipment |
 | --- | --- |
 | Carpenter #14 | Diviner wands and staves, carved pendants and rings for all classes |

@@ -221,7 +221,7 @@ func _arm(side: int, skin: Color, coat: Color, armour: bool, job: String, ring: 
 	if side == -1 and armed:
 		_weapon(hand, job)
 
-func _weapon(hand: Node3D, job: String, tint := Color.TRANSPARENT) -> Node3D:
+func _weapon(hand: Node3D, job: String, tint := Color.TRANSPARENT, finish: Dictionary = {}) -> Node3D:
 	var hilt := joint(hand, Vector3(0, 0.018, 0.038))
 	hilt.name = "Hilt"
 	if role == "head" or job == "Diviner":
@@ -234,29 +234,30 @@ func _weapon(hand: Node3D, job: String, tint := Color.TRANSPARENT) -> Node3D:
 		oval(hilt, -0.033, 1.068, 0.085, 0.052, 0.052, 0.052, Color.WHITE)
 		return hilt
 	hilt.rotation = Vector3(1.48, -0.36, 0.274)
+	var trim: Color = finish.get("trim",BRASS)
+	var steel: Color = tint if tint.a > 0.0 else finish.get("edge",SILVER)
 	if job in ["axe","blade"]:
-		var edge := tint if tint.a > 0.0 else SILVER
-		stripe(hilt,Vector3.DOWN*.21,Vector3.UP*.73,.072,LEATHER)
-		oval(hilt,0,-.19,0,.13,.11,.13,BRASS)
+		stripe(hilt,Vector3.DOWN*.21,Vector3.UP*.73,.072,finish.get("wood",LEATHER))
+		oval(hilt,0,-.19,0,.13,.11,.13,trim)
 		if job == "axe":
+			var plate: Color = tint if tint.a > 0.0 else finish.get("plate",SILVER)
 			for side: float in [-1.,1.]:
 				var wing := joint(hilt,Vector3(0,.63,0))
 				wing.rotation.z = PI*.5*side
-				taper(wing,Vector3.UP*.135,Vector3(.44,.26,.13),.56,.21,edge,6)
-				oval(wing,0,.25,0,.51,.095,.09,IVORY)
-			oval(hilt,0,.63,0,.19,.2,.16,GOLD)
+				taper(wing,Vector3.UP*.135,Vector3(.44,.26,.13),.56,.21,plate,6)
+				oval(wing,0,.25,0,.51,.095,.09,finish.get("edge",IVORY))
+			oval(hilt,0,.63,0,.19,.2,.16,finish.get("trim",GOLD))
 		else:
-			oval(hilt,0,.15,0,.33,.10,.17,BRASS)
+			oval(hilt,0,.15,0,.33,.10,.17,trim)
 			for n in 5:
 				var curve := joint(hilt,Vector3(n*n*.006,.24+n*.15,0))
 				curve.rotation.z = -.08*n
-				taper(curve,Vector3.ZERO,Vector3(.24,.20,.094),.04 if n==4 else .53,.47,edge,4)
+				taper(curve,Vector3.ZERO,Vector3(.24,.20,.094),.04 if n==4 else .53,.47,steel,4)
 		return hilt
 	var length := 0.853 if job == "Soldier" else 0.46
-	stripe(hilt, Vector3.DOWN * 0.181, Vector3.UP * 0.175, 0.08, SOLE)
-	oval(hilt, 0, -0.164, 0, 0.131, 0.138, 0.131, BRASS)
-	oval(hilt, 0, 0.167, 0, 0.446, 0.073, 0.121, BRASS)
-	var steel := tint if tint.a > 0.0 else SILVER
+	stripe(hilt, Vector3.DOWN * 0.181, Vector3.UP * 0.175, 0.08, finish.get("leather",SOLE))
+	oval(hilt, 0, -0.164, 0, 0.131, 0.138, 0.131, trim)
+	oval(hilt, 0, 0.167, 0, 0.446, 0.073, 0.121, trim)
 	taper(hilt, Vector3(0, 0.184 + length * 0.37, 0), Vector3(0.198, length * 0.74, 0.098), 0.381, 0.56, steel, 4)
 	taper(hilt, Vector3(0, 0.184 + length * 0.87, 0), Vector3(0.198, length * 0.26, 0.098), 0, 0.381, steel, 4)
 	return hilt

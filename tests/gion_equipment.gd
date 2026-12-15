@@ -138,6 +138,7 @@ func _visit_shop(shop: String, job: String, level: int, item: String) -> void:
 	await click_control(game.hud.panels.item_action)
 	var saved := _resume()
 	check(saved.is_equipped(item) and saved.bag_count(starter) == 1,"Swap and preserve the village head's gift")
+	await shot(shop + "-equipped")
 	game.hud.panels.close_all()
 
 func run() -> void:

@@ -6,6 +6,7 @@ signal pet_fed(id: String)
 signal drop_egg_requested
 signal field_skill(id: String)
 const Data = preload("res://scripts/profile.gd")
+const GearIcons = preload("res://scripts/gear_icons.gd")
 const Vendor = preload("res://scripts/vendor.gd")
 const SkillBook = preload("res://scripts/skill_book.gd")
 const Combat = preload("res://scripts/combat.gd")
@@ -623,6 +624,7 @@ func choose_pet(id: String) -> void:
 
 func item_icon(key: String) -> Texture2D:
 	var id := Data.base_id(key)
+	if id in Data.ShopGear.ITEMS: return GearIcons.icon(id)
 	if id in Data.CustomItems.items: return Data.CustomItems.icon(Data.CustomItems.items[id].icon)
 	if id in LOOT_ICONS: return Catalog.icon(id)
 	# A restricted item still needs its own icon in the inventory.

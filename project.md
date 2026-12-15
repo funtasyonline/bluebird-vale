@@ -49,6 +49,7 @@ After importing in Godot 4.8, run these additional checks from the project direc
 godot --headless --fixed-fps 60 --script res://tests/gion_stories.gd
 godot --headless --fixed-fps 60 --script res://tests/gion_rooms.gd
 godot --headless --fixed-fps 60 --script res://tests/gion_equipment.gd
+godot --resolution 1200x852 --fixed-fps 60 --script res://tests/gear_tiers.gd -- --shots=review
 godot --headless --fixed-fps 60 --script res://tests/village_rooms.gd
 godot --resolution 1440x900 --fixed-fps 60 --script res://tests/traveler_lineup.gd -- --shots=review
 ~~~

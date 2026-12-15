@@ -1,6 +1,7 @@
 extends RefCounted
 ## Art bindings for all playable bodies. Profile saves item IDs only.
 const Data = preload("res://scripts/profile.gd")
+const Finish = preload("res://scripts/gear_finish.gd")
 
 # A visual can span several pivots. Source names are shared with the Blender kit.
 const LAYERS := {
@@ -66,21 +67,23 @@ const ATTACHMENTS := {
 
 # Restrict elemental colors to the item that owns each swatch. Linen and
 # Jade are also used on the base body, hats, jewelry and other equipment.
-static func _item_dyes(visual: String, dyes: Dictionary) -> Dictionary:
+static func _item_dyes(visual: String, dyes: Dictionary, level: int) -> Dictionary:
+	if level:
+		dyes = dyes.merged(Finish.swatches(visual,level),true)
 	var arms: Color = dyes.get("arms",Color.TRANSPARENT)
 	var armor: Color = dyes.get("armor",Color.TRANSPARENT)
 	if arms.a > 0.0 and visual in ["staff","wayfarer_staff"]:
-		return dyes.merged({"Walnut":arms.darkened(.16),"Jade":arms})
+		return dyes.merged({"Walnut":arms.darkened(.16),"Jade":arms},true)
 	if armor.a > 0.0:
 		match visual:
 			"armour":
 				return dyes.merged({"Pigment_425775":armor.darkened(.38),"Pigment_98b6c2":armor,
-					"Linen":armor.darkened(.19)})
+					"Linen":armor.darkened(.19)},true)
 			"robe":
 				return dyes.merged({"Pigment_44377c":armor.darkened(.17),"Pigment_6555a8":armor,
-					"Pigment_291f51":armor.darkened(.42)})
+					"Pigment_291f51":armor.darkened(.42)},true)
 			"jerkin":
-				return dyes.merged({"Honey":armor,"Pigment_ab7447":armor.lightened(.12)})
+				return dyes.merged({"Honey":armor,"Pigment_ab7447":armor.lightened(.12)},true)
 			"wayfarer_tunic":
 				return dyes.merged({"Linen":armor})
 	return dyes
@@ -88,9 +91,13 @@ static func _item_dyes(visual: String, dyes: Dictionary) -> Dictionary:
 static func apply(figure, equipment: Dictionary, job: String, dyes: Dictionary) -> void:
 	var body: Node3D = figure.body
 	var worn := {}
+	var levels := {}
 	for slot: String in equipment:
-		var visual := Data.gear_visual(equipment[slot],job)
-		if not visual.is_empty(): worn[slot] = visual
+		var id := Data.base_id(equipment[slot])
+		var visual := Data.gear_visual(id,job)
+		if visual.is_empty(): continue
+		worn[slot] = visual
+		levels[visual] = Data.ShopGear.ITEMS.get(id,{}).get("equip_level",0)
 	var weapon: String = worn.get("weapon","")
 	var right_hand: bool = weapon == "staff" or ATTACHMENTS.get(weapon,{}).has("GripR")
 	figure.armed = not weapon.is_empty()
@@ -104,21 +111,22 @@ static func apply(figure, equipment: Dictionary, job: String, dyes: Dictionary) 
 		for part: String in LAYERS[visual]:
 			var layer := body.find_child(part,true,false) as Node3D
 			layer.visible = visual in active
-			if layer.visible and visual == "armour" and dyes.has("armor"):
-				figure._paint_model(layer,_item_dyes(visual,dyes))
+			if layer.visible and (levels[visual] or (visual == "armour" and dyes.has("armor"))):
+				figure._paint_model(layer,_item_dyes(visual,dyes,levels[visual]))
+				if part != "Doublet": Finish.decorate(figure,layer,visual,levels[visual])
 	for slot: String in BASE:
 		for part: String in BASE[slot]:
 			body.find_child(part,true,false).visible = not worn.has(slot)
 	for visual: String in active:
 		var mounts: Dictionary = ATTACHMENTS.get(visual,{})
 		if mounts.is_empty(): continue
-		var colors := _item_dyes(visual,dyes)
+		var colors := _item_dyes(visual,dyes,levels[visual])
 		for pivot: String in mounts:
 			if pivot in ["Elbow","Knee","Foot"]:
 				for label in ["L","R"]:
-					_mount(figure,visual,pivot+label,mounts[pivot],colors,worn)
+					_mount(figure,visual,pivot+label,mounts[pivot],colors,worn,levels[visual])
 			else:
-				_mount(figure,visual,pivot,mounts[pivot],colors,worn)
+				_mount(figure,visual,pivot,mounts[pivot],colors,worn,levels[visual])
 	for side: String in ["L","R"]:
 		# Cull just the trouser mesh under the full skirt, keeping the
 		# animated knee, ankle, and independent footwear visible.
@@ -139,22 +147,26 @@ static func apply(figure, equipment: Dictionary, job: String, dyes: Dictionary) 
 			var palm := grip if grip.visible else rest
 			if book_hand: palm = book_hand
 			var mesh := palm.get_node(String(palm.name)+"_Art") as MeshInstance3D
-			var leather: ShaderMaterial = figure._brush(PALMS[glove],.55,"Honey")
+			var finish := Finish.palette(levels[glove])
+			var leather: ShaderMaterial = figure._brush(finish.get("leather",PALMS[glove]),.55,"Honey")
 			mesh.set_surface_override_material(0,leather)
 		if side == "R":
 			var staff := hand.get_node("Staff") as Node3D
 			staff.visible = weapon == "staff"
 			staff.transform = grip.transform
-			if staff.visible and dyes.has("arms"):
-				figure._paint_model(staff,_item_dyes(weapon,dyes))
+			if staff.visible and (levels[weapon] or dyes.has("arms")):
+				figure._paint_model(staff,_item_dyes(weapon,dyes,levels[weapon]))
+				Finish.decorate(figure,staff,weapon,levels[weapon])
 		elif grip.visible:
 			if weapon in ["sword","dagger","axe","blade"]:
-				var hilt: Node3D = figure._weapon(hand,{"sword":"Soldier","dagger":"Journeyman"}.get(weapon,weapon),dyes.get("arms",Color.TRANSPARENT))
+				var hilt: Node3D = figure._weapon(hand,{"sword":"Soldier","dagger":"Journeyman"}.get(weapon,weapon),
+					dyes.get("arms",Color.TRANSPARENT),Finish.palette(levels[weapon]))
+				Finish.decorate(figure,hilt,weapon,levels[weapon])
 				hilt.transform = grip.transform
 			var ring := hand.get_node("Ring") as Node3D
 			ring.transform = grip.transform * Transform3D(Basis(Vector3.RIGHT,PI/2),Vector3(-.079,-.026,.027))
 
-static func _mount(figure, visual: String, pivot: String, scene: PackedScene, dyes: Dictionary, worn: Dictionary) -> void:
+static func _mount(figure, visual: String, pivot: String, scene: PackedScene, dyes: Dictionary, worn: Dictionary, level: int) -> void:
 	var part := scene.instantiate() as Node3D
 	var anchor := pivot
 	if pivot == "OffHand":
@@ -174,6 +186,8 @@ static func _mount(figure, visual: String, pivot: String, scene: PackedScene, dy
 		part.scale = Vector3(1.028,1.014,1.028)
 		part.position.y = .016
 	figure._paint_model(part,dyes)
+	if not pivot.begins_with("Foot"):
+		Finish.decorate(figure,part,visual,level)
 	if visual == "wayfarer_staff" and dyes.has("Jade"):
 		# The large jewel is painted into the same atlas as the face and boots.
 		var crown := part.find_child("Crown_Paint",true,false) as MeshInstance3D
