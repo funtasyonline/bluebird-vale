@@ -1,0 +1,38 @@
+name: Gion playtest
+on:
+  push:
+    branches: [checks/gion-doors-and-cast]
+permissions: {}
+jobs:
+  playtest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Read the public game source for this revision
+        run: |
+          git clone -q --depth 1 --branch "$GITHUB_REF_NAME" https://github.com/funtasyonline/bluebird-vale.git game
+          test "$(git -C game rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Verify the official Godot 4.8 release
+        run: |
+          dist=https://github.com/godotengine/godot-builds/releases/download/4.8-stable
+          file=Godot_v4.8-stable_linux.x86_64.zip
+          curl --fail -sSL "$dist/SHA512-SUMS.txt" -o sums.txt
+          curl --fail -sSL "$dist/$file" -o "$file"
+          grep -F "$file" sums.txt | sha512sum -c -
+          unzip -q "$file"
+          mv Godot_v4.8-stable_linux.x86_64 godot
+      - name: Import game
+        run: |
+          ./godot --headless --path game --import > import.log 2>&1
+          grep -E 'SCRIPT ERROR|ERROR:|Parse Error|GDScript' import.log | head -80 || true
+      - name: Test field, quests and characters
+        working-directory: game
+        run: |
+          failed=0
+          for name in arrival gion_rooms gion gion_roster skill_book work_skills milestone2 cast_rig; do
+            if ! timeout 100 ../godot --headless --fixed-fps 60 --quit-after 8000 --script res://tests/$name.gd > ../$name.log 2>&1; then failed=1; fi
+            echo "$name"
+            head -45 ../$name.log
+            if grep -q 'SCRIPT ERROR' ../$name.log; then failed=1; fi
+          done
+          exit $failed
