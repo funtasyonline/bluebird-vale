@@ -153,8 +153,8 @@ func _live() -> void:
 	await tap(KEY_F11)
 	await tap(KEY_F7)
 	await until_acted()
-	await game.return_from_battle()
-	await process_frame
+	check(a.fight.outcome=="Escaped","Finish the encounter after calling the pet")
+	await until_revealed()
 	check(hero.magic_orb == null and game.world.ally.visible and game.world.ally.model == "dark_sheep","Return with just the follower")
 
 func run() -> void:
