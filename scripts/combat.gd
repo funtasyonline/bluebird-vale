@@ -165,7 +165,7 @@ func capsule_error(action: String, target: int) -> String:
 
 func action_name(action: String) -> String:
 	match action:
-		"skill": return Data.SKILL[profile.job]
+		"skill": return Data.SKILL.get(profile.job,"Untrained")
 		"magic": return borrowed_spell()
 		"seal","capsule_2","capsule_3": return profile.item_name(CAPSULE_ORDERS[action])
 	if action.begins_with("cast:"): return Data.Skills.get_skill(action.substr(5)).get("name","")
@@ -293,6 +293,7 @@ func borrowed_spell() -> String:
 
 func unavailable(action: String, target := -1) -> String:
 	if outcome!="": return "The battle has ended."
+	if action == "skill" and profile.job == "": return "Visit the class trainer in Gion."
 	if action == "skill" and profile.job == "Soldier": action = "cast:impact"
 	if action.begins_with("cast:"): return _cast_error(action,target)
 	if target!=-1 and not living(target): return "Choose a living enemy."
@@ -707,6 +708,9 @@ func _reward() -> void:
 	var journal := Data.Quests.cleared(profile,enemies,counts,participants,captured_ids)
 	quest_updates.append_array(journal.lines)
 	note("hero","hero","Gained %d XP and %d coins."%[player_xp,coins_awarded] + (" Level %d reached!"%profile.level if profile.level>start_level else ""))
+	if profile.apprentice and start_level < 10 and profile.level >= 10:
+		quest_updates.append("Class advancement · Meet Orin in Bluebird")
+		note("hero","hero","Visit Orin near Bluebird Town Center to choose your class.")
 	for required in profile.class_options().values():
 		if start_level < required and profile.level >= required:
 			quest_updates.append("Class advancement available  ·  Ctrl+X")

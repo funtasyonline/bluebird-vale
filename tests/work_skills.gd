@@ -111,13 +111,16 @@ func _storage(p: Data) -> void:
 	Data.save_root = test_dir
 
 func _goods(p: Data) -> void:
+	p.rest()
 	var panels = game.hud.panels
 	p.hp = 1
 	p.mp = 0
 	p.satiety = 20
 	for id in ["Fish Fillet","Ginger Tea","Rice Wine","Vinegar"]:
 		check(p.add_stack(id)==1 and p.bag_slots.has(id),"Receive "+id+" in Inventory")
-	check(p.consume_work_item("Fish Fillet") and p.satiety==50 and p.hp==13,"Cooked food restores food and health")
+	check(p.consume_work_item("Fish Fillet") and p.satiety==50 and p.hp==1,"Cooked food starts recovery")
+	p.advance_time(150)
+	check(p.hp == 13,"Cooked meal finishes over time")
 	check(p.consume_work_item("Ginger Tea") and p.hp>13,"Remedies restore health")
 	check(p.consume_work_item("Rice Wine") and p.mp>0,"Brewing restores mana")
 	check(not p.consume_work_item("Vinegar") and p.quantity("Vinegar")==1,"Recipe-only supplies cannot be drunk")
@@ -319,7 +322,7 @@ func run() -> void:
 	await _click("Inventory")
 	check(game.hud.panels.item_key=="Fish" and game.hud.panels.windows.has("bag"),"The fishing recipe opens its catch in Inventory")
 	await tap(KEY_I)
-	await click_control(game.hud.conversation.icons[-1])
+	await click_control(game.hud.conversation.icons[1])
 	await _click("Processing")
 	await _click("Cooking")
 	await _click("Walk to site")

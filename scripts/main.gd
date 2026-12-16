@@ -204,15 +204,16 @@ func _process(delta: float) -> void:
 		_clock_elapsed -= tick
 		var before := profile.satiety
 		var praying := profile.prayer_ticks
+		var previous_hp := profile.hp
 		profile.advance_time(tick)
 		world.refresh_markers()
 		if profile.prayer_ticks != praying:
 			hud.refresh()
 			hud.panels.refresh()
 			if not profile.prayer_ticks: log_line("Prayer complete · %d MP" % profile.mp)
-		if profile.satiety!=before:
+		if profile.satiety!=before or profile.hp != previous_hp:
 			hud.refresh()
-			if profile.satiety in [20,0]: log_line("Click the Food bar for a meal.")
+			if profile.satiety!=before and profile.satiety in [20,0]: log_line("Eat food from your inventory to recover HP over time.")
 		if profile.minutes%60<tick: save()
 	_elapsed+=delta
 	if _elapsed>=0.24:
@@ -350,6 +351,19 @@ func interact(key: String) -> void:
 		"chest": _chest(key)
 		"npc":
 			if key!="tree": world.units[key].step_direction(world.hero.position-info.pos)
+			if key == "mentor":
+				_mentor()
+				return
+			if key == "guildmaster":
+				if profile.apprentice and profile.level >= 10:
+					hud.panels.close_all()
+					dispatch("work")
+				else:
+					var advice := "Your class is %s." % profile.current_class()
+					if profile.job == "": advice = "Visit Mae outside Gion Town Center first."
+					elif profile.apprentice: advice = "Return at level 10 to choose your class."
+					dialog(info.title,advice,"Thanks",close_modal,key)
+				return
 			if key in Areas.CustomNPCs.npcs:
 				NpcInteraction.talk(self,key)
 				return
@@ -384,6 +398,30 @@ func interact(key: String) -> void:
 				hud.panels.refresh()
 				if save(): dialog(info.title,"You and your companion are ready for the road. I’ve packed meals, herbs and capsules, too.","Thanks",close_modal,"keeper")
 			else: dialog(info.title,Areas.TALK[key],"Continue",close_modal,key if key!="tree" else "")
+
+func _mentor() -> void:
+	if profile.job != "":
+		dialog("Mae · Class trainer","Your path is %s. Orin trains level 10 apprentices near Bluebird Town Center." % profile.current_class(),"Thanks",close_modal,"mentor")
+		return
+	dialog("Mae · Class trainer","Choose your first technique. At level 10, visit Orin in Bluebird to specialize.","Close",close_modal,"mentor")
+	var card := modal.get_child(0)
+	card.get_node("Dialogue").size.y = 53
+	for i in Data.JOBS.size():
+		var path: String = Data.JOBS[i]
+		var choice := S.button(card,Rect2(91+i*127,85,124,34),Data.job_title(path),_offer_path.bind(path))
+		choice.tooltip_text = Data.SKILL[path]
+
+func _offer_path(path: String) -> void:
+	dialog("Apprentice "+Data.job_title(path),"%s At level 10, choose from these paths.\n%s\nThis choice is permanent." % [Data.DESCRIPTIONS[path],", ".join(Data.Skills.PATHS[path].keys())],"Begin apprenticeship",_train.bind(path),"mentor")
+
+func _train(path: String) -> void:
+	if not profile.enroll(path):
+		dialog("Mae · Class trainer",profile.error_message)
+		return
+	close_modal()
+	hud.panels.refresh()
+	hud.bar.refresh()
+	_changed("%s   ·   Learned %s" % [profile.current_class(),Data.SKILL[path]])
 
 func add_local_advice(key: String) -> void:
 	# The original directions and reputation balance are still available

@@ -133,7 +133,7 @@ func _journey() -> void:
 	press(game.modal,"Accept quest")
 	check(Journal.track(p,"orchard"),"Follow the hunt")
 	game._changed()
-	await click_control(game.hud.get_node("Journal"))
+	await click_control(game.hud.find_child("Journal",true,false))
 	if not check(game.modal!=null,"HUD book opens the journal"): return
 	await shot("journal")
 	press(game.modal,"Track & walk")

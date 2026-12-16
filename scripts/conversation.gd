@@ -4,8 +4,8 @@ signal submitted(channel: String,message: String,recipient: String)
 const Art = preload("res://scripts/hud_art.gd")
 const S = preload("res://scripts/skin.gd")
 const Data = preload("res://scripts/profile.gd")
-const MENU = ["status","work","book","friends","bag","map","emotes","motions","settings","work_skills"]
-const TIPS = ["Attributes · Ctrl+Z","Class skills · Ctrl+X","Pets · P","Friends","Inventory · I","Map · Ctrl+N","Emotes","Motions","Settings","Work Skills · W"]
+const MENU = ["status","work_skills","book","friends","bag","map","emotes","motions","settings"]
+const TIPS = ["Attributes · Ctrl+Z","Work Skills · W","Pets · P","Friends","Inventory · I","Map · Ctrl+N","Emotes","Motions","Settings"]
 const COLORS = {"Local":"fff0ce","Party":"89f8df","Whisper":"ffb4de","Guild":"b4d0ff","System":"ffdc86"}
 var profile: Data
 var channel := "Local"
@@ -43,15 +43,15 @@ func build(p: Data) -> void:
 			filters.draw_line(Vector2(5,y),Vector2(23,y),S.CREAM,1.5,true)
 			filters.draw_circle(Vector2([11,18,9][i],y),2.5,S.GOLD,true,-1,true)
 	)
-	selector = Art.keycap(rail,Rect2(36,4,83,27),"","Select channel",action.emit.bind("channel"),"glass")
+	selector = Art.keycap(rail,Rect2(36,4,28,27),"","Select channel",action.emit.bind("channel"),"glass")
 	selector.add_theme_font_size_override("font_size",12)
-	badge = S.tex(rail,Rect2(121,6,22,22),Art.texture("chat"))
-	edit = Art.field(rail,Rect2(146,4,268,27),"Type a message…",120)
+	badge = S.tex(selector,Rect2(3,2,22,22),Art.texture("chat"))
+	edit = Art.field(rail,Rect2(67,4,347,27),"Type a message…",120)
 	edit.text_submitted.connect(_send)
 	for i in MENU.size():
 		var icon: String = {"work":"skill","work_skills":"work"}.get(MENU[i],MENU[i])
 		icons.append(Art.keycap(rail,Rect2(5+i*31,33,29,29),icon,TIPS[i],action.emit.bind(MENU[i])))
-	recipient = Art.field(rail,Rect2(316,33,98,29),"Whisper to…",16)
+	recipient = Art.field(rail,Rect2(285,33,129,29),"Whisper to…",16)
 	recipient.tooltip_text = "Enter a name and press Enter to start a whisper."
 	recipient.text_submitted.connect(whisper)
 	select(channel)
@@ -74,9 +74,10 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func select(value: String) -> void:
 	channel = value
-	selector.text = value + " ▾"
+	selector.tooltip_text = value + " · Select channel"
+	selector.accessibility_name = selector.tooltip_text
 	badge.texture = Art.texture({"Local":"chat","Whisper":"mail","Party":"Party","Guild":"friends"}[channel])
-	edit.placeholder_text = "Message %s…" % value.to_lower() if value!="Local" else "Type a message…"
+	edit.placeholder_text = "Message %s…" % value.to_lower() if value!="Local" else "Local message…"
 
 func whisper(traveler: String) -> void:
 	recipient.text = traveler

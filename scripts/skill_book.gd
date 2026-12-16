@@ -82,6 +82,7 @@ func refresh() -> void:
 	if not profile.testing_skills():
 		for path in [profile.job,profile.current_class(),profile.specialization]:
 			if path!="" and not by_class.has(path): by_class[path]=[]
+		if profile.apprentice: by_class[profile.current_class()] = by_class[profile.job]
 		var options := profile.class_options()
 		for path in options:
 			if profile.level>=options[path] and not by_class.has(path): by_class[path]=[]
@@ -99,6 +100,23 @@ func _paths(by_class: Dictionary) -> void:
 	var column := S.plate(self,Rect2(0,29,194,331),"inset")
 	if profile.testing_skills():
 		_test_paths(column)
+		return
+	if profile.job == "" or profile.apprentice:
+		S.label(column,Rect2(5,5,184,26),"Class path",14,S.GOLD,true,true)
+		if not profile.apprentice:
+			_text(column,Rect2(10,34,174,114),"Meet Mae outside Gion Town Center to choose an apprenticeship.",S.CREAM)
+			return
+		var promotions := profile.class_options()
+		_text(column,Rect2(10,32,174,58),"Basic technique\n%s" % Data.SKILL[profile.job],S.CREAM)
+		if profile.level >= 10 and not promotions.is_empty():
+			_text(column,Rect2(10,89,174,45),"Orin · Level 10 training",S.GOLD)
+			var row_y := 142
+			for path in promotions:
+				_path_button(column,Rect2(22,row_y,150,26),path,false)
+				row_y += 28
+			_advancement(column,Skills.PATHS[profile.job])
+		else:
+			_text(column,Rect2(10,102,174,125),"At level 10, speak to Orin near Bluebird Town Center to choose your class.",S.PALE)
 		return
 	S.label(column,Rect2(5,1,33,23),"Level",11,S.PALE,true)
 	S.label(column,Rect2(40,1,148,23),"Class path",14,S.GOLD,true,true)
@@ -169,7 +187,7 @@ func _advancement(column: Panel, paths: Dictionary) -> void:
 			_text(footer,Rect2(5,2,174,30),"Ready to advance",S.GOLD)
 			S.button(footer,Rect2(6,32,172,26),"Choose this class",_confirm.bind(true),true)
 		return
-	var message := "You keep the skills of both earlier classes."
+	var message := "Visit the class master in Bluebird." if profile.apprentice else "You keep the skills of both earlier classes."
 	if selected_class in options:
 		message = "%s unlocks at level %d." % [selected_class,options[selected_class]]
 	elif selected_class in paths.values() and profile.current_class() == profile.job:
@@ -223,6 +241,15 @@ func _skills(rows: Array) -> void:
 		SkillDrag.attach(b,profile,row)
 		S.label(b,Rect2(230,1,54,24),state,11,S.GOLD if learned else CAUTION,true)
 	if rows.is_empty():
+		if profile.apprentice and selected_class==profile.current_class():
+			var title: String = Data.SKILL[profile.job]
+			var spell := profile.job=="Diviner"
+			var basic := S.button(column,Rect2(6,36,286,34),title,_preview.bind(selected_class))
+			S.tex(basic,Rect2(15,3,28,28),S.texture("magic" if spell else "skills"))
+			basic.tooltip_text = "Drag onto a traveler shortcut."
+			SkillDrag.attach(basic,profile,{"action":"skill","name":title})
+			_text(column,Rect2(25,92,248,102),Data.DESCRIPTIONS[profile.job]+"\n\nDrag the technique onto your shortcut bar.",S.CREAM)
+			return
 		var message := "Choose this class to learn its skills." if selected_class in profile.class_options() else "No skills learned yet."
 		S.label(column,Rect2(6,111,286,48),message,13,S.CREAM,true)
 	else:

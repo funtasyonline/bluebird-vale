@@ -332,7 +332,6 @@ func run() -> void:
 	await click_control(game.entry.walk_toggle)
 	check(viewer.walk,"Walk preview is animated")
 	game.entry.cycle("Race",1)
-	game.entry.cycle("Apprenticeship",1)
 	game.entry.cycle("Trim dye",1)
 	game.entry.cycle("Sex",1)
 	game.entry.cycle("Looks",1)
@@ -344,11 +343,7 @@ func run() -> void:
 	check(viewer.walk and viewer.facing == facing and game.entry.swatch.color.is_equal_approx(game.entry.draft.hair_color),"Dye and race edits preserve turn and gait")
 	await click_control(game.entry.walk_toggle)
 	check(not viewer.walk,"Stand returns to idle")
-	game.entry.spend(0,1)
-	game.entry.spend(2,1)
-	game.entry.spend(5,1)
-	game.entry.spend(4,1)
-	check(game.entry.draft.bonus == [1,0,1,0,0,1],"Creation enforces the three-point budget")
+	check(game.entry.draft.bonus == [0,0,0,0,0,0],"Creation has no bonus points")
 	game.entry.name_edit.text = "  "
 	game.entry.confirm()
 	check(game.entry.stage=="create","Reject empty traveler name")
@@ -361,7 +356,7 @@ func run() -> void:
 		finish()
 		return
 	var p: Data = game.profile
-	check(p.race=="Elf" and p.job=="Diviner" and p.dye==1,"Creator selections survive entry")
+	check(p.race=="Elf" and p.job=="" and p.dye==1,"Creator selections survive entry")
 
 	check(p.area=="town" and p.feminine and p.nickname=="Finch" and p.hair_color.a==1,"Creator appearance and starting area")
 	check(p.claimed.is_empty() and p.equipment.is_empty() and not p.egg and not p.can_recruit(),"No quest gear or pets")
@@ -369,6 +364,9 @@ func run() -> void:
 	p.starter_pool=["hare"]
 	await _settle()
 	await _match_view("01-town-center")
+	check(p.hp==p.max_hp() and p.mp==p.max_mp(),"Start with the selected race’s HP and MP")
+	check(p.bag_slots.is_empty() and p.meals==0 and p.herbs==0 and p.stones==0 and _resume().bag_slots.is_empty(),"Empty starting inventory, even on reload")
+	p.add_stack("herb")
 	await _controls()
 	var floor_point := Vector2(711.25,565.75)
 	await floor_click(floor_point)
@@ -460,6 +458,10 @@ func run() -> void:
 		finish()
 		return
 	await _match_view("14-gion")
+	await _visit("mentor")
+	press(game.modal,"Diviner")
+	press(game.modal,"Begin apprenticeship")
+	check(_resume().apprentice and p.job == "Diviner" and not p.knows("prayer"),"Train as Diviner in Gion")
 	await _visit("bluebird")
 	press(game.modal,"Visit Bluebird")
 	await _settle()

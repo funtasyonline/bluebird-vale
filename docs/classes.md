@@ -12,13 +12,15 @@ The first test session for a slot starts from the regular traveler if one exists
 
 ## Normal progression
 
+Regular characters begin untrained. After the village quest, [Mae outside Gion Town Center](funtasy/training/mentor.webp) teaches **Impact** to a Warrior, **Fire Bolt** to a Diviner or **Feint** to a Journeyman. The save and skill tables use the key `Soldier` for Warrior. Apprentices retain their one technique until they qualify with [Orin in Bluebird](funtasy/training/guild.webp) at level 10 or later.
+
 Open **Ctrl+X** in the field. Select a class on the left to see its skills on the right. Select a skill to see its cost, targets and next requirement. At level 10, use **Choose this class** and **Confirm**. The choice is permanent for that traveler. Return at level 60 to confirm the matching advanced class. Both promotions keep the skills you already learned.
 
 | Start | Level 10 | Level 60 | What to try |
 | --- | --- | --- | --- |
-| Soldier | Axeman | Berserker | Break evasion with Windy Axe, then hit neighboring enemies with Axe Rain. |
-| Soldier | Bladesman | Blade Master | Sweep a row with Lightning Blade. Prepare Crit Hit before a stronger attack. |
-| Soldier | Swordsman | Swordsage | Use Flying Sword on one target or take a counter stance against a pack. |
+| Warrior | Axeman | Berserker | Break evasion with Windy Axe, then hit neighboring enemies with Axe Rain. |
+| Warrior | Bladesman | Blade Master | Sweep a row with Lightning Blade. Prepare Crit Hit before a stronger attack. |
+| Warrior | Swordsman | Swordsage | Use Flying Sword on one target or take a counter stance against a pack. |
 | Journeyman | Beastmaster | Beastlord | Observe the pack, raise the capture limit and coordinate attacks with your pet. |
 | Journeyman | Martial Artist | Kung Fu Master | Unequip your weapon to use fist techniques. Heal with Force or Qi. |
 | Journeyman | Trader | Merchant Prince | Earn more coins, bribe a foe, or spend coins to attack a row or pack. |
@@ -52,6 +54,10 @@ This offline build uses traveler level for skill rank, including Whip. Each entr
 
 The [Soldier](https://wmomusic.org/fl1/fl1global/Skill_Pages/skills-soldier.php), [Journeyman](https://wmomusic.org/fl1/fl1global/Skill_Pages/skills-journeyman.php) and [Diviner](https://wmomusic.org/fl1/fl1global/Skill_Pages/skills-diviner.php) tables supply 178 class entries, including separate versions of shared spells. The local C# spell handlers and teacher tables also supply Priest Town Portal and Pontifex Flame Blast. Guide ranks control unlocking. Successful FOE cast costs apply where a corresponding action exists. The [catalog](../scripts/class_skills.gd) distinguishes the two Burning Blade entries by class and cost.
 
+[Warrior playback](../scripts/warrior_cast.gd) moves the fighter into contact and alternates the swing direction for each combo. The animation completes even if the resolver ends a combo on a knockout. The final damage result appears with the last swing and the extra motion deals no further damage.
+
+[Spell art](../scripts/spell_art.gd) uses the same impact timings as the combat events. Light spells use crosses, wings and halos. Dark spells draw chains, eyes, horns and draining wisps. The five elemental schools use different shapes and motion. Higher ranks add local light and detail. Fireball, Blizzard and Prayer retain their own choreography.
+
 The [FOE implementation notes](foe-formulas/vale.md) explain damage, healing, status effects and the remaining Vale mechanics. The [skill list](foe-formulas/vale-skills.csv) links each class entry to its source. The game uses the maps, species and local party snapshots available here. Field heals affect the active traveler. Party effects in combat apply to the current encounter and leave other save slots unchanged. Enemies that flee pay no rewards. Online and PvP rules are outside this build.
 
 ## Verification
@@ -60,7 +66,7 @@ Run the following from the repository root with Godot 4.8 available as `godot`. 
 
 ```powershell
 godot --headless --import
-foreach ($test in 'foe_formulas','foe_physical','foe_spells','foe_effects','skill_testing','skill_testing_battle','skill_testing_field','skill_testing_ui','skill_catalog','skill_execution','class_rules','skill_book','skill_menu','skill_field','skill_icons','skill_drag','prayer_preview','mage_playback') {
+foreach ($test in 'training_and_effects','foe_formulas','foe_physical','foe_spells','foe_effects','skill_testing','skill_testing_battle','skill_testing_field','skill_testing_ui','skill_catalog','skill_execution','class_rules','skill_book','skill_menu','skill_field','skill_icons','skill_drag','prayer_preview','mage_playback') {
     godot --headless --fixed-fps 60 --script "res://tests/$test.gd"
     if ($LASTEXITCODE) { throw "$test failed" }
 }

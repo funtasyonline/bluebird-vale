@@ -42,14 +42,87 @@ static func fit(body: Node3D, head: Node3D, kind: String, feminine: bool, id: St
 			_fit_human_head(head,id)
 			return
 		"elf":
-			body.scale = Vector3(.80 if feminine else .87,1.07,.90)
+			body.scale = Vector3(.715 if feminine else .768,1.155,.806)
 		"dwarf":
-			body.scale = Vector3(.90,.84,.91) if feminine else Vector3(.98,.86,.96)
-			if id == "Teddy": body.scale = Vector3(1.035,.84,.98)
+			body.scale = Vector3(1.056,.746,1.025) if feminine else Vector3(1.18,.762,1.08)
+			if id == "Teddy": body.scale = Vector3(1.236,.734,1.12)
 	head.set_disable_scale(true)
+	_species_head(head,kind,id)
 
-# Only Human looks use the custom haircut and expression adjustments.
-# Elf and Dwarf portraits include their own brows, ears, curls and hairpins.
+# Work in the local coordinates of the sculpt. Keep one derived mesh per
+# look, sharing its original UVs and material slots across instances.
+static func _species_head(head: Node3D, kind: String, id: String) -> void:
+	var part := head.get_node("Head_Art") as MeshInstance3D
+	var elf := kind == "elf"
+	part.scale = Vector3(.986,1.,1.) if elf else Vector3(1.035,1.,1.)
+	var eyes := head.get_node("Eyes/Eyes_Art") as MeshInstance3D
+	eyes.scale = Vector3(1.045,.79,1.) if elf else Vector3(.99,.84,1.)
+	if not clean_heads.has(id):
+		var mesh := ArrayMesh.new()
+		for i in part.mesh.get_surface_count():
+			var source := part.mesh.surface_get_material(i)
+			var tag := source.resource_name
+			if tag in ["Gold","Gilt","Antique","Jade","Brass","Trim","Honey"]: continue
+			if tag.begins_with("Pigment_") and tag!="Pigment_713029": continue
+			var arrays := part.mesh.surface_get_arrays(i)
+			var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			for v in points.size():
+				var p := points[v]
+				var side := signf(p.x)
+				if tag in ["Skin","SkinBlush"]:
+					# Sweep the ear tips above the hair and taper the elven jaw.
+					var reach := smoothstep(.335,.58 if elf else .445,absf(p.x))
+					if elf:
+						p.x += side*.236*reach
+						p.y += .177*reach
+						p.z -= .082*reach
+						p.x *= 1. - .20*(1.-smoothstep(-.05,.15,p.y))
+					else:
+						p.x += side*.046*reach
+						p.y -= .038*reach
+						p.x *= 1. + .10*(1.-smoothstep(.02,.155,p.y))
+				elif tag == "HairDeep":
+					p.y += (.042 if elf else .019)*smoothstep(.05,.2,absf(p.x))
+				elif tag.begins_with("Hair"):
+					var high := smoothstep(.36,.78,p.y)
+					if elf:
+						p.z -= high*(.148 if id in ["Elias","Hazel"] else .092)
+						p.y += high*.053
+						p.y -= smoothstep(.26,.46,-p.z)*(.32 if id=="Elias" else .12)
+					else:
+						p.x *= 1. + high*.10
+						p.y -= high*(.121 if id=="Kilroy" else .06)
+				points[v] = p
+			arrays[Mesh.ARRAY_VERTEX] = points
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+			mesh.surface_set_material(mesh.get_surface_count()-1,source)
+		clean_heads[id] = mesh
+	part.mesh = clean_heads[id]
+
+static func _features(f, hair: Color, skin: Color, id: String) -> void:
+	var dwarf: bool = f.kind == "dwarf"
+	var masculine := id in ["Kilroy","Teddy"]
+	if dwarf:
+		var size := .158 if masculine else .121
+		f.oval(f.head,0,.105,.375,size,size*.78,size*.92,skin.lerp(Color("#b45033"),.17))
+		for s in [-1.,1.]:
+			f.stripe(f.head,Vector3(s*.047,.26,.365),Vector3(s*.206,.293,.31),.054 if masculine else .031,hair.darkened(.45))
+			if masculine:
+				_lock(f,f.head,Vector3(s*.249,.105,.235),Vector3(s*.225,-.128,.296),.104,hair)
+		if masculine:
+			for j in 7:
+				var x := (j-3)*.066
+				var depth := .29-absf(x)*.32
+				var length := (.32 if id=="Kilroy" else .21) - absf(x)*.76
+				_lock(f,f.head,Vector3(x,.015,depth),Vector3(x*.79,-length,.392),.102,hair.darkened(.06 if j%2 else .16))
+	else:
+		for s in [-1.,1.]:
+			f.stripe(f.head,Vector3(s*.171,.22,.337),Vector3(s*.244,.267,.289),.021,hair.darkened(.63))
+		f.oval(f.head,0,.113,.369,.054,.084,.079,skin)
+	for i in 2:
+		f.arms[i].scale = Vector3(1.13,.936,1.14) if dwarf else Vector3(.93,1.042,.93)
+
+
 static var clean_heads:Dictionary={}
 static func _fit_human_head(head: Node3D, id: String) -> void:
 	var part:=head.get_node("Head_Art") as MeshInstance3D
@@ -183,6 +256,7 @@ static func tailor(f,look:Array,dye:Color,skin:Color,gear:Dictionary,hair:Color)
 	if id in ["Teddy","Faye","Faith","Ariel"]: boots=Color("322727")
 	if id=="Faye": fabric=white
 	if id=="Faith": fabric=cocoa
+	if f.kind in ["elf","dwarf"]: _features(f,hair,skin,id)
 	if f.kind == "human" and id!="Rowan":
 		var iris:=f.eyes.get_node("Eyes_Art") as MeshInstance3D
 		var hazel:=Color("936236") if id=="Tobi" else Color("69493b")

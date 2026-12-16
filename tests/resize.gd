@@ -80,7 +80,7 @@ func run() -> void:
 	check(mark.is_visible_in_tree() and mark.state=="!","Jeff offers the tutorial above his name")
 	check(game.world._at(mark.get_global_rect().get_center())=="head","Clicking the sign targets Jeff")
 	await _visit("head",true)
-	await click_caption(game.modal,"Accept quest")
+	await answer_head(1,1)
 	check(not mark.visible,"An accepted quest no longer shows as new")
 	check(game.profile.quest=="active","Objective walk and accept via UI")
 	await click_control(game.hud.quest)
@@ -89,7 +89,7 @@ func run() -> void:
 	await click_control(game.hud.quest)
 	await until_still()
 	await click_caption(game.modal,"Continue")
-	check(game.profile.bag_slots.has("weapon"),"Claim reward by clicking objective")
+	check(game.profile.bag_slots.has("gion_wand"),"Claim reward by clicking objective")
 	# Allow the chest reward sound to finish before tearing down the audio player.
 	while game.cue.playing: await process_frame
 	await process_frame

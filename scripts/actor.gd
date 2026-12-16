@@ -30,6 +30,10 @@ var work_time := 0.0
 var work_motion: WorkMotion
 var prayer_pose := 0.0
 var cast_weight := 0.
+var swing := 0.
+var windup := 0.
+var swing_side := 1.
+var overhand := false
 var cast_melee := false
 var phase := 0.0
 var facing := 1
@@ -89,12 +93,12 @@ func _stage() -> void:
 			varying vec4 tint;
 			void vertex(){ tint = COLOR; }
 			void fragment() {
-				vec2 d = TEXTURE_PIXEL_SIZE * 1.15;
+				vec2 d = TEXTURE_PIXEL_SIZE * 1.63;
 				vec4 p = texture(TEXTURE, UV);
 				float rim = texture(TEXTURE, UV + vec2(d.x, 0.0)).a + texture(TEXTURE, UV - vec2(d.x, 0.0)).a
 					+ texture(TEXTURE, UV + vec2(0.0, d.y)).a + texture(TEXTURE, UV - vec2(0.0, d.y)).a;
-				float a = p.a + (1.0-p.a) * min(0.84, rim * 0.45);
-				COLOR = vec4(mix(vec3(0.105,0.052,0.083), p.rgb, p.a), a) * tint;
+				float a = p.a + (1.0-p.a) * min(0.94, rim * 0.61);
+				COLOR = vec4(mix(vec3(0.128,0.069,0.102), p.rgb, p.a), a) * tint;
 			}
 		""")
 		# Both gradients share a quad. A dense pool under the feet fades into
@@ -336,6 +340,17 @@ func _pose() -> void:
 		work_motion.pose(work_time)
 	elif prayer_pose > 0.:
 		_pray(prayer_pose)
+	elif (swing > 0. or windup > 0.) and figure.traveler:
+		var hand := figure.carry_hand
+		var twist := (windup*.68-swing*.8)*swing_side
+		figure.chest.rotation.y += twist
+		figure.chest.rotation.x += .28*swing-.18*windup
+		figure.head.rotation.y -= twist*.74
+		figure.arms[hand].rotation.x -= windup*(2.47 if overhand else 1.24) + .31*swing
+		figure.arms[hand].rotation.y -= twist*.64
+		figure.arms[hand].rotation.z += swing_side*(.77*windup-.27*swing)
+		figure.elbows[hand].rotation.x += .24*swing-.48*windup
+		figure.arms[1-hand].rotation.x += .68*swing-.81*windup
 	elif cast_weight>0. and figure.traveler:
 		var amount:=cast_weight
 		figure.chest.rotation.x-=.19*amount

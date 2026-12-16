@@ -4,7 +4,7 @@
 
 **Start with [Play.cmd](Play.cmd) or F5 in Godot 4.8.** Enter a local account name and a game-only password. The first login sets the password on this computer. To find previous characters, use the same local profile name as before. Choose **SnowWhite** on the server screen. An empty account goes straight to creation.
 
-The login, server and character screens use **Open Valley**. Compare [the 12 starters](docs/funtasy/gion-review/travelers.png) or [try Rowan and the Wayfarer kit](docs/cast/rowan/README.md#rowan-and-the-wayfarer-kit).
+The login, server and character screens use **Open Valley**. Compare [the 12 starters](docs/funtasy/training/travelers-front.webp) or [try Rowan and the Wayfarer kit](docs/cast/rowan/README.md#rowan-and-the-wayfarer-kit).
 
 **Jump straight into Gion** with [Play Gion.cmd](Play%20Gion.cmd) on Windows or open [Gion.tscn](scenes/Gion.tscn) in Godot 4.8 and press **F6**. This uses an isolated preview traveler. Press **Ctrl+N** to walk to a numbered pin or choose a destination from the map legend. [View all 25 landmarks](docs/funtasy/Gion-map.webp).
 
@@ -62,6 +62,14 @@ Select an item in **Inventory** to see its **Base price**. A normal store pays t
 
 Unequip gear before selling it. Bound gifts and the Beast Egg stay with you. Vendors buy herbs beyond the first three and basic capsules beyond the first five.
 
+## Gion through the day
+
+The outdoor clock drives the sunlight, dusk colors, lanterns and moonlight. Right-click the ground, an NPC or a pet to turn in place. Right-click another player to fill the whisper field. Party, trade and PvP still require an adjacent player.
+
+| Noon | Sunset | Night |
+| --- | --- | --- |
+| ![Gion at noon](docs/funtasy/training/gion-12.webp) | ![Gion at sunset](docs/funtasy/training/gion-18.webp) | ![Gion at night](docs/funtasy/training/gion-22.webp) |
+
 ## Gion companions
 
 New eggs have an equal chance to hatch a Wood Rat, Metal Slug, Water Spider, Fire Beetle, Earth Slime, Light Bull or Dark Sheep. You can also find all seven in Gion. Existing pets and eggs with a saved result stay with their travelers.
@@ -88,9 +96,9 @@ Left-click to move or interact. Click the objective for directions. **I** opens 
 
 ## Gather and craft in Gion
 
-Use **Ctrl+N** to walk to **#18 Fish Market**. Inside, speak to the fishmonger and choose **Work Skills → Learn Fishing**. Open your book with **W** or click the hammer beside the whisper box. The lesson is free. The book only lists recipes your learned trades can make at their current levels. Choose **Fishing → Fish → Walk to site**. At Lily Pond, click **Start**. Each four-second cycle adds a fish to your inventory. The **Working** title stays above your traveler until you press **Stop** to move again.
+Use **Ctrl+N** to walk to **#18 Fish Market**. Inside, speak to the fishmonger and choose **Work Skills → Learn Fishing**. Open your book with **W** or click the second icon below chat. The lesson is free. The book only lists recipes your learned trades can make at their current levels. Choose **Fishing → Fish → Walk to site**. At Lily Pond, click **Start**. Each four-second cycle adds a fish to your inventory. The **Working** title stays above your traveler until you press **Stop** to move again.
 
-Bring ten Mutton to **#11 Deli** to learn **Cooking**. Try **Processing → Cooking → Fish Fillet** next. Walk to the Deli, then start cooking. Press **I** to search your inventory, eat a fillet or equip crafted gear. The **Inventory** button in a recipe takes you to the finished item or an ingredient you already have. Click an ingredient to open its recipe if you have learned it. The [town map](docs/funtasy/Gion-map.webp) covers seven gathering sites.
+Bring ten Mutton to **#11 Deli** to learn **Cooking**. Try **Processing → Cooking → Fish Fillet** next. Walk to the Deli, then start cooking. Press **I** to search your inventory, eat a fillet or equip crafted gear. Eating fills the yellow Food meter and restores HP over time. A full traveler keeps the food for later. The **Inventory** button in a recipe takes you to the finished item or an ingredient you already have. Click an ingredient to open its recipe if you have learned it. The [town map](docs/funtasy/Gion-map.webp) covers seven gathering sites.
 
 [Watch all 30 trades in action](docs/funtasy/work-animations.mp4). Each site provides the tool shown in the recipe. Pick apples with scissors or till rice with a hoe. Your usual gear reappears when work pauses or you press **Stop**.
 
@@ -100,7 +108,15 @@ Bring ten Mutton to **#11 Deli** to learn **Cooking**. Try **Processing → Cook
 
 ## Choose a class
 
-Press **Ctrl+X** in the field to explore the [class paths and skills](docs/classes.md). In normal play, pick a specialization at level 10 and advance again at 60. Earlier skills stay available. The three errands from Stein, Angie and Katz in Gion give a new traveler enough XP for the first choice.
+Press **Ctrl+X** in the field to explore the [class paths and skills](docs/classes.md). New regular travelers start with an empty bag, race stats and no job. The village quest supplies the first gear and egg. After reporting back, step outside Town Center and speak to [Mae](docs/funtasy/training/mentor.webp).
+
+| Apprenticeship | First technique |
+| --- | --- |
+| Warrior | Impact |
+| Diviner | Fire Bolt |
+| Journeyman | Feint |
+
+At level 10, meet [Orin in Bluebird](docs/funtasy/training/guild.webp), just east of Town Center, and confirm a specialization. Advance again at 60. Earlier skills stay available. The three errands from Stein, Angie and Katz in Gion give a new traveler enough XP for the first choice.
 
 Press **F6** in battle to see your learned actions. [Drag a skill or spell](docs/funtasy/skill-drag.png) from the skill book or battle menu onto the bottom-right traveler bar to assign keys **1–8**. You can also click an empty slot and choose **Class skills**. [Prayer](docs/funtasy/prayer.mp4) is available only outside battle.
 
@@ -152,7 +168,7 @@ Run **[Play Party.cmd](Play%20Party.cmd)** on Windows for a two-window Gion prev
 
 ## Try the new controls
 
-Every level after the first gives **+1 to three different random attributes** and **three points to assign**. Choose **Spend attribute points** after battle, click your level or press **F12** in the field. You can put all three points in one stat or save them for later.
+Every level after the first gives **+1 to three different random attributes** and **three points to assign**. Choose **Spend attribute points** after battle, click the flashing **Level Up** button or press **F12** in the field. You can put all three points in one stat or save them for later.
 
 Click an empty slot to assign an action, use **1–8** to trigger it and right-click to reassign it. The two portraits above the bar switch between your traveler and pet.
 
@@ -164,7 +180,7 @@ Create two characters on one local profile to try pigeon mail. Right-click the p
 
 | Character creation | Town Center |
 | --- | --- |
-| ![Turn and dye the live character model](docs/funtasy/creator.webp) | ![Speak with Jeff](docs/funtasy/town.webp) |
+| ![Turn and dye the live character model](docs/funtasy/training/creator.webp) | ![Speak with Jeff](docs/funtasy/town.webp) |
 | **Newbie Dungeon** | **Pet battle** |
 | ![Recover the gear chests](docs/funtasy/dungeon.webp) | ![Confirm a weakened fox as the target](docs/funtasy/battle.webp) |
 | **Attribute points** | **Cards and dolls** |

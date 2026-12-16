@@ -24,15 +24,15 @@ const RACES = ["Human", "Elf", "Dwarf"]
 const DYES = ["Sapphire", "Juniper", "Cranberry"]
 const SKILL = {"Soldier":"Impact", "Diviner":"Fire Bolt", "Journeyman":"Feint"}
 const DESCRIPTIONS = {
-	"Soldier":"Strike with Impact or Double Combo. At level 10, specialize in axes, blades or swords.",
-	"Diviner":"Cast Fire Bolt and pray to restore MP. At level 10, choose light, darkness, Mage or Priest.",
-	"Journeyman":"Feint leaves at least 1 HP. At level 10, choose Beastmaster, Martial Artist or Trader."
+	"Soldier":"Impact is a close strike with an explosive finish.",
+	"Diviner":"Fire Bolt hurls a small flame at a single foe.",
+	"Journeyman":"Feint leaves at least 1 HP, useful when capturing pets."
 }
 const PetStats = preload("res://scripts/pet_stats.gd")
 const PETS = PetStats.SPECIES
 const PET_ROLES = PetStats.ROLES
 const START = Vector2(768, 540)
-const SAVE_VERSION = 10
+const SAVE_VERSION = 11
 const Quiz = preload("res://scripts/village_quiz.gd")
 const CHESTS = ["armory", "storeroom", "hatchery"]
 # Slots are stable save keys. Different item IDs can share a slot or a visual.
@@ -72,7 +72,8 @@ const CLASS_FIELDS = ["specialization","advanced","trials","sealed_count","waypo
 const V7_FIELDS = V5_FIELDS + CLASS_FIELDS
 const V8_FIELDS = V7_FIELDS + ["stacks", "bag_size"]
 const V9_FIELDS = V8_FIELDS + ["pet_key"]
-const FIELDS = V9_FIELDS + ["village_kit","discarded_egg"]
+const V10_FIELDS = V9_FIELDS + ["village_kit","discarded_egg"]
+const FIELDS = V10_FIELDS + ["apprentice","food_ticks","food_healing","food_rate"]
 const CHANNELS = ["Local","Whisper","Party","Guild"]
 const REQUESTS = ["Party","Trade","PvP"]
 # The original item key is also a save field, a quest reward and a shortcut.
@@ -89,7 +90,13 @@ static var save_root := "user://"
 
 var hero_name := "Robin"
 var race := "Human"
+# Authoring tools and pre-v11 saves have established jobs. Character
+# creation explicitly starts a new, untrained traveler instead.
 var job := "Soldier"
+var apprentice := false
+var food_ticks := 0
+var food_healing := 0
+var food_rate := 0.
 var specialization := ""
 var advanced := false
 var trials := []
@@ -195,12 +202,42 @@ func _init(test_all_skills := false) -> void:
 func testing_skills() -> bool:
 	return _skill_test
 
+func begin_traveler() -> void:
+	if testing_skills(): return
+	job = ""
+	herbs = 0
+	stones = 0
+	meals = 0
+	hp = max_hp()
+	mp = max_mp()
+
+static func job_title(id: String) -> String:
+	return "Warrior" if id == "Soldier" else id
+
+func at_trainer(id: String) -> bool:
+	var trainer: Array = Areas.NPCS[id]
+	return area == trainer[2] and spot.distance_to(trainer[3] + Vector2(0,48)) <= 15
+
+func enroll(path: String) -> bool:
+	if job != "" or path not in JOBS: return _reject("You already have a path.")
+	if not at_trainer("mentor"): return _reject("Visit the class trainer outside Town Center.")
+	var previous := _snapshot()
+	var health := max_hp()
+	var mana := max_mp()
+	job = path
+	apprentice = true
+	hp += max_hp() - health
+	mp += max_mp() - mana
+	return _commit(previous)
+
 func current_class() -> String:
+	if job == "": return "Untrained"
+	if apprentice: return "Apprentice " + job_title(job)
 	if advanced: return Skills.PATHS[job][specialization]
 	return job if specialization.is_empty() else specialization
 
 func class_options() -> Dictionary:
-	if advanced: return {}
+	if advanced or job == "" or (apprentice and not at_trainer("guildmaster")): return {}
 	var options := {}
 	if specialization.is_empty():
 		for path in Skills.PATHS[job]: options[path] = 10
@@ -215,6 +252,7 @@ func promote(path: String) -> bool:
 	var previous := _snapshot()
 	if specialization.is_empty():
 		specialization = path
+		apprentice = false
 		# Some pre-tutorial travelers never received an Armory chest.
 		if legacy:
 			for id in rewards_for("armory"):
@@ -228,6 +266,7 @@ func skill_book() -> Array[Dictionary]:
 	if testing_skills():
 		entries.assign(Skills.all().values())
 		return entries
+	if job == "": return entries
 	var paths: Dictionary = Skills.PATHS[job]
 	var classes := [job]
 	if specialization == "":
@@ -321,7 +360,9 @@ static func item_effect(id: String) -> Dictionary:
 func consume_work_item(key: String) -> bool:
 	var effect := item_effect(base_id(key))
 	if effect.is_empty() or stack_count(key) < 1: return _reject("That item is unavailable.")
-	var health := mini(max_hp(),hp+effect.get("hp",0))
+	var serving: int = effect.get("food",0)
+	if serving > 0 and satiety >= 100: return _reject("You are full.")
+	var health := hp if serving > 0 else mini(max_hp(),hp+effect.get("hp",0))
 	var mana := mini(max_mp(),mp+effect.get("mp",0))
 	var food := mini(100,satiety+effect.get("food",0))
 	if health==hp and mana==mp and food==satiety: return _reject("Nothing to restore.")
@@ -329,8 +370,14 @@ func consume_work_item(key: String) -> bool:
 	_take_stack(key)
 	hp = health
 	mp = mana
-	satiety = food
+	if serving > 0: _digest(food-satiety,effect.get("hp",serving))
 	return _commit(previous)
+
+func _digest(amount: int, recovery: int) -> void:
+	satiety += amount
+	food_ticks += amount
+	food_healing += recovery
+	food_rate = float(food_healing)/food_ticks
 
 func unspent_points() -> int:
 	var remaining := (level-1)*FREE_POINTS_PER_LEVEL
@@ -356,6 +403,7 @@ func toggle_preference(key: String) -> bool:
 
 func can_bind(bar: int, id: String) -> bool:
 	if id == "": return true
+	if id == "skill" and job == "": return false
 	if bar == 1: return id in PET_ACTIONS or id in pet_progress
 	if id.begins_with("cast:"):
 		var key := id.substr(5)
@@ -379,7 +427,20 @@ func advance_time(count: int) -> void:
 			if mp == max_mp():
 				prayer_ticks = 0
 				break
+	# One pulse per five field minutes. A normal serving lasts 150 seconds.
+	# Count crossed boundaries, even when a frame spans several ticks.
+	var pulses := mini(food_ticks,floori((minutes%5+count)/5.0))
+	for i in pulses:
+		if satiety <= 0: break
+		var restored := food_healing - floori(food_rate*(food_ticks-1)+.000001)
+		hp = mini(max_hp(),hp + restored)
+		food_healing -= restored
+		food_ticks -= 1
 	satiety = maxi(0,satiety-floori((minutes%30+count)/30.0))
+	if satiety == 0:
+		food_ticks = 0
+		food_healing = 0
+	if food_ticks == 0: food_rate = 0.
 	minutes += count
 
 func eat() -> bool:
@@ -387,7 +448,7 @@ func eat() -> bool:
 	if meals<=0: return _reject("Visit Ivo at the fountain for more food.")
 	var previous := _snapshot()
 	meals -= 1
-	satiety = mini(100,satiety+30)
+	_digest(mini(100-satiety,30),15)
 	return _commit(previous)
 
 func toggle_friend(index: int) -> bool:
@@ -415,8 +476,9 @@ func open_letter(index: int, discard := false) -> bool:
 
 func stats() -> Array:
 	var result: Array = {"Human":[7,7,7,7,7,7], "Elf":[5,8,9,6,8,6], "Dwarf":[9,5,5,8,6,9]}[race].duplicate()
-	var index: int = {"Soldier":0, "Diviner":2, "Journeyman":1}[job]
-	result[index] += 2
+	if job != "":
+		var index: int = {"Soldier":0, "Diviner":2, "Journeyman":1}[job]
+		result[index] += 2
 	for i in range(bonus.size()):
 		result[i] += bonus[i] + growth[i] + random_growth[i]
 	for id in equipment.values():
@@ -433,6 +495,9 @@ func max_mp() -> int:
 
 func rest() -> void:
 	prayer_ticks = 0
+	food_ticks = 0
+	food_healing = 0
+	food_rate = 0.
 	satiety = 100
 	meals = maxi(meals,3)
 	hp = max_hp()
@@ -497,7 +562,9 @@ func starter_equipment() -> Dictionary:
 	# Return the class-specific pieces in the same order as the inventory.
 	var defaults := {}
 	for id in rewards_for("armory") + rewards_for("storeroom"):
-		var key: String = gear_item(id,job).slot
+		var item := gear_item(id,job)
+		if item.is_empty(): continue
+		var key: String = item.slot
 		if not defaults.has(key): defaults[key] = id
 	var result := {}
 	for key in GEAR:
@@ -1227,6 +1294,11 @@ func load_profile(which: int) -> bool:
 		return _reject("Cannot read this save. The original file has been kept.")
 	var previous := _snapshot()
 	if _read_traveler(cfg):
+		if testing_skills():
+			# The all-skills book groups rows by their catalog job, even
+			# when this separate test copy came from an untrained slot.
+			if job == "": job = "Soldier"
+			apprentice = false
 		return true
 	for key in previous:
 		set(key, previous[key])
@@ -1403,11 +1475,11 @@ func _read_traveler(cfg: ConfigFile) -> bool:
 				return false
 		if data.call("area","village") not in ["basement","village"]:
 			return false
-	elif not version is int or version not in [2,3,4,5,6,7,8,9,SAVE_VERSION]:
+	elif not version is int or version not in [2,3,4,5,6,7,8,9,10,SAVE_VERSION]:
 		return false
 	else:
 		var required: Array = {2:BASE_FIELDS, 3:V3_FIELDS, 4:V3_FIELDS + ["pet_progress"], 5:V5_FIELDS,
-			6:V7_FIELDS, 7:V7_FIELDS, 8:V8_FIELDS, 9:V9_FIELDS, SAVE_VERSION:FIELDS}[version]
+			6:V7_FIELDS, 7:V7_FIELDS, 8:V8_FIELDS, 9:V9_FIELDS, 10:V10_FIELDS, SAVE_VERSION:FIELDS}[version]
 		for key in required:
 			if not cfg.has_section_key("traveler", key):
 				return false
@@ -1417,7 +1489,14 @@ func _read_traveler(cfg: ConfigFile) -> bool:
 	race = data.call("race","")
 	job = data.call("job","")
 	hero_name = data.call("hero_name","").strip_edges().left(16)
-	if race not in RACES or job not in JOBS or hero_name.is_empty():
+	apprentice = version >= 11 and data.call("apprentice",false)
+	food_ticks = data.call("food_ticks",0) if version >= 11 else 0
+	food_healing = data.call("food_healing",0) if version >= 11 else 0
+	food_rate = data.call("food_rate",0.) if version >= 11 else 0.
+	if not is_finite(food_rate) or food_rate < 0. or absf(food_rate*food_ticks-food_healing)>1.: return false
+	if food_ticks < 0 or food_ticks > 100 or food_healing < 0: return false
+	if job == "" and (version < 11 or apprentice): return false
+	if race not in RACES or (job != "" and job not in JOBS) or hero_name.is_empty():
 		return false
 	dye = clampi(int(data.call("dye",0)),0,2)
 	var saved_bonus = data.call("bonus",[])

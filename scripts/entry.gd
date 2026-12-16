@@ -27,9 +27,6 @@ var sliders: Array[HSlider] = []
 var tint_buttons := {}
 var tint_key := "Suit"
 var stats_labels: Array[Label] = []
-var plus_buttons: Array[Button] = []
-var minus_buttons: Array[Button] = []
-var points_left: Label
 var option_labels: Dictionary = {}
 var local_profile := ""
 var page: Control
@@ -107,8 +104,6 @@ func clean() -> void:
 	tint_buttons.clear()
 	slot_buttons.clear()
 	stats_labels.clear()
-	plus_buttons.clear()
-	minus_buttons.clear()
 	option_labels.clear()
 	model_keys.clear()
 	focus_card = null
@@ -386,7 +381,7 @@ func slots(notice := "", from_server := false) -> void:
 			_slot_model(column, Vector2(x, 379), t, [1,0,7][i])
 			details = "Lv %d  ·  %s" % [t.level, t.current_class()]
 			if t.current_class() == t.job:
-				details = "Lv %d  ·  %s  ·  %s" % [t.level, t.race, t.job]
+				details = "Lv %d  ·  %s  ·  %s" % [t.level, t.race, Data.job_title(t.job)]
 		var title := t.hero_name if exists else "Empty"
 		var rect := Rect2(10, 51, 103, 31) if exists else Rect2(36, 51, 132, 31)
 		var button := S.button(base, rect, "Continue" if exists else "Create", choose_slot.bind(i), true)
@@ -474,6 +469,7 @@ func choose_slot(index: int) -> void:
 		enter_world.emit(pages[index])
 		return
 	draft = Data.new(test_all_skills)
+	draft.begin_traveler()
 	draft.slot = index
 	draft.local_profile = local_profile
 	tint_key = "Suit"
@@ -490,22 +486,17 @@ func create_traveler() -> void:
 	var stats := S.plate(left_wing, Rect2(19, 139, 230, 310), "paper")
 	var looks := S.plate(right_wing, Rect2(543, 139, 238, 310), "paper")
 	var head := S.plate(stats, Rect2(11, 12, 208, 39), "azure")
-	S.label(head, Rect2(9, 0, 104, 34), "STATS", 20, S.GOLD, true, true)
-	points_left = S.label(head, Rect2(115, 1, 86, 32), "", 13, S.CREAM, true)
+	S.label(head, Rect2(4, 0, 200, 34), "BASE STATS", 20, S.GOLD, true, true)
 	stats_labels.resize(6)
-	plus_buttons.resize(6)
-	minus_buttons.resize(6)
 	for i in range(6):
 		var idx: int = [0, 1, 2, 3, 5, 4][i]
 		var row := _strip(stats, Rect2(12, 55 + i * 40, 205, 38), i)
 		S.label(row, Rect2(7, 1, 72, 34), ["STR", "DEX", "INT", "CHA", "CON", "LUK"][i], 16, S.INK, true, true)
-		minus_buttons[idx] = S.button(row, Rect2(86, 7, 25, 24), "−", spend.bind(idx, -1))
 		stats_labels[idx] = S.label(row, Rect2(112, 0, 42, 36), "", 18, S.INK, true, true)
-		plus_buttons[idx] = S.button(row, Rect2(159, 7, 25, 24), "+", spend.bind(idx, 1), true)
-	for i in range(5):
-		var key: String = ["Race", "Sex", "Looks", "Apprenticeship", "Trim dye"][i]
-		var row := _strip(looks, Rect2(7, 261 if i == 4 else 10 + i * 35, 224, 34), i)
-		S.label(row, Rect2(5, 1, 65, 33), ["RACE", "SEX", "MODEL", "CLASS", "DYE"][i], 13, S.INK, true, true)
+	for i in 4:
+		var key: String = ["Race", "Sex", "Looks", "Trim dye"][i]
+		var row := _strip(looks, Rect2(7, 261 if i == 3 else 17 + i * 44, 224, 34), i)
+		S.label(row, Rect2(5, 1, 65, 33), ["RACE", "SEX", "MODEL", "DYE"][i], 13, S.INK, true, true)
 		if i in [1,2]:
 			model_keys[key] = []
 			var labels := ["Male","Female"] if i==1 else ["1","2","3"]
@@ -611,20 +602,12 @@ func _set_variant(key: String, choice: int) -> void:
 func cycle(key: String, direction: int) -> void:
 	match key:
 		"Race": draft.race = Data.RACES[posmod(Data.RACES.find(draft.race) + direction, 3)]
-		"Apprenticeship": draft.job = Data.JOBS[posmod(Data.JOBS.find(draft.job) + direction, 3)]
 		"Trim dye":
 			tint_key = "Suit"
 			draft.dye = posmod(draft.dye + direction, 3)
 			draft.suit_color = Color.TRANSPARENT
 		"Sex": draft.feminine = not draft.feminine
 		"Looks": draft.look = posmod(draft.look + direction,draft.look_count())
-	update_preview()
-
-func spend(index: int, amount: int) -> void:
-	if (amount > 0 and draft.bonus.reduce(func(a, b):
-		return a + b, 0) >= 3) or draft.bonus[index] + amount < 0:
-		return
-	draft.bonus[index] += amount
 	update_preview()
 
 func _show_model() -> void:
@@ -636,7 +619,6 @@ func update_preview() -> void:
 	_show_model()
 	select_tint(tint_key)
 	option_labels["Race"].text = draft.race
-	option_labels["Apprenticeship"].text = draft.job
 	for key in model_keys:
 		var active: int = draft.look if key=="Looks" else int(draft.feminine)
 		var count: int = draft.look_count() if key=="Looks" else 2
@@ -650,13 +632,9 @@ func update_preview() -> void:
 			button.size.x = spacing - 3
 			button.add_theme_stylebox_override("normal",S.frame("amber" if j==active else "key"))
 	var values := draft.stats()
-	var remaining := 3 - int(draft.bonus.reduce(func(a, b): return a + b, 0))
-	points_left.text = "%d points left" % remaining
 	for i in range(stats_labels.size()):
 		stats_labels[i].text = str(values[i])
-		plus_buttons[i].disabled = remaining <= 0
-		minus_buttons[i].disabled = draft.bonus[i] <= 0
-	skill_note.text = "Test save · Start in Gion with a pet. Press Ctrl+X for all class skills." if test_all_skills else Data.DESCRIPTIONS[draft.job]
+	skill_note.text = "Test save · Start in Gion with a pet. Press Ctrl+X for all class skills." if test_all_skills else "Your adventure begins in Gion. Meet Mae outside Town Center to begin an apprenticeship."
 
 func confirm() -> void:
 	var chosen := name_edit.text.strip_edges()
@@ -665,7 +643,12 @@ func confirm() -> void:
 		return
 	draft.hero_name = chosen
 	draft.nickname = nick.text.strip_edges()
-	draft.rest()
+	if test_all_skills:
+		draft.rest()
+	else:
+		# Race can change after the draft is created. Fill only the vitals.
+		draft.hp = draft.max_hp()
+		draft.mp = draft.max_mp()
 	if FileAccess.file_exists(draft.file_path()):
 		slot_note.text = "Slot already in use. Return to traveler selection."
 		return

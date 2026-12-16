@@ -208,7 +208,7 @@ static func effect(item: String) -> Dictionary:
 	match where[0]:
 		"cooking":
 			var heal := 11 + rank
-			return {"hp":heal,"food":30,"note":"+%d HP · +30 Food" % heal}
+			return {"hp":heal,"food":30,"note":"+%d HP over time · +30 Food" % heal}
 		"apothecary":
 			var heal := 17 + rank*2
 			return {"hp":heal,"note":"+%d HP" % heal}

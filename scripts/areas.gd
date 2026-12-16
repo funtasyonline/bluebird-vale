@@ -49,6 +49,8 @@ const ORIGINAL_NPCS = {
 	"mark":["Mark","Vendor","gion",Vector2(46,167)*Gion.TILE,"resident","human",1],
 	"katz":["Katz","Cook","gion",Vector2(67,190)*Gion.TILE,"merchant","dwarf",2],
 	"lars":["Lars","Lookout","gion",Vector2(15,27)*Gion.TILE,"guide","human",0],
+	"mentor":["Mae", "Class trainer", "gion", Vector2(39,194)*Gion.TILE, "resident", "elf", 1],
+	"guildmaster":["Orin", "Class master", "village", Vector2(840,852), "head", "dwarf", 2],
 	"host":["Mika", "Town guide", "gion", Vector2(41,192)*Gion.TILE, "guide", "human", 2],
 	"angler":["Lio", "Angler", "gion", Vector2(63,288)*Gion.TILE, "merchant", "dwarf", 0],
 	"ranger":["Taro", "Pet trainer", "gion", Vector2(35,322)*Gion.TILE, "resident", "elf", 1],

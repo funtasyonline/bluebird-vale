@@ -3,6 +3,8 @@ extends Node2D
 ## Draw in formation coordinates. Never use gameplay RNG to paint particles.
 signal released
 signal hit(index: int)
+const SpellArt = preload("res://scripts/spell_art.gd")
+var spell_art: SpellArt
 const Icons = preload("res://scripts/skill_icons.gd")
 const Colors = preload("res://scripts/spell.gd").TINTS
 const GOLD := Color("#ffca46")
@@ -134,6 +136,8 @@ func setup(row: Dictionary, origin: Vector2, targets: Array[Vector2]) -> void:
 	var gap := .105 if row.effect.ends_with("_combo") else .067
 	spacing = minf(gap,.30/maxi(1,marks.size()-1))
 	duration=CHARGE+FLIGHT+spacing*maxi(0,marks.size()-1)+DECAY
+	if row.get("kind","") == "spell":
+		spell_art = SpellArt.new(self,row)
 	if glow==null:
 		var ramp:=Gradient.new()
 		ramp.offsets=PackedFloat32Array([0.,.2,.53,1.])
@@ -154,6 +158,7 @@ func play(pace := 1.) -> void:
 
 func seek(seconds: float) -> void:
 	clock=seconds
+	if spell_art: spell_art.advance(clock)
 	if not launched and seconds>=CHARGE:
 		launched=true
 		released.emit()
@@ -195,7 +200,8 @@ func _draw() -> void:
 		if dt<0. or dt>=FLIGHT+DECAY: continue
 		var at:=marks[i]
 		var heal:=i<heals.size() and heals[i]
-		if dt<FLIGHT: _flight(at,dt/FLIGHT,i)
+		if spell_art: spell_art.paint(i,dt-FLIGHT)
+		elif dt<FLIGHT: _flight(at,dt/FLIGHT,i)
 		else: _impact(at,(dt-FLIGHT)/DECAY,i,"heal" if heal and family!="wings" else family)
 
 func _flight(at: Vector2,t: float,i: int) -> void:

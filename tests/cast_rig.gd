@@ -58,7 +58,7 @@ func _poses(model: Figure) -> void:
 	model.pose(PI * 0.5, true, 0.3, 1.0)
 	if model.traveler and model.kind in ["elf","dwarf"]:
 		_check(model.head.global_basis.is_conformal(),label + " keeps its face and hat proportions during a strike")
-		_check(model.eyes.get_node("Eyes_Art").scale.is_equal_approx(Vector3.ONE),label + " keeps its sculpted eye shape")
+		_check(model.eyes.get_node("Eyes_Art").scale.is_equal_approx(Vector3(1.045,.79,1.) if model.kind=="elf" else Vector3(.99,.84,1.)),label + " keeps its sculpted eye shape")
 	if model.painted_face:
 		_check(model.painted_face.get_shader_parameter("blink") < 0.1,label + " opens the painted eyes")
 	_check(model.eyes.scale.y > 0.9 and model.body.position.z > 0, label + " opens eyes and moves on impact")

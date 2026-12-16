@@ -65,8 +65,13 @@ func run() -> void:
 	check(p.growth==[0,0,2,0,0,1] and p.max_hp()==hp+2,"Spend individual points")
 	check(not p.raise_attribute(0) and h.glow==null and h.panels.increases[0].disabled,"Prevent overspend and stop pulse")
 	h.panels.close_all()
-	await click_control(h.meal_button)
-	check(p.satiety==100 and p.meals==2 and not p.eat(),"Food restores satiety, capped at 100")
+	await click_control(h.satiety_hint)
+	check(not h.level_button.visible and p.satiety==78 and p.meals==3,"Bar cannot consume a meal")
+	p.hp -= 16
+	var before_meal := p.hp
+	check(p.eat() and p.hp==before_meal and p.satiety==100 and not p.eat() and p.meals==2,"Full blocks a second meal")
+	p.advance_time(5)
+	check(p.hp > before_meal and p.hp < p.max_hp(),"Meal heals in pulses")
 	await click_control(h.conversation.icons[3])
 	check(h.tools.current=="friends","Friends button")
 	press(h.tools.frame,"Add")
