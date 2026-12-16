@@ -97,7 +97,7 @@ func run() -> void:
 	p.mp -= 5
 	p.satiety -= 10
 	panels.item_action.pressed.emit()
-	check(p.hp == p.max_hp()-5 and p.mp == p.max_mp()-1 and p.satiety == 98 and p.bag_count("item_tea") == 0,"Consume all effects once")
+	check(p.hp == p.max_hp()-12 and p.food_healing == 7 and p.mp == p.max_mp()-1 and p.satiety == 98 and p.bag_count("item_tea") == 0,"Consume all effects once")
 	check(Data.Loot.grant(p,"item_band").kept == 1 and p.stack_count("item_band#1") == 1,"Separate wearable copies")
 	var base_hp := p.max_hp()
 	panels.show_item("item_band")

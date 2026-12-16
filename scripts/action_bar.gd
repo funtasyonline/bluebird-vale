@@ -121,7 +121,7 @@ func _name(id: String) -> String:
 		if row.id == "prayer": return "Prayer · %d HP" % profile.prayer_cost()
 		return "%s · %d MP" % [row.name,Data.Skills.mana(profile,row,not battle)]
 	if id in Data.CAPSULES: return profile.item_name(id)
-	if id=="skill": return Data.SKILL[profile.job]
+	if id=="skill": return Data.SKILL.get(profile.job,"Untrained")
 	if id in profile.pet_progress: return "Call "+profile.pet_name(id)
 	return NAMES.get(id,id.capitalize())
 
@@ -167,6 +167,7 @@ func configure(index: int) -> void:
 	move_to_front()
 	editing = index
 	var commands := Data.HERO_ACTIONS.duplicate() if bar==0 else Data.PET_ACTIONS + Array(profile.roster)
+	if profile.job == "": commands.erase("skill")
 	for item in Data.CAPSULES:
 		if profile.bag_count(item)==0: commands.erase(item)
 	if bar == 0 and (profile.testing_skills() or not (battle and profile.job == "Diviner" and profile.specialization == "")):

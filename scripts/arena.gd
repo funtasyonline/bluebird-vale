@@ -210,7 +210,11 @@ func _shortcut(key: String) -> void:
 		_: dispatch(key)
 
 func _on_cast_changed(id: String) -> void:
-	prompt.text = "Resolving actions…" if id=="" else "Casting %s…"%Data.Skills.get_skill(id).name
+	if id.is_empty():
+		prompt.text = "Resolving actions…"
+		return
+	var row := Data.Skills.get_skill(id)
+	prompt.text = ("Using %s…" if row.kind=="skill" else "Casting %s…") % row.name
 
 func _on_impact(event: Dictionary) -> void:
 	message.emit(event.text)

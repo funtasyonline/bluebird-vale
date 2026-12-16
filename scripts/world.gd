@@ -6,6 +6,7 @@ signal found_herb
 signal pet_bond(message: String)
 const Data = preload("res://scripts/profile.gd")
 const Areas = preload("res://scripts/areas.gd")
+const Daylight = preload("res://scripts/daylight.gd")
 const Landscape = preload("res://scripts/landscape.gd")
 const Actor = preload("res://scripts/actor.gd")
 const Prop = preload("res://scripts/props.gd")
@@ -51,6 +52,7 @@ var roaming := 0.0
 var picking_distance := 0.0
 var picking_steps := 0
 var last_species := ""
+var daylight: Daylight
 var _names := true
 var _in_battle := false
 var _cursor := ""
@@ -172,6 +174,10 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_fit_camera)
 	_fit_camera()
 	relocate(profile.spot)
+	if area.id in ["gion","village"]:
+		daylight = Daylight.new(area)
+		add_child(daylight)
+		daylight.update_time(profile.minutes,0.,hero.position)
 	picking_distance = 0.0
 	picking_steps = 0
 	roaming = _encounter_distance(true)
@@ -205,7 +211,7 @@ func refresh() -> void:
 			var host := Areas.npc_for(key,profile)
 			t.title = host[0]+" · "+host[1]
 			if units[key].model != host[5]: units[key].setup(host[5],Actor.field_height(host[5]),host[6])
-		var caption: String = t.title.get_slice(" · ",0) if t.kind=="npc" and area.id=="gion" else t.title
+		var caption: String = t.title.get_slice(" · ",0) if t.kind=="npc" and area.id=="gion" and key!="mentor" else t.title
 		var col := Color("#f3eed6")
 		if t.kind == "work": col = Color("#aaffe1")
 		if t.kind == "door":
@@ -347,11 +353,13 @@ func _at(p: Vector2) -> String:
 func _unhandled_input(event: InputEvent) -> void:
 	if blocked or not visible or not (event is InputEventMouseButton and event.pressed): return
 	var point: Vector2 = get_global_transform_with_canvas().affine_inverse()*event.position
-	if event.button_index == MOUSE_BUTTON_RIGHT and party and party.select_at(point):
+	if event.button_index == MOUSE_BUTTON_RIGHT:
+		hero.step_direction(point-hero.position)
+		if party: party.select_at(point)
 		get_viewport().set_input_as_handled()
 		return
 	if following: return
-	if event.button_index==MOUSE_BUTTON_LEFT or (event.button_index==MOUSE_BUTTON_RIGHT and _at(point)=="keeper"):
+	if event.button_index==MOUSE_BUTTON_LEFT:
 		steering = event.button_index == MOUSE_BUTTON_LEFT and _at(point).is_empty() and walkable(point)
 		hold_time = 0.0
 		click_world(point)
@@ -550,6 +558,7 @@ func _start(species: String) -> void:
 	encounter.emit(species)
 
 func _process(delta: float) -> void:
+	if daylight: daylight.update_time(profile.minutes,delta,hero.position)
 	if _names and not _in_battle:
 		# Fade the entire caption before its first or last letter is clipped.
 		var screen := get_viewport_rect().size

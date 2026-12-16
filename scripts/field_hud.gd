@@ -27,7 +27,8 @@ var xp_text: Label
 var requests := {}
 var crosses := {}
 var unread: Label
-var meal_button: Button
+var satiety_hint: Control
+var skills: Button
 var gauges: Array[ProgressBar] = []
 var gauge_text: Array[Label] = []
 var quest: Button
@@ -56,6 +57,7 @@ func _ready() -> void:
 	S.place(self,bar,Rect2(size.x-374,size.y-52,368,46))
 	bar.set_anchors_preset(PRESET_BOTTOM_RIGHT)
 	bar.build(world.profile)
+	skills = Art.keycap(bar,Rect2(255,-32,35,30),"skill","Class skills · Ctrl+X",action.emit.bind("work"))
 	bar.chosen.connect(action.emit)
 	bar.notice.connect(panels.changed.emit)
 	_create_map()
@@ -70,15 +72,15 @@ func _ready() -> void:
 func _top() -> void:
 	# Three independent instruments leave the skyline visible on wide displays.
 	var top := Art.plate(self,Rect2(7,7,224,63))
-	level_button = Art.keycap(top,Rect2(6,6,51,51),"","Attributes",action.emit.bind("status"),"glass")
+	var face := Art.keycap(top,Rect2(6,6,51,51),"","Attributes",action.emit.bind("status"),"glass")
 	var crop := Control.new()
 	crop.mouse_filter = MOUSE_FILTER_IGNORE
 	crop.clip_contents = true
-	S.place(level_button,crop,Rect2(2,2,47,47))
+	S.place(face,crop,Rect2(2,2,47,47))
 	crop.add_child(portrait)
 	portrait.preview = true
 	portrait.facing = 0
-	ribbon = S.plate(level_button,Rect2(0,33,51,18),"key")
+	ribbon = S.plate(face,Rect2(0,33,51,18),"key")
 	ribbon.mouse_filter = MOUSE_FILTER_IGNORE
 	title = S.label(ribbon,Rect2(0,0,51,18),"",11,S.GOLD,true,true)
 	for i in 3:
@@ -89,28 +91,29 @@ func _top() -> void:
 		var value := S.label(top,Rect2(98,y-2,119,18),"",11,Color.WHITE,true)
 		value.add_theme_constant_override("outline_size",3)
 		gauge_text.append(value)
-	meal_button = S.button(top,Rect2(59,40,160,19),"",action.emit.bind("eat"))
-	for state in ["normal","pressed"]:
-		meal_button.add_theme_stylebox_override(state,StyleBoxEmpty.new())
-	meal_button.add_theme_stylebox_override("hover",S.box(Color("#fff6ce14"),S.GOLD,3))
-
-	var clock := Art.plate(self,Rect2(roundf(size.x*.5)-156,7,312,56))
+	satiety_hint = Control.new()
+	S.place(top,satiety_hint,Rect2(59,40,160,19))
+	level_button = S.button(top,Rect2(227,4,52,53),"Level\nUp",action.emit.bind("status"),true)
+	level_button.add_theme_font_size_override("font_size",13)
+	level_button.hide()
+	var clock := Art.plate(self,Rect2(roundf(size.x*.5)-109,7,235,56))
 	clock.set_anchors_preset(PRESET_CENTER_TOP)
 	dial = Control.new()
 	S.place(clock,dial,Rect2(7,6,44,44))
 	dial.draw.connect(func(): Art.sky(dial,day))
 	dial.tooltip_text = "Daylight from 06:00 to 18:00"
-	time_label = S.label(clock,Rect2(52,4,250,23),"",14,S.CREAM,true,true)
+	time_label = S.label(clock,Rect2(51,4,180,23),"",12,S.CREAM,true,true)
 	S.label(clock,Rect2(53,27,35,20),"EXP",11,S.GOLD,true)
-	xp = Art.meter(clock,Rect2(92,30,209,15),"xp")
-	xp_text = S.label(clock,Rect2(92,28,209,18),"",11,Color.WHITE,true)
+	xp = Art.meter(clock,Rect2(91,30,135,15),"xp")
+	xp_text = S.label(clock,Rect2(91,28,135,18),"",11,Color.WHITE,true)
 	xp_text.add_theme_constant_override("outline_size",3)
-	var social := Art.plate(self,Rect2(size.x-231,7,224,52))
+	var social := Art.plate(self,Rect2(size.x-268,7,261,52))
 	social.set_anchors_preset(PRESET_TOP_RIGHT)
-	for i in 5:
-		var key: String = ["mail","Party","Trade","PvP","album"][i]
-		var tip: String = ["Pigeon mail","Join party","Trade","PvP","Cards & dolls"][i]
-		var b := Art.keycap(social,Rect2(6+i*43,6,40,40),key,tip,show_tool.bind(key))
+	for i in 6:
+		var key: String = ["mail","journal","Party","Trade","PvP","album"][i]
+		var tip: String = ["Pigeon mail","Quest journal · J","Join party","Trade","PvP","Cards & dolls"][i]
+		var b := Art.keycap(social,Rect2(6+i*42,6,40,40),key,tip,action.emit.bind(key) if key=="journal" else show_tool.bind(key))
+		if key=="journal": b.name="Journal"
 		if i==0:
 			unread = S.label(b,Rect2(20,21,20,17),"",13,S.GOLD,true,true)
 			unread.add_theme_constant_override("outline_size",5)
@@ -126,9 +129,6 @@ func _top() -> void:
 	quest.clip_text=true
 	quest.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	quest.tooltip_text = "Walk to the current objective"
-	var journal := Art.keycap(self,Rect2(size.x*.5+160,66,28,28),"journal","Quest journal  ·  J",action.emit.bind("journal"))
-	journal.name = "Journal"
-	journal.set_anchors_preset(PRESET_CENTER_TOP)
 
 func _request_input(event: InputEvent,key: String) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_RIGHT:
@@ -207,9 +207,8 @@ func refresh() -> void:
 	title.add_theme_constant_override("outline_size",0 if available else 2)
 	var next_classes: Dictionary = p.class_options()
 	var can_advance: bool = not next_classes.is_empty() and p.level >= next_classes.values()[0]
-	var shortcut := conversation.MENU.find("work")
-	var skills := conversation.icons[shortcut]
-	skills.tooltip_text = "Class change available · Ctrl+X" if can_advance else conversation.TIPS[shortcut]
+	skills.tooltip_text = "Class change available · Ctrl+X" if can_advance else "Class skills · Ctrl+X"
+	level_button.visible = available > 0
 	skills.accessibility_name = skills.tooltip_text
 	skills.add_theme_stylebox_override("normal",Art.face("gold" if can_advance else "pearl"))
 	level_button.tooltip_text = "%s · %s · Lv %d\nAttributes · %d points available\nEach level raises three random attributes and grants three points to spend.\n%s" % [p.hero_name,p.current_class(),p.level,available,skills.tooltip_text]
@@ -241,7 +240,8 @@ func refresh() -> void:
 		gauges[i].max_value=cap
 		gauges[i].value=val
 		gauge_text[i].text = "%d / %d" % [val,cap]
-	meal_button.tooltip_text = "Satiety · %d meals left\nClick to eat (+30). Refill at Ivo’s fountain." % p.meals
+	satiety_hint.tooltip_text = "Full" if p.satiety == 100 else "Eat food from your inventory to recover HP."
+	if p.food_ticks > 0: satiety_hint.tooltip_text += "\nRecovering %d HP over %d seconds" % [p.food_healing,p.food_ticks*5-p.minutes%5]
 	_update_map()
 
 func _update_map() -> void:

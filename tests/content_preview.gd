@@ -44,7 +44,7 @@ func run() -> void:
 			if item == "item_staff":
 				check(p.job == "Diviner" and p.equip(item), "Wear class-specific gear")
 			else:
-				check(p.consume_work_item(item) and p.hp == 19 and p.mp == 2 and p.satiety == 5, "Apply all effects")
+				check(p.consume_work_item(item) and p.hp + p.food_healing == 19 and p.mp == 2 and p.satiety == 5, "Apply all effects")
 		check(FileAccess.file_exists(p.file_path()), "Playtest can save")
 		scene.free()
 		check(Data.save_root == original and not DirAccess.dir_exists_absolute(folder), "Discard preview saves and restore original folder")

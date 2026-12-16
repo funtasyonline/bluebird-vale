@@ -27,6 +27,7 @@ const HEALS = [
 const HOMES = ["town","gion","village"]
 
 static func valid(p) -> bool:
+	if (p.job == "" or p.apprentice) and p.specialization != "": return false
 	if p.specialization == "":
 		if p.advanced: return false
 	elif p.specialization not in Skills.PATHS[p.job] or p.level < 10 or (p.advanced and p.level < 60): return false
@@ -48,6 +49,9 @@ static func skill_lock(p, id: String) -> String:
 	var row := Skills.get_skill(id)
 	if row.is_empty(): return "Unknown technique."
 	if p.testing_skills(): return ""
+	if p.job == "": return "Visit the class trainer in Gion."
+	if p.apprentice and not (p.job == "Soldier" and id == "impact"):
+		return "Choose your class in Bluebird at level 10."
 	if row.job not in [p.job, p.specialization, p.current_class()]:
 		return "Requires %s." % row.job
 	if p.level < row.rank: return "Requires level %d." % row.rank

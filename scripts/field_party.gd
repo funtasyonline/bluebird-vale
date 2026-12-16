@@ -217,13 +217,16 @@ func select_at(point: Vector2) -> bool:
 	var best := INF
 	for id in peers:
 		var actor: Actor = peers[id].actor
-		if not is_instance_valid(actor) or not actor.visible or not _near(id): continue
+		if not is_instance_valid(actor) or not actor.visible: continue
 		var offset := point-actor.position
 		if absf(offset.x)>23 or offset.y>9 or offset.y < -actor.overhead_height()-20: continue
 		var dist := (offset+Vector2(0,26)).length()
 		if dist < best:
 			best = dist
 			selected = id
+	if selected != -1:
+		game.hud.conversation.recipient.text = peers[selected].data.hero_name
+		if not _near(selected): selected = -1
 	_status()
 	return selected != -1
 

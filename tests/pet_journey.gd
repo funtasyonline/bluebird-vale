@@ -18,12 +18,11 @@ func run() -> void:
 	await login_for_test()
 	if game.entry.test_all_skills: press(game.entry,"On")
 	press(game.entry,"SnowWhite")
-	game.entry.cycle("Apprenticeship",-1)
 	game.entry.name_edit.text = "Briar"
 	press(game.entry,"START")
 	await process_frame
 	var p: Data = game.profile
-	check(p.job == "Journeyman" and not p.testing_skills(),"Start a regular Journeyman")
+	check(p.job == "" and not p.testing_skills(),"Start without a class")
 	p.starter_pool = ["wood_rat"]
 	p.pet_key = "00000000000000000000000000004824"
 	game.encounter_size = 1
@@ -64,6 +63,19 @@ func _introduction(p: Data) -> void:
 	press(game.modal,"Report success")
 	await _visit("street")
 	check(p.quest == "complete" and p.area == "gion" and _resume().pet == p.pet,"Enter Gion with the hatchling")
+
+	await _visit("mentor")
+	press(game.modal,"Journeyman")
+	press(game.modal,"Begin apprenticeship")
+	check(p.apprentice and p.job == "Journeyman","Learn Feint from Mae")
+	await tap(KEY_X,true)
+	check(_shows(game.hud.panels.windows.work,"Feint"),"Apprentice book explains the learned skill")
+	await tap(KEY_ESCAPE)
+	game.world.relocate(game.world.area.points.gion_12.landing)
+	await _visit("gion_12")
+	await _visit("gion_12")
+	press(game.modal,"Thanks")
+	await _visit("courtyard")
 
 func _rename(book: Panel, id: String, nickname: String) -> void:
 	await _click(book,"Care")
@@ -155,11 +167,17 @@ func _promote(p: Data) -> void:
 			if not check(game.modal != null,"Open the errand for " + source): return
 			press(game.modal,["Accept quest","Deliver","Collect reward"][step])
 	check(p.level >= 10 and p.pet_stats(p.pet).bond > bond,"Travel for Bond and earn the promotion through errands")
-	await tap(KEY_X,true)
+	check(not p.promote("Beastmaster"),"Apprentices need a city master")
+	await _visit("bluebird")
+	press(game.modal,"Visit Bluebird")
+	await _settle()
+	await _visit("guildmaster")
 	var skills: Panel = game.hud.panels.windows.work
 	for button in ["Beastmaster","Choose this class","Confirm"]: await _click(skills,button)
 	check(p.can_capture() and p.knows("ensnare"),"Advance to Beastmaster")
 	await tap(KEY_ESCAPE)
+	await _visit("hall")
+	await _visit("street")
 
 func _seal(p: Data) -> void:
 	if p.hp < p.max_hp():

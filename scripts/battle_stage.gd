@@ -11,6 +11,7 @@ const Combat = preload("res://scripts/combat.gd")
 const Data = preload("res://scripts/profile.gd")
 const Spell = preload("res://scripts/spell.gd")
 const Technique = preload("res://scripts/technique_fx.gd")
+const Warrior = preload("res://scripts/warrior_cast.gd")
 const MageCast = preload("res://scripts/mage_cast.gd")
 const Sound = preload("res://scripts/battle_sound.gd")
 const DESIGN_SIZE := Vector2(800,600)
@@ -257,10 +258,10 @@ func burst(point: Vector2, effect: String, pace: float, element := "") -> void:
 	rise.tween_property(spark,"progress",1.,(.53 if effect=="swirl" else .16)*pace)
 	rise.tween_callback(spark.queue_free)
 
-func floating_word(target: Actor,value: String,pace: float) -> void:
+func floating_word(target: Actor,value: String,pace: float,offset := Vector2.ZERO) -> void:
 	var color := Color("#98ffb0") if value.begins_with("+") else S.CREAM
 	var top := -target.overhead_height()-30 if target.magic_orb else -111.
-	var word := S.label(self,Rect2(target.position+Vector2(-78,top),Vector2(156,32)),value,21,color,true,true)
+	var word := S.label(self,Rect2(target.position+offset+Vector2(-78,top),Vector2(156,32)),value,21,color,true,true)
 	word.add_theme_constant_override("outline_size",5)
 	var rise := create_tween().set_parallel()
 	rise.tween_property(word,"position:y",word.position.y-21,.46*pace)
@@ -309,10 +310,41 @@ func play_events(events: Array[Dictionary], pace: float) -> void:
 			if next.get("skill_id","")!=id or next.actor!=event.actor: break
 			hits.append(next)
 			index += 1
-		if MageCast.supports(id):
+		if Warrior.supports(Data.Skills.get_skill(id)):
+			await _melee(hits,pace)
+		elif MageCast.supports(id):
 			await _play_cast(hits,pace)
 		else:
 			await _technique(hits,Data.Skills.get_skill(id),pace)
+
+func _melee(hits: Array[Dictionary], pace: float) -> void:
+	var row := Data.Skills.get_skill(hits[0].skill_id)
+	var actor: Actor = actors[hits[0].actor]
+	var victims: Array[Actor] = []
+	for event in hits: victims.append(actors[event.target])
+	var cast := Warrior.new()
+	add_child(cast)
+	cast.setup(actor,row,victims)
+	cast.contact.connect(func(i: int):
+		# If the enemy fell early the resolver stopped rolling damage.
+		# Hold its final snapshot for the finishing swing, never retarget.
+		var last := hits.size()-1
+		var event := hits[mini(last,i)]
+		if event.actor!=event.target and event.effect not in ["guard","miss"]:
+			sound.cue("hit")
+		if i < last or i == cast.beats.size()-1:
+			# Three labels can coexist between consecutive combo impacts.
+			var offset := Vector2.ZERO
+			if row.effect in Warrior.Physical.COMBOS:
+				offset = Vector2((i%3-1)*53.,9.*absf(i%3-1))
+			_show_impact(event,pace,true,offset)
+		else:
+			victims[last].recoil()
+	)
+	cast_changed.emit(row.id)
+	await cast.play(pace)
+	cast.queue_free()
+	cast_changed.emit("")
 
 func _technique(hits: Array[Dictionary],row: Dictionary,pace: float) -> void:
 	var actor: Actor=actors[hits[0].actor]
@@ -409,7 +441,7 @@ func play_event(event: Dictionary, pace: float) -> void:
 		await get_tree().create_timer(.56*pace).timeout
 	unit.facing=facing
 
-func _show_impact(event: Dictionary, pace: float, cast_fx := false) -> void:
+func _show_impact(event: Dictionary, pace: float, cast_fx := false, word_offset := Vector2.ZERO) -> void:
 	var target: Actor = actors[event.target]
 	var element: String = event.get("element","")
 	impact.emit(event)
@@ -433,4 +465,4 @@ func _show_impact(event: Dictionary, pace: float, cast_fx := false) -> void:
 	elif event.amount!="":
 		sound.cue("timeout" if event.effect=="timeout" else "heal")
 	if bars.has(event.target): _show_life(event.target,not fallen,pace)
-	if event.amount!="": floating_word(target,event.amount,pace)
+	if event.amount!="": floating_word(target,event.amount,pace,word_offset)

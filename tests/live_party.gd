@@ -50,6 +50,7 @@ func run() -> void:
 	for key in Data.REQUESTS: game.hud.show_tool(key)
 	check(not game.hud.tools.frame and not game.world.following,"Unselected action does nothing")
 	check(not party.select_at(third.world.hero.position-Vector2(0,22)),"Beyond adjacency")
+	check(game.hud.conversation.recipient.text=="Bram","Distant players can be whispered without permitting an action")
 	leader.profile.toggle_preference("Party")
 	await _frames()
 	check(party.select_at(target),"Select nearby traveler")
@@ -64,6 +65,7 @@ func run() -> void:
 	mouse.position = game.world.get_global_transform_with_canvas()*target
 	game.world._unhandled_input(mouse)
 	check(party.selected == 1,"Right click selects a specific live player")
+	check(game.hud.conversation.recipient.text=="Elara" and game.world.path.is_empty(),"Right click fills whisper without walking")
 	await click_control(game.hud.requests.Trade)
 	await click_control(game.hud.requests.PvP)
 	await _frames()

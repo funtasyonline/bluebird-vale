@@ -89,5 +89,11 @@ void fragment() {
 	}
 	paint += vec3(.25,.195,.125)*grazing;
 	paint *= mix(vec3(1.,.83,.70),vec3(1.),occ)*occ;
-	ALBEDO = paint*(1.-.19*rim);
+	// Cool edge of the silhouette opposite the warm key. Keep the
+	// underside and the contact shadows dark, particularly on cloth.
+	float sky = smoothstep(-.32,.82,dot(n,normalize(vec3(.85,.62,-.2))));
+	float bounce = pow(edge,2.0)*sky;
+	vec3 ink = mix(vec3(.82,.78,.91),vec3(1.),smoothstep(-.68,.08,sun));
+	paint = paint*ink + vec3(.26,.37,.49)*bounce*occ;
+	ALBEDO = paint*(1.-.31*rim);
 }

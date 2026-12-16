@@ -129,6 +129,7 @@ func _check_vertex_paint(actor: Actor) -> void:
 	var strokes := false
 	for part: MeshInstance3D in actor.figure.head.find_children("*","MeshInstance3D",true,false):
 		for i in part.mesh.get_surface_count():
+			if not part.mesh.surface_get_material(i): continue
 			var swatch := part.mesh.surface_get_material(i).resource_name
 			if swatch != "Skin" and swatch != "Hair": continue
 			var colors = part.mesh.surface_get_arrays(i)[Mesh.ARRAY_COLOR]
