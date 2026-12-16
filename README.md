@@ -72,13 +72,13 @@ The outdoor clock drives the sunlight, dusk colors, lanterns and moonlight. Righ
 
 ## Gion companions
 
-New eggs have an equal chance to hatch a Wood Rat, Metal Slug, Water Spider, Fire Beetle, Earth Slime, Light Bull or Dark Sheep. You can also find all seven in Gion. Existing pets and eggs with a saved result stay with their travelers.
+The Beast Egg rolls once from Wood Rat, Metal Slug, Water Spider, Fire Beetle and Earth Slime. Light Bull and Dark Sheep are available through capture. All seven species appear in Gion battles.
 
 ![Seven Gion companions and their elemental spells](docs/funtasy/gion-review/companions.png)
 
 **Inspect a pet** by clicking its portrait in Pets or Collection. Drag horizontally to turn it. The arrow buttons turn it 45 degrees. Try **Walk** and **Strike** without leaving town. Only collected Gion pets have [a close-up view](docs/funtasy/gion-closeup.webp).
 
-The skill book covers all 23 classes. Cast an active technique in the field or in battle to see it in motion. Select a passive in the book to preview its effect. [See the project notes](project.md#gion-companions-and-abilities) for the starter moves and habitats.
+The skill book covers all 23 classes. Cast an active technique in the field or in battle to see it in motion. Select a passive in the book to preview its effect. [See the project notes](project.md#gion-companions-and-abilities) for training options and habitats.
 
 ## Play
 
@@ -128,13 +128,17 @@ Press **F6** in battle to see your learned actions. [Drag a skill or spell](docs
 
 Each hatch and successful catch adds an individual companion. In **Pet List**, click a portrait to turn the pet, preview its walk or watch it strike. Use the five small icons beside a name for Arms, Armor, Magic, Soul and Rest. **Call** makes that pet your combat companion. Choose **Stats** for growth and **Functions** for Bond requirements. **Care** lets you rename, favorite or feed a pet. **Compare** shows two pets side by side.
 
-Open **Functions** to assign a companion. Combat makes the pet follow you and take its own turn. Wins build Bond and unlock Arms at 30, Armor at 50, Magic at 60 and Soul at 80. **Rest** clears an assignment. **Call** puts that pet back into Combat.
+Press **P → Skills** to teach species-specific abilities, upgrade a learned skill or use a field ability. Open **Stats** to heal an injured companion with your MP. The **Accessories** tab sells carpets and carts and lets you equip stored gear. See [pet growth, training and costs](docs/foe-formulas/vale-pets.md).
+
+Assign a role in **Functions**. Each activation costs one traveler MP per pet level. **Rest** clears an assignment for free. Bond unlocks Arms at 30, Armor at 50, Magic at 60 and Soul at 80.
 
 | Function | What changes when you assign a pet |
 | --- | --- |
+| Combat | Your pet joins battles. It has its own HP and shares your MP. Enemies can target it directly. |
 | Arms | Your weapon takes the pet’s element. A Fire Beetle turns a sword blade red. Ordinary hits and most physical techniques now deal Fire damage. Hover over a foe in battle to see the matchup. |
 | Armor | The chest piece takes the pet’s defensive element. A Wood Rat turns a Mage’s robe green and changes how incoming physical attacks are resisted. |
 | Magic | Your pet floats inside an orb above your head. It boosts magic while class spells keep their own elements. |
+| Soul | Your companion improves spell resistance and MP recovery for up to one hour of field play. |
 
 Removing a weapon or chest piece pauses its pet’s effect. Equipping a replacement restores it. Moving the pet to another function restores the gear’s usual colors. [Preview the three functions](docs/funtasy/pet-bindings.png) or [compare all seven elements](docs/funtasy/pet-elements.png).
 
@@ -158,7 +162,7 @@ Choose **Compact**, **Balanced** or **Large** for the interface. Field zoom adju
 
 Hover over an enemy to highlight its ring. **Click once for your traveler and again for your Combat pet.** The two attacks can hit different targets. If all pets are resting or supporting you, your first action commits immediately. The gold marker shows whose action you are choosing. Press **Esc** to undo an order before the round starts.
 
-After hatching the starter egg, every class can catch wild pets. Weaken the creature and use **Item → Capsule**. [Capsules 1, 2 and 3](https://wmomusic.org/fl1/Ironwolves2020/Guides/oldbeastmasterguide.php) cover levels 1–20, 1–40 and 1–60. The game spends one capsule on a successful catch. **F9** selects Capsule 1. Buy more at **Gion Store #9 → Caravan goods**. Use **F10** to switch pets during a fight.
+After hatching the starter egg, every class can catch wild pets. Leave one enemy alive, then use **Item → Capsule**. Dropping below half HP improves the odds. Beastmasters and Beastlords have a much higher chance. [Capsules 1, 2 and 3](https://wmomusic.org/fl1/Ironwolves2020/Guides/oldbeastmasterguide.php) cover levels 1–20, 1–40 and 1–60. The game spends one capsule on a successful catch. **F9** selects Capsule 1. Buy more at **Gion Store #9 → Caravan goods**. Use **F10** to switch pets during a fight.
 
 Run **[Play Party.cmd](Play%20Party.cmd)** on Windows for a two-window Gion preview with separate saves. Stand next to the other player, right-click their character and left-click **Party** beside the pigeon. Walk in the leader’s window to see the follower move. Use **Leave party** to walk independently or **Disband** as leader. You can also run separate travelers on the same local profile. Trade and PvP send invitations to the selected nearby player.
 
@@ -168,7 +172,7 @@ Run **[Play Party.cmd](Play%20Party.cmd)** on Windows for a two-window Gion prev
 
 ## Try the new controls
 
-Every level after the first gives **+1 to three different random attributes** and **three points to assign**. Choose **Spend attribute points** after battle, click the flashing **Level Up** button or press **F12** in the field. You can put all three points in one stat or save them for later.
+Every level after the first gives **three random attribute rolls** and **three points to assign**. An attribute can win more than once. Chat shows each roll’s result and the HP and MP gained from CON and INT. Choose **Spend attribute points** after battle, click the flashing **Level Up** button or press **F12** in the field. You can put all three points in one stat or save them for later.
 
 Click an empty slot to assign an action, use **1–8** to trigger it and right-click to reassign it. The two portraits above the bar switch between your traveler and pet.
 

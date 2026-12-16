@@ -1,193 +1,1027 @@
 extends RefCounted
-## Flat equipment bonuses, distinct from CON/INT growth (UserInfo.cs:4024–4125).
-## Shop stock and old pieces retain guaranteed minimums. Newly crafted pieces
-## roll the source table once and store the resulting subset, including {}.
-##
-## Each comment gives the FOE GID and pool row numbers in equipment_bonuses
-## from Database/Scripts/foe_ruben-WIPES-DATA.sql. Scripts/NPC/MastersOfEquipment.cs:
-## 482,2089,2212,2496,2605 confirms the names that differ from Vale recipes.
-##
-## Equipment/EquipmentBonuses.cs:31–88 takes MAX(slots) and keeps enum-defined
-## types. All 1,612 rows for these GIDs have unique, valid types within their
-## own item. Store their count and the zero-based index of any priority type.
-## Only HP (23) and MP (24) need values here. Vale supplies other attributes.
-const TABLE := {
-	"Salome Helm":{"slots":3,"types":9,"max_hp":[75,150]}, # 30128 / 5267
-	"Cameron Helm":{"slots":3,"types":9,"max_hp":[75,175]}, # 30129 / 5270
-	"Gaia Helm":{"slots":3,"types":9,"max_hp":[100,200]}, # 30130 / 5273
-	"Auryn Helm":{"slots":3,"types":9,"max_hp":[125,250]}, # 30131 / 5276
-	"Odin Helm":{"slots":3,"types":9,"max_hp":[175,350]}, # 30132 / 5279
-	"Titan Helm":{"slots":3,"types":9,"max_hp":[225,450]}, # 30133 / 5282
-	"Elf Guardian Mask":{"slots":4,"types":9,"max_hp":[275,550]}, # 30134 / 5291
-	"Constin Helm":{"slots":4,"types":9,"max_hp":[325,650]}, # 30135 / 5300
-	"Aris Helm":{"slots":4,"types":9,"max_hp":[375,750]}, # 30136 / 5309
-	"Phyrole Helm":{"slots":4,"types":9,"max_hp":[425,850]}, # 30137 / 5318
-	"Lucas Helm":{"slots":4,"types":9,"max_hp":[475,950]}, # 30138 / 5327
-	"Croft Helm":{"slots":4,"types":9,"max_hp":[525,1050]}, # 30139 / 5336
-	"Dragon God Helm":{"slots":4,"types":9,"max_hp":[725,1250]}, # 30140 / 5345
-	"Evil Laurel":{"slots":3,"types":9,"max_mp":[75,150]}, # 30232 / 5186
-	"Element Laurel":{"slots":3,"types":9,"max_mp":[75,175]}, # 30233 / 5189
-	"Soul Laurel":{"slots":3,"types":9,"max_mp":[100,200]}, # 30234 / 5192
-	"Lunar Crown":{"slots":3,"types":9,"max_mp":[125,250]}, # 30235 / 5195
-	"Dimis Crown":{"slots":3,"types":9,"max_mp":[150,300]}, # 30236 / 5198
-	"Joshra Crown":{"slots":3,"types":9,"max_mp":[175,350]}, # 30237 / 5201
-	"Elf Crown":{"slots":4,"types":9,"max_mp":[200,400]}, # 30238 / 5210
-	"Circlet of Nobility":{"slots":4,"types":9,"max_mp":[225,450]}, # 30239 / 5219
-	"Hat of All Gods":{"slots":4,"types":9,"max_mp":[250,500]}, # 30240 / 5228
-	"Phyrole Coronet":{"slots":4,"types":9,"max_mp":[275,550]}, # 30241 / 5237
-	"Lucas Coronet":{"slots":4,"types":9,"max_mp":[300,600]}, # 30242 / 5246
-	"Croft Coronet":{"slots":4,"types":9,"max_mp":[300,600]}, # 30243 / 5255
-	"Dragon God Feather Hat":{"slots":4,"types":9,"max_mp":[350,700]}, # 30244 / 5264
-	"Amethyst Necklace":{"slots":1,"types":8,"max_hp":[20,40]}, # 30801 / 1004
-	"Pearl Necklace":{"slots":1,"types":8,"max_mp":[75,150]}, # 30802 / 1160
-	"Green Jade Necklace":{"slots":2,"types":8,"priority":1,"max_hp":[280,560]}, # 30803 / 1240
-	"Golden Charm":{"slots":1,"types":8,"max_mp":[40,80]}, # 30805 / 1112
-	"Blue Jade Necklace":{"slots":2,"types":8,"priority":2,"max_hp":[250,500]}, # 30807 / 1200
-	"Star Charm":{"slots":3,"types":8,"max_hp":[380,760],"max_mp":[160,320]}, # 30808 / 1272,1273
-	"Coral Necklace":{"slots":1,"types":8,"max_mp":[10,20]}, # 30810 / 1020
-	"Emerald Necklace":{"slots":1,"types":7,"max_hp":[35,70]}, # 30812 / 1051
-	"Malachite Necklace":{"slots":1,"types":7,"max_mp":[25,50]}, # 30813 / 1065
-	"Celestin Necklace":{"slots":1,"types":8,"max_hp":[70,150]}, # 30815 / 1096
-	"Agate Necklace":{"slots":1,"types":8,"max_hp":[160,320]}, # 30816 / 1144
-	"Yellow Jade Necklace":{"slots":2,"types":8,"priority":5,"max_mp":[100,200]}, # 30817 / 1208
-	"Moon Charm":{"slots":3,"types":8,"max_mp":[160,320]}, # 30819 / 1280
-	"Sun Charm":{"slots":3,"types":8,"max_hp":[380,760]}, # 30820 / 1264
-	"Lunar Necklace":{"slots":3,"types":13,"max_hp":[500,1000],"max_mp":[250,500]}, # 30830 / 1354,1355
-	"Dimis Necklace":{"slots":3,"types":13,"max_hp":[550,1100],"max_mp":[275,550]}, # 30831 / 1379,1380
-	"Joshra Necklace":{"slots":3,"types":13,"max_hp":[600,1200],"max_mp":[300,600]}, # 30832 / 1404,1405
-	"Blood Guardian":{"slots":4,"types":13,"max_hp":[650,1300],"max_mp":[325,650]}, # 30833 / 4714,4715
-	"Necklace of Nobility":{"slots":4,"types":13,"max_hp":[700,1400],"max_mp":[350,700]}, # 30834 / 4739,4740
-	"Necklace of All Gods":{"slots":4,"types":13,"max_hp":[750,1500],"max_mp":[375,750]}, # 30835 / 4764,4765
-	"Elf Guardian Necklace":{"slots":4,"types":13,"max_hp":[800,1600],"max_mp":[400,800]}, # 30836 / 4789,4790
-	"Human Guardian Necklace":{"slots":4,"types":13,"max_hp":[850,1700],"max_mp":[425,850]}, # 30837 / 4814,4815
-	"Dwarf Guardian Necklace":{"slots":4,"types":13,"max_hp":[900,1800],"max_mp":[450,900]}, # 30838 / 4839,4840
-	"Chain of Dragon":{"slots":4,"types":13,"max_hp":[1000,2000],"max_mp":[500,1000]}, # 30839 / 4864,4865
-	"Evil Gem Robe":{"slots":3,"types":8,"max_mp":[150,300]}, # 30930 / 1473
-	"Element Crystal Robe":{"slots":3,"types":8,"max_mp":[175,350]}, # 30931 / 1481
-	"Soul Gem Robe":{"slots":3,"types":8,"max_mp":[200,400]}, # 30932 / 1489
-	"Phoenix Feather Robe":{"slots":3,"types":15,"max_mp":[250,500]}, # 30933 / 1497
-	"Undead Robe":{"slots":3,"types":15,"max_mp":[300,600]}, # 30934 / 1512
-	"Silk Priest Robe":{"slots":3,"types":15,"max_mp":[350,700]}, # 30935 / 1527
-	"Elf Mage Robe":{"slots":4,"types":15,"max_mp":[400,800]}, # 30936 / 4877
-	"Wiser Golden Clothes":{"slots":4,"types":15,"max_mp":[450,900]}, # 30937 / 4892
-	"God Mage Robe":{"slots":4,"types":15,"max_mp":[500,1000]}, # 30938 / 4907
-	"Phyrole Robe":{"slots":4,"types":15,"max_mp":[550,1100]}, # 30939 / 4922
-	"Lucas Robe":{"slots":4,"types":15,"max_mp":[600,1200]}, # 30940 / 4937
-	"Croft Robe":{"slots":4,"types":15,"max_mp":[650,1300]}, # 30941 / 4952
-	"Dragon Robe":{"slots":4,"types":15,"max_mp":[750,1500]}, # 30942 / 4967
-	"Dragon Teeth Armor":{"slots":3,"types":10,"max_hp":[50,200]}, # 31031 / 1598
-	"Dragon Horn Armor":{"slots":3,"types":10,"max_hp":[100,250]}, # 31032 / 1608
-	"Dragon Bone Armor":{"slots":3,"types":10,"max_hp":[150,300]}, # 31033 / 1618
-	"Silver Steed Leather Armor":{"slots":3,"types":15,"max_hp":[250,500]}, # 31034 / 1628
-	"Red Fire Leather Armor":{"slots":3,"types":15,"max_hp":[350,700]}, # 31035 / 1643
-	"Rune Leather Armor":{"slots":3,"types":15,"max_hp":[450,900]}, # 31036 / 1658
-	"Elf Battle Armor":{"slots":4,"types":15,"max_hp":[550,1100]}, # 31037 / 4982
-	"Overlord Battle Armor":{"slots":4,"types":15,"max_hp":[650,1300]}, # 31038 / 4997
-	"Holy Chain Mail":{"slots":4,"types":15,"max_hp":[750,1500]}, # 31039 / 5012
-	"Phyrole Armor":{"slots":4,"types":15,"max_hp":[850,1700]}, # 31040 / 5027
-	"Lucas Armor":{"slots":4,"types":15,"max_hp":[950,1900]}, # 31041 / 5042
-	"Croft Armor":{"slots":4,"types":15,"max_hp":[1050,2100]}, # 31042 / 5057
-	"Dragon God Armor":{"slots":4,"types":15,"max_hp":[1250,2500]}, # 31043 / 5072
-	"Salome Armor":{"slots":3,"types":10,"max_hp":[150,300]}, # 31131 / 1729
-	"Cameron Armor":{"slots":3,"types":10,"max_hp":[175,350]}, # 31132 / 1739
-	"Gaia Armor":{"slots":3,"types":10,"max_hp":[200,400]}, # 31133 / 1749
-	"Auryn Plate Mail":{"slots":3,"types":15,"max_hp":[250,500]}, # 31134 / 1759
-	"Odin Plate Mail":{"slots":3,"types":15,"max_mp":[350,700]}, # 31135 / 1774
-	"Titan Plate Mail":{"slots":3,"types":15,"max_mp":[450,900]}, # 31136 / 1789
-	"Dragon Blood Armor":{"slots":4,"types":15,"max_hp":[550,1100]}, # 31137 / 5087
-	"Overlord Armor":{"slots":4,"types":15,"max_hp":[650,1300]}, # 31138 / 5102
-	"Armor of Spirits":{"slots":4,"types":15,"max_hp":[750,1500]}, # 31139 / 5117
-	"Phyrole Plate Mail":{"slots":4,"types":15,"max_hp":[850,1700]}, # 31140 / 5132
-	"Lucas Plate Mail":{"slots":4,"types":15,"max_hp":[950,1900]}, # 31141 / 5147
-	"Croft Plate Mail":{"slots":4,"types":15,"max_hp":[1050,2100]}, # 31142 / 5162
-	"Dragon God Plate Mail":{"slots":4,"types":15,"max_hp":[1250,2500]}, # 31143 / 5177
-	"Notebook":{"slots":1,"types":20,"max_mp":[10,20]}, # 32001 / 2239
-	"Soft Leather Cover Book":{"slots":1,"types":20,"max_mp":[15,30]}, # 32002 / 2259
-	"Iron Cover Book":{"slots":1,"types":20,"max_mp":[25,50]}, # 32003 / 2279
-	"Friar Introduction":{"slots":1,"types":20,"max_mp":[40,80]}, # 32004 / 2299
-	"Magic Reference Book":{"slots":1,"types":20,"max_mp":[60,120]}, # 32005 / 2335
-	"Book of Wanderer":{"slots":3,"types":8,"max_hp":[200,400],"max_mp":[200,400]}, # 32008 / 2469,2470
-	"Magic Dictionary":{"slots":3,"types":20,"max_mp":[275,550]}, # 32011 / 2536
-	"Magic Encyclopedia":{"slots":3,"types":20,"max_mp":[300,600]}, # 32012 / 2556
-	"Friar Code":{"slots":2,"types":20,"max_mp":[150,300]}, # 32021 / 2442
-	"Book of Truth":{"slots":3,"types":20,"max_mp":[200,400]}, # 32022 / 2484
-	"Book of Prophecy":{"slots":3,"types":20,"max_mp":[250,500]}, # 32023 / 2516
-	"Sorcery Scroll":{"slots":3,"types":20,"max_mp":[325,650]}, # 32024 / 5572
-	"Book of Seal":{"slots":4,"types":20,"max_mp":[350,700]}, # 32025 / 5592
-	"Book of Wise Man":{"slots":4,"types":20,"max_mp":[375,750]}, # 32026 / 5612
-	"Secret Code":{"slots":4,"types":20,"max_mp":[400,800]}, # 32028 / 5644
-	"Seal Scroll":{"slots":4,"types":20,"max_mp":[425,850]}, # 32029 / 5664
-	"Divine Tome":{"slots":4,"types":20,"max_mp":[425,875]}, # 32030 / 5684
-	"Book of Curse":{"slots":4,"types":20,"max_mp":[450,900]}, # 32031 / 5704
-	"Book without Words":{"slots":4,"types":20,"max_mp":[475,950]}, # 32032 / 5724
-	"Book of Angel":{"slots":4,"types":20,"max_mp":[475,975]}, # 32033 / 5744
-	"Fairy Tale Collection":{"slots":4,"types":20,"max_mp":[500,1000]}, # 32034 / 5764
-	"Black Iron Staff":{"slots":3,"types":14,"max_mp":[50,250]}, # 40444 / 3874
-	"Aurora Staff":{"slots":3,"types":14,"max_mp":[100,300]}, # 40445 / 3888
-	"Phantom Staff":{"slots":3,"types":14,"max_mp":[150,350]}, # 40446 / 3902
-	"Gotterdammerung Staff":{"slots":3,"types":14,"max_mp":[200,400]}, # 40447 / 3916
-	"Lunar Wand":{"slots":3,"types":14,"max_mp":[250,500]}, # 40448 / 3930
-	"Dimis Wand":{"slots":3,"types":14,"max_mp":[300,600]}, # 40449 / 3944
-	"Joshra Wand":{"slots":3,"types":14,"max_mp":[350,700]}, # 40450 / 3958
-	"Bloodstone Wand":{"slots":4,"types":14,"max_mp":[400,800]}, # 40451 / 6098
-	"Mage Wand":{"slots":4,"types":14,"max_mp":[450,900]}, # 40452 / 6112
-	"Scepter Wand":{"slots":4,"types":14,"max_mp":[500,1000]}, # 40453 / 6126
-	"Phyrole Wand":{"slots":4,"types":14,"max_mp":[550,1100]}, # 40454 / 6140
-	"Lucas Wand":{"slots":4,"types":14,"max_mp":[600,1200]}, # 40455 / 6154
-	"Croft Wand":{"slots":4,"types":14,"max_mp":[650,1300]}, # 40456 / 6168
-	"Dragon God Wand":{"slots":4,"types":14,"max_mp":[750,1500]}, # 40457 / 6182
+## Normal equipment ratings and bonus ranges. Legacy gear uses minimum
+## ratings and the old guaranteed pool bonuses. New crafts keep each roll.
+## See Equipment/EquipmentData.cs:197–216,377–389, Items/WeaponItem.cs:153,
+## ArmorItem.cs:115, Equipment/EquipmentBonuses.cs:31–211 and Utils.cs:426.
+const ELEMENTS := ["","Metal","Wood","Water","Fire","Earth","Light","Dark"]
+# Enumerations.cs:1123–1211. Other types still consume their slot and RNG
+# draw, but have no effect or stored value without a Vale implementation.
+const KEYS := {
+	11:"hp_recovery",12:"mp_recovery",13:"bonus_str",14:"bonus_dex",15:"bonus_int",
+	16:"bonus_con",17:"bonus_cha",18:"bonus_luk",19:"increase_ac",20:"increase_defense",
+	21:"increase_hit",22:"increase_damage",23:"max_hp",24:"max_mp",26:"damage_type",
+	27:"metal_resistance",28:"wood_resistance",29:"water_resistance",30:"fire_resistance",
+	31:"earth_resistance",32:"light_resistance",33:"dark_resistance",34:"combat_xp",35:"better_loot",
+	50:"combo",51:"impact",52:"sword",53:"blade",54:"axe",55:"speed",56:"dodge",
+	57:"fist",58:"force",59:"fighting_will",60:"beast_lore",61:"animal_training",
+	62:"trading",63:"collecting",64:"prayer",65:"divine_guardianship",66:"element_control",
+	68:"bond_victory",69:"bond_walking",75:"food_effect",76:"defense_attribute",
+	78:"light_magic",79:"dark_magic",81:"whip_skill",82:"accounting",83:"magic_wand"
 }
-
-# Derive the fixed defaults from the same ranges as crafted items.
+const WEAPON := ["hit_rate","damage"]
+const ARMOR := ["armor_class","defense_bonus"]
+const WEAPON_SCHOOLS := {0:"fist",1:"sword",2:"blade",3:"axe",4:"magic_wand",34:"whip_skill",35:"accounting"}
+static var TABLE := {} # HP / MP catalogs retained for preexisting saves.
 static var BONUSES := {}
+static var RATINGS := {}
+
+static func combat_item(id: String) -> Dictionary:
+	return RATINGS.get(SHOP.get(id,id),{})
+
+static func weapon_school(id: String) -> String:
+	var row: Array = GEAR.get(SHOP.get(id,id),[])
+	if row.is_empty() or row[0] < 40000: return ""
+	return WEAPON_SCHOOLS.get(row[2],"")
+
+static func rollable(id: String) -> bool:
+	return id in GEAR and (GEAR[id][7] > 0 or GEAR[id][4] > 0 or GEAR[id][6] > 0)
 
 static func _static_init() -> void:
-	for id in TABLE:
+	for id in GEAR:
+		var data: Array = GEAR[id]
+		if data[1] > 0:
+			var fields := WEAPON if data[0] >= 40000 else ARMOR
+			var base := {"combat_level":data[1],fields[0]:data[3],fields[1]:data[5]}
+			base.make_read_only()
+			RATINGS[id] = base
 		var defaults := {}
-		for key in ["max_hp","max_mp"]:
-			if TABLE[id].has(key): defaults[key] = TABLE[id][key][0]
-		defaults.make_read_only()
-		BONUSES[id] = defaults
+		var row := {"slots":data[7],"types":int((data.size()-8)/3.0)}
+		for i in range(8,data.size(),3):
+			if data[i] < 0: row.priority = int((i-8)/3.0)
+			if absi(data[i]) not in [23,24]: continue
+			var key: String = KEYS[absi(data[i])]
+			defaults[key] = data[i+1]
+			row[key] = [data[i+1],data[i+2]]
+			row[key].make_read_only()
+		if not defaults.is_empty():
+			defaults.make_read_only()
+			row.make_read_only()
+			TABLE[id] = row
+			BONUSES[id] = defaults
 	BONUSES.make_read_only()
+	TABLE.make_read_only()
+	RATINGS.make_read_only()
 
-# EquipmentBonuses.MakeBonusSet(drop=false), lines 92–211. Draw from the
-# full list, retry duplicate types, and roll values only on distinct picks.
+static func describe(rolls: Dictionary) -> String:
+	var parts := PackedStringArray()
+	for key in rolls:
+		if key in ["max_hp","max_mp"]: continue
+		if key in ["damage_type","defense_attribute"]:
+			parts.append(ELEMENTS[rolls[key]] + (" attack" if key=="damage_type" else " defense"))
+		else:
+			var label: String = key.trim_prefix("bonus_").to_upper() if key.begins_with("bonus_") else key.capitalize()
+			parts.append("+%d %s" % [rolls[key],label])
+	return ", ".join(parts)
+
+static func _draw(rng: RandomNumberGenerator, low: int, high: int) -> int:
+	return low if low == high else rng.randi_range(mini(low,high),maxi(low,high))
+
 static func roll(id: String, rng: RandomNumberGenerator) -> Dictionary:
-	if id not in TABLE: return {}
-	var row: Dictionary = TABLE[id]
+	if not rollable(id): return {}
+	var data: Array = GEAR[id]
+	var rolls := {}
+	var fields := WEAPON if data[0] >= 40000 else ARMOR
+	for index in 2:
+		var start := 3 + index * 2
+		if data[start+1] > 0: rolls[fields[index]] = _draw(rng,data[start],data[start+1])
+	rolls.merge(roll_bonuses(id,rng))
+	return rolls
+
+# MakeBonusSet(drop=false). Draw from the full list, retry duplicate types,
+# retain SQL order and give each priority type its guaranteed first slot.
+static func roll_bonuses(id: String, rng: RandomNumberGenerator) -> Dictionary:
+	if not rollable(id): return {}
+	var data: Array = GEAR[id]
 	var selected := {}
 	var result := {}
-	if row.has("priority"):
-		# Green, Blue and Yellow Jade reserve CON, DEX and LUK respectively.
-		selected[row.priority] = true
-		rng.randi_range(5,10)
-	for slot in row.slots - selected.size():
+	for i in range(8,data.size(),3):
+		if data[i] < 0:
+			_pick(data,i,rng,selected,result)
+			break
+	var types := int((data.size()-8)/3.0)
+	for slot in data[7] - selected.size():
 		for attempt in 10000:
-			var index := rng.randi_range(0,row.types-1)
-			if selected.has(index): continue
-			selected[index] = true
-			# The six base attributes precede HP and MP in dump order.
-			# A 20-type book also has a leading MP recovery rate bonus.
-			if index == 6 and row.has("max_hp"):
-				result["max_hp"] = rng.randi_range(row.max_hp[0],row.max_hp[1])
-			elif index == (7 if row.has("max_hp") or row.types==20 else 6) and row.has("max_mp"):
-				result["max_mp"] = rng.randi_range(row.max_mp[0],row.max_mp[1])
-			elif not (id=="Celestin Necklace" and index==7):
-				# Keep the draw for a discarded value. Only Celestin's final
-				# type is fixed at 1, which consumes no random value in FOE.
-				rng.randi()
+			var i := 8 + 3 * rng.randi_range(0,types-1)
+			if selected.has(absi(data[i])): continue
+			_pick(data,i,rng,selected,result)
 			break
 	return result
 
+static func _pick(data: Array, i: int, rng: RandomNumberGenerator, selected: Dictionary, result: Dictionary) -> void:
+	var type := absi(data[i])
+	selected[type] = true
+	var value := maxi(1,_draw(rng,data[i+1],data[i+2]))
+	if KEYS.has(type): result[KEYS[type]] = value
+
 static func valid(id: String, rolls: Variant) -> bool:
-	if id not in TABLE or not rolls is Dictionary: return false
-	var row: Dictionary = TABLE[id]
-	# Every priority is a non-pool stat. Empty rolls are possible wherever
-	# enough distinct non-pool choices exist to fill every available slot.
-	var other_slots: int = row.slots - rolls.size()
-	if other_slots < int(row.has("priority")) or other_slots > row.types - BONUSES[id].size(): return false
+	if not rollable(id) or not rolls is Dictionary: return false
+	var data: Array = GEAR[id]
+	var fields := WEAPON if data[0] >= 40000 else ARMOR
+	var slots: int = data[7]
+	var priority := ""
 	for key in rolls:
-		if not (key is String or key is StringName) or not BONUSES[id].has(key): return false
-		var amount = rolls[key]
-		if not amount is int or amount < row[key][0] or amount > row[key][1]: return false
-	return true
+		if not (key is String or key is StringName) or not rolls[key] is int: return false
+		var amount: int = rolls[key]
+		var index := fields.find(key)
+		if index >= 0:
+			var start := 3 + index * 2
+			if amount <= 0 or amount < data[start] or amount > data[start+1]: return false
+			continue
+		var found := false
+		for i in range(8,data.size(),3):
+			if data[i] < 0: priority = KEYS.get(-data[i],"")
+			if KEYS.get(absi(data[i])) != key: continue
+			if amount >= maxi(1,data[i+1]) and amount <= maxi(1,data[i+2]): found = true
+		if not found: return false
+		slots -= 1
+	# A priority could be omitted in the prior HP/MP-only format.
+	return slots >= int(priority != "" and not rolls.has(priority))
+
+# Shop lines use the unique Normal counterpart at the same subtype and
+# level, plus the three named specialty items. No ratings on custom kits.
+const SHOP := {
+	"shop_notebook_1":"Notebook",
+	"shop_amethyst_necklace_5":"Amethyst Necklace",
+	"shop_coral_necklace_10":"Coral Necklace",
+	"shop_wand_1":"Bamboo Stick",
+	"shop_wand_5":"Rattan Stick",
+	"shop_wand_10":"Rattan Staff",
+	"shop_staff_1":"Bamboo Stick",
+	"shop_staff_5":"Rattan Stick",
+	"shop_staff_10":"Rattan Staff",
+	"shop_sword_1":"Newbie Sword",
+	"shop_sword_5":"Bronze Sword",
+	"shop_sword_10":"Bronze Broadsword",
+	"shop_axe_1":"Newbie Axe",
+	"shop_axe_5":"Small Axe",
+	"shop_axe_10":"Wood Axe",
+	"shop_blade_1":"Newbie Blade",
+	"shop_blade_5":"Vegetable Knife",
+	"shop_blade_10":"Short Blade",
+	"shop_armor_1":"Light Ring Armor",
+	"shop_armor_5":"Bronze Cuirass",
+	"shop_armor_10":"Bronze Armor",
+	"shop_helm_1":"Small Round Helm",
+	"shop_helm_5":"Bronze Helm",
+	"shop_helm_10":"Round Helm",
+	"shop_gauntlets_1":"Woolen Gloves",
+	"shop_gauntlets_5":"Soft Leather Gloves",
+	"shop_gauntlets_10":"Bronze Gauntlets",
+	"shop_gloves_1":"Woolen Gloves",
+	"shop_gloves_5":"Soft Leather Gloves",
+	"shop_gloves_10":"Bronze Gauntlets",
+	"shop_boots_1":"Cloth Shoes",
+	"shop_boots_5":"Soft Leather Shoes",
+	"shop_boots_10":"Copper Boots",
+	"shop_shoes_1":"Cloth Shoes",
+	"shop_shoes_5":"Soft Leather Shoes",
+	"shop_shoes_10":"Copper Boots",
+	"shop_jerkin_1":"Skin Jacket",
+	"shop_jerkin_5":"Soft Skin Tunic",
+	"shop_jerkin_10":"Leather Armour",
+	"shop_robe_1":"Traveler's Robe",
+	"shop_robe_5":"Meditation Robe",
+	"shop_robe_10":"Soft Cloth Robe",
+	"shop_hat_1":"Wool Cap",
+	"shop_hat_5":"Working Hat",
+	"shop_hat_10":"Round Cap",
+	"shop_shield_1":"Rattan Shield",
+	"shop_shield_5":"Wooden Shield",
+	"shop_shield_10":"Round Shield",
+}
+
+# Source by GID from Database/Scripts/New modified table dumps/
+# 2025-06-16 equipment_quality.sql (first Normal of duplicate GIDs),
+# and equipment_bonuses in Database/Scripts/foe_ruben-WIPES-DATA.sql.
+# Names match the local recipes by subtype/level and MastersOfEquipment.cs.
+# [GID, combat level, subtype, Att1 min/max, Att2 min/max, slots, then
+# (type, min, max) triples]. Negative type reserves a priority slot.
+# Agate Whip has a bonus pool (40625) but no verified Normal ratings.
+const GEAR := {
+	# abacus
+	"Newbie Abacus":[40701,1,35,12,16,10,13,0],
+	"Beginners Abacus":[40702,5,35,20,28,17,24,0],
+	"Copper Abacus":[40703,10,35,32,44,26,37,0],
+	"White Copper Abacus":[40704,15,35,40,56,34,47,0],
+	"Iron Abacus":[40705,20,35,50,70,42,58,0],
+	"Godly Abacus":[40706,25,35,61,86,51,72,0],
+	"Silver Abacus":[40707,30,35,73,102,61,85,0],
+	"Catseye Abacus":[40718,32,35,73,102,61,85,1,13,1,5,16,1,5,14,1,5,15,1,5,17,1,5,18,1,5,26,1,5,62,1,5,63,1,5,82,1,5],
+	"Red Silver Abacus":[40708,35,35,80,112,66,93,0],
+	"Green Abacus":[40719,38,35,87,122,73,102,1,13,1,5,16,1,5,14,1,5,15,1,5,17,1,5,18,1,5,26,1,5,62,1,5,63,1,5,82,1,5],
+	"Golden Abacus":[40709,40,35,91,128,76,106,0],
+	"Colored Abacus":[40720,44,35,101,141,84,118,1,13,2,6,16,2,6,14,2,6,15,2,6,17,2,6,18,2,6,26,1,5,62,2,6,63,2,6,82,2,6],
+	"High-Grade Abacus":[40710,45,35,103,144,86,120,0],
+	"Holed Mythyst Abacus":[40736,50,35,114,160,95,133,0],
+	"Celestin Abacus":[40722,50,35,114,160,95,133,1,13,3,7,16,3,7,14,3,7,15,3,7,17,3,7,18,3,7,26,1,5,62,3,7,63,3,7,82,3,7],
+	"Yellow Amber Abacus":[40721,50,35,114,160,95,133,1,13,3,7,16,3,7,14,3,7,15,3,7,17,3,7,18,3,7,26,1,5,62,3,7,63,3,7,82,3,7],
+	"Purple Abacus":[40711,50,35,114,160,95,133,0],
+	"Agate Abacus":[40723,52,35,119,167,99,139,2,13,3,7,16,3,7,14,3,7,15,3,7,17,3,7,18,3,7,26,1,5,62,3,7,63,3,7,82,3,7],
+	"Luck Abacus":[40724,54,35,124,173,103,144,2,13,3,10,16,3,10,14,3,10,15,3,10,17,3,10,-18,5,15,26,5,5,62,3,10,63,3,10,82,3,10],
+	"Refined Abacus":[40712,55,35,126,176,105,147,0],
+	"Flame Abacus":[40726,56,35,129,180,107,150,2,-13,5,15,16,3,10,14,3,10,15,3,10,17,3,10,18,3,10,26,4,4,62,3,10,63,3,10,82,3,10],
+	"Earth Abacus":[40725,56,35,129,180,107,150,2,13,3,10,-16,5,15,14,3,10,15,3,10,17,3,10,18,3,10,26,2,2,62,3,10,63,3,10,82,3,10],
+	"Tornado Abacus":[40727,58,35,133,187,111,156,2,13,3,10,16,3,10,-14,5,15,15,3,10,17,3,10,18,3,10,26,3,3,62,3,10,63,3,10,82,3,10],
+	"Holed Crystal Abacus":[40738,60,35,137,192,114,160,0],
+	"Intelligence Abacus":[40729,60,35,137,192,114,160,2,13,3,10,16,3,10,14,3,10,-15,5,15,17,3,10,18,3,10,26,7,7,62,3,10,63,3,10,82,3,10],
+	"Shining Abacus":[40728,60,35,137,192,114,160,2,13,3,10,16,3,10,14,3,10,15,3,10,-17,5,15,18,3,10,26,1,0,62,3,10,63,3,10,82,3,10],
+	"Steel Abacus":[40713,60,35,137,192,114,160,0],
+	"Bright Abacus":[40730,62,35,137,192,114,160,2,13,4,12,16,4,12,14,4,12,15,4,12,17,4,12,18,4,12,26,6,6,62,3,10,63,3,10,82,3,10],
+	"Night Abacus":[40714,65,35,144,202,120,168,0],
+	"Red Abacus":[40731,66,35,147,206,122,171,2,13,3,8,16,3,8,14,3,8,15,3,8,17,3,8,18,3,8,26,1,7,62,3,8,63,3,8,82,3,8],
+	"Blue Abacus":[40732,70,35,156,218,130,181,2,13,3,8,16,3,8,14,3,8,15,3,8,17,3,8,18,3,8,26,1,7,62,3,8,63,3,8,82,3,8],
+	"Platinum Abacus":[40715,70,35,156,218,130,181,0],
+	"Golden Jade Abacus":[40733,74,35,165,231,138,193,2,13,4,9,16,4,9,14,4,9,15,4,9,17,4,9,18,4,9,26,1,7,62,4,9,63,4,9,82,4,9],
+	"Holed Rose Abacus":[40740,75,35,167,234,139,195,0],
+	"Peaceful Abacus":[40716,75,35,167,234,139,195,0],
+	"Green Jade Abacus":[40734,78,35,175,245,146,204,2,13,4,9,16,4,9,14,4,9,15,4,9,17,4,9,18,4,9,26,1,7,62,4,9,63,4,9,82,4,9,13,5,10],
+	"Blessed Abacus":[40717,80,35,179,250,149,208,0],
+	"Luminous Abacus":[40735,84,35,188,263,157,220,2,16,5,10,14,5,10,15,5,10,17,5,10,18,5,10,26,1,7,62,5,10,63,5,10,82,5,10],
+	"Magic Light Abacus":[40742,90,35,200,280,166,233,3,13,5,11,16,5,11,14,5,11,15,5,11,17,5,11,18,5,11,26,1,7,62,5,11,63,5,11,82,5,11],
+	"Holy Light Abacus":[40743,95,35,213,298,178,249,3,13,5,12,16,5,12,14,5,12,15,5,12,17,5,12,18,5,12,26,1,7,62,5,12,63,5,12,82,5,12],
+	"Guardian Abacus":[40744,110,35,257,360,214,300,3,13,6,16,16,6,16,14,6,16,15,6,16,17,6,16,18,6,16,26,1,7,62,6,16,63,6,16,82,6,16],
+	"Ancient Pine Abacus":[40745,120,35,281,393,234,328,3,13,7,18,16,7,18,14,7,18,15,7,18,17,7,18,18,7,18,26,1,7,62,7,18,63,7,18,82,7,18],
+	"Spirit Juniper Abacus":[40746,130,35,310,433,258,361,3,13,8,20,16,8,20,14,8,20,15,8,20,17,8,20,18,8,20,26,1,7,62,8,20,63,8,20,82,8,20],
+	"Elm Abacus":[40747,140,35,331,464,276,386,4,13,10,24,16,10,24,14,10,24,15,10,24,17,10,24,18,10,24,26,1,7,62,10,24,63,10,24,82,10,24],
+	"Magic Vein Abacus":[40748,150,35,358,501,298,417,4,13,12,28,16,12,28,14,12,28,15,12,28,17,12,28,18,12,28,26,1,7,62,12,28,63,12,28,82,12,28],
+	"Spirit Abacus":[40749,160,35,384,538,320,448,4,13,15,32,16,15,32,14,15,32,15,15,32,17,15,32,18,15,32,26,1,7,62,15,32,63,15,32,82,15,32],
+	"Phyrole Abacus":[40750,170,35,413,578,344,482,4,13,17,36,16,17,36,14,17,36,15,17,36,17,17,36,18,17,36,26,1,7,62,17,36,63,17,36,82,17,36],
+	"Lucas Abacus":[40751,180,35,442,618,368,515,4,13,20,40,16,20,40,14,20,40,15,20,40,17,20,40,18,20,40,26,1,7,62,20,40,63,20,40,82,20,40],
+	"Croft Abacus":[40752,190,35,470,659,392,549,4,13,23,45,16,23,45,14,23,45,15,23,45,17,23,45,18,23,45,26,1,7,62,23,45,63,23,45,82,23,45],
+	"World No.1 Abacus":[40753,200,35,502,702,418,585,4,13,25,50,16,25,50,14,25,50,15,25,50,17,25,50,18,25,50,26,1,7,62,25,50,63,25,50,82,25,50],
+	# axe
+	"Newbie Axe":[40306,1,3,4,6,12,17,0],
+	"Small Axe":[40305,5,3,8,11,21,29,0],
+	"Wood Axe":[40303,10,3,12,17,33,46,0],
+	"Hand Axe":[40301,15,3,16,22,42,59,0],
+	"Copper Axe":[40308,20,3,20,28,52,73,0],
+	"Light Axe":[40302,25,3,24,34,64,90,0],
+	"Wind Axe":[40304,30,3,28,39,76,106,0],
+	"Gem Axe":[40314,32,3,30,42,76,106,1,13,1,5,16,1,5,14,1,5,15,1,5,17,1,5,18,1,5,26,1,5,50,1,5,51,1,5,54,1,5],
+	"Iron Axe":[40309,35,3,32,45,83,116,0],
+	"Lightning Axe":[40316,38,3,35,49,91,127,1,13,1,5,16,1,5,14,1,5,15,1,5,17,1,5,18,1,5,26,1,5,50,1,5,51,1,5,54,1,5],
+	"Curved Axe":[40311,40,3,36,50,95,133,0],
+	"Malachite Axe":[40317,44,3,39,55,105,147,1,13,2,6,16,2,6,14,2,6,15,2,6,17,2,6,18,2,6,26,1,5,50,2,6,51,2,6,54,2,6],
+	"Steel Axe":[40307,45,3,40,56,107,150,0],
+	"Barehand Axe":[40319,50,3,44,62,119,167,1,13,3,7,16,3,7,14,3,7,15,3,7,17,3,7,18,3,7,26,1,5,50,3,7,51,3,7,54,3,7],
+	"Earthen Axe":[40329,50,3,44,62,119,167,2,13,3,10,16,3,10,14,3,10,15,3,10,17,3,10,-18,5,15,26,5,5,50,3,10,51,3,10,54,3,10],
+	"Halberd Axe":[40310,50,3,44,62,119,167,0],
+	"Holed Dragon Tooth Axe":[40336,50,3,44,62,119,167,0],
+	"Old Wood Axe":[40330,52,3,46,64,124,174,2,13,3,10,-16,5,15,14,3,10,15,3,10,17,3,10,18,3,10,26,2,2,50,3,10,51,3,10,54,3,10],
+	"Flame Axe":[40315,54,3,47,66,129,181,2,-13,5,15,16,3,10,14,3,10,15,3,10,17,3,10,18,3,10,26,4,4,50,3,10,51,3,10,54,3,10],
+	"Poleaxe":[40322,55,3,48,67,131,183,0],
+	"Tornado Axe":[40313,56,3,49,69,134,188,1,13,3,7,16,3,7,14,3,7,15,3,7,17,3,7,18,3,7,26,1,5,50,3,7,51,3,7,54,3,7],
+	"Tsunami Axe":[40331,56,3,49,69,134,188,2,13,3,10,16,3,10,-14,5,15,15,3,10,17,3,10,18,3,10,26,3,3,50,3,10,51,3,10,54,3,10],
+	"Metallic Axe":[40332,58,3,51,71,139,195,2,13,3,10,16,3,10,14,3,10,15,3,10,-17,5,15,18,3,10,26,1,0,50,3,10,51,3,10,54,3,10],
+	"Night Fall Axe":[40333,60,3,52,73,143,200,2,13,3,10,16,3,10,14,3,10,-15,5,15,17,3,10,18,3,10,26,7,7,50,3,10,51,3,10,54,3,10],
+	"Grey Dragon Axe":[40312,60,3,52,73,143,200,0],
+	"Maple Axe":[40320,60,3,52,73,143,200,2,13,3,8,16,3,8,14,3,8,15,3,8,17,3,8,18,3,8,26,1,5,50,3,8,51,3,8,54,3,8],
+	"Holed Earthquake Axe":[40338,60,3,52,73,143,200,0],
+	"Day Light Axe":[40334,62,3,53,74,143,200,2,13,4,12,16,4,12,14,4,12,15,4,12,17,4,12,18,4,12,26,6,6,50,3,10,51,3,10,54,3,10],
+	"Rage Axe":[40321,65,3,55,77,150,210,0],
+	"Jade Axe":[40325,66,3,56,78,153,214,2,13,3,8,16,3,8,14,3,8,15,3,8,17,3,8,18,3,8,26,1,7,50,3,8,51,3,8,54,3,8],
+	"Bone Crusher":[40326,70,3,59,83,162,227,2,13,4,9,16,4,9,14,4,9,15,4,9,17,4,9,18,4,9,26,1,7,50,4,9,51,4,9,54,4,9],
+	"War Halberd":[40323,70,3,59,83,162,227,0],
+	"Thor's Axe":[40318,74,3,62,87,172,241,2,13,4,9,16,4,9,14,4,9,15,4,9,17,4,9,18,4,9,26,1,7,50,4,9,51,4,9,54,4,9],
+	"Holed Novium Battleaxe":[40340,75,3,63,88,174,244,0],
+	"Titanium Axe":[40324,75,3,63,88,174,244,0],
+	"Highland Halberd":[40327,78,3,65,91,182,255,2,13,4,9,16,4,9,14,4,9,15,4,9,17,4,9,18,4,9,26,1,7,50,4,9,51,4,9,54,4,9],
+	"Tungsten Axe":[40335,80,3,67,94,186,260,0],
+	"Titan's Axe":[40328,84,3,72,101,196,274,2,13,5,10,16,5,10,14,5,10,15,5,10,17,5,10,18,5,10,26,1,7,50,5,10,51,5,10,54,5,10],
+	"Salome Axe":[40342,86,3,74,104,201,281,3,13,5,11,16,5,11,14,5,11,15,5,11,17,5,11,18,5,11,26,1,7,50,5,11,51,5,11,54,5,11],
+	"Cameron Axe":[40343,89,3,76,106,208,291,3,13,5,11,16,5,11,14,5,11,15,5,11,17,5,11,18,5,11,26,1,7,50,5,11,51,5,11,54,5,11],
+	"Gaia Axe":[40344,92,3,79,111,215,301,3,13,5,12,16,5,12,14,5,12,15,5,12,17,5,12,18,5,12,26,1,7,50,5,12,51,5,12,54,5,12],
+	"Dragon-killer Axe":[40345,95,3,81,113,222,311,3,13,5,12,16,5,12,14,5,12,15,5,12,17,5,12,18,5,12,26,1,7,50,5,12,51,5,12,54,5,12],
+	"Auryn Battle Axe":[40346,110,3,95,133,258,361,3,13,6,16,16,6,16,14,6,16,15,6,16,17,6,16,18,6,16,26,1,7,50,6,16,51,6,16,54,6,16],
+	"Odin Battle Axe":[40347,120,3,105,147,282,395,3,13,7,18,16,7,18,14,7,18,15,7,18,17,7,18,18,7,18,26,1,7,50,7,18,51,7,18,54,7,18],
+	"Titan Battle Axe":[40348,130,3,115,161,306,428,3,13,8,20,16,8,20,14,8,20,15,8,20,17,8,20,18,8,20,26,1,7,50,8,20,51,8,20,54,8,20],
+	"Bloodlust Axe":[40349,140,3,125,175,332,465,4,13,10,24,16,10,24,14,10,24,15,10,24,17,10,24,18,10,24,26,1,7,50,10,24,51,10,24,54,10,24],
+	"Axe of Nobility":[40350,150,3,137,192,358,501,4,13,12,28,16,12,28,14,12,28,15,12,28,17,12,28,18,12,28,26,1,7,50,12,28,51,12,28,54,12,28],
+	"Devil Slayer Battle Axe":[40351,160,3,149,209,384,538,4,13,15,32,16,15,32,14,15,32,15,15,32,17,15,32,18,15,32,26,1,7,50,15,32,51,15,32,54,15,32],
+	"Phyrole Axe":[40352,170,3,161,225,412,577,4,13,17,36,16,17,36,14,17,36,15,17,36,17,17,36,18,17,36,26,1,7,50,17,36,51,17,36,54,17,36],
+	"Lucas Axe":[40353,180,3,175,245,440,616,4,13,20,40,16,20,40,14,20,40,15,20,40,17,20,40,18,20,40,26,1,7,50,20,40,51,20,40,54,20,40],
+	"Croft Axe":[40354,190,3,189,265,468,655,4,13,23,45,16,23,45,14,23,45,15,23,45,17,23,45,18,23,45,26,1,7,50,23,45,51,23,45,54,23,45],
+	"Dragon God Axe":[40355,200,3,203,284,498,697,4,13,25,50,16,25,50,14,25,50,15,25,50,17,25,50,18,25,50,26,1,7,50,25,50,51,25,50,54,25,50],
+	# blade
+	"Newbie Blade":[40201,1,2,9,13,7,10,0],
+	"Vegetable Knife":[40202,5,2,16,22,13,18,0],
+	"Short Blade":[40205,10,2,25,35,20,28,0],
+	"Single Blade":[40203,15,2,32,45,25,35,0],
+	"Long Blade":[40213,20,2,39,55,31,44,0],
+	"Curved Blade":[40216,25,2,48,67,38,54,0],
+	"Broad Blade":[40204,30,2,57,80,46,64,0],
+	"Killer Blade":[40215,32,2,58,81,46,64,1,13,1,5,16,1,5,14,1,5,15,1,5,17,1,5,18,1,5,26,1,5,50,1,5,51,1,5,53,1,5],
+	"Thin Blade":[40207,35,2,62,87,50,70,0],
+	"Poison Blade":[40214,38,2,69,97,55,76,1,13,1,5,16,1,5,14,1,5,15,1,5,17,1,5,18,1,5,26,1,5,50,1,5,51,1,5,53,1,5],
+	"Scimitar Blade":[40208,40,2,72,101,57,80,0],
+	"Demon Blade":[40222,44,2,79,111,63,88,1,13,2,6,16,2,6,14,2,6,15,2,6,17,2,6,18,2,6,26,1,5,50,2,6,51,2,6,53,2,6],
+	"Samurai Blade":[40206,45,2,81,113,64,90,0],
+	"Holed Klarium Blade":[40236,50,2,90,126,71,100,0],
+	"Icefire Blade":[40231,50,2,90,126,71,100,1,13,3,7,16,3,7,14,3,7,15,3,7,17,3,7,18,3,7,26,1,5,50,3,7,51,3,7,53,3,7],
+	"Topaz Blade":[40229,50,2,90,126,71,100,2,13,3,10,16,3,10,14,3,10,15,3,10,17,3,10,-18,5,15,26,5,5,50,3,10,51,3,10,53,3,10],
+	"Armor-Piercing Blade":[40209,50,2,90,126,71,100,0],
+	"Turquoise Blade":[40225,52,2,93,130,74,104,2,13,3,10,-16,5,15,14,3,10,15,3,10,17,3,10,18,3,10,26,2,2,50,3,10,51,3,10,53,3,10],
+	"Ruby Blood Blade":[40226,54,2,97,136,77,108,2,-13,5,15,16,3,10,14,3,10,15,3,10,17,3,10,18,3,10,26,4,4,50,3,10,51,3,10,53,3,10],
+	"Crescent Blade":[40211,55,2,99,139,79,110,0],
+	"Sapphire Blade":[40230,56,2,101,141,80,113,2,13,3,10,16,3,10,-14,5,15,15,3,10,17,3,10,18,3,10,26,3,3,50,3,10,51,3,10,53,3,10],
+	"Beheading Blade":[40224,56,2,101,141,80,113,1,13,3,7,16,3,7,14,3,7,15,3,7,17,3,7,18,3,7,26,1,5,50,3,7,51,3,7,53,3,7],
+	"Opal Blade":[40234,58,2,105,147,83,117,2,13,3,10,16,3,10,14,3,10,15,3,10,-17,5,15,18,3,10,26,1,0,50,3,10,51,3,10,53,3,10],
+	"Holed Mirathium Saber":[40238,60,2,108,151,86,120,0],
+	"Possessed Blade":[40223,60,2,108,151,86,120,2,13,3,8,16,3,8,14,3,8,15,3,8,17,3,8,18,3,8,26,1,5,50,3,8,51,3,8,53,3,8],
+	"Dark Blade":[40219,60,2,108,151,86,120,2,13,3,10,16,3,10,14,3,10,-15,5,15,17,3,10,18,3,10,26,7,7,50,3,10,51,3,10,53,3,10],
+	"Leaf Blade":[40212,60,2,108,151,86,120,0],
+	"Bright Blade":[40221,62,2,108,151,86,120,2,13,4,12,16,4,12,14,4,12,15,4,12,17,4,12,18,4,12,26,6,6,50,3,10,51,3,10,53,3,10],
+	"Swift Blade":[40210,65,2,113,158,90,126,0],
+	"Melee Blade":[40227,66,2,115,161,92,129,2,13,3,8,16,3,8,14,3,8,15,3,8,17,3,8,18,3,8,26,1,7,50,3,8,51,3,8,53,3,8],
+	"Cutlass Blade":[40217,70,2,122,171,97,136,0],
+	"Twilight Blade":[40228,70,2,122,171,97,136,2,13,4,9,16,4,9,14,4,9,15,4,9,17,4,9,18,4,9,26,1,7,50,4,9,51,4,9,53,4,9],
+	"Skyblue Blade":[40232,74,2,129,181,103,144,2,13,4,9,16,4,9,14,4,9,15,4,9,17,4,9,18,4,9,26,1,7,50,4,9,51,4,9,53,4,9],
+	"Holed Novium Warblade":[40240,75,2,131,183,104,146,0],
+	"Titanium Blade":[40218,75,2,131,183,104,146,0],
+	"Serenity Blade":[40220,78,2,137,192,109,153,2,13,4,9,16,4,9,14,4,9,15,4,9,17,4,9,18,4,9,26,1,7,50,4,9,51,4,9,53,4,9],
+	"Tungsten Blade":[40235,80,2,140,196,112,156,0],
+	"Azure Blade":[40233,84,2,147,206,118,165,2,13,5,10,16,5,10,14,5,10,15,5,10,17,5,10,18,5,10,26,1,7,50,5,10,51,5,10,53,5,10],
+	"Salome Blade":[40242,86,2,151,211,121,169,3,13,5,11,16,5,11,14,5,11,15,5,11,17,5,11,18,5,11,26,1,7,50,5,11,51,5,11,53,5,11],
+	"Cameron Blade":[40243,89,2,157,220,125,175,3,13,5,11,16,5,11,14,5,11,15,5,11,17,5,11,18,5,11,26,1,7,50,5,11,51,5,11,53,5,11],
+	"Gaia Blade":[40244,92,2,162,227,129,181,3,13,5,12,16,5,12,14,5,12,15,5,12,17,5,12,18,5,12,26,1,7,50,5,12,51,5,12,53,5,12],
+	"Dragon-killer Blade":[40245,95,2,167,234,133,186,3,13,5,12,16,5,12,14,5,12,15,5,12,17,5,12,18,5,12,26,1,7,50,5,12,51,5,12,53,5,12],
+	"Auryn Blade":[40246,110,2,196,274,155,217,3,13,6,16,16,6,16,14,6,16,15,6,16,17,6,16,18,6,16,26,1,7,50,6,16,51,6,16,53,6,16],
+	"Odin Blade":[40247,120,2,216,302,163,228,3,13,7,18,16,7,18,14,7,18,15,7,18,17,7,18,18,7,18,26,1,7,50,7,18,51,7,18,53,7,18],
+	"Titan Blade":[40248,130,2,236,330,171,239,3,13,8,20,16,8,20,14,8,20,15,8,20,17,8,20,18,8,20,26,1,7,50,8,20,51,8,20,53,8,20],
+	"Blood Blade":[40249,140,2,257,360,184,258,4,13,10,24,16,10,24,14,10,24,15,10,24,17,10,24,18,10,24,26,1,7,50,10,24,51,10,24,53,10,24],
+	"Blade of Nobility":[40250,150,2,278,389,207,290,4,13,12,28,16,12,28,14,12,28,15,12,28,17,12,28,18,12,28,26,1,7,50,12,28,51,12,28,53,12,28],
+	"Wreith Blade":[40251,160,2,299,419,230,322,4,13,15,32,16,15,32,14,15,32,15,15,32,17,15,32,18,15,32,26,1,7,50,15,32,51,15,32,53,15,32],
+	"Phyrole Blade":[40252,170,2,321,449,254,356,4,13,17,36,16,17,36,14,17,36,15,17,36,17,17,36,18,17,36,26,1,7,50,17,36,51,17,36,53,17,36],
+	"Lucas Blade":[40253,180,2,343,480,278,389,4,13,20,40,16,20,40,14,20,40,15,20,40,17,20,40,18,20,40,26,1,7,50,20,40,51,20,40,53,20,40],
+	"Croft Blade":[40254,190,2,365,511,302,423,4,13,23,45,16,23,45,14,23,45,15,23,45,17,23,45,18,23,45,26,1,7,50,23,45,51,23,45,53,23,45],
+	"Dragon God Blade":[40255,200,2,365,511,302,423,4,13,25,50,16,25,50,14,25,50,15,25,50,17,25,50,18,25,50,26,1,7,50,25,50,51,25,50,53,25,50],
+	# fightinggloves
+	"Newbie Fighting Gloves":[40501,1,0,9,13,7,10,0],
+	"Beginners Fighting Gloves":[40502,5,0,17,24,13,18,0],
+	"Woolen Fighting Gloves":[40503,10,0,26,36,20,28,0],
+	"Sheepskin Fighting Gloves":[40504,15,0,35,49,25,35,0],
+	"Cotton Fighting Gloves":[40505,20,0,44,62,31,44,0],
+	"Cowhide Fighting Gloves":[40506,25,0,53,74,38,54,0],
+	"Purple Fighting Gloves":[40518,30,0,62,87,46,64,1,13,1,4,16,1,4,14,1,4,15,1,4,17,1,4,18,1,4,26,1,5,57,1,4,58,1,4,59,1,4],
+	"Deerhide Fighting Gloves":[40507,30,0,62,87,46,64,0],
+	"Swift Fighting Gloves":[40519,34,0,70,98,50,70,1,13,1,5,16,1,5,14,1,5,15,1,5,17,1,5,18,1,5,26,1,5,57,1,5,58,1,5,59,1,5],
+	"Soft Fighting Gloves":[40508,35,0,71,99,55,76,0],
+	"Cateye Fighting Gloves":[40520,38,0,77,108,57,80,1,13,1,5,16,1,5,14,1,5,15,1,5,17,1,5,18,1,5,26,1,5,57,1,5,58,1,5,59,1,5],
+	"Sable Fighting Gloves":[40509,40,0,80,112,63,88,0],
+	"Green Fighting Gloves":[40521,42,0,84,118,64,90,1,13,2,6,16,2,6,14,2,6,15,2,6,17,2,6,18,2,6,26,1,5,57,2,6,58,2,6,59,2,6],
+	"High-Grade Fighting Gloves":[40510,45,0,89,125,71,100,0],
+	"Colored Fighting Gloves":[40522,46,0,91,127,71,100,1,13,2,6,16,2,6,14,2,6,15,2,6,17,2,6,18,2,6,26,1,5,57,2,6,58,2,6,59,2,6],
+	"Rhino Fighting Gloves":[40511,50,0,98,137,71,100,0],
+	"Yellow Amber Fighting Gloves":[40523,50,0,98,137,71,100,1,13,3,7,16,3,7,14,3,7,15,3,7,17,3,7,18,3,7,26,1,5,57,3,7,58,3,7,59,3,7],
+	"War Dragon Fighting Gloves":[40538,50,0,98,137,77,108,0],
+	"Celestin Fighting Gloves":[40524,50,0,98,137,74,104,1,13,3,7,16,3,7,14,3,7,15,3,7,17,3,7,18,3,7,26,1,5,57,3,7,58,3,7,59,3,7],
+	"Agate Fighting Gloves":[40525,52,0,102,143,79,110,2,13,3,7,16,3,7,14,3,7,15,3,7,17,3,7,18,3,7,26,1,5,57,3,7,58,3,7,59,3,7],
+	"Luck Fighting Gloves":[40526,54,0,106,148,80,113,2,13,3,10,16,3,10,14,3,10,15,3,10,17,3,10,-18,5,15,26,5,5,57,3,10,58,3,10,59,3,10],
+	"Constitution Fighting Gloves":[40527,54,0,106,148,80,113,2,13,3,10,-16,5,15,14,3,10,15,3,10,17,3,10,18,3,10,26,2,2,57,3,10,58,3,10,59,3,10],
+	"Refined Fighting Gloves":[40512,55,0,107,150,83,117,0],
+	"Strength Fighting Gloves":[40528,56,0,109,153,86,120,2,-13,5,15,16,3,10,14,3,10,15,3,10,17,3,10,18,3,10,26,4,4,57,3,10,58,3,10,59,3,10],
+	"Charm Fighting Gloves":[40530,58,0,113,158,86,120,2,13,3,10,16,3,10,14,3,10,15,3,10,-17,5,15,18,3,10,26,1,0,57,3,10,58,3,10,59,3,10],
+	"Wind Fighting Gloves":[40529,58,0,113,158,86,120,2,13,3,10,16,3,10,-14,5,15,15,3,10,17,3,10,18,3,10,26,3,3,57,3,10,58,3,10,59,3,10],
+	"Holed Dragon Rune Fighting Gloves":[40540,60,0,116,162,90,126,0],
+	"Intelligence Fighting Gloves":[40531,60,0,116,162,86,120,2,13,3,10,16,3,10,14,3,10,-15,5,15,17,3,10,18,3,10,26,7,7,57,3,10,58,3,10,59,3,10],
+	"Crocodile Fighting Gloves":[40513,60,0,116,162,86,120,0],
+	"Red Fighting Gloves":[40533,62,0,120,168,97,136,2,13,3,8,16,3,8,14,3,8,15,3,8,17,3,8,18,3,8,26,1,7,57,3,8,58,3,8,59,3,8],
+	"Strong Fighting Gloves":[40532,62,0,120,168,92,129,2,13,4,12,16,4,12,14,4,12,15,4,12,17,4,12,18,4,12,26,6,6,57,3,10,58,3,10,59,3,10],
+	"Fine Wool Fighting Gloves":[40514,65,0,125,175,97,136,0],
+	"Blue Tiger Fighting Gloves":[40534,66,0,127,178,103,144,2,13,3,8,16,3,8,14,3,8,15,3,8,17,3,8,18,3,8,26,1,7,57,3,8,58,3,8,59,3,8],
+	"Golden Jade Fighting Gloves":[40535,70,0,134,188,104,146,2,13,4,9,16,4,9,14,4,9,15,4,9,17,4,9,18,4,9,26,1,7,57,4,9,58,4,9,59,4,9],
+	"Silk Fighting Gloves":[40515,70,0,134,188,104,146,0],
+	"Holed Rose Fighting Gloves":[40542,75,0,143,200,112,156,0],
+	"Tiger Fighting Gloves":[40516,75,0,143,200,109,153,0],
+	"Green Dragon Fighting Gloves":[40536,77,0,147,206,118,165,2,13,4,9,16,4,9,14,4,9,15,4,9,17,4,9,18,4,9,26,1,7,57,4,9,58,4,9,59,4,9],
+	"Dragon Fist":[40517,80,0,152,213,121,169,0],
+	"Kingdragon Fighting Gloves":[40537,84,0,160,224,125,175,2,13,5,10,16,5,10,14,5,10,15,5,10,17,5,10,18,5,10,26,1,7,57,5,10,58,5,10,59,5,10],
+	"Wyvern Fighting Gloves":[40544,90,0,170,238,129,181,3,13,5,11,16,5,11,14,5,11,15,5,11,17,5,11,18,5,11,26,1,7,57,5,11,58,5,11,59,5,11],
+	"Dragon Fighting Gloves":[40545,95,0,179,251,133,186,3,13,5,12,16,5,12,14,5,12,15,5,12,17,5,12,18,5,12,26,1,7,57,5,12,58,5,12,59,5,12],
+	"Phoenix Feather Fighting Gloves":[40546,110,0,206,288,155,217,3,13,6,16,16,6,16,14,6,16,15,6,16,17,6,16,18,6,16,26,1,7,57,6,16,58,6,16,59,6,16],
+	"Fire Phoenix Fighting Gloves":[40547,120,0,220,308,163,228,3,13,7,18,16,7,18,14,7,18,15,7,18,17,7,18,18,7,18,26,1,7,57,7,18,58,7,18,59,7,18],
+	"God Soul Fighting Gloves":[40548,130,0,234,328,171,239,3,13,8,20,16,8,20,14,8,20,15,8,20,17,8,20,18,8,20,26,1,7,57,8,20,58,8,20,59,8,20],
+	"Bloodfire Fist":[40549,140,0,251,351,184,258,4,13,10,24,16,10,24,14,10,24,15,10,24,17,10,24,18,10,24,26,1,7,57,10,24,58,10,24,59,10,24],
+	"Fighting Gloves of Nobility":[40550,150,0,268,375,207,290,4,13,12,28,16,12,28,14,12,28,15,12,28,17,12,28,18,12,28,26,1,7,57,12,28,58,12,28,59,12,28],
+	"Mars Fighting Gloves":[40551,160,0,285,399,230,322,4,13,15,32,16,15,32,14,15,32,15,15,32,17,15,32,18,15,32,26,1,7,57,15,32,58,15,32,59,15,32],
+	"Phyrole Fist":[40552,170,0,303,424,254,356,4,13,17,36,16,17,36,14,17,36,15,17,36,17,17,36,18,17,36,26,1,7,57,17,36,58,17,36,59,17,36],
+	"Lucas Fist":[40553,180,0,321,449,278,389,4,13,20,40,16,20,40,14,20,40,15,20,40,17,20,40,18,20,40,26,1,7,57,20,40,58,20,40,59,20,40],
+	"Croft Fist":[40554,190,0,339,475,302,423,4,13,23,45,16,23,45,14,23,45,15,23,45,17,23,45,18,23,45,26,1,7,57,23,45,58,23,45,59,23,45],
+	"Overlord Fist":[40555,200,0,339,475,302,423,4,13,25,50,16,25,50,14,25,50,15,25,50,17,25,50,18,25,50,26,1,7,57,25,50,58,25,50,59,25,50],
+	# macemaking
+	"Bamboo Stick":[40428,1,4,6,8,3,4,0],
+	"Rattan Stick":[40429,5,4,12,17,5,7,0],
+	"Rattan Staff":[40430,10,4,18,25,8,12,0],
+	"Wooden Stick":[40401,15,4,24,34,11,15,0],
+	"Wooden Staff":[40402,20,4,30,42,13,18,0],
+	"Teak Wand":[40431,25,4,36,50,16,22,0],
+	"Teak Staff":[40417,30,4,42,59,19,27,0],
+	"Enchanted Mage Wand":[40403,30,4,45,63,19,27,1,13,1,3,16,1,3,14,1,3,15,1,3,17,1,3,18,1,3,26,1,5,64,1,3,65,1,3,66,1,3,78,1,3,79,1,3,83,1,3],
+	"Amethyst Wand":[40404,34,4,47,66,20,28,1,13,1,4,16,1,4,14,1,4,15,1,4,17,1,4,18,1,4,26,1,5,64,1,4,65,1,4,66,1,4,78,1,4,79,1,4,83,1,4],
+	"Heavy Wooden Wand":[40432,35,4,48,67,21,29,0],
+	"Curved Wand":[40405,38,4,53,74,23,32,1,13,1,5,16,1,5,14,1,5,15,1,5,17,1,5,18,1,5,26,1,5,64,1,5,65,1,5,66,1,5,78,1,5,79,1,5,83,1,5],
+	"Cedar Wand":[40418,40,4,54,76,24,33,0],
+	"Emerald Wand":[40422,42,4,59,82,25,35,1,13,2,6,16,2,6,14,2,6,15,2,6,17,2,6,18,2,6,26,1,5,64,2,6,65,2,6,66,2,6,78,2,6,79,2,6,83,2,6],
+	"Blood Wand":[40433,45,4,60,84,27,37,0],
+	"Lightning Wand":[40407,46,4,61,85,28,39,1,13,2,6,16,2,6,14,2,6,15,2,6,17,2,6,18,2,6,26,1,5,64,2,6,65,2,6,66,2,6,78,2,6,79,2,6,83,2,6],
+	"Holed Rainbow Staff":[40438,50,4,66,92,30,42,0],
+	"Yew Wand":[40419,50,4,66,92,30,42,0],
+	"Topaz Wand":[40406,50,4,66,92,30,42,2,13,3,10,16,3,10,14,3,10,15,3,10,17,3,10,-18,5,15,26,5,5,65,3,10,66,3,10,78,3,10,79,3,10,83,3,10],
+	"Yew Staff":[40423,50,4,66,92,30,42,1,13,3,7,16,3,7,14,3,7,15,3,7,17,3,7,18,3,7,26,1,5,64,3,7,65,3,7,66,3,7,78,3,7,79,3,7,83,3,7],
+	"Turquoise Wand":[40413,52,4,69,97,31,43,2,13,3,10,-16,5,15,14,3,10,15,3,10,17,3,10,18,3,10,26,2,2,65,3,10,66,3,10,78,3,10,79,3,10,83,3,10],
+	"Celestin Wand":[40424,54,4,71,99,32,45,1,13,3,7,16,3,7,14,3,7,15,3,7,17,3,7,18,3,7,26,1,5,64,3,7,65,3,7,66,3,7,78,3,7,79,3,7,83,3,7],
+	"Ruby Wand":[40410,54,4,71,99,32,45,2,-13,5,15,16,3,10,14,3,10,15,3,10,17,3,10,18,3,10,26,4,4,64,3,10,65,3,10,66,3,10,78,3,10,79,3,10,83,3,10],
+	"Purple Wand":[40434,55,4,72,101,33,46,0],
+	"Sapphire Wand":[40416,56,4,74,103,34,47,2,13,3,10,16,3,10,-14,5,15,15,3,10,17,3,10,18,3,10,26,3,3,64,3,10,65,3,10,66,3,10,78,3,10,79,3,10,83,3,10],
+	"Opal Wand":[40427,58,4,77,107,35,49,2,13,3,10,16,3,10,14,3,10,15,3,10,-17,5,15,18,3,10,26,1,0,64,3,10,65,3,10,66,3,10,78,3,10,79,3,10,83,3,10],
+	"Agate Wand":[40412,58,4,77,107,35,49,2,13,3,8,16,3,8,14,3,8,15,3,8,17,3,8,18,3,8,26,1,5,64,3,8,65,3,8,66,3,8,78,3,8,79,3,8,83,3,8],
+	"Armor-Piercing Wand":[40420,60,4,78,109,36,50,0],
+	"Holed Crystal Staff":[40440,60,4,78,109,36,50,0],
+	"Obsidian Wand":[40408,60,4,78,109,36,50,2,13,3,10,16,3,10,14,3,10,-15,5,15,17,3,10,18,3,10,26,7,7,64,3,10,65,3,10,66,3,10,78,3,10,79,3,10,83,3,10],
+	"Snake Wand":[40409,62,4,80,111,36,50,2,13,3,8,16,3,8,14,3,8,15,3,8,17,3,8,18,3,8,26,1,7,64,3,8,65,3,8,66,3,8,78,3,8,79,3,8,83,3,8],
+	"Rainbow Wand":[40415,62,4,80,111,36,50,2,13,4,12,16,4,12,14,4,12,15,4,12,17,4,12,18,4,12,26,6,6,50,3,10,51,3,10,54,3,10,64,3,10,65,3,10,66,3,10,78,3,10,79,3,10,83,3,10],
+	"Crushing Wand":[40435,65,4,83,116,38,53,0],
+	"Skull Wand":[40414,66,4,84,118,38,54,2,13,3,8,16,3,8,14,3,8,15,3,8,17,3,8,18,3,8,26,1,7,64,3,8,65,3,8,66,3,8,78,3,8,79,3,8,83,3,8],
+	"Red Cloud Wand":[40436,70,4,89,124,41,57,0],
+	"Star Wand":[40411,70,4,89,124,41,57,2,13,4,9,16,4,9,14,4,9,15,4,9,17,4,9,18,4,9,26,1,7,64,4,9,65,4,9,66,4,9,78,4,9,79,4,9,83,4,9],
+	"Titanium Scepter":[40421,75,4,95,132,44,61,0],
+	"Holed Fairy Yew Staff":[40442,75,4,95,132,44,61,0],
+	"Demon Scepter":[40425,78,4,98,137,46,64,2,13,4,9,16,4,9,14,4,9,15,4,9,17,4,9,18,4,9,26,1,7,64,4,9,65,4,9,66,4,9,78,4,9,79,4,9,83,4,9],
+	"Imperial Scepter":[40437,80,4,101,141,47,65,0],
+	"Fairy's Wand":[40426,84,4,108,151,49,69,2,13,5,10,16,5,10,14,5,10,15,5,10,17,5,10,18,5,10,26,1,7,64,5,10,65,5,10,66,5,10,78,5,10,79,5,10,83,5,10],
+	"Black Iron Staff":[40444,86,4,111,155,50,70,3,13,5,11,16,5,11,14,5,11,15,5,11,17,5,11,18,5,11,24,50,250,26,1,7,64,5,11,65,5,11,66,5,11,78,5,11,79,5,11,83,5,11],
+	"Aurora Staff":[40445,89,4,114,160,52,73,3,13,5,11,16,5,11,14,5,11,15,5,11,17,5,11,18,5,11,24,100,300,26,1,7,64,5,11,65,5,11,66,5,11,78,5,11,79,5,11,83,5,11],
+	"Phantom Staff":[40446,92,4,119,166,54,75,3,13,5,12,16,5,12,14,5,12,15,5,12,17,5,12,18,5,12,24,150,350,26,1,7,64,5,12,65,5,12,66,5,12,78,5,12,79,5,12,83,5,12],
+	"Gotterdammerung Staff":[40447,95,4,122,170,56,78,3,13,5,12,16,5,12,14,5,12,15,5,12,17,5,12,18,5,12,24,200,400,26,1,7,64,5,12,65,5,12,66,5,12,78,5,12,79,5,12,83,5,12],
+	"Lunar Wand":[40448,110,4,144,202,66,92,3,13,6,16,16,6,16,14,6,16,15,6,16,17,6,16,18,6,16,24,250,500,26,1,7,64,6,16,65,6,16,66,6,16,78,6,16,79,6,16,83,6,16],
+	"Dimis Wand":[40449,120,4,150,210,73,102,3,13,7,18,16,7,18,14,7,18,15,7,18,17,7,18,18,7,18,24,300,600,26,1,7,64,7,18,65,7,18,66,7,18,78,7,18,79,7,18,83,7,18],
+	"Joshra Wand":[40450,130,4,156,218,80,112,3,13,8,20,16,8,20,14,8,20,15,8,20,17,8,20,18,8,20,24,350,700,26,1,7,64,8,20,65,8,20,66,8,20,78,8,20,79,8,20,83,8,20],
+	"Bloodstone Wand":[40451,140,4,187,262,88,123,4,13,10,24,16,10,24,14,10,24,15,10,24,17,10,24,18,10,24,24,400,800,26,1,7,64,10,24,65,10,24,66,10,24,78,10,24,79,10,24,83,10,24],
+	"Mage Wand":[40452,150,4,202,283,96,134,4,13,12,28,16,12,28,14,12,28,15,12,28,17,12,28,18,12,28,24,450,900,26,1,7,64,12,28,65,12,28,66,12,28,78,12,28,79,12,28,83,12,28],
+	"Scepter Wand":[40453,160,4,217,304,104,146,4,13,15,32,16,15,32,14,15,32,15,15,32,17,15,32,18,15,32,24,500,1000,26,1,7,64,15,32,65,15,32,66,15,32,78,15,32,79,15,32,83,15,32],
+	"Phyrole Wand":[40454,170,4,233,326,113,158,4,13,17,36,16,17,36,14,17,36,15,17,36,17,17,36,18,17,36,24,550,1100,26,1,7,64,17,36,65,17,36,66,17,36,78,17,36,79,17,36,83,17,36],
+	"Lucas Wand":[40455,180,4,249,349,122,171,4,13,20,40,16,20,40,14,20,40,15,20,40,17,20,40,18,20,40,24,600,1200,26,1,7,64,20,40,65,20,40,66,20,40,78,20,40,79,20,40,83,20,40],
+	"Croft Wand":[40456,190,4,265,371,131,183,4,13,23,45,16,23,45,14,23,45,15,23,45,17,23,45,18,23,45,24,650,1300,26,1,7,64,23,45,65,23,45,66,23,45,78,23,45,79,23,45,83,23,45],
+	"Dragon God Wand":[40457,200,4,282,395,141,197,4,13,25,50,16,25,50,14,25,50,15,25,50,17,25,50,18,25,50,24,750,1500,26,1,7,64,25,50,65,25,50,66,25,50,78,25,50,79,25,50,83,25,50],
+	# swordmaking
+	"Newbie Sword":[40101,1,1,11,15,9,13,0],
+	"Bronze Sword":[40102,5,1,19,27,16,22,0],
+	"Bronze Broadsword":[40105,10,1,30,42,25,35,0],
+	"Copper Sword":[40106,15,1,38,54,32,45,0],
+	"Battle Sword":[40130,20,1,47,66,39,55,0],
+	"Iron Sword":[40107,25,1,58,81,48,67,0],
+	"Silver Longsword":[40110,30,1,68,96,57,80,0],
+	"Blood Sword":[40115,32,1,70,97,58,81,1,13,1,5,16,1,5,14,1,5,15,1,5,17,1,5,18,1,5,26,1,5,50,1,5,51,1,5,52,1,5],
+	"Silver Sword":[40109,35,1,74,104,62,87,0],
+	"Emerald Sword":[40113,38,1,83,116,69,97,1,13,1,5,16,1,5,14,1,5,15,1,5,17,1,5,18,1,5,26,1,5,50,1,5,51,1,5,52,1,5],
+	"Frost Sword":[40108,40,1,86,121,72,101,0],
+	"Malachite Sword":[40114,44,1,95,133,79,111,1,13,2,6,16,2,6,14,2,6,15,2,6,17,2,6,18,2,6,26,1,5,50,2,6,51,2,6,52,2,6],
+	"Steel Sword":[40104,45,1,97,136,81,113,0],
+	"Armor Piercing Sword":[40111,50,1,108,151,90,126,0],
+	"Topaz Sword":[40117,50,1,108,151,90,126,2,13,3,10,16,3,10,14,3,10,15,3,10,17,3,10,-18,5,15,26,5,5,50,3,10,51,3,10,52,3,10],
+	"Rainbow Sword":[40118,50,1,108,151,90,126,1,13,3,7,16,3,7,14,3,7,15,3,7,17,3,7,18,3,7,26,1,5,50,3,7,51,3,7,52,3,7],
+	"Holed Moonlight Sword":[40136,50,1,108,151,90,126,0],
+	"Turquoise Sword":[40123,52,1,112,156,93,130,2,13,3,10,-16,5,15,14,3,10,15,3,10,17,3,10,18,3,10,26,2,2,50,3,10,51,3,10,52,3,10],
+	"Ruby Sword":[40120,54,1,116,163,97,136,2,-13,5,15,16,3,10,14,3,10,15,3,10,17,3,10,18,3,10,26,4,4,50,3,10,51,3,10,52,3,10],
+	"White Silver Sword":[40103,55,1,119,166,99,139,0],
+	"Celestin Sword":[40119,56,1,121,170,101,141,1,13,3,7,16,3,7,14,3,7,15,3,7,17,3,7,18,3,7,26,1,5,50,3,7,51,3,7,52,3,7],
+	"Ripple Sword":[40128,56,1,121,170,101,141,2,13,3,10,16,3,10,-14,5,15,15,3,10,17,3,10,18,3,10,26,3,3,50,3,10,51,3,10,52,3,10],
+	"Opal Sword":[40134,58,1,126,176,105,147,2,13,3,10,16,3,10,14,3,10,15,3,10,-17,5,15,18,3,10,26,1,0,50,3,10,51,3,10,52,3,10],
+	"Serpentine Sword":[40131,60,1,130,181,108,151,0],
+	"Agate Sword":[40126,60,1,130,181,108,151,2,13,3,8,16,3,8,14,3,8,15,3,8,17,3,8,18,3,8,26,1,5,50,3,8,51,3,8,52,3,8],
+	"Obsidian Sword":[40125,60,1,130,181,108,151,2,13,3,10,16,3,10,14,3,10,-15,5,15,17,3,10,18,3,10,26,7,7,50,3,10,51,3,10,52,3,10],
+	"Holed Meteor Sword":[40138,60,1,130,181,108,151,0],
+	"Flawless Sword":[40129,62,1,130,181,108,151,2,13,4,12,16,4,12,14,4,12,15,4,12,17,4,12,18,4,12,26,6,6,50,3,10,51,3,10,52,3,10],
+	"Alloy Sword":[40132,65,1,136,190,113,158,0],
+	"Purple Long Sword":[40124,66,1,138,193,115,161,2,13,3,8,16,3,8,14,3,8,15,3,8,17,3,8,18,3,8,26,1,7,50,3,8,51,3,8,52,3,8],
+	"Platinum Long Sword":[40112,70,1,146,205,122,171,0],
+	"Skylight Long Sword":[40121,70,1,146,205,122,171,2,13,4,9,16,4,9,14,4,9,15,4,9,17,4,9,18,4,9,26,1,7,50,4,9,51,4,9,52,4,9],
+	"Yellow Long Sword":[40116,74,1,155,217,129,181,2,13,4,9,16,4,9,14,4,9,15,4,9,17,4,9,18,4,9,26,1,7,50,4,9,51,4,9,52,4,9],
+	"Holed Novium Sword":[40140,75,1,157,220,131,183,0],
+	"Titanium Sword":[40133,75,1,157,220,131,183,0],
+	"Azure Sword":[40122,78,1,164,230,137,192,2,13,4,9,16,4,9,14,4,9,15,4,9,17,4,9,18,4,9,26,1,7,50,4,9,51,4,9,52,4,9],
+	"Tungsten Sword":[40135,80,1,168,235,140,196,0],
+	"Jewel Sword":[40127,84,1,176,247,147,206,2,13,5,10,16,5,10,14,5,10,15,5,10,17,5,10,18,5,10,26,1,7,50,5,10,51,5,10,52,5,10],
+	"Salome Sword":[40142,86,1,181,254,151,211,3,13,5,11,16,5,11,14,5,11,15,5,11,17,5,11,18,5,11,26,1,7,50,5,11,51,5,11,52,5,11],
+	"Cameron Sword":[40143,89,1,188,264,157,220,3,13,5,11,16,5,11,14,5,11,15,5,11,17,5,11,18,5,11,26,1,7,50,5,11,51,5,11,52,5,11],
+	"Gaia Sword":[40144,92,1,194,272,162,227,3,13,5,12,16,5,12,14,5,12,15,5,12,17,5,12,18,5,12,26,1,7,50,5,12,51,5,12,52,5,12],
+	"Dragon-killer Sword":[40145,95,1,200,281,167,234,3,13,5,12,16,5,12,14,5,12,15,5,12,17,5,12,18,5,12,26,1,7,50,5,12,51,5,12,52,5,12],
+	"Auryn Great Sword":[40146,110,1,235,329,196,274,3,13,6,16,16,6,16,14,6,16,15,6,16,17,6,16,18,6,16,26,1,7,50,6,16,51,6,16,52,6,16],
+	"Odin Great Sword":[40147,120,1,259,363,216,302,3,13,7,18,16,7,18,14,7,18,15,7,18,17,7,18,18,7,18,26,1,7,50,7,18,51,7,18,52,7,18],
+	"Titan Great Sword":[40148,130,1,283,396,236,330,3,13,8,20,16,8,20,14,8,20,15,8,20,17,8,20,18,8,20,26,1,7,50,8,20,51,8,20,52,8,20],
+	"Bloodlust Sword":[40149,140,1,308,431,257,360,4,13,10,24,16,10,24,14,10,24,15,10,24,17,10,24,18,10,24,26,1,7,50,10,24,51,10,24,52,10,24],
+	"Sword of Nobility":[40150,150,1,333,466,278,389,4,13,12,28,16,12,28,14,12,28,15,12,28,17,12,28,18,12,28,26,1,7,50,12,28,51,12,28,52,12,28],
+	"Devil Slayer Sword":[40151,160,1,358,501,299,419,4,13,15,32,16,15,32,14,15,32,15,15,32,17,15,32,18,15,32,26,1,7,50,15,32,51,15,32,52,15,32],
+	"Phyrole Sword":[40152,170,1,384,538,321,449,4,13,17,36,16,17,36,14,17,36,15,17,36,17,17,36,18,17,36,26,1,7,50,17,36,51,17,36,52,17,36],
+	"Lucas Sword":[40153,180,1,410,574,343,480,4,13,20,40,16,20,40,14,20,40,15,20,40,17,20,40,18,20,40,26,1,7,50,20,40,51,20,40,52,20,40],
+	"Croft Sword":[40154,190,1,436,610,365,511,4,13,23,45,16,23,45,14,23,45,15,23,45,17,23,45,18,23,45,26,1,7,50,23,45,51,23,45,52,23,45],
+	"Dragon God Sword":[40155,200,1,453,634,388,543,4,13,25,50,16,25,50,14,25,50,15,25,50,17,25,50,18,25,50,26,1,7,50,25,50,51,25,50,52,25,50],
+	# whipmaking
+	"Sheep Whip":[40601,1,34,9,13,7,10,0],
+	"Easy Whip":[40602,5,34,16,22,14,20,0],
+	"Bull Whip":[40603,10,34,24,34,21,29,0],
+	"Yellow Bull Whip":[40604,15,34,32,45,28,39,0],
+	"White Wood Whip":[40605,20,34,40,56,35,49,0],
+	"Cactus Whip":[40606,25,34,48,67,42,59,0],
+	"Teak Whip":[40607,30,34,54,76,49,69,0],
+	"Purple Whip":[40618,30,34,54,76,49,69,1,13,1,4,16,1,4,14,1,4,15,1,4,17,1,4,18,1,4,26,1,5,60,1,4,61,1,4,81,1,4],
+	"Coral Whip":[40619,34,34,62,87,55,77,1,13,1,5,16,1,5,14,1,5,15,1,5,17,1,5,18,1,5,26,1,5,60,1,5,61,1,5,81,1,5],
+	"Golden Deer Whip":[40608,35,34,64,90,56,78,0],
+	"Cat-eye Whip":[40620,38,34,69,97,60,84,1,13,1,5,16,1,5,14,1,5,15,1,5,17,1,5,18,1,5,26,1,5,60,1,5,61,1,5,81,1,5],
+	"Red Cedar Whip":[40609,40,34,72,101,63,88,0],
+	"Green Whip":[40621,42,34,75,105,66,92,1,13,2,6,16,2,6,14,2,6,15,2,6,17,2,6,18,2,6,26,1,5,60,2,6,61,2,6,81,2,6],
+	"Sable Whip":[40610,45,34,80,112,70,98,0],
+	"Colored Whip":[40622,46,34,82,115,71,99,1,13,2,6,16,2,6,14,2,6,15,2,6,17,2,6,18,2,6,26,1,5,60,2,6,61,2,6,81,2,6],
+	"Black Whip":[40611,50,34,88,123,77,108,0],
+	"Amber Whip":[40623,50,34,88,123,77,108,1,13,3,7,16,3,7,14,3,7,15,3,7,17,3,7,18,3,7,26,1,5,60,3,7,61,3,7,81,3,7],
+	"Blue Sky Whip":[40624,50,34,88,123,77,108,1,13,3,7,16,3,7,14,3,7,15,3,7,17,3,7,18,3,7,26,1,5,60,3,7,61,3,7,81,3,7],
+	"Holed Rainbow Whip":[40638,50,34,88,123,77,108,0],
+	"Agate Whip":[40625,0,34,0,0,0,0,2,13,3,7,16,3,7,14,3,7,15,3,7,17,3,7,18,3,7,26,1,5,60,3,7,61,3,7,81,3,7],
+	"Strong Whip":[40627,54,34,94,132,83,116,2,13,3,10,-16,5,15,14,3,10,15,3,10,17,3,10,18,3,10,26,2,2,60,3,10,61,3,10,81,3,10],
+	"Lucky Whip":[40626,54,34,94,132,83,116,2,13,3,10,16,3,10,14,3,10,15,3,10,17,3,10,-18,5,15,26,5,5,60,3,10,61,3,10,81,3,10],
+	"Black Bull Whip":[40612,55,34,96,134,84,118,0],
+	"Strength Whip":[40628,56,34,98,137,85,119,2,-13,5,15,16,3,10,14,3,10,15,3,10,17,3,10,18,3,10,26,4,4,60,3,10,61,3,10,81,3,10],
+	"Swift Whip":[40629,58,34,101,141,88,123,2,13,3,10,16,3,10,-14,5,15,15,3,10,17,3,10,18,3,10,26,3,3,60,3,10,61,3,10,81,3,10],
+	"Charming Whip":[40630,58,34,101,141,88,123,2,13,3,10,16,3,10,14,3,10,15,3,10,-17,5,15,18,3,10,26,1,0,60,3,10,61,3,10,81,3,10],
+	"Night Whip":[40613,60,34,104,146,91,127,0],
+	"Holed Dragon Whip":[40640,60,34,104,146,91,127,0],
+	"Intelligence Whip":[40631,60,34,104,146,91,127,2,13,3,10,16,3,10,14,3,10,-15,5,15,17,3,10,18,3,10,26,7,7,60,3,10,61,3,10,81,3,10],
+	"Hard Whip":[40632,62,34,107,150,93,130,2,13,4,12,16,4,12,14,4,12,15,4,12,17,4,12,18,4,12,26,6,6,60,3,10,61,3,10,81,3,10],
+	"Red Whip":[40633,62,34,107,150,93,130,2,13,3,8,16,3,8,14,3,8,15,3,8,17,3,8,18,3,8,26,1,7,60,3,8,61,3,8,81,3,8],
+	"Iron Whip":[40614,65,34,112,157,98,137,0],
+	"Blue Whip":[40634,66,34,114,160,99,139,2,13,3,8,16,3,8,14,3,8,15,3,8,17,3,8,18,3,8,26,1,7,60,3,8,61,3,8,81,3,8],
+	"Wraith Whip":[40615,70,34,120,168,105,147,0],
+	"Yellow Tiger Whip":[40635,70,34,120,168,105,147,2,13,4,9,16,4,9,14,4,9,15,4,9,17,4,9,18,4,9,26,1,7,60,4,9,61,4,9,81,4,9],
+	"Holed Demonbane Whip":[40642,75,34,128,179,112,157,0],
+	"Tiger Whip":[40616,75,34,128,179,112,157,0],
+	"Azure Dragon Whip":[40636,77,34,131,183,115,161,2,13,4,9,16,4,9,14,4,9,15,4,9,17,4,9,18,4,9,26,1,7,60,4,9,61,4,9,81,4,9],
+	"Sky Whip":[40617,80,34,136,190,119,167,0],
+	"Green Scale Whip":[40637,84,34,143,200,125,175,2,13,5,10,16,5,10,14,5,10,15,5,10,17,5,10,18,5,10,26,1,7,60,5,10,61,5,10,81,5,10],
+	"Exorcist Whip":[40644,90,34,152,213,133,186,3,13,5,11,16,5,11,14,5,11,15,5,11,17,5,11,18,5,11,26,1,7,60,5,11,61,5,11,81,5,11],
+	"Godly Whip":[40645,95,34,160,224,140,196,3,13,5,12,16,5,12,14,5,12,15,5,12,17,5,12,18,5,12,26,1,7,60,5,12,61,5,12,81,5,12],
+	"Colorful Phoenix Feather Whip":[40646,110,34,184,258,161,225,3,13,6,16,16,6,16,14,6,16,15,6,16,17,6,16,18,6,16,26,1,7,60,6,16,61,6,16,81,6,16],
+	"Soul Snatcher Whip":[40647,120,34,200,280,175,245,3,13,7,18,16,7,18,14,7,18,15,7,18,17,7,18,18,7,18,26,1,7,60,7,18,61,7,18,81,7,18],
+	"Devil Curse Whip":[40648,130,34,216,302,189,265,3,13,8,20,16,8,20,14,8,20,15,8,20,17,8,20,18,8,20,26,1,7,60,8,20,61,8,20,81,8,20],
+	"Ascending Whip":[40649,140,34,232,324,203,284,4,13,10,24,16,10,24,14,10,24,15,10,24,17,10,24,18,10,24,26,1,7,60,10,24,61,10,24,81,10,24],
+	"Magic Vein Whip":[40650,150,34,248,347,217,303,4,13,12,28,16,12,28,14,12,28,15,12,28,17,12,28,18,12,28,26,1,7,60,12,28,61,12,28,81,12,28],
+	"Evil Wood Whip":[40651,160,34,264,369,231,323,4,13,15,32,16,15,32,14,15,32,15,15,32,17,15,32,18,15,32,26,1,7,60,15,32,61,15,32,81,15,32],
+	"Phyrole Whip":[40652,170,34,281,393,246,344,4,13,17,36,16,17,36,14,17,36,15,17,36,17,17,36,18,17,36,26,1,7,60,17,36,61,17,36,81,17,36],
+	"Lucas Whip":[40653,180,34,298,417,261,365,4,13,20,40,16,20,40,14,20,40,15,20,40,17,20,40,18,20,40,26,1,7,60,20,40,61,20,40,81,20,40],
+	"Croft Whip":[40654,190,34,316,442,276,386,4,13,23,45,16,23,45,14,23,45,15,23,45,17,23,45,18,23,45,26,1,7,60,23,45,61,23,45,81,23,45],
+	"Beast God Whip":[40655,200,34,334,467,292,408,4,13,25,50,16,25,50,14,25,50,15,25,50,17,25,50,18,25,50,26,1,7,60,25,50,61,25,50,81,25,50],
+	# armors
+	"Light Ring Armor":[31101,1,1,6,11,54,76,0],
+	"Bronze Cuirass":[31102,5,1,9,16,78,109,0],
+	"Bronze Armor":[31108,10,1,13,23,108,151,0],
+	"Scale Armor":[31109,15,1,17,31,138,193,0],
+	"Red Copper Armor":[31110,20,1,21,38,168,235,0],
+	"Iron Armor":[31111,25,1,25,45,198,277,0],
+	"Silver Ring Armor":[31103,30,1,29,52,228,319,0],
+	"Warrior Armor":[31104,35,1,33,59,258,361,0],
+	"Golden Armor":[31107,40,1,37,67,288,403,0],
+	"Porcupine Armor":[31112,45,1,41,74,318,445,0],
+	"Platinum Armor":[31106,50,1,45,81,348,487,0],
+	"Holed Klarium Armor":[31125,50,1,45,81,348,487,0],
+	"Earth Armor":[31114,54,1,48,86,372,521,2,13,3,10,16,3,10,14,3,10,15,3,10,17,3,10,-18,5,15,76,5,5,31,20,100],
+	"Heavy Armor":[31105,55,1,49,88,378,529,0],
+	"Forest Armor":[31115,56,1,50,90,384,538,2,13,3,10,-16,5,15,14,3,10,15,3,10,17,3,10,18,3,10,76,2,2,28,20,100],
+	"Flame Armor":[31116,58,1,52,94,396,554,2,-13,5,15,16,3,10,14,3,10,15,3,10,17,3,10,18,3,10,76,4,4,30,20,100],
+	"Steel Ring Armor":[31121,60,1,53,95,408,571,0],
+	"Ocean Armor":[31117,60,1,53,95,408,571,2,13,3,10,16,3,10,-14,5,15,15,3,10,17,3,10,18,3,10,76,3,3,29,20,100],
+	"Metallic Armor":[31118,62,1,54,97,420,588,2,13,3,10,16,3,10,14,3,10,15,3,10,-17,5,15,18,3,10,76,1,0,27,20,100],
+	"Chaos Armor":[31119,64,1,56,101,432,605,2,13,3,10,16,3,10,14,3,10,-15,5,15,17,3,10,18,3,10,76,7,7,33,20,100],
+	"Alloy Armor":[31113,65,1,57,103,438,613,0],
+	"Holed Mirathium Armor":[31127,60,1,53,95,408,571,0],
+	"Order Armor":[31120,66,1,58,104,444,622,2,13,4,12,16,4,12,14,4,12,15,4,12,17,4,12,18,4,12,76,6,6,32,20,100],
+	"Platinum Dragon Armor":[31122,70,1,61,110,468,655,0],
+	"Holed Novium Armor":[31129,75,1,65,117,498,697,0],
+	"Titanium Armor":[31123,75,1,65,117,498,697,0],
+	"Tungsten Armor":[31124,80,1,69,124,528,739,0],
+	"Salome Armor":[31131,85,1,73,131,558,781,3,13,5,10,16,5,10,14,5,10,15,5,10,17,5,10,18,5,10,23,150,300,76,1,7,50,5,10,51,5,10],
+	"Cameron Armor":[31132,90,1,77,139,588,823,3,13,5,11,16,5,11,14,5,11,15,5,11,17,5,11,18,5,11,23,175,350,76,1,7,50,5,11,51,5,11],
+	"Gaia Armor":[31133,95,1,81,146,618,865,3,13,5,12,16,5,12,14,5,12,15,5,12,17,5,12,18,5,12,23,200,400,76,1,7,50,5,12,51,5,12],
+	"Auryn Plate Mail":[31134,110,1,93,167,708,991,3,13,6,16,16,6,16,14,6,16,15,6,16,17,6,16,18,6,16,23,250,500,76,1,7,27,50,200,28,50,200,29,50,200,30,50,200,31,50,200,32,50,200,33,50,200],
+	"Odin Plate Mail":[31135,120,1,101,182,768,1075,3,13,7,18,16,7,18,14,7,18,15,7,18,17,7,18,18,7,18,24,350,700,76,1,7,27,100,250,28,100,250,29,100,250,30,100,250,31,100,250,32,100,250,33,100,250],
+	"Titan Plate Mail":[31136,130,1,109,196,828,1159,3,13,8,20,16,8,20,14,8,20,15,8,20,17,8,20,18,8,20,24,450,900,76,1,7,27,150,300,28,150,300,29,150,300,30,150,300,31,150,300,32,150,300,33,150,300],
+	"Dragon Blood Armor":[31137,140,1,117,211,888,1243,4,13,10,24,16,10,24,14,10,24,15,10,24,17,10,24,18,10,24,23,550,1100,76,1,7,27,200,350,28,200,350,29,200,350,30,200,350,31,200,350,32,200,350,33,200,350],
+	"Overlord Armor":[31138,150,1,125,225,948,1327,4,13,12,28,16,12,28,14,12,28,15,12,28,17,12,28,18,12,28,23,650,1300,76,1,7,27,250,400,28,250,400,29,250,400,30,250,400,31,250,400,32,250,400,33,250,400],
+	"Armor of Spirits":[31139,160,1,133,239,1008,1411,4,13,15,32,16,15,32,14,15,32,15,15,32,17,15,32,18,15,32,23,750,1500,76,1,7,27,300,450,28,300,450,29,300,450,30,300,450,31,300,450,32,300,450,33,300,450],
+	"Phyrole Plate Mail":[31140,170,1,141,254,1068,1495,4,13,17,36,16,17,36,14,17,36,15,17,36,17,17,36,18,17,36,23,850,1700,76,1,7,27,350,500,28,350,500,29,350,500,30,350,500,31,350,500,32,350,500,33,350,500],
+	"Lucas Plate Mail":[31141,180,1,149,268,1128,1579,4,13,20,40,16,20,40,14,20,40,15,20,40,17,20,40,18,20,40,23,950,1900,76,1,7,27,400,550,28,400,550,29,400,550,30,400,550,31,400,550,32,400,550,33,400,550],
+	"Croft Plate Mail":[31142,190,1,157,283,1188,1663,4,13,23,45,16,23,45,14,23,45,15,23,45,17,23,45,18,23,45,23,1050,2100,76,1,7,27,450,600,28,450,600,29,450,600,30,450,600,31,450,600,32,450,600,33,450,600],
+	"Dragon God Plate Mail":[31143,200,1,165,297,1248,1747,4,13,25,50,16,25,50,14,25,50,15,25,50,17,25,50,18,25,50,23,1250,2500,76,1,7,27,500,700,28,500,700,29,500,700,30,500,700,31,500,700,32,500,700,33,500,700],
+	# magebook
+	"Notebook":[32001,1,10,3,4,9,13,1,12,5,10,13,1,3,16,1,3,14,1,3,15,1,3,17,1,3,18,1,3,24,10,20,27,5,10,28,5,10,29,5,10,30,5,10,31,5,10,32,5,10,33,5,10,64,1,3,65,1,3,66,1,3,78,1,3,79,1,3],
+	"Soft Leather Cover Book":[32002,10,10,7,10,18,25,1,12,5,10,13,1,4,16,1,4,14,1,4,15,1,4,17,1,4,18,1,4,24,15,30,27,10,30,28,10,30,29,10,30,30,10,30,31,10,30,32,10,30,33,10,30,64,1,4,65,1,4,66,1,4,78,1,4,79,1,4],
+	"Iron Cover Book":[32003,25,10,13,18,33,46,1,12,5,20,13,1,5,16,1,5,14,1,5,15,1,5,17,1,5,18,1,5,24,25,50,27,20,50,28,20,50,29,20,50,30,20,50,31,20,50,32,20,50,33,20,50,64,1,5,65,1,5,66,1,5,78,1,5,79,1,5],
+	"Friar Introduction":[32004,40,10,19,27,48,67,1,12,10,25,13,2,6,16,2,6,14,2,6,15,2,6,17,2,6,18,2,6,24,40,80,27,30,70,28,30,70,29,30,70,30,30,70,31,30,70,32,30,70,33,30,70,64,2,6,65,2,6,66,2,6,78,2,6,79,2,6],
+	"Mage Brown Cover Book":[32013,54,10,24,34,60,84,2,13,3,10,16,3,10,14,3,10,15,3,10,17,3,10,-18,5,15,31,50,200,64,3,10,65,3,10,66,3,10,78,3,10,64,3,10,65,3,10,66,3,10,78,3,10,79,3,10],
+	"Magic Reference Book":[32005,55,10,25,35,63,88,1,12,10,30,13,3,7,16,3,7,14,3,7,15,3,7,17,3,7,18,3,7,24,60,120,27,50,100,28,50,100,29,50,100,30,50,100,31,50,100,32,50,100,33,50,100,64,3,7,65,3,7,66,3,7,78,3,7,79,3,7],
+	"Adventurer's Journal":[32020,55,10,25,35,63,88,1,11,50,100,12,25,50,13,3,7,16,3,7,14,3,7,15,3,7,17,3,7,18,3,7],
+	"Mage Green Cover Book":[32014,56,10,26,36,65,91,2,13,3,10,-16,5,15,14,3,10,15,3,10,17,3,10,18,3,10,28,50,200,64,3,10,65,3,10,66,3,10,78,3,10,79,3,10],
+	"Mage Red Cover Book":[32015,58,10,26,37,65,92,2,-13,5,15,16,3,10,14,3,10,15,3,10,17,3,10,18,3,10,30,50,200,64,3,10,65,3,10,66,3,10,78,3,10,79,3,10],
+	"Mage Blue Cover Book":[32016,60,10,27,38,68,95,2,13,3,10,16,3,10,-14,5,15,15,3,10,17,3,10,18,3,10,29,50,200,64,3,10,65,3,10,66,3,10,78,3,10,79,3,10],
+	"Mage Yellow Cover Book":[32017,62,10,27,39,69,97,2,13,3,10,16,3,10,14,3,10,15,3,10,-17,5,15,18,3,10,27,50,200,64,3,10,65,3,10,66,3,10,78,3,10,79,3,10],
+	"Mage Black Cover Book":[32018,64,10,28,39,69,100,2,13,3,10,16,3,10,14,3,10,-15,5,15,17,3,10,18,3,10,33,50,200,64,3,10,65,3,10,66,3,10,78,3,10,79,3,10],
+	"Mage White Cover Book":[32019,65,10,29,41,73,102,2,13,4,12,16,4,12,14,4,12,15,4,12,17,4,12,18,4,12,32,50,200,64,3,10,65,3,10,66,3,10,78,3,10,79,3,10],
+	"Alchemy Tome":[32006,70,10,31,43,78,109,2,13,4,9,16,4,9,14,4,9,15,4,9,17,4,9,18,4,9,36,10,50],
+	"Friar Code":[32021,75,10,33,46,83,116,2,12,15,40,13,4,9,16,4,9,14,4,9,15,4,9,17,4,9,18,4,9,24,150,300,27,70,140,28,70,140,29,70,140,30,70,140,31,70,140,32,70,140,33,70,140,64,4,9,65,4,9,66,4,9,78,4,9,79,4,9],
+	"Healthy Life Guidebook":[32007,80,10,35,49,88,123,3,13,5,10,16,5,10,14,5,10,15,5,10,17,5,10,18,5,10,75,10,30,74,10,30],
+	"Book of Wanderer":[32008,90,10,39,55,98,137,3,13,5,11,16,5,11,14,5,11,15,5,11,17,5,11,18,5,11,23,200,400,24,200,400],
+	"Book of Growth":[32009,95,10,41,57,103,144,3,13,8,24,16,8,24,14,8,24,15,8,24,17,8,24,18,8,24],
+	"Book of Truth":[32022,95,10,41,57,103,144,3,12,20,50,13,5,12,16,5,12,14,5,12,15,5,12,17,5,12,18,5,12,24,200,400,27,100,200,28,100,200,29,100,200,30,100,200,31,100,200,32,100,200,33,100,200,64,5,12,65,5,12,66,5,12,78,5,12,79,5,12],
+	"Daily Life Encyclopedia":[32010,110,10,47,66,118,165,3,13,6,16,16,6,16,14,6,16,15,6,16,17,6,16,18,6,16,71,20,40,64,6,16,65,6,16,66,6,16,78,6,16,79,6,16],
+	"Book of Prophecy":[32023,115,10,49,69,123,172,3,12,25,60,13,6,17,16,6,17,14,6,17,15,6,17,17,6,17,18,6,17,24,250,500,27,110,220,28,110,220,29,110,220,30,110,220,31,110,220,32,110,220,33,110,220,64,6,17,65,6,17,66,6,17,78,6,17,79,6,17],
+	"Magic Dictionary":[32011,120,10,51,71,128,179,3,12,25,60,13,7,18,16,7,18,14,7,18,15,7,18,17,7,18,18,7,18,24,275,550,27,120,240,28,120,240,29,120,240,30,120,240,31,120,240,32,120,240,33,120,240,64,7,18,65,7,18,66,7,18,78,7,18,79,7,18],
+	"Magic Encyclopedia":[32012,130,10,55,77,138,193,3,12,30,70,13,8,20,16,8,20,14,8,20,15,8,20,17,8,20,18,8,20,24,300,600,27,140,280,28,140,280,29,140,280,30,140,280,31,140,280,32,140,280,33,140,280,64,8,20,65,8,20,66,8,20,78,8,20,79,8,20],
+	"Sorcery Scroll":[32024,135,10,57,83,143,200,3,12,35,80,13,9,22,16,9,22,14,9,22,15,9,22,17,9,22,18,9,22,24,325,650,27,150,300,28,150,300,29,150,300,30,150,300,31,150,300,32,150,300,33,150,300,64,9,22,65,9,22,66,9,22,78,9,22,79,9,22],
+	"Book of Seal":[32025,140,10,59,83,148,207,4,12,40,90,13,10,24,16,10,24,14,10,24,15,10,24,17,10,24,18,10,24,24,350,700,27,160,320,28,160,320,29,160,320,30,160,320,31,160,320,32,160,320,33,160,320,64,10,24,65,10,24,66,10,24,78,10,24,79,10,24],
+	"Book of Wise Man":[32026,150,10,63,88,158,221,4,12,45,100,13,12,28,16,12,28,14,12,28,15,12,28,17,12,28,18,12,28,24,375,750,27,180,360,28,180,360,29,180,360,30,180,360,31,180,360,32,180,360,33,180,360,64,12,28,65,12,28,66,12,28,78,12,28,79,12,28],
+	"Book of Devil":[32027,155,10,65,91,163,228,4,13,13,30,16,13,30,14,13,30,15,13,30,17,13,30,18,13,30,71,25,50,64,13,30,65,13,30,66,13,30,78,13,30,79,13,30],
+	"Secret Code":[32028,160,10,69,97,168,235,4,12,50,110,13,15,32,16,15,32,14,15,32,15,15,32,17,15,32,18,15,32,24,400,800,27,200,400,28,200,400,29,200,400,30,200,400,31,200,400,32,200,400,33,200,400,64,15,32,65,15,32,66,15,32,78,15,32,79,15,32],
+	"Seal Scroll":[32029,170,10,73,102,178,249,4,12,55,120,13,17,36,16,17,36,14,17,36,15,17,36,17,17,36,18,17,36,24,425,850,27,220,440,28,220,440,29,220,440,30,220,440,31,220,440,32,220,440,33,220,440,64,17,36,65,17,36,66,17,36,78,17,36,79,17,36],
+	"Divine Tome":[32030,175,10,75,105,183,256,4,12,55,125,13,18,38,16,18,38,14,18,38,15,18,38,17,18,38,18,18,38,24,425,875,27,230,460,28,230,460,29,230,460,30,230,460,31,230,460,32,230,460,33,230,460,64,18,38,65,18,38,66,18,38,78,18,38,79,18,38],
+	"Book of Curse":[32031,180,10,77,108,188,263,4,12,60,130,13,20,40,16,20,40,14,20,40,15,20,40,17,20,40,18,20,40,24,450,900,27,240,480,28,240,480,29,240,480,30,240,480,31,240,480,32,240,480,33,240,480,64,20,40,65,20,40,66,20,40,78,20,40,79,20,40],
+	"Book without Words":[32032,190,10,81,113,198,277,4,12,65,140,13,23,45,16,23,45,14,23,45,15,23,45,17,23,45,18,23,45,24,475,950,27,260,520,28,260,520,29,260,520,30,260,520,31,260,520,32,260,520,33,260,520,64,23,45,65,23,45,66,23,45,78,23,45,79,23,45],
+	"Book of Angel":[32033,195,10,83,116,203,284,4,12,65,145,13,24,47,16,24,47,14,24,47,15,24,47,17,24,47,18,24,47,24,475,975,27,280,560,28,280,560,29,280,560,30,280,560,31,280,560,32,280,560,33,280,560,64,24,47,65,24,47,66,24,47,78,24,47,79,24,47],
+	"Fairy Tale Collection":[32034,200,10,85,119,208,291,4,12,70,150,13,25,50,16,25,50,14,25,50,15,25,50,17,25,50,18,25,50,24,500,1000,27,300,600,28,300,600,29,300,600,30,300,600,31,300,600,32,300,600,33,300,600,64,25,50,65,25,50,66,25,50,78,25,50,79,25,50],
+	# glovemaking
+	"Woolen Gloves":[30301,1,2,3,4,9,13,0],
+	"Soft Leather Gloves":[30302,5,2,5,7,13,18,0],
+	"Bronze Gauntlets":[30311,10,2,7,10,18,25,0],
+	"Working Gloves":[30303,15,2,9,13,23,32,0],
+	"Copper Gauntlets":[30312,20,2,11,15,28,39,0],
+	"Traveler's Gloves":[30316,25,2,13,18,33,46,0],
+	"Iron Gauntlets":[30307,30,2,15,21,38,53,0],
+	"Silver Gauntlets":[30317,35,2,17,24,43,60,0],
+	"Golden Gauntlets":[30313,40,2,19,27,48,67,0],
+	"Refined Steel Gauntlets":[30308,45,2,21,29,53,74,0],
+	"Sable Fur Gloves":[30306,50,2,23,32,58,81,0],
+	"Magic Gloves":[30309,50,2,23,32,58,81,1,13,3,7,16,3,7,14,3,7,15,3,7,17,3,7,18,3,7,39,5,10,75,5,15,74,5,15],
+	"Holed WarDragon Bracelets":[30322,50,2,23,32,58,81,0],
+	"Crocodile Skin Gloves":[30305,55,2,25,35,63,88,0],
+	"Steel Gauntlets":[30314,60,2,27,38,68,95,0],
+	"Holed Dragon Rune Bracelets":[30324,60,2,27,38,68,95,0],
+	"Tiger Skin Gloves":[30318,65,2,29,41,73,102,0],
+	"Titanium Gauntlets":[30320,70,2,31,43,78,109,0],
+	"Wonder Gloves":[30310,70,2,31,43,78,109,2,13,4,8,16,4,8,14,4,8,15,4,8,17,4,8,18,4,8,39,10,20,74,10,30],
+	"Elements Gauntlets":[30315,70,2,31,43,78,109,2,13,4,8,16,4,8,14,4,8,15,4,8,17,4,8,18,4,8,39,10,20,75,10,30],
+	"Tungsten Gauntlets":[30321,75,2,33,46,83,116,0],
+	"Holed Dragon Tooth Bracelets":[30326,75,2,33,46,83,116,0],
+	"Dragon Gauntlets":[30319,80,2,35,49,88,123,0],
+	"Salome Bracelets":[30328,85,2,37,52,93,130,3,13,5,10,16,5,10,14,5,10,15,5,10,17,5,10,18,5,10,71,10,25,75,10,30,74,10,30],
+	"Cameron Bracelets":[30329,90,2,39,55,98,137,3,13,5,11,16,5,11,14,5,11,15,5,11,17,5,11,18,5,11,71,15,30,75,15,35,74,15,35],
+	"Gaia Bracelets":[30330,95,2,41,57,103,144,3,13,5,12,16,5,12,14,5,12,15,5,12,17,5,12,18,5,12,71,15,35,75,20,40,74,20,40],
+	"Hercules Hand":[30331,110,2,47,66,118,165,3,13,6,16,16,6,16,14,6,16,15,6,16,17,6,16,18,6,16,71,20,40,75,20,45,74,20,45],
+	"Mars Hand":[30332,120,2,51,71,128,179,3,13,7,18,16,7,18,14,7,18,15,7,18,17,7,18,18,7,18,71,20,45,75,25,50,74,25,50],
+	"Ogre Hand":[30333,130,2,55,77,138,193,3,13,8,20,16,8,20,14,8,20,15,8,20,17,8,20,18,8,20,71,25,50,75,25,55,74,25,55],
+	"Elf Bracers":[30334,140,2,59,83,148,207,4,13,10,24,16,10,24,14,10,24,15,10,24,17,10,24,18,10,24,71,25,55,75,30,65,74,30,65],
+	"Gloves of Nobility":[30335,150,2,63,88,158,221,4,13,12,28,16,12,28,14,12,28,15,12,28,17,12,28,18,12,28,71,30,60,75,35,70,74,35,70],
+	"Bracers of All Gods":[30336,160,2,69,97,168,235,4,13,15,32,16,15,32,14,15,32,15,15,32,17,15,32,18,15,32,71,30,65,75,35,75,74,35,75],
+	"Phyrole Gloves":[30337,170,2,73,102,178,249,4,13,17,36,16,17,36,14,17,36,15,17,36,17,17,36,18,17,36,71,35,70,75,40,80,74,40,80],
+	"Lucas Gloves":[30338,180,2,77,108,188,263,4,13,20,40,16,20,40,14,20,40,15,20,40,17,20,40,18,20,40,71,35,75,75,40,85,74,40,85],
+	"Croft Gloves":[30339,190,2,81,113,198,277,4,13,23,45,16,23,45,14,23,45,15,23,45,17,23,45,18,23,45,71,40,80,75,45,90,74,45,90],
+	"Dragon God Gloves":[30340,200,2,85,119,208,291,4,13,25,50,16,25,50,14,25,50,15,25,50,17,25,50,18,25,50,71,45,90,75,50,100,74,50,100],
+	# jewelmakin
+	"Crystal Necklace":[30809,1,6,0,0,0,0,1,13,1,3,16,1,3,14,1,3,15,1,3,17,1,3,18,1,3,75,5,10,35,5,10],
+	"Iron Ring":[30720,1,5,0,0,0,0,0],
+	"Crystal Ring":[30710,1,5,0,0,0,0,1,13,1,3,16,1,3,14,1,3,15,1,3,17,1,3,18,1,3,74,5,10,70,2,5],
+	"Amethyst Necklace":[30801,5,6,0,0,0,0,1,13,1,3,16,1,3,14,1,3,15,1,3,17,1,3,18,1,3,23,20,40,75,5,15],
+	"Amethyst Ring":[30701,5,5,0,0,0,0,1,13,1,3,16,1,3,14,1,3,15,1,3,17,1,3,18,1,3,74,5,15,70,5,10],
+	"Coral Necklace":[30810,10,6,0,0,0,0,1,13,1,3,16,1,3,14,1,3,15,1,3,17,1,3,18,1,3,24,10,20,75,10,20],
+	"Coral Ring":[30711,10,5,0,0,0,0,1,13,1,3,16,1,3,14,1,3,15,1,3,17,1,3,18,1,3,74,10,20,70,5,15],
+	"Cat's Eye Necklace":[30811,15,6,0,0,0,0,1,13,1,3,16,1,3,14,1,3,15,1,3,17,1,3,18,1,3,75,10,25,35,5,15],
+	"Cat's Eye Ring":[30712,15,5,0,0,0,0,1,13,1,3,16,1,3,14,1,3,15,1,3,17,1,3,18,1,3,74,10,25,70,10,20],
+	"Emerald Necklace":[30812,20,6,0,0,0,0,1,13,1,4,16,1,4,14,1,4,15,1,4,17,1,4,18,1,4,23,35,70],
+	"Emerald Ring":[30713,20,5,0,0,0,0,1,13,1,4,16,1,4,14,1,4,15,1,4,17,1,4,18,1,4,34,5,20],
+	"Malachite Necklace":[30813,25,6,0,0,0,0,1,13,1,4,16,1,4,14,1,4,15,1,4,17,1,4,18,1,4,24,25,50],
+	"Gold Ring":[30704,25,5,0,0,0,0,1,13,1,4,16,1,4,14,1,4,15,1,4,17,1,4,18,1,4,70,10,25],
+	"Amber Necklace":[30814,30,6,0,0,0,0,1,13,1,5,16,1,5,14,1,5,15,1,5,17,1,5,18,1,5,35,4,20,71,2,10],
+	"Malachite Ring":[30714,30,5,0,0,0,0,1,13,1,5,16,1,5,14,1,5,15,1,5,17,1,5,18,1,5,34,10,30,69,5,20],
+	"Celestin Necklace":[30815,35,6,0,0,0,0,1,13,1,5,16,1,5,14,1,5,15,1,5,17,1,5,18,1,5,23,70,150,68,1,1],
+	"Amber Ring":[30715,35,5,0,0,0,0,1,13,1,5,16,1,5,14,1,5,15,1,5,17,1,5,18,1,5,70,6,30,67,4,20],
+	"Golden Charm":[30805,40,6,0,0,0,0,1,13,2,6,16,2,6,14,2,6,15,2,6,17,2,6,18,2,6,24,40,80,5,50,150],
+	"Celestin Ring":[30716,40,5,0,0,0,0,1,13,2,6,16,2,6,14,2,6,15,2,6,17,2,6,18,2,6,34,15,40,69,5,25],
+	"Ivory Charm":[30804,45,6,0,0,0,0,1,13,2,6,16,2,6,14,2,6,15,2,6,17,2,6,18,2,6,35,5,25,71,4,20],
+	"Agate Ring":[30717,45,5,0,0,0,0,1,13,2,6,16,2,6,14,2,6,15,2,6,17,2,6,18,2,6,70,7,35,67,5,25],
+	"Holed Mythyst Necklace":[30821,50,6,0,0,0,0,0],
+	"Agate Necklace":[30816,50,6,0,0,0,0,1,13,3,7,16,3,7,14,3,7,15,3,7,17,3,7,18,3,7,23,160,320,68,1,2],
+	"Holed Mythyst Ring":[30721,50,5,0,0,0,0,0],
+	"Pearl Ring":[30702,50,5,0,0,0,0,1,13,3,7,16,3,7,14,3,7,15,3,7,17,3,7,18,3,7,34,20,50,69,10,30],
+	"Topaz Ring":[30718,53,5,0,0,0,0,2,13,1,5,16,1,5,14,1,5,15,1,5,17,1,5,-18,5,10,70,8,40,67,6,30],
+	"Pearl Necklace":[30802,55,6,0,0,0,0,1,13,3,7,16,3,7,14,3,7,15,3,7,17,3,7,18,3,7,24,75,150,5,50,150],
+	"Turquoise Ring":[30705,56,5,0,0,0,0,2,13,1,5,-16,5,10,14,1,5,15,1,5,17,1,5,18,1,5,34,25,55,69,15,35],
+	"Ruby Ring":[30706,59,5,0,0,0,0,2,-13,5,10,16,1,5,14,1,5,15,1,5,17,1,5,18,1,5,70,20,40,36,50,100],
+	"Holed Infernite Talisman":[30823,60,6,0,0,0,0,0],
+	"Red Jade Necklace":[30806,60,6,0,0,0,0,2,-13,5,10,16,1,5,14,1,5,15,1,5,17,1,5,18,1,5,75,15,35,35,15,30],
+	"Holed Infernite Ring":[30723,60,5,0,0,0,0,0],
+	"Blue Jade Necklace":[30807,62,6,0,0,0,0,2,13,1,5,16,1,5,-14,5,10,15,1,5,17,1,5,18,1,5,23,250,500,68,1,3],
+	"Sapphire Ring":[30707,62,5,0,0,0,0,2,13,1,5,16,1,5,-14,5,10,15,1,5,17,1,5,18,1,5,34,30,60,36,60,120],
+	"Yellow Jade Necklace":[30817,64,6,0,0,0,0,2,13,1,5,16,1,5,14,1,5,15,1,5,17,1,5,-18,5,10,24,100,200,5,50,200],
+	"Opal Ring":[30719,65,5,0,0,0,0,2,13,1,5,16,1,5,14,1,5,15,1,5,-17,5,10,18,1,5,70,20,40,36,70,140],
+	"Azure Jade Necklace":[30818,66,6,0,0,0,0,2,13,1,5,16,1,5,14,1,5,-15,5,10,17,1,5,18,1,5,75,20,40,35,15,35],
+	"Green Jade Necklace":[30803,68,6,0,0,0,0,2,13,1,5,-16,5,10,14,1,5,15,1,5,17,1,5,18,1,5,23,280,560,68,1,4],
+	"Obsidian Ring":[30708,68,5,0,0,0,0,2,13,1,5,16,1,5,14,1,5,-15,5,10,17,1,5,18,1,5,34,30,65,36,80,160],
+	"Diamond Ring":[30709,72,5,0,0,0,0,2,13,5,10,16,5,10,14,5,10,15,5,10,17,5,10,18,5,10,70,20,40,36,90,180],
+	"Holed Seraphite Necklace":[30825,75,6,0,0,0,0,0],
+	"Holed Seraphite Ring":[30725,75,5,0,0,0,0,0],
+	"Platinum Ring":[30703,80,5,0,0,0,0,3,13,3,8,16,3,8,14,3,8,15,3,8,17,3,8,18,3,8,34,35,75,36,100,200],
+	"Star Charm":[30808,80,6,0,0,0,0,3,13,3,8,16,3,8,14,3,8,15,3,8,17,3,8,18,3,8,23,380,760,24,160,320],
+	"Moon Charm":[30819,80,6,0,0,0,0,3,13,3,8,16,3,8,14,3,8,15,3,8,17,3,8,18,3,8,24,160,320,5,100,250],
+	"Sun Charm":[30820,80,6,0,0,0,0,3,13,3,8,16,3,8,14,3,8,15,3,8,17,3,8,18,3,8,23,380,760,5,100,250],
+	"Evil Gem Ring":[30727,85,5,0,0,0,0,2,13,5,10,16,5,10,14,5,10,15,5,10,17,5,10,18,5,10,34,35,75,74,15,35,70,10,25],
+	"Evil Gem Charm":[30827,85,6,0,0,0,0,2,13,5,10,16,5,10,14,5,10,15,5,10,17,5,10,18,5,10,75,15,35,68,1,5,71,10,25],
+	"Element Crystal Ring":[30728,90,5,0,0,0,0,3,13,5,10,16,5,10,14,5,10,15,5,10,17,5,10,18,5,10,34,35,75,74,20,40,70,15,30],
+	"Element Crystal Charm":[30828,90,6,0,0,0,0,3,13,5,10,16,5,10,14,5,10,15,5,10,17,5,10,18,5,10,75,20,40,68,2,6,71,15,30],
+	"Soul Gem Ring":[30729,95,5,0,0,0,0,3,13,5,12,16,5,12,14,5,12,15,5,12,17,5,12,18,5,12,34,40,80,74,20,45,70,15,35],
+	"Soul Gem Charm":[30829,95,6,0,0,0,0,3,13,5,12,16,5,12,14,5,12,15,5,12,17,5,12,18,5,12,75,20,45,68,3,7,71,15,35],
+	"Lunar Crystal Ring":[30730,110,5,0,0,0,0,3,13,6,16,16,6,16,14,6,16,15,6,16,17,6,16,18,6,16,34,45,90,36,120,240,67,7,35,69,20,40,70,20,40,74,25,50],
+	"Lunar Necklace":[30830,110,6,0,0,0,0,3,13,6,16,16,6,16,14,6,16,15,6,16,17,6,16,18,6,16,23,500,1000,24,250,500,5,100,300,35,20,40,68,3,8,71,20,40,75,25,50],
+	"Dimis Crystal Ring":[30731,120,5,0,0,0,0,3,13,7,18,16,7,18,14,7,18,15,7,18,17,7,18,18,7,18,34,45,95,36,130,260,67,8,40,69,25,45,70,20,45,74,25,55],
+	"Dimis Necklace":[30831,120,6,0,0,0,0,3,13,7,18,16,7,18,14,7,18,15,7,18,17,7,18,18,7,18,23,550,1100,24,275,550,5,150,350,35,20,45,68,4,9,71,20,45,75,25,55],
+	"Joshra Crystal Ring":[30732,130,5,0,0,0,0,3,13,8,20,16,8,20,14,8,20,15,8,20,17,8,20,18,8,20,34,50,100,36,140,280,67,9,45,69,30,50,70,25,50,74,30,60],
+	"Joshra Necklace":[30832,130,6,0,0,0,0,3,13,8,20,16,8,20,14,8,20,15,8,20,17,8,20,18,8,20,23,600,1200,24,300,600,5,200,400,35,25,50,68,4,10,71,25,50,75,30,60],
+	"Blood Sear":[30733,140,5,0,0,0,0,4,13,10,24,16,10,24,14,10,24,15,10,24,17,10,24,18,10,24,34,50,105,36,150,300,67,10,50,69,35,55,70,25,55,74,30,65],
+	"Blood Guardian":[30833,140,6,0,0,0,0,4,13,10,24,16,10,24,14,10,24,15,10,24,17,10,24,18,10,24,23,650,1300,24,325,650,5,240,450,35,25,55,68,5,11,71,25,55,75,30,65],
+	"Ring of Nobility":[30734,150,5,0,0,0,0,4,13,12,28,16,12,28,14,12,28,15,12,28,17,12,28,18,12,28,34,55,110,36,160,320,67,11,55,69,40,60,70,30,60,74,35,70],
+	"Necklace of Nobility":[30834,150,6,0,0,0,0,4,13,12,28,16,12,28,14,12,28,15,12,28,17,12,28,18,12,28,23,700,1400,24,350,700,5,300,500,35,30,60,68,5,12,71,30,60,75,35,70],
+	"Ring of God":[30735,160,5,0,0,0,0,4,13,15,32,16,15,32,14,15,32,15,15,32,17,15,32,18,15,32,34,55,115,36,170,340,67,12,60,69,45,65,70,30,65,74,35,75],
+	"Necklace of All Gods":[30835,160,6,0,0,0,0,4,13,15,32,16,15,32,14,15,32,15,15,32,17,15,32,18,15,32,23,750,1500,24,375,750,5,350,550,35,30,65,68,6,13,71,30,65,75,35,75],
+	"Elf Guardian Ring":[30736,170,5,0,0,0,0,4,13,17,36,16,17,36,14,17,36,15,17,36,17,17,36,18,17,36,34,60,120,36,180,360,67,13,65,69,50,70,70,35,70,74,40,80],
+	"Elf Guardian Necklace":[30836,170,6,0,0,0,0,4,13,17,36,16,17,36,14,17,36,15,17,36,17,17,36,18,17,36,23,800,1600,24,400,800,5,400,600,35,35,70,68,6,14,71,35,70,75,40,80],
+	"Human Guardian Ring":[30737,180,5,0,0,0,0,4,13,20,40,16,20,40,14,20,40,15,20,40,17,20,40,18,20,40,34,65,130,36,190,380,67,14,70,69,55,75,70,35,75,74,40,85],
+	"Human Guardian Necklace":[30837,180,6,0,0,0,0,4,13,20,40,16,20,40,14,20,40,15,20,40,17,20,40,18,20,40,23,850,1700,24,425,850,5,450,650,35,35,75,68,7,15,71,35,75,75,40,85],
+	"Dwarf Guardian Ring":[30738,190,5,0,0,0,0,4,13,23,45,16,23,45,14,23,45,15,23,45,17,23,45,18,23,45,34,70,140,36,200,400,67,15,75,69,60,80,70,40,80,74,45,90],
+	"Dwarf Guardian Necklace":[30838,190,6,0,0,0,0,4,13,23,45,16,23,45,14,23,45,15,23,45,17,23,45,18,23,45,23,900,1800,24,450,900,5,500,700,35,40,80,68,7,16,71,40,80,75,45,90],
+	"Dragon Ring":[30739,200,5,0,0,0,0,4,13,25,50,16,25,50,14,25,50,15,25,50,17,25,50,18,25,50,34,75,150,36,220,440,67,16,80,69,70,90,70,45,90,74,50,100],
+	"Chain of Dragon":[30839,200,6,0,0,0,0,4,13,25,50,16,25,50,14,25,50,15,25,50,17,25,50,18,25,50,23,1000,2000,24,500,1000,5,600,800,35,45,90,68,8,18,71,45,90,75,50,100],
+	# hatmaking
+	"Wool Cap":[30201,1,7,4,6,9,16,0],
+	"Working Hat":[30202,5,7,6,8,13,23,0],
+	"Round Cap":[30203,10,7,9,13,18,32,0],
+	"Peaked Cap":[30204,15,7,11,15,23,41,0],
+	"Cloth Cap":[30219,20,7,14,20,28,50,0],
+	"Cow Skin Cap":[30205,25,7,16,22,33,59,0],
+	"Leather Helm":[30220,30,7,19,27,38,68,0],
+	"Hard Leather Cap":[30206,35,7,21,29,43,77,0],
+	"Magic Crown":[30211,35,7,21,29,43,77,1,13,1,5,16,1,5,14,1,5,15,1,5,17,1,5,18,1,5],
+	"Deer Skin Cap":[30221,40,7,24,34,48,86,0],
+	"Crystal Crown":[30212,40,7,24,34,48,86,1,13,2,6,16,2,6,14,2,6,15,2,6,17,2,6,18,2,6],
+	"Thick Leather Cap":[30209,45,7,26,36,53,95,0],
+	"Gem Mask":[30213,45,7,26,36,53,95,1,13,2,6,16,2,6,14,2,6,15,2,6,17,2,6,18,2,6],
+	"Composite Leather Cap":[30210,50,7,29,41,58,104,0],
+	"Jeweled Mask":[30214,50,7,29,41,58,104,0],
+	"Holed Devilbane Feather Crown":[30226,50,7,29,41,58,104,0],
+	"Queen's Crown":[30207,55,7,31,43,63,113,0],
+	"Mage Crown":[30215,55,7,31,43,63,113,1,13,3,7,16,3,7,14,3,7,15,3,7,17,3,7,18,3,7],
+	"Mage Cap":[30208,60,7,34,48,68,122,0],
+	"Holed Crystal Crown":[30228,60,7,34,48,68,122,0],
+	"Tiger Cap":[30222,65,7,36,50,73,131,0],
+	"Wisdom Crown":[30216,65,7,36,50,73,131,2,13,3,7,16,3,7,14,3,7,15,3,7,17,3,7,18,3,7],
+	"Beast Repellant Cap":[30223,70,7,39,55,78,140,0],
+	"Dragon Scale Cap":[30224,75,7,41,57,83,149,0],
+	"Confusion Crown":[30217,75,7,41,57,83,149,2,13,3,8,16,3,8,14,3,8,15,3,8,17,3,8,18,3,8],
+	"Holed Rose Laurel":[30230,75,7,41,57,83,149,0],
+	"Dragon Crown":[30225,80,7,44,62,88,158,0],
+	"Imperial Crown":[30218,85,7,46,64,93,167,2,13,4,9,16,4,9,14,4,9,15,4,9,17,4,9,18,4,9],
+	"Evil Laurel":[30232,88,7,48,67,96,173,3,13,5,10,16,5,10,14,5,10,15,5,10,17,5,10,18,5,10,24,75,150,37,1,3,77,1,3],
+	"Element Laurel":[30233,92,7,49,69,100,180,3,13,5,11,16,5,11,14,5,11,15,5,11,17,5,11,18,5,11,24,75,175,37,1,3,77,1,3],
+	"Soul Laurel":[30234,95,7,51,71,103,185,3,13,5,12,16,5,12,14,5,12,15,5,12,17,5,12,18,5,12,24,100,200,37,1,4,77,1,4],
+	"Lunar Crown":[30235,110,7,57,80,118,212,3,13,6,16,16,6,16,14,6,16,15,6,16,17,6,16,18,6,16,24,125,250,37,2,5,77,2,5],
+	"Dimis Crown":[30236,120,7,61,85,128,230,3,13,7,18,16,7,18,14,7,18,15,7,18,17,7,18,18,7,18,24,150,300,37,2,6,77,2,6],
+	"Joshra Crown":[30237,130,7,65,91,138,248,3,13,8,20,16,8,20,14,8,20,15,8,20,17,8,20,18,8,20,24,175,350,37,2,7,77,2,7],
+	"Elf Crown":[30238,140,7,69,97,148,266,4,13,10,24,16,10,24,14,10,24,15,10,24,17,10,24,18,10,24,24,200,400,37,3,8,77,3,8],
+	"Circlet of Nobility":[30239,150,7,73,102,158,284,4,13,12,28,16,12,28,14,12,28,15,12,28,17,12,28,18,12,28,24,225,450,37,3,9,77,3,9],
+	"Hat of All Gods":[30240,160,7,77,108,168,302,4,13,15,32,16,15,32,14,15,32,15,15,32,17,15,32,18,15,32,24,250,500,37,3,10,77,3,10],
+	"Phyrole Coronet":[30241,170,7,81,113,178,320,4,13,17,36,16,17,36,14,17,36,15,17,36,17,17,36,18,17,36,24,275,550,37,4,11,77,4,11],
+	"Lucas Coronet":[30242,180,7,85,119,188,338,4,13,20,40,16,20,40,14,20,40,15,20,40,17,20,40,18,20,40,24,300,600,37,4,12,77,4,12],
+	"Croft Coronet":[30243,190,7,89,125,198,356,4,13,23,45,16,23,45,14,23,45,15,23,45,17,23,45,18,23,45,24,300,600,37,4,13,77,4,13],
+	"Dragon God Feather Hat":[30244,200,7,93,130,208,374,4,13,25,50,16,25,50,14,25,50,15,25,50,17,25,50,18,25,50,24,350,700,37,5,15,77,5,15],
+	# helmetmaking
+	"Small Round Helm":[30101,1,0,2,3,18,25,0],
+	"Bronze Helm":[30105,5,0,3,5,26,36,0],
+	"Round Helm":[30102,10,0,5,8,36,50,0],
+	"Copper Helm":[30110,15,0,7,11,46,64,0],
+	"Iron Helm":[30103,20,0,9,14,56,78,0],
+	"Iron Mask":[30111,25,0,11,18,56,78,0],
+	"Silver Helm":[30104,30,0,13,21,76,106,0],
+	"Horned Helm":[30106,35,0,15,24,86,120,0],
+	"Valor Helm":[30119,36,0,15,24,88,123,1,13,1,5,16,1,5,14,1,5,15,1,5,17,1,5,18,1,5],
+	"Steel Helm":[30107,40,0,17,27,96,134,0],
+	"Silver Horn Helm":[30112,45,0,19,30,106,148,0],
+	"Warrior Mask":[30113,50,0,21,34,116,162,0],
+	"Holed Klarium Helm":[30122,50,0,21,34,116,162,0],
+	"Refined Steel Helm":[30108,55,0,23,37,126,176,0],
+	"Tiger Helm":[30114,60,0,25,40,136,190,0],
+	"Holed Mirathium Helm":[30124,60,0,25,40,136,190,0],
+	"Ocean Mask":[30120,64,0,27,43,144,202,2,13,3,7,16,3,7,14,3,7,15,3,7,17,3,7,18,3,7],
+	"Golden Horned Helm":[30115,65,0,27,43,146,204,0],
+	"Platinum Helm":[30116,70,0,29,46,156,218,0],
+	"Dragon Scale Helm":[30117,75,0,31,50,166,232,0],
+	"Learning Helm":[30121,75,0,31,50,166,232,2,13,4,9,16,4,9,14,4,9,15,4,9,17,4,9,18,4,9],
+	"Holed Novium Helm":[30126,75,0,31,50,166,232,0],
+	"Closed Alloy Helm":[30118,80,0,33,53,176,246,0],
+	"Salome Helm":[30128,85,0,35,56,186,260,3,13,5,10,16,5,10,14,5,10,15,5,10,17,5,10,18,5,10,23,75,150,37,1,3,77,1,3],
+	"Cameron Helm":[30129,90,0,37,59,196,274,3,13,5,11,16,5,11,14,5,11,15,5,11,17,5,11,18,5,11,23,75,175,37,1,3,77,1,3],
+	"Gaia Helm":[30130,95,0,39,62,206,288,3,13,5,12,16,5,12,14,5,12,15,5,12,17,5,12,18,5,12,23,100,200,37,1,4,77,1,4],
+	"Auryn Helm":[30131,110,0,45,72,236,330,3,13,6,16,16,6,16,14,6,16,15,6,16,17,6,16,18,6,16,23,125,250,37,2,5,77,2,5],
+	"Odin Helm":[30132,120,0,49,78,256,358,3,13,7,18,16,7,18,14,7,18,15,7,18,17,7,18,18,7,18,23,175,350,37,2,6,77,2,6],
+	"Titan Helm":[30133,130,0,53,85,276,386,3,13,8,20,16,8,20,14,8,20,15,8,20,17,8,20,18,8,20,23,225,450,37,2,7,77,2,7],
+	"Elf Guardian Mask":[30134,140,0,57,91,296,414,4,13,10,24,16,10,24,14,10,24,15,10,24,17,10,24,18,10,24,23,275,550,37,3,8,77,3,8],
+	"Constin Helm":[30135,150,0,61,98,316,442,4,13,12,28,16,12,28,14,12,28,15,12,28,17,12,28,18,12,28,23,325,650,37,3,9,77,3,9],
+	"Aris Helm":[30136,160,0,65,104,336,470,4,13,15,32,16,15,32,14,15,32,15,15,32,17,15,32,18,15,32,23,375,750,37,3,10,77,3,10],
+	"Phyrole Helm":[30137,170,0,69,110,356,498,4,13,17,36,16,17,36,14,17,36,15,17,36,17,17,36,18,17,36,23,425,850,37,4,11,77,4,11],
+	"Lucas Helm":[30138,180,0,73,117,376,526,4,13,20,40,16,20,40,14,20,40,15,20,40,17,20,40,18,20,40,23,475,950,37,4,12,77,4,12],
+	"Croft Helm":[30139,190,0,77,123,396,554,4,13,23,45,16,23,45,14,23,45,15,23,45,17,23,45,18,23,45,23,525,1050,37,4,13,77,4,13],
+	"Dragon God Helm":[30140,200,0,81,130,416,582,4,13,25,50,16,25,50,14,25,50,15,25,50,17,25,50,18,25,50,23,725,1250,37,5,15,77,5,15],
+	# carpentry
+	"Bamboo Whistle":[33001,1,11,3,4,9,13,1,13,1,3,16,1,3,14,1,3,15,1,3,17,1,3,18,1,3,27,5,10,28,5,10,29,5,10,30,5,10,31,5,10,32,5,10,33,5,10,55,1,4,56,1,4],
+	"Wooden Flute":[33002,10,11,7,10,18,25,1,13,1,4,16,1,4,14,1,4,15,1,4,17,1,4,18,1,4,27,10,30,28,10,30,29,10,30,30,10,30,31,10,30,32,10,30,33,10,30,55,1,4,56,1,4],
+	"Castanet":[33003,20,11,11,15,28,39,1,13,1,4,16,1,4,14,1,4,15,1,4,17,1,4,18,1,4,27,10,40,28,10,40,29,10,40,30,10,40,31,10,40,32,10,40,33,10,40,55,1,4,56,1,4],
+	"Chinese Tambourine":[33004,30,11,15,21,38,53,1,13,1,5,16,1,5,14,1,5,15,1,5,17,1,5,18,1,5,27,20,50,28,20,50,29,20,50,30,20,50,31,20,50,32,20,50,33,20,50,55,1,5,56,1,5],
+	"Hand Bell":[33005,40,11,19,27,48,67,1,13,2,6,16,2,6,14,2,6,15,2,6,17,2,6,18,2,6,27,30,70,28,30,70,29,30,70,30,30,70,31,30,70,32,30,70,33,30,70,55,2,6,56,2,6],
+	"Flute":[33006,50,11,23,32,58,81,1,13,3,7,16,3,7,14,3,7,15,3,7,17,3,7,18,3,7,27,40,90,28,40,90,29,40,90,30,40,90,31,40,90,32,40,90,33,40,90,55,3,7,56,3,7],
+	"Harp of Earth":[33007,54,11,24,34,60,85,2,13,3,10,16,3,10,14,3,10,15,3,10,17,3,10,-18,5,15,31,30,150,55,3,10,56,3,10],
+	"Ocarina of Forest":[33008,56,11,25,35,64,90,2,13,3,10,-16,5,15,14,3,10,15,3,10,17,3,10,18,3,10,28,30,150,55,3,10,56,3,10],
+	"Harmonica of Volcano":[33009,58,11,26,36,66,93,2,-13,5,15,16,3,10,14,3,10,15,3,10,17,3,10,18,3,10,30,30,150,55,3,10,56,3,10],
+	"Horn of Sky":[33010,60,11,27,38,68,95,2,13,3,10,16,3,10,-14,5,15,15,3,10,17,3,10,18,3,10,29,30,150,55,3,10,56,3,10],
+	"Tambourine":[33014,60,11,27,38,68,95,2,13,3,8,16,3,8,14,3,8,15,3,8,17,3,8,18,3,8,27,50,100,28,50,100,29,50,100,30,50,100,31,50,100,32,50,100,33,50,100,55,3,8,56,3,8],
+	"Golden Taiko":[33011,62,11,27,38,69,98,2,13,3,10,16,3,10,14,3,10,15,3,10,-17,5,15,18,3,10,27,30,150,55,3,10,56,3,10],
+	"Cymbal of Chaos":[33012,64,11,28,39,69,99,2,13,3,10,16,3,10,14,3,10,-15,5,15,17,3,10,18,3,10,33,30,150,55,3,10,56,3,10],
+	"Triangle of Silvermoon":[33013,66,11,29,41,74,104,2,13,4,12,16,4,12,14,4,12,15,4,12,17,4,12,18,4,12,32,30,150,55,3,10,56,3,10],
+	"Pan Flute":[33015,70,11,31,43,78,109,2,13,4,9,16,4,9,14,4,9,15,4,9,17,4,9,18,4,9,27,50,110,28,50,110,29,50,110,30,50,110,31,50,110,32,50,110,33,50,110,55,4,9,56,4,9],
+	"Ukulele":[33016,80,11,35,49,88,123,3,13,5,10,16,5,10,14,5,10,15,5,10,17,5,10,18,5,10,27,60,120,28,60,120,29,60,120,30,60,120,31,60,120,32,60,120,33,60,120,55,5,10,56,5,10],
+	"Guitar":[33017,90,11,39,55,98,137,3,13,5,11,16,5,11,14,5,11,15,5,11,17,5,11,18,5,11,27,70,140,28,70,140,29,70,140,30,70,140,31,70,140,32,70,140,33,70,140,55,5,11,56,5,11],
+	"Trumpet":[33018,95,11,41,57,103,144,3,13,5,12,16,5,12,14,5,12,15,5,12,17,5,12,18,5,12,27,70,140,28,70,140,29,70,140,30,70,140,31,70,140,32,70,140,33,70,140,55,5,12,56,5,12],
+	"Violin":[33019,100,11,43,60,108,151,3,13,6,14,16,6,14,14,6,14,15,6,14,17,6,14,18,6,14,27,80,160,28,80,160,29,80,160,30,80,160,31,80,160,32,80,160,33,80,160,55,6,14,56,6,14],
+	"Accordion":[33020,110,11,47,66,118,165,3,13,6,16,16,6,16,14,6,16,15,6,16,17,6,16,18,6,16,27,90,180,28,90,180,29,90,180,30,90,180,31,90,180,32,90,180,33,90,180,55,6,16,56,6,16],
+	"Gas Horn":[33021,120,11,51,71,128,179,3,13,7,18,16,7,18,14,7,18,15,7,18,17,7,18,18,7,18,27,100,200,28,100,200,29,100,200,30,100,200,31,100,200,32,100,200,33,100,200,55,7,18,56,7,18],
+	"Super Mike":[33022,130,11,55,77,138,193,3,13,8,20,16,8,20,14,8,20,15,8,20,17,8,20,18,8,20,27,110,220,28,110,220,29,110,220,30,110,220,31,110,220,32,110,220,33,110,220,55,8,20,56,8,20],
+	"Dragon Chant Flute":[33023,140,11,59,83,148,207,4,13,10,24,16,10,24,14,10,24,15,10,24,17,10,24,18,10,24,27,120,240,28,120,240,29,120,240,30,120,240,31,120,240,32,120,240,33,120,240,55,10,24,56,10,24],
+	"Colored Dulcimer":[33024,150,11,63,88,158,221,4,13,12,28,16,12,28,14,12,28,15,12,28,17,12,28,18,12,28,27,130,260,28,130,260,29,130,260,30,130,260,31,130,260,32,130,260,33,130,260,55,12,28,56,12,28],
+	"Zen Wood Fish":[33025,160,11,69,97,168,235,4,13,15,32,16,15,32,14,15,32,15,15,32,17,15,32,18,15,32,27,140,280,28,140,280,29,140,280,30,140,280,31,140,280,32,140,280,33,140,280,55,15,32,56,15,32],
+	"Moonshade Pipa":[33026,170,11,73,102,178,249,4,13,17,36,16,17,36,14,17,36,15,17,36,17,17,36,18,17,36,27,150,300,28,150,300,29,150,300,30,150,300,31,150,300,32,150,300,33,150,300,55,17,36,56,17,36],
+	"Magic Vine Sanxian":[33027,180,11,77,108,188,263,4,13,20,40,16,20,40,14,20,40,15,20,40,17,20,40,18,20,40,27,160,320,28,160,320,29,160,320,30,160,320,31,160,320,32,160,320,33,160,320,55,20,40,56,20,40],
+	"Pan Sheng":[33028,190,11,81,113,198,277,4,13,23,45,16,23,45,14,23,45,15,23,45,17,23,45,18,23,45,27,170,340,28,170,340,29,170,340,30,170,340,31,170,340,32,170,340,33,170,340,55,23,45,56,23,45],
+	"Invincible Loudspeaker":[33029,200,11,85,119,208,291,4,13,25,50,16,25,50,14,25,50,15,25,50,17,25,50,18,25,50,27,180,360,28,180,360,29,180,360,30,180,360,31,180,360,32,180,360,33,180,360,55,25,50,56,25,50],
+	# leathermaking
+	"Skin Jacket":[31009,1,8,12,17,27,46,0],
+	"Soft Skin Tunic":[31017,5,8,19,27,39,66,0],
+	"Leather Armour":[31001,10,8,27,38,54,92,0],
+	"Hard Leather Armour":[31002,15,8,34,48,69,117,0],
+	"Deer Skin Armour":[31018,20,8,42,59,84,143,0],
+	"Lesser Deer Skin Armor":[31019,25,8,49,69,99,168,0],
+	"Sable Fur Coat":[31020,30,8,57,80,114,194,0],
+	"Patterned Leather Armor":[31004,35,8,64,90,129,219,0],
+	"Rhino Skin Armor":[31003,40,8,72,101,144,245,0],
+	"Strong Leather Armor":[31021,45,8,79,111,159,270,0],
+	"Crocodile Skin Armor":[31005,50,8,87,122,174,296,0],
+	"Holed Dragon Chain Mail":[31025,50,8,87,122,174,296,0],
+	"Earth Guardian":[31010,54,8,93,130,186,316,2,13,3,10,16,3,10,14,3,10,15,3,10,17,3,10,-18,5,15,76,5,5,31,20,100],
+	"Composite Leather":[31006,55,8,94,132,189,321,0],
+	"Wood Guardian":[31011,56,8,96,134,192,326,2,13,3,10,-16,5,15,14,3,10,15,3,10,17,3,10,18,3,10,76,2,2,28,20,100],
+	"Fire Guardian":[31012,58,8,99,139,198,337,2,-13,5,15,16,3,10,14,3,10,15,3,10,17,3,10,18,3,10,76,4,4,30,20,100],
+	"Hard Leather Warrior Armor":[31022,60,8,102,143,204,347,0],
+	"Holed Mirathium Chain Mail":[31027,60,8,102,143,204,347,0],
+	"Water Guardian":[31013,60,8,102,143,204,347,2,13,3,10,16,3,10,-14,5,15,15,3,10,17,3,10,18,3,10,76,3,3,29,20,100],
+	"Metal Guardian":[31014,62,8,105,147,210,357,2,13,3,10,16,3,10,14,3,10,15,3,10,-17,5,15,18,3,10,76,1,0,27,20,100],
+	"Dark Guardian":[31015,64,8,108,151,216,367,2,13,3,10,16,3,10,14,3,10,-15,5,15,17,3,10,18,3,10,76,7,7,33,20,100],
+	"Tiger Skin Armor":[31007,65,8,109,153,219,372,0],
+	"Light Guardian":[31016,66,8,111,155,222,377,2,13,4,12,16,4,12,14,4,12,15,4,12,17,4,12,18,4,12,76,6,6,32,20,100],
+	"Golden Tiger Armor":[31023,70,8,117,164,234,398,0],
+	"Holed Golden Dragon Suit":[31029,75,8,124,174,249,423,0],
+	"Dragon Scale Armor":[31008,75,8,124,174,249,423,0],
+	"Golden Dragon Scale Armor":[31024,80,8,132,185,264,449,0],
+	"Dragon Teeth Armor":[31031,85,8,139,195,279,474,3,13,5,10,16,5,10,14,5,10,15,5,10,17,5,10,18,5,10,23,50,200,76,1,7,55,5,10,56,5,10],
+	"Dragon Horn Armor":[31032,90,8,147,206,294,500,3,13,5,11,16,5,11,14,5,11,15,5,11,17,5,11,18,5,11,23,100,250,76,1,7,55,5,11,56,5,11],
+	"Dragon Bone Armor":[31033,95,8,153,214,309,525,3,13,5,12,16,5,12,14,5,12,15,5,12,17,5,12,18,5,12,23,150,300,76,1,7,55,5,12,56,5,12],
+	"Silver Steed Leather Armor":[31034,110,8,174,244,354,602,3,13,6,16,16,6,16,14,6,16,15,6,16,17,6,16,18,6,16,23,250,500,76,1,7,27,50,200,28,50,200,29,50,200,30,50,200,31,50,200,32,50,200,33,50,200],
+	"Red Fire Leather Armor":[31035,120,8,188,263,384,653,3,13,7,18,16,7,18,14,7,18,15,7,18,17,7,18,18,7,18,23,350,700,76,1,7,27,100,250,28,100,250,29,100,250,30,100,250,31,100,250,32,100,250,33,100,250],
+	"Rune Leather Armor":[31036,130,8,202,283,414,704,3,13,8,20,16,8,20,14,8,20,15,8,20,17,8,20,18,8,20,23,450,900,76,1,7,27,150,300,28,150,300,29,150,300,30,150,300,31,150,300,32,150,300,33,150,300],
+	"Elf Battle Armor":[31037,140,8,216,302,444,622,4,13,10,24,16,10,24,14,10,24,15,10,24,17,10,24,18,10,24,23,550,1100,76,1,7,27,200,350,28,200,350,29,200,350,30,200,350,31,200,350,32,200,350,33,200,350],
+	"Overlord Battle Armor":[31038,150,8,258,361,474,664,4,13,12,28,16,12,28,14,12,28,15,12,28,17,12,28,18,12,28,23,650,1300,76,1,7,27,250,400,28,250,400,29,250,400,30,250,400,31,250,400,32,250,400,33,250,400],
+	"Holy Chain Mail":[31039,160,8,244,342,504,706,4,13,15,32,16,15,32,14,15,32,15,15,32,17,15,32,18,15,32,23,750,1500,76,1,7,27,300,450,28,300,450,29,300,450,30,300,450,31,300,450,32,300,450,33,300,450],
+	"Phyrole Armor":[31040,170,8,258,361,534,748,4,13,17,36,16,17,36,14,17,36,15,17,36,17,17,36,18,17,36,23,850,1700,76,1,7,27,350,500,28,350,500,29,350,500,30,350,500,31,350,500,32,350,500,33,350,500],
+	"Lucas Armor":[31041,180,8,272,381,564,790,4,13,20,40,16,20,40,14,20,40,15,20,40,17,20,40,18,20,40,23,950,1900,76,1,7,27,400,550,28,400,550,29,400,550,30,400,550,31,400,550,32,400,550,33,400,550],
+	"Croft Armor":[31042,190,8,286,400,594,832,4,13,23,45,16,23,45,14,23,45,15,23,45,17,23,45,18,23,45,23,1050,2100,76,1,7,27,450,600,28,450,600,29,450,600,30,450,600,31,450,600,32,450,600,33,450,600],
+	"Dragon God Armor":[31043,200,8,300,420,624,874,4,13,25,50,16,25,50,14,25,50,15,25,50,17,25,50,18,25,50,23,1250,2500,76,1,7,27,500,700,28,500,700,29,500,700,30,500,700,31,500,700,32,500,700,33,500,700],
+	# robemaking
+	"Traveler's Robe":[30901,1,9,9,14,18,36,0],
+	"Meditation Robe":[30902,5,9,13,21,26,52,0],
+	"Soft Cloth Robe":[30911,10,9,18,29,36,72,0],
+	"Priest's Robe":[30912,15,9,23,37,46,92,0],
+	"Flax Clothes":[30918,20,9,28,45,56,112,0],
+	"Mage Clothes":[30913,30,9,38,61,76,152,0],
+	"Short Flax Clothes":[30905,35,9,43,69,86,172,0],
+	"Copper Robe":[30919,40,9,48,77,96,192,0],
+	"Silver Clothes":[30920,45,9,53,85,106,212,0],
+	"Silvery Robe":[30903,50,9,58,93,116,232,0],
+	"Holed Hope Robe":[30924,50,9,58,93,116,232,0],
+	"Yellow Mage Robe":[30914,54,9,62,99,124,248,2,13,3,10,16,3,10,14,3,10,15,3,10,17,3,10,-18,5,15,76,5,5,31,20,100],
+	"Mystic Mage Robe":[30921,55,9,63,101,126,252,0],
+	"Green Mage Robe":[30915,56,9,64,102,128,256,2,13,3,10,-16,5,15,14,3,10,15,3,10,17,3,10,18,3,10,76,2,2,28,20,100],
+	"Red Mage Robe":[30909,58,9,66,106,132,264,2,-13,5,15,16,3,10,14,3,10,15,3,10,17,3,10,18,3,10,76,4,4,30,20,100],
+	"Holed Dragon Robe":[30926,60,9,68,109,136,272,0],
+	"Blue Mage Robe":[30916,60,9,68,109,136,272,2,13,3,10,16,3,10,-14,5,15,15,3,10,17,3,10,18,3,10,76,3,3,29,20,100],
+	"Archpriest Robe":[30904,60,9,68,109,136,272,0],
+	"White Mage Robe":[30917,62,9,70,112,140,280,2,13,3,10,16,3,10,14,3,10,15,3,10,-17,5,15,18,3,10,76,1,0,27,20,100],
+	"Black Mage Robe":[30910,64,9,72,115,144,288,2,13,3,10,16,3,10,14,3,10,-15,5,15,17,3,10,18,3,10,76,7,7,33,20,100],
+	"Archmage Robe":[30922,65,9,73,117,146,292,0],
+	"Colorless Mage Robe":[30907,66,9,74,118,148,296,2,13,4,12,16,4,12,14,4,12,15,4,12,17,4,12,18,4,12,76,6,6,32,20,100],
+	"Checkered Robe":[30906,70,9,78,125,156,312,0],
+	"Golden Clothes":[30908,75,9,83,133,166,332,0],
+	"Holed Rose Robe":[30928,75,9,83,133,166,332,0],
+	"Platinum Robes":[30923,80,9,88,141,176,352,0],
+	"Evil Gem Robe":[30930,85,9,93,149,186,372,3,13,5,10,16,5,10,14,5,10,15,5,10,17,5,10,18,5,10,24,150,300,76,1,7],
+	"Element Crystal Robe":[30931,90,9,98,157,196,392,3,13,5,11,16,5,11,14,5,11,15,5,11,17,5,11,18,5,11,24,175,350,76,1,7],
+	"Soul Gem Robe":[30932,95,9,103,165,206,412,3,13,5,12,16,5,12,14,5,12,15,5,12,17,5,12,18,5,12,24,200,400,76,1,7],
+	"Phoenix Feather Robe":[30933,110,9,118,189,236,472,3,13,6,16,16,6,16,14,6,16,15,6,16,17,6,16,18,6,16,24,250,500,76,1,7,27,50,200,28,50,200,29,50,200,30,50,200,31,50,200,32,50,200,33,50,200],
+	"Undead Robe":[30934,120,9,128,205,256,512,3,13,7,18,16,7,18,14,7,18,15,7,18,17,7,18,18,7,18,24,300,600,76,1,7,27,100,250,28,100,250,29,100,250,30,100,250,31,100,250,32,100,250,33,100,250],
+	"Silk Priest Robe":[30935,130,9,138,221,276,552,3,13,8,20,16,8,20,14,8,20,15,8,20,17,8,20,18,8,20,24,350,700,76,1,7,27,150,300,28,150,300,29,150,300,30,150,300,31,150,300,32,150,300,33,150,300],
+	"Elf Mage Robe":[30936,140,9,148,237,296,592,4,13,10,24,16,10,24,14,10,24,15,10,24,17,10,24,18,10,24,24,400,800,76,1,7,27,200,350,28,200,350,29,200,350,30,200,350,31,200,350,32,200,350,33,200,350],
+	"Wiser Golden Clothes":[30937,150,9,158,253,316,632,4,13,12,28,16,12,28,14,12,28,15,12,28,17,12,28,18,12,28,24,450,900,76,1,7,27,250,400,28,250,400,29,250,400,30,250,400,31,250,400,32,250,400,33,250,400],
+	"God Mage Robe":[30938,160,9,168,269,336,672,4,13,15,32,16,15,32,14,15,32,15,15,32,17,15,32,18,15,32,24,500,1000,76,1,7,27,300,450,28,300,450,29,300,450,30,300,450,31,300,450,32,300,450,33,300,450],
+	"Phyrole Robe":[30939,170,9,178,285,356,712,4,13,17,36,16,17,36,14,17,36,15,17,36,17,17,36,18,17,36,24,550,1100,76,1,7,27,350,500,28,350,500,29,350,500,30,350,500,31,350,500,32,350,500,33,350,500],
+	"Lucas Robe":[30940,180,9,188,301,376,752,4,13,20,40,16,20,40,14,20,40,15,20,40,17,20,40,18,20,40,24,600,1200,76,1,7,27,400,550,28,400,550,29,400,550,30,400,550,31,400,550,32,400,550,33,400,550],
+	"Croft Robe":[30941,190,9,198,317,396,792,4,13,23,45,16,23,45,14,23,45,15,23,45,17,23,45,18,23,45,24,650,1300,76,1,7,27,450,600,28,450,600,29,450,600,30,450,600,31,450,600,32,450,600,33,450,600],
+	"Dragon Robe":[30942,200,9,208,333,416,832,4,13,25,50,16,25,50,14,25,50,15,25,50,17,25,50,18,25,50,24,750,1500,76,1,7,27,500,700,28,500,700,29,500,700,30,500,700,31,500,700,32,500,700,33,500,700],
+	# shieldmaking
+	"Rattan Shield":[30402,1,4,0,0,18,36,0],
+	"Wooden Shield":[30401,5,4,0,0,26,52,0],
+	"Round Shield":[30403,10,4,0,0,36,72,0],
+	"Copper Shield":[30405,15,4,0,0,46,92,0],
+	"Square Shield":[30404,20,4,0,0,56,112,0],
+	"Silver Shield":[30406,25,4,0,0,66,132,0],
+	"Knight Shield":[30419,30,4,0,0,76,152,0],
+	"Kite Shield":[30407,35,4,0,0,86,172,0],
+	"Tower Shield":[30408,40,4,0,0,96,192,0],
+	"Steel Tower Shield":[30409,45,4,0,0,106,212,0],
+	"Body Shield":[30421,50,4,0,0,116,232,0],
+	"Holed Rainbow Wood Shield":[30425,50,4,0,0,116,232,0],
+	"Topaz Force Shield":[30414,54,4,0,0,124,248,2,13,3,10,16,3,10,14,3,10,15,3,10,17,3,10,-18,5,15,31,20,100],
+	"Mirror Shield":[30420,55,4,0,0,126,252,0],
+	"Turquoise Shield":[30415,56,4,0,0,128,256,2,13,3,10,-16,5,15,14,3,10,15,3,10,17,3,10,18,3,10,28,20,100],
+	"Ruby Force Shield":[30416,58,4,0,0,132,264,2,-13,5,15,16,3,10,14,3,10,15,3,10,17,3,10,18,3,10,30,20,100],
+	"Alloy Shield":[30422,60,4,0,0,136,272,0],
+	"Sapphire Shield":[30417,60,4,0,0,136,272,2,13,3,10,16,3,10,-14,5,15,15,3,10,17,3,10,18,3,10,29,20,100],
+	"Holed Crystal Shield":[30427,60,4,0,0,136,272,0],
+	"Opal Force Shield":[30418,62,4,0,0,140,280,2,13,3,10,16,3,10,14,3,10,15,3,10,-17,5,15,18,3,10,27,20,100],
+	"Obsidian Force Shield":[30410,64,4,0,0,144,288,2,13,3,10,16,3,10,14,3,10,-15,5,15,17,3,10,18,3,10,33,20,100],
+	"Platinum Shield":[30423,65,4,0,0,146,292,0],
+	"Diamond Force Shield":[30411,66,4,0,0,148,296,2,13,4,12,16,4,12,14,4,12,15,4,12,17,4,12,18,4,12,32,20,100],
+	"Tiger Shield":[30412,70,4,0,0,156,312,0],
+	"Titanium Shield":[30424,75,4,0,0,166,332,0],
+	"Holed Novium Crystalline Shield":[30429,75,4,0,0,166,332,0],
+	"Dragon Shield":[30413,80,4,0,0,176,352,0],
+	"Black Iron Shield":[30431,85,4,0,0,186,372,3,13,5,10,16,5,10,14,5,10,15,5,10,17,5,10,18,5,10,27,20,100,28,20,100,29,20,100,30,20,100,31,20,100,32,20,100,33,20,100],
+	"Rainbow Shield":[30432,90,4,0,0,196,392,3,13,5,11,16,5,11,14,5,11,15,5,11,17,5,11,18,5,11,27,30,120,28,30,120,29,30,120,30,30,120,31,30,120,32,30,120,33,30,120],
+	"Soul Gem Shield":[30433,95,4,0,0,206,412,3,13,5,12,16,5,12,14,5,12,15,5,12,17,5,12,18,5,12,27,40,140,28,40,140,29,40,140,30,40,140,31,40,140,32,40,140,33,40,140],
+	"Guardian Soldier Shield":[30434,110,4,0,0,236,472,3,13,6,16,16,6,16,14,6,16,15,6,16,17,6,16,18,6,16,27,50,160,28,50,160,29,50,160,30,50,160,31,50,160,32,50,160,33,50,160],
+	"Ancient Heavy Shield":[30435,120,4,0,0,256,512,3,13,7,18,16,7,18,14,7,18,15,7,18,17,7,18,18,7,18,27,60,180,28,60,180,29,60,180,30,60,180,31,60,180,32,60,180,33,60,180],
+	"Magic Wood Absorption Shield":[30436,130,4,0,0,276,552,3,13,8,20,16,8,20,14,8,20,15,8,20,17,8,20,18,8,20,27,70,200,28,70,200,29,70,200,30,70,200,31,70,200,32,70,200,33,70,200],
+	"Elm Round Shield":[30437,140,4,0,0,296,592,4,13,10,24,16,10,24,14,10,24,15,10,24,17,10,24,18,10,24,27,80,220,28,80,220,29,80,220,30,80,220,31,80,220,32,80,220,33,80,220],
+	"Shield of Overlord":[30438,150,4,0,0,316,632,4,13,12,28,16,12,28,14,12,28,15,12,28,17,12,28,18,12,28,27,90,240,28,90,240,29,90,240,30,90,240,31,90,240,32,90,240,33,90,240],
+	"Shield of Mars":[30439,160,4,0,0,336,672,4,13,15,32,16,15,32,14,15,32,15,15,32,17,15,32,18,15,32,27,100,260,28,100,260,29,100,260,30,100,260,31,100,260,32,100,260,33,100,260],
+	"Phyrole Shield":[30440,170,4,0,0,356,712,4,13,17,36,16,17,36,14,17,36,15,17,36,17,17,36,18,17,36,27,110,280,28,110,280,29,110,280,30,110,280,31,110,280,32,110,280,33,110,280],
+	"Lucas Shield":[30441,180,4,0,0,376,752,4,13,20,40,16,20,40,14,20,40,15,20,40,17,20,40,18,20,40,27,120,300,28,120,300,29,120,300,30,120,300,31,120,300,32,120,300,33,120,300],
+	"Croft Shield":[30442,190,4,0,0,396,792,4,13,23,45,16,23,45,14,23,45,15,23,45,17,23,45,18,23,45,27,130,320,28,130,320,29,130,320,30,130,320,31,130,320,32,130,320,33,130,320],
+	"Fortress Shield":[30443,200,4,0,0,416,832,4,13,25,50,16,25,50,14,25,50,15,25,50,17,25,50,18,25,50,27,150,360,28,150,360,29,150,360,30,150,360,31,150,360,32,150,360,33,150,360],
+	# shoemaking
+	"Cloth Shoes":[30501,1,3,2,3,9,13,0],
+	"Soft Leather Shoes":[30502,5,3,3,4,13,18,0],
+	"Copper Boots":[30601,10,3,5,7,18,25,0],
+	"Hard Leather Shoes":[30503,15,3,6,8,23,32,0],
+	"Welded Boots":[30602,20,3,8,11,28,39,0],
+	"Deer Skin Shoes":[30504,25,3,9,13,33,46,0],
+	"Sheet Iron Boots":[30605,30,3,11,15,38,53,0],
+	"Sable Fur Shoes":[30505,35,3,12,17,43,60,0],
+	"Steel Boots":[30603,40,3,14,20,48,67,0],
+	"Rhino Skin Boots":[30506,45,3,15,21,53,74,0],
+	"Alloy Boots":[30606,50,3,17,24,58,81,0],
+	"Holed Winged Longboots":[30615,50,3,17,24,58,81,0],
+	"Dwarf's Boots":[30610,54,3,18,25,62,87,1,13,3,7,16,3,7,14,3,7,15,3,7,17,3,7,18,3,7,11,20,50,43,5,25,77,10,50],
+	"Crocodile Skin Boots":[30507,55,3,18,25,63,88,0],
+	"Platinum Boots":[30604,60,3,20,28,68,95,0],
+	"Holed Mirathium Boots":[30617,60,3,20,28,68,95,0],
+	"Clown's Boots":[30611,63,3,21,29,71,99,2,13,3,8,16,3,8,14,3,8,15,3,8,17,3,8,18,3,8,12,15,30,37,10,50,43,10,30],
+	"Tiger Shoes":[30613,65,3,21,29,73,102,0],
+	"Fairy Shoes":[30508,67,3,22,31,75,105,2,13,4,8,16,4,8,14,4,8,15,4,8,17,4,8,18,4,8,11,30,70,12,20,40,43,15,35],
+	"Titanium Boots":[30608,70,3,23,32,78,109,0],
+	"Leviathan Boots":[30612,72,3,24,34,80,112,2,13,4,9,16,4,9,14,4,9,15,4,9,17,4,9,18,4,9,37,25,75,43,20,40,77,25,75],
+	"Holed Novium Boots":[30619,75,3,24,34,83,116,0],
+	"Dragon Scale Boots":[30614,75,3,24,34,83,116,0],
+	"Tungsten Boots":[30609,80,3,26,36,88,123,0],
+	"Salomeium Boots":[30621,85,3,27,38,93,130,3,13,5,10,16,5,10,14,5,10,15,5,10,17,5,10,18,5,10,11,30,80,12,25,50,43,25,50],
+	"Cameronium Boots":[30622,90,3,29,41,98,137,3,13,5,11,16,5,11,14,5,11,15,5,11,17,5,11,18,5,11,11,40,90,12,25,55,43,25,50],
+	"Gaiaium Boots":[30623,95,3,30,42,103,144,3,13,5,12,16,5,12,14,5,12,15,5,12,17,5,12,18,5,12,11,50,100,12,30,60,43,30,60],
+	"Auryn Boots":[30624,110,3,36,50,118,165,3,13,6,16,16,6,16,14,6,16,15,6,16,17,6,16,18,6,16,11,60,120,12,35,70,43,30,65],
+	"Odin Boots":[30625,120,3,40,56,128,179,3,13,7,18,16,7,18,14,7,18,15,7,18,17,7,18,18,7,18,11,70,140,12,40,80,43,35,70],
+	"Titan Boots":[30626,130,3,44,62,138,193,3,13,8,20,16,8,20,14,8,20,15,8,20,17,8,20,18,8,20,11,80,160,12,45,90,43,35,75],
+	"Elf Boots":[30627,140,3,48,67,148,207,4,13,10,24,16,10,24,14,10,24,15,10,24,17,10,24,18,10,24,11,90,180,12,50,100,43,40,80],
+	"Boots of Nobility":[30628,150,3,52,73,158,221,4,13,12,28,16,12,28,14,12,28,15,12,28,17,12,28,18,12,28,11,100,200,12,55,110,43,40,85],
+	"Magic Strider Boots":[30629,160,3,56,78,168,235,4,13,15,32,16,15,32,14,15,32,15,15,32,17,15,32,18,15,32,11,110,220,12,60,120,43,45,90],
+	"Phyrole Boots":[30630,170,3,60,84,178,249,4,13,17,36,16,17,36,14,17,36,15,17,36,17,17,36,18,17,36,11,120,240,12,65,130,43,45,95],
+	"Lucas Boots":[30631,180,3,64,90,188,263,4,13,20,40,16,20,40,14,20,40,15,20,40,17,20,40,18,20,40,11,130,260,12,70,140,43,50,100],
+	"Croft Boots":[30632,190,3,68,95,198,277,4,13,23,45,16,23,45,14,23,45,15,23,45,17,23,45,18,23,45,11,140,280,12,75,150,43,50,105],
+	"Dragon God Boots":[30633,200,3,72,101,208,291,4,13,25,50,16,25,50,14,25,50,15,25,50,17,25,50,18,25,50,11,150,300,12,80,160,43,55,110],
+}

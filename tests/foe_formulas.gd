@@ -4,6 +4,10 @@ const Data = preload("res://scripts/profile.gd")
 const Combat = preload("res://scripts/combat.gd")
 const F = preload("res://scripts/foe_formulas.gd")
 const Skills = preload("res://scripts/class_skills.gd")
+const Physical = preload("res://scripts/foe_physical.gd")
+const Incoming = preload("res://scripts/enemy_combat.gd")
+const Spells = preload("res://scripts/foe_spells.gd")
+const Effects = preload("res://scripts/foe_effects.gd")
 var checks := 0
 var failures := 0
 
@@ -106,7 +110,12 @@ func _effects() -> void:
 	c.grant("foe0","snared",3,90)
 	_check(is_equal_approx(c.capture_chance(0),0.7125),"Entrap uses one tenth target CHA")
 	c.grant("foe0","tamed",3)
-	_check(is_equal_approx(c.capture_chance(0),0.95),"Tame adds a quarter before multiplication")
+	_check(is_equal_approx(c.capture_chance(0),0.95),"An explicit Tamed flag adds a quarter before multiplication")
+	var other := _player("Soldier","Axeman",30)
+	other.growth[3] += 20 - other.stats()[3]
+	_check(is_equal_approx(F.capture(other,e,false,true),0.00375),"An ordinary seal uses 0.005 without any Beast Lore or Tamed contribution")
+	e.attributes[3] = 9
+	_check(is_equal_approx(F.capture(other,e,true,false),0.375),"Entrap truncates to zero charisma and saturates the charm factor")
 	p = _player("Soldier","Bladesman",70)
 	# Compare matching rolls against a resistant foe. Stay above the
 	# minimum hit and allow time for three status ticks under retaliation.
@@ -139,9 +148,96 @@ func _effects() -> void:
 	c.resolve("guard")
 	_check(c.enemy_hp == 98_766 and p.hp < health,"Flame Shield leaves spells alone")
 
+func _wear(p: Data, id: String, rolls: Dictionary) -> void:
+	var item := Data.gear_item(id,p.job)
+	_check(p.can_equip(id) and Data.Affixes.valid(id,rolls),"Legal rolled fixture "+id)
+	p.equipment[item.slot] = id
+	p.affixes["@"+id] = rolls
+
+func _equipment() -> void:
+	# UserInfo.cs:3585–3735, SkillUtils.cs:961–1266. Training uses the
+	# physical copy's rating and weapon type, then adds the -5 base offset.
+	var p := _player("Soldier","Axeman",60)
+	_wear(p,"Dragon God Axe",{"hit_rate":220,"damage":500,"bonus_str":25,"axe":40,"damage_type":4,"bonus_int":25})
+	_check(Physical.weapon_bonus(p)==8745,"500 - 5 + 500 × (60 + 40) × 0.165")
+	_check(Physical.hit_rating(p)==5*p.stats()[1]+7+660,"Apply the same training to the 220 hit roll")
+	_check(p.skill_rank("axe_skill")==60,"The temporary equipment bonus does not train a school")
+	p.specialization = "Bladesman"
+	_check(Physical.weapon_bonus(p)==895,"A mismatched class uses only the axe affix at the default 2% coefficient")
+	p.specialization = "Axeman"
+	p.faith = {"Water":71,"Wood":71,"Fire":65}
+	_check(F.attack_element(p)=="Fire" and F.defense_element(p)=="Wood","Weapon overrides tied faith in enum order")
+	_wear(p,"Odin Plate Mail",{"armor_class":150,"defense_bonus":800,"defense_attribute":5,"fire_resistance":100,"max_mp":350})
+	_check(F.defense_element(p)=="Earth" and Incoming.defense_rating(p)==2*p.stats()[5]+800,"Chest element and rolled armor defense")
+	var c := Combat.new(p,"metal_slug")
+	_check(Incoming.evasion(c,p,"hero")==maxi(2,2*p.stats()[1]+p.stats()[4]-2)+150,"Armor class adds flat evasion")
+	p.recruit("slime")
+	var id := p.pet
+	p.pet_progress[id].bond = 100
+	_check(p.set_pet_role(id,"arms",false) and F.attack_element(p)=="Water","Arms takes precedence over weapon and faith")
+	_check(p.set_pet_role(id,"armor",false) and F.defense_element(p)=="Water","Armor pet takes precedence over chest")
+	p = _player("Journeyman","Martial Artist",70)
+	_wear(p,"Mars Fighting Gloves",{"damage":250,"hit_rate":300,"force":15,"fist":20,"fighting_will":15,"damage_type":6})
+	_check(Physical.weapon_bonus(p)==2495 and F.attack_element(p)=="Light","Fighting gloves are weapons in the unarmed path")
+	_check(Effects.healing(p,"healing_force",true)==555,"Healing Force applies Force from the gloves")
+	c = Combat.new(p,"fox")
+	c.Techniques.cast(c,Skills.get_skill("rage"),-1)
+	_check(is_equal_approx(F.factor(c,"hero","attack"),18.07),"Rage adds Fighting Will gear after the rank coefficient")
+	p = _player("Journeyman","Beastmaster",70)
+	_wear(p,"Beast God Whip",{"damage":300,"hit_rate":350,"whip_skill":30,"animal_training":30,"bonus_str":25,"bonus_int":25})
+	_check(Physical.weapon_bonus(p)==1495 and Physical.hit_rating(p)==5*p.stats()[1]+7+560,
+		"WhipSkill 34 trains damage only. Whip gear contributes to damage and hit")
+
+func _faith_and_resistance() -> void:
+	var p := _player("Diviner","Mage",60)
+	_wear(p,"Dragon God Wand",{"hit_rate":300,"damage":155,"element_control":30,"light_magic":25,"damage_type":4,"bonus_int":35})
+	_wear(p,"Notebook",{"armor_class":3,"defense_bonus":9,"element_control":2})
+	p.growth[2] += 100 - p.stats()[2]
+	p.faith = {"Fire":100000,"Light":140000}
+	var row := Skills.get_skill("fireball")
+	var school := F.school(p,row)
+	_check(school.gear==32 and school.level==60 and school.faith==100000,"Each cast reads its element and both eligible slots")
+	_check(Spells.base_damage(row,school,p.current_class())==307 and F.wand_bonus(p,1000)==200,
+		"Fireball uses trained plus equipped rank, faith and the level 200 wand")
+	_check(F.school(p,Skills.get_skill("rain_of_grace")).gear==32 and F.school(p,Skills.get_skill("nightmare")).gear==32,
+		"Rain of Grace and Nightmare use Element Control equipment")
+	_check(Effects.healing(p,"recovery")==339 and Effects.healing(p,"recovery",true)==372,
+		"Recovery uses Light gear, then applies faith only to the pet term in combat")
+	var c := Combat.new(p,"fox")
+	c.grant("hero","counter",2)
+	c.enemies[0].level = 50
+	p.faith.Fire = 650000
+	_check(Physical.damage(c,p,0,1000)==1320 and Physical.damage(c,p,0,1000,"hero","haymaker")==1320,
+		"Ordinary and non-element attacks apply attack faith after the row bonus")
+	p = _player("Journeyman","Trader",60)
+	p.random_growth.fill(0)
+	_wear(p,"Fire Guardian",{"armor_class":100,"defense_bonus":215,"bonus_str":7,"fire_resistance":50})
+	c = Combat.new(p,"fox")
+	var e := c.enemies[0]
+	e.attributes[2] = 100
+	_check(F.armor_resistance(p,"Fire",c.rng)==20.0 and F.armor_resistance(p,"Earth",c.rng)==0,"Only matching resistance applies")
+	p.recruit("fox")
+	var id := p.pet
+	p.pet_progress[id].bond = 100
+	p.pet_progress[id].attributes[2] = 100
+	_check(p.set_pet_role(id,"soul",false) and is_equal_approx(F.soul_resistance(p,"Fire"),0.05)
+		and is_equal_approx(F.soul_resistance(p,"Water"),0.02),"Soul uses its INT and the incoming element")
+	var stats := p.stats()
+	var resist: float = (stats[2]+stats[4]*0.15)/(stats[2]+100)/4.0 + 0.05
+	_check(resist < 0.12 and Incoming.incoming(c,e,p,"hero",true)==int(206-206*resist)-20,"Soul percentage precedes the flat 20 resistance")
+	var spell := Incoming.incoming(c,e,p,"hero",true)
+	p.buffs["Bumper Doll"] = int(Time.get_unix_time_from_system()) + 3600
+	_check(Incoming.incoming(c,e,p,"hero",true)==spell,"A Bumper Doll never halves spells")
+	c.grant(e.key,"counter",2)
+	e.level = 10
+	e.damage = 96
+	_check(Incoming.incoming(c,e,p,"hero",false)==60,"Bumper Doll halves the 121 point front-row hit")
+
 func _initialize() -> void:
 	_ratings()
 	_resources()
 	_effects()
+	_equipment()
+	_faith_and_resistance()
 	print("Shared FOE formulas · %d checks, %d failures" % [checks,failures])
 	quit(1 if failures else 0)

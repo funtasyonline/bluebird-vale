@@ -76,9 +76,6 @@ func refresh() -> void:
 		remove_child(child)
 		child.queue_free()
 	var by_class := {}
-	for row in profile.skill_book():
-		if not by_class.has(row.job): by_class[row.job] = []
-		by_class[row.job].append(row)
 	if not profile.testing_skills():
 		for path in [profile.job,profile.current_class(),profile.specialization]:
 			if path!="" and not by_class.has(path): by_class[path]=[]
@@ -86,6 +83,14 @@ func refresh() -> void:
 		var options := profile.class_options()
 		for path in options:
 			if profile.level>=options[path] and not by_class.has(path): by_class[path]=[]
+	# Battle and shortcut lists contain learned actions only. A traveler
+	# browsing an available class should also see the next rank and trial.
+	for row in Skills.all().values():
+		if not by_class.has(row.job):
+			if not profile.testing_skills(): continue
+			by_class[row.job] = []
+		if profile.apprentice and row.job == profile.job and not profile.knows(row.id): continue
+		by_class[row.job].append(row)
 	if not by_class.has(selected_class):
 		selected_class = profile.current_class()
 		selected_index = 0
@@ -235,7 +240,7 @@ func _skills(rows: Array) -> void:
 		b.add_theme_stylebox_override("normal",S.frame("jade" if index == selected_index else "key"))
 		b.tooltip_text = description(row,profile.testing_skills()) if learned else reason
 		b.accessibility_description = "%s. %s" % [state,b.tooltip_text]
-		var requirement := "Rank %d" % row.rank if row.id == "shield_strike" else "Lv. %d" % row.rank
+		var requirement := "Rank %d" % row.rank if row.rank_school != "" else "Lv. %d" % row.rank
 		S.label(b,Rect2(2,1,49,24),requirement,11,S.PALE,true)
 		SkillIcons.place(b,Rect2(51,2,22,22),row.id)
 		SkillIcons.align_row(b,78,58)
@@ -290,6 +295,8 @@ func _details(column: Panel, row: Dictionary) -> void:
 	_card_line(card,Rect2(5+inset,25,276-inset,19)," · ".join(costs),false)
 	var detail := description(row,profile.testing_skills())
 	if row.whip_rank > 0 and not profile.testing_skills(): detail += " Requires Whip %d and Merge." % row.whip_rank
+	if row.trainer_rank > 0 and not profile.testing_skills():
+		detail += " %s grade %d." % [row.group,row.trainer_rank]
 	var school := Data.Mastery.school(row.id)
 	if school != "" and not profile.testing_skills():
 		var rank := profile.skill_rank(row.id)

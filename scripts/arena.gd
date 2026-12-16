@@ -203,8 +203,8 @@ func _shortcut(key: String) -> void:
 	match key:
 		"Assist": dispatch("strike")
 		"Guard": dispatch("guard")
-		"pet_skill": select_action("skill")
-		"pet_spell": select_action("magic")
+		"pet_skill": show_panel("skills")
+		"pet_spell": show_panel("magic")
 		"skill": select_action("skill")
 		"eat","wave","map": message.emit("Use that shortcut in the field.")
 		_: dispatch(key)
@@ -219,7 +219,7 @@ func _on_cast_changed(id: String) -> void:
 func _on_impact(event: Dictionary) -> void:
 	message.emit(event.text)
 	_vitals(event.hp,event.max_hp,event.mp,event.max_mp)
-	_pet_vitals(event.pet,event.pet_hp,event.pet_mp)
+	_pet_vitals(event.pet,event.pet_hp)
 
 func _support_status(preview: String) -> void:
 	var p := fight.profile
@@ -233,24 +233,10 @@ func _support_status(preview: String) -> void:
 		var note := p.pet_role_error(id,role)
 		if element.is_empty():
 			text = "%s  ·  Paused" % role.capitalize()
-		elif role == "soul" and fight.soul_rounds_left() == 0:
-			text = "Soul  ·  Spent"
-			note = "Soul returns next battle."
 		else:
-			var amount := p.pet_effect(id,role)
-			match role:
-				"arms":
-					text = "%s weapon  ·  +%d dmg" % [element,amount]
-					note = "Basic hits gain extra damage after the element multiplier."
-				"armor":
-					text = "%s armor  ·  +%d def" % [element,amount]
-					note = "Reduces physical damage after the element multiplier."
-				"magic":
-					text = "%s orb  ·  +%d magic" % [element,amount]
-					note = "Boosts basic magic. Pet INT strengthens class spells."
-				"soul":
-					text = "%s Soul  ·  +%d  (%d left)" % [element,amount,fight.soul_rounds_left()]
-					note = "Reduces spell damage for the first %d rounds." % Data.PetStats.SOUL_ROUNDS
+			text = "%s %s" % [element,{"arms":"weapon","armor":"armor","magic":"orb","soul":"Soul"}[role]]
+			if role == "soul": text += "  ·  %ds" % p.soul_seconds_left(id)
+			note = p.pet_effect_note(id,role)
 		lines.append(text)
 		tips.append("%s  ·  %s\n%s" % [role.capitalize(),p.pet_name(id),note])
 	support_panel.visible = not lines.is_empty()
@@ -260,14 +246,14 @@ func _support_status(preview: String) -> void:
 	support_text.text = "\n".join(lines)
 	support_panel.tooltip_text = "\n".join(tips)
 
-func _pet_vitals(id: String, hp: int, mp: int) -> void:
+func _pet_vitals(id: String, hp: int) -> void:
 	pet_panel.visible = id != ""
 	if id == "": return
 	var sheet: Dictionary = fight.pet_sheets[id]
 	pet_name.text = "%s   ·   Lv. %d" % [fight.profile.pet_name(id),sheet.level]
-	pet_vitals.text = "HP %d/%d    MP %d/%d" % [hp,sheet.max_hp,mp,sheet.max_mp]
-	pet_panel.tooltip_text = "Attack %d   ·   Crit %d%%\nDefend to take up to %d damage per hit for your traveler.\nYour pet always keeps 1 HP." % [
-		sheet.attack,sheet.crit,sheet.guard]
+	pet_vitals.text = "HP %d/%d    DEF %d" % [hp,sheet.max_hp,sheet.defense]
+	pet_panel.tooltip_text = "Damage %d   ·   Hit %d   ·   Dodge %d\nDefend halves physical damage to your pet.\nAbilities use your MP." % [
+		sheet.damage,sheet.hit,sheet.dodge]
 
 func _vitals(hp: int,maximum: int,mp: int,capacity: int) -> void:
 	hp_top.max_value=maximum
@@ -288,22 +274,19 @@ func _inspect(id: int) -> void:
 	if id<0: return
 	var e := fight.enemies[id]
 	var can_seal := fight.profile.can_capture()
-	var hint := "Capture at %d HP or less"%fight.seal_limit(id) if can_seal else ""
-	if can_seal and (pending in Combat.CAPSULE_ORDERS or e.hp<=fight.seal_limit(id)):
+	var hint := ""
+	if can_seal and (pending in Combat.CAPSULE_ORDERS or (pending.is_empty() and fight.live_count()==1 and e.hp*2 <= e.maximum)):
 		var order := pending
 		if order not in Combat.CAPSULE_ORDERS:
-			order = ""
 			for candidate in Combat.CAPSULE_ORDERS:
 				if fight.unavailable(candidate,id).is_empty():
 					order = candidate
 					break
 		hint = fight.unavailable(order,id) if order != "" else "No suitable capsule"
-		if hint=="": hint="%d%% catch   ·   Item → %s" % [roundi(fight.capture_chance(id)*100),fight.action_name(order)]
-	if companion!="" and pending=="magic":
-		var sheet: Dictionary = fight.pet_sheets[companion]
-		hint = "%d base damage" % sheet.magic
-		if sheet.strong_against == Data.PETS[e.species].element:
-			hint += "   ·   +%d%% elemental bonus" % Data.PetStats.ELEMENT_BONUS
+		if hint=="": hint="%.2f%% catch   ·   Item → %s" % [fight.capture_chance(id)*100,fight.action_name(order)]
+	if pending.begins_with("pet:"):
+		hint = fight.pet_error(companion,pending,id,hero_order)
+		if hint.is_empty(): hint = "%s   ·   %d MP" % [fight.action_name(pending),fight.order_cost(pending)]
 	elif pending.begins_with("cast:") or (companion=="" and pending=="skill" and fight.profile.job=="Soldier"):
 		var row := Data.Skills.get_skill("impact" if pending=="skill" else pending.substr(5))
 		var reason := fight.unavailable(pending,id)
@@ -316,22 +299,20 @@ func _inspect(id: int) -> void:
 			hint="%s   ·   %d MP" % [row.name,fight.battle_mana(row)]
 		var element := _melee_hint(e.element,row.effect)
 		if reason.is_empty() and not element.is_empty(): hint += "   ·   " + element
-	elif companion=="" and pending in ["attack","skill","magic"]:
-		var role := "magic" if pending=="magic" or (pending=="skill" and fight.profile.job=="Diviner") else "arms"
-		var amount := fight.support_bonus(fight.profile,role,id)
-		if amount > 0:
-			var source := _melee_hint(e.element) if role=="arms" else fight.profile.pet_element(role)+" orb"
-			hint = "%s   ·   +%d damage" % [source,amount]
-			if can_seal: hint += "   ·   Catch at %d HP" % fight.seal_limit(id)
+	elif pending in ["attack","skill","magic"]:
+		if companion != "":
+			var element: String = Data.PETS[fight.profile.pet_species(companion)].element
+			hint = "%s pet ×%.1f" % [element,Combat.F.element(element,e.element)]
+		elif pending=="attack": hint = _melee_hint(e.element)
+		elif pending=="magic": hint = fight.profile.pet_element("magic")+" orb"
 	var move := "Spell" if fight.wild_casts(id) else "Attack"
-	if pending.is_empty() and companion.is_empty() and (not can_seal or e.hp > fight.seal_limit(id)):
-		var matchup := _melee_hint(e.element)
-		if not matchup.is_empty(): hint = matchup
-		var armor := fight.profile.pet_element("armor")
+	if pending.is_empty() and companion.is_empty() and hint.is_empty():
+		hint = _melee_hint(e.element)
+		var armor := Combat.F.defense_element(fight.profile)
 		if move == "Attack" and not armor.is_empty():
 			move = "Attack vs %s armor ×%.1f" % [armor,Combat.F.element(e.element,armor)]
 	if hint.is_empty(): hint = "Next move   ·   " + move
-	elif pending=="" and (not can_seal or e.hp>fight.seal_limit(id)): hint += "   ·   " + move
+	elif pending=="": hint += "   ·   " + move
 	details.text="%s  ·  Lv. %d  ·  %s  ·  %d / %d HP\n%s" % [fight.name_of(id),e.level,e.element,e.hp,e.maximum,hint]
 
 func _cursor(sword: bool) -> void:
@@ -359,13 +340,12 @@ func _show_plan() -> void:
 		portrait.setup(species,27 if species=="slime" else 31)
 	else: portrait.setup(fight.profile.race.to_lower(),38,fight.profile.dye,fight.profile)
 	var move := "Attack"
-	if not pet and pending!="": move=fight.action_name(pending)
-	elif pending in ["skill","magic"]: move=fight.pet_sheets[companion].moves[int(pending=="magic")]
+	if pending!="": move=fight.action_name(pending)
 	prompt.text="%s   ·   Click an enemy"%move
 	if panel_key=="targets":
 		prompt.text="Choose an ally or enemy" if fight.target_mode(pending)=="any" else "Choose a target from the list"
 	if pet:
-		turn_name.text+="   ·   %d MP"%fight.pet_mana[companion]
+		turn_name.text+="   ·   %d MP"%maxi(0,fight.profile.mp-fight.order_cost(hero_order))
 		if pending=="":
 			prompt.text="Click to attack   ·   Esc to undo"
 			if hero_order=="flee": prompt.text="Run queued   ·   Pick a pet action"
@@ -387,7 +367,7 @@ func _plan(id: String) -> void:
 	quick.refresh()
 	var active := id if id!="" else fight.profile.pet
 	stage.preview_pet(active)
-	_pet_vitals(active,fight.pet_health.get(active,0),fight.pet_mana.get(active,0))
+	_pet_vitals(active,fight.pet_health.get(active,0))
 	_support_status(active)
 	var friend := ""
 	if hero_target < -1:
@@ -492,7 +472,7 @@ func show_panel(key: String) -> void:
 		close_panel()
 		return
 	panel_key=key
-	command_menu.show_list(key,fight,companion)
+	command_menu.show_list(key,fight,companion,hero_order)
 	_show_plan()
 
 func close_panel() -> void:
@@ -512,7 +492,7 @@ func select_action(action: String) -> void:
 	if not _accepts_input(): return
 	close_panel()
 	_cancel_target()
-	var reason := fight.unavailable(action) if companion=="" else fight.pet_error(companion,action)
+	var reason := fight.unavailable(action) if companion=="" else fight.pet_error(companion,action,-1,hero_order)
 	if reason!="":
 		message.emit(reason)
 		return
@@ -523,7 +503,7 @@ func select_action(action: String) -> void:
 	pending=action
 	if mode in ["friend","any"]:
 		panel_key="targets"
-		command_menu.show_targets(fight,action)
+		command_menu.show_targets(fight,action,companion)
 	else:
 		_cursor(action=="attack")
 		if action.begins_with("cast:"): stage.aiming=Data.Skills.get_skill(action.substr(5))
@@ -570,11 +550,10 @@ func commit_target(id: int) -> void:
 	if id>=0 and not fight.living(id): return
 	if id==-1 or (id<0 and panel_key!="targets"): return
 	var action := pending if pending!="" else "attack"
-	if companion=="":
-		var reason := fight.unavailable(action,id)
-		if reason!="":
-			message.emit(reason)
-			return
+	var reason := fight.unavailable(action,id) if companion=="" else fight.pet_error(companion,action,id,hero_order)
+	if reason!="":
+		message.emit(reason)
+		return
 	close_panel()
 	quick.close_picker()
 	hud.tools.close()

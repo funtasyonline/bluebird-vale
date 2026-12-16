@@ -126,7 +126,7 @@ func run() -> void:
 	await click_control(a.target_button)
 	await until_acted()
 	check(a.fight.outcome=="Victory" and a.fight.player_xp==326 and game.profile.level==2
-		and game.profile.xp==246 and game.profile.unspent_points()==3 and game.profile.pet_stats(starter).xp==12,
+		and game.profile.xp==246 and game.profile.unspent_points()==3 and game.profile.pet_stats(starter).level==2 and game.profile.pet_stats(starter).xp==246,
 		"Level up from the fox and train the hare")
 	await linger(1.7)
 	await until_revealed()

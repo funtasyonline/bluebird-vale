@@ -32,7 +32,7 @@ static func cast(c, row: Dictionary, target: int) -> void:
 			if c.solo_dodge():
 				c.outcome = "Escaped"
 				c.note("hero","hero","Play Dead · Escaped","Escaped")
-			elif F.chance(c.rng,0.5 + 0.0025 * F.rank(c.profile,row.id)):
+			elif F.chance(c.rng,0.5 + 0.0025 * (F.rank(c.profile,row.id) + F.school_bonus(c.profile,"dodge"))):
 				Mastery.applied(c,row.id)
 				c.grant("hero","hidden",-1)
 				c.statuses.hero.hidden.break_on_action = true

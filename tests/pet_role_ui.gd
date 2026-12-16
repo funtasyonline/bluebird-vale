@@ -61,14 +61,15 @@ func _targeting(p: Data) -> void:
 	var a = game.arena
 	if not check(a != null,"Enter a battle with all support roles"): return
 	a.use_clock(func(): return 0.)
-	for label in ["Fire weapon","Wood armor","Water orb","3 left"]:
+	check("MP per hour" in a.support_panel.tooltip_text,"Soul tooltip includes its recovery rate")
+	for label in ["Fire weapon","Wood armor","Water orb","Light Soul"]:
 		check(label in a.support_text.text,"Battle shows "+label)
 	a._inspect(0)
 	check("Fire weapon ×1.2" in a.details.text and "Wood armor ×1.0" in a.details.text,"Show outgoing and incoming multipliers separately")
 	await shot("role-battle")
 	a.select_action("attack")
 	a._inspect(0)
-	check("Fire weapon ×1.2" in a.details.text and "+3 damage" in a.details.text,"Basic hit shows the flat bonus separately")
+	check("Fire weapon ×1.2" in a.details.text and "+3 damage" not in a.details.text,"Basic hit has no extra flat support bonus")
 	a.select_action("cast:impact")
 	a._inspect(0)
 	check("Fire weapon ×1.2" in a.details.text and "+3 damage" not in a.details.text,"Physical techniques use the matchup without the flat bonus")

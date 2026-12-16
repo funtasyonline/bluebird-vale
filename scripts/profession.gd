@@ -33,17 +33,35 @@ static func valid(p) -> bool:
 	elif p.specialization not in Skills.PATHS[p.job] or p.level < 10 or (p.advanced and p.level < 60): return false
 	if p.sealed_count < 0 or p.prayer_ticks not in range(7) or p.charm_until < 0: return false
 	if p.prayer_ticks > 0 and not p.knows("prayer"): return false
-	if p.encounter_charm != "" and (p.encounter_charm not in ["innocent","magnet"] or not p.knows(p.encounter_charm)): return false
+	if p.encounter_charm != "" and (p.encounter_charm not in ["innocent","magnet"] or not _saved_unlock(p,p.encounter_charm)): return false
 	var checked := {}
 	for id in p.trials:
-		if id not in TRIALS or id in checked or not p.knows(id) or not p.knows(TRIALS[id]): return false
+		if id not in TRIALS or id in checked or not _saved_unlock(p,id) or not _saved_unlock(p,TRIALS[id]): return false
 		checked[id] = true
-	if not p.waypoints.is_empty() and not p.knows("rainbow_bridge"): return false
+	if not p.waypoints.is_empty() and not _saved_unlock(p,"rainbow_bridge"): return false
 	for index in p.waypoints:
 		var point = p.waypoints[index]
 		if index not in ["0","1","2"] or not point is Dictionary: return false
 		if point.get("area") not in Areas.HOME or not point.get("spot") is Vector2 or not point.spot.is_finite(): return false
 	return true
+
+# A pre-rank traveler can retain previously earned trial flags, destinations
+# and active field charms. Casting still goes through the live school check.
+static func _saved_unlock(p, id: String) -> bool:
+	return p.knows(id) or legacy_unlock(p,id)
+
+static func legacy_unlock(p, id: String) -> bool:
+	var row := Skills.get_skill(id)
+	if row.is_empty() or row.kind == "passive" or row.rank_school == "": return false
+	if id in TRIALS and id not in p.trials: return false
+	return row.job in [p.specialization,p.current_class()] and p.level >= row.rank
+
+static func _rank_lock(p, row: Dictionary) -> String:
+	if row.rank_school != "":
+		if p.skill_rank(row.rank_school) < row.rank:
+			return "Requires %s rank %d." % [row.rank_school.capitalize(),row.rank]
+	elif p.level < row.rank: return "Requires level %d." % row.rank
+	return ""
 
 static func skill_lock(p, id: String) -> String:
 	var row := Skills.get_skill(id)
@@ -54,9 +72,8 @@ static func skill_lock(p, id: String) -> String:
 		return "Choose your class in Bluebird at level 10."
 	if row.job not in [p.job, p.specialization, p.current_class()]:
 		return "Requires %s." % row.job
-	if id == "shield_strike":
-		if p.skill_rank("block") < row.rank: return "Requires Shield rank %d." % row.rank
-	elif p.level < row.rank: return "Requires level %d." % row.rank
+	var locked := _rank_lock(p,row)
+	if not locked.is_empty(): return locked
 	if row.whip_rank > 0 and (not p.knows("whip_skill") or p.skill_rank("whip_skill") < row.whip_rank):
 		return "Requires Whip rank %d." % row.whip_rank
 	if row.requires != "" and not p.knows(row.requires):
@@ -65,6 +82,8 @@ static func skill_lock(p, id: String) -> String:
 	if row.captures > 0 and p.sealed_count >= row.captures: return ""
 	if id in TRIALS and id not in p.trials:
 		return "Win using %s." % Skills.get_skill(TRIALS[id]).name
+	if row.trainer_rank > 0 and Skills.trainer_rank(p,row.group) < row.trainer_rank:
+		return "Requires %s grade %d." % [row.group,row.trainer_rank]
 	return ""
 
 static func complete_trials(p, moves: Array) -> Array[String]:
@@ -73,7 +92,7 @@ static func complete_trials(p, moves: Array) -> Array[String]:
 		if id in p.trials or TRIALS[id] not in moves: continue
 		var row := Skills.get_skill(id)
 		if row.captures > 0 and p.sealed_count >= row.captures: continue
-		if row.job in [p.specialization,p.current_class()] and p.level >= row.rank:
+		if row.job in [p.specialization,p.current_class()] and _rank_lock(p,row).is_empty():
 			p.trials.append(id)
 			learned.append(row.name)
 	return learned

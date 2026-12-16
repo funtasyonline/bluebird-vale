@@ -26,7 +26,9 @@ const BLOCKED_BY := {
 	"Lonely Life Doll":["Life Doll","Advanced Life Doll"],
 	"Magic Doll":[],
 	"Advanced Magic Doll":["Magic Doll","Lonely Magic Doll"],
-	"Lonely Magic Doll":["Magic Doll","Advanced Magic Doll"]
+	"Lonely Magic Doll":["Magic Doll","Advanced Magic Doll"],
+	"Bumper Doll":["Lonely Bumper Doll"],
+	"Lonely Bumper Doll":["Bumper Doll"]
 }
 
 func _initialize() -> void:
@@ -45,7 +47,11 @@ func _check(ok: bool, message: String) -> void:
 	push_error(message)
 
 func _timers() -> void:
-	_check(Buffs.ITEMS.size()==18,"All timed items")
+	_check(Buffs.ITEMS.size()==20,"All timed items")
+	_check(Buffs.bundle_price("Bumper Doll")==3000 and Buffs.ITEMS["Bumper Doll"].uses==6 and Buffs.bundle_price("Lonely Bumper Doll")==500,"One use of a six-use tool")
+	for id in ["Bumper Doll","Lonely Bumper Doll"]:
+		_check(Buffs.bumper_damage(101,{id:NOW+1},NOW)==50 and Buffs.bumper_damage(101,{id:NOW},NOW)==101,
+			id+" truncates odd hits until expiry")
 	for id in BLOCKED_BY:
 		var active := {}
 		var duration := 3600 if id.ends_with("Doll") else (600 if id in ["Strength Booster","Accelerator"] else 900)

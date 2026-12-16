@@ -26,6 +26,29 @@ const TARGETS = {
 
 static var _catalog := {}
 
+# SkillContainer.cs:39–48. These grades advance through trainer milestones
+# (Buliloya.cs:120–134, Yarex.cs:34–46 and the Goldburg trainers), never
+# through the XP ranks of the underlying weapon and support schools.
+const TRAINERS := {
+	"Advanced Axe":["axe_rain","axe_flash","haymaker"],
+	"Advanced Blade":["blade_wave","air_blade","phoenix"],
+	"Advanced Sword":["quaker","air_sword","draco"],
+	"Advanced Fist":["fist_bust","fist_wave","qi_fist"],
+	"Advanced Qi":["qi_flow","qi_heal","morale"],
+	"Expert Beast Lore":["","spur","merge"],
+	"Expert Animal Training":["synchron","primal","unleash"]
+}
+
+static func trainer_rank(p, school: String) -> int:
+	if p.testing_skills(): return 3
+	var rank := 0
+	for id in TRAINERS[school]:
+		if id != "":
+			var row := get_skill(id)
+			if p.level < row.rank or (row.quest and id not in p.trials): break
+		rank += 1
+	return rank
+
 static func all() -> Dictionary:
 	if _catalog.is_empty():
 		var book := new()
@@ -90,6 +113,20 @@ func _shared(source: String, rank := 0) -> void:
 
 func _store(row: Dictionary) -> void:
 	assert(not _catalog.has(row.id), "Duplicate skill " + row.id)
+	# SpellTeachers.cs:150–228 and the cast checks in Scripts/Skills/Spells
+	# (e.g. Bloodboil:44, IceSpike:45, RockSpike:45). Shared variants use
+	# the recipient class's school. Unmatched Vale spells keep level gates.
+	row.rank_school = ""
+	if row.kind == "spell" and row.id not in ["regeneration","party_regeneration","praying_shield","chaos_gate","tunneling"]:
+		row.rank_school = row.group.to_snake_case()
+	# ContainedSkills/CashFlow.cs:33, CashRain.cs:33, MapRelated/Magnet.cs
+	# and Innocent.cs:27 read the base school. Advanced trainer levels are
+	# separate from XP ranks (SkillContainer.cs:39–48).
+	if row.id in ["shield_strike","cash_flow","cash_rain","innocent","magnet"]:
+		row.rank_school = row.group.to_snake_case()
+	row.trainer_rank = 0
+	if row.group in TRAINERS:
+		row.trainer_rank = maxi(1,1 + TRAINERS[row.group].find(row.id))
 	row.make_read_only()
 	_catalog[row.id] = row
 
@@ -155,7 +192,7 @@ func _journeyman() -> void:
 	_course("Beastmaster","Whip")
 	_passive("whip_skill","Whip","Deal more damage with a whip.")
 	_course("Beastmaster","Beastlore")
-	_passive("ensnare","Ensnare","Capture beasts at a higher HP threshold.")
+	_passive("ensnare","Ensnare","Apply Beast Lore and a higher charisma rate when capturing beasts.")
 	_add("observe","Observe",15,5,"all","Inspect enemy HP for ten turns.")
 	_add("entrap","Entrap",30,10,"enemy","Lower one foe's CHA to improve capture odds.")
 	_course("Beastmaster","Animal Training")
@@ -163,10 +200,11 @@ func _journeyman() -> void:
 	_add("strengthen","Strengthen",15,10,"pet","Set pet attack power to 1× for 4 to 7 turns.")
 	_add("companion","Companion",30,5,"any_pet","Sharpen a party pet’s aim and evasion.")
 	_course("Beastlord","Expert Animal Training")
-	_add("tame","Tame",60,15,"enemy","Stun a beast and improve capture odds for three turns.")
+	_add("tame","Tame",60,15,"enemy","Stun a beast for three turns.")
+	_course("Beastlord","Expert Beast Lore")
 	_add("spur","Spur",63,45,"any_pet","Boost one party pet’s attacks based on CHA and rank.")
 	_add("merge","Merge",68,30,"all","Combine forces with your pet. Costs up to 500 pet HP, leaving 1 HP.",{"quest":true})
-	_course("Beastlord","Expert Beast Lore")
+	_course("Beastlord","Expert Animal Training")
 	_add("synchron","Synchron",60,40,"enemy","Coordinate a powerful, accurate strike with your pet.")
 	_add("primal","Primal",65,5,"pets","Raise accuracy and evasion for every party pet.")
 	_add("unleash","Unleash",70,60,"all","Call the party pets to strike random foes.",{"quest":true})
@@ -200,8 +238,8 @@ func _journeyman() -> void:
 	_course("Trader","Advanced Accounting")
 	_passive("abacus","Abacus","Improve abacus attacks and CashRain damage.")
 	_course("Trader","Trading")
-	_add("bribe","Bribe",1,5,"enemy","Offer 20 coins per enemy level to stop attacks for 6 to 8 turns.",{"coins":-20})
-	_add("treachery","Treachery",15,10,"enemy","Pay 40 coins per enemy level to turn it against its allies.",{"coins":-40})
+	_add("bribe","Bribe",1,5,"enemy","Pay 20 coins per enemy level. The foe avoids you for 6–8 turns if another target is visible.",{"coins":-20})
+	_add("treachery","Treachery",15,10,"enemy","Pay 40 coins per enemy level. The foe has a 65% chance to strike an ally for 10–12 turns.",{"coins":-40})
 	_passive("bargaining","Bargaining","Buy for less and sell for more.",30)
 	_course("Trader","Collecting")
 	_passive("fortuna","Fortuna","Earn more coins from battles.")

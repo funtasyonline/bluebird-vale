@@ -17,7 +17,7 @@ static func _defeated(foe: Dictionary) -> bool:
 static func herb_roll(rng: RandomNumberGenerator, luck: int, collector) -> bool:
 	var chance := _rate("herb_chance",0.05)
 	if collector != null and collector.knows("looting"):
-		chance = F.looting_chance(chance,luck,collector.skill_rank("looting"))
+		chance = F.looting_chance(chance,luck,F.collecting_rank(collector,"looting"))
 	elif luck < 8: return false
 	return F.chance(rng,chance)
 

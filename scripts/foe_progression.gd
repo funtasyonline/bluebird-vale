@@ -75,5 +75,6 @@ static func coin_rate() -> float:
 static func quest_xp(amount: int) -> int:
 	return int(amount * _rate("quest_xp_multiplier",1.0))
 
-static func pet_xp(amount: int) -> int:
-	return int(amount * _rate("pet_xp_multiplier",1.0))
+static func pet_rate() -> float:
+	# server_settings.PetExp in foe_ruben-WIPES-DATA.sql:94584.
+	return _rate("pet_xp_multiplier",7.0)

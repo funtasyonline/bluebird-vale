@@ -26,6 +26,7 @@ func _initialize() -> void:
 	_defend()
 	_armor()
 	_actions()
+	_targeting()
 	print("Enemy combat: %d checks, %d failures" % [checks,failures])
 	quit(1 if failures else 0)
 
@@ -169,4 +170,43 @@ func _actions() -> void:
 	var mana := p.mp
 	check(c.enemy_hp == 429 and c.resolve("cast:fireball"),"Fireball against a natural spawn")
 	check(c.enemy_hp == 262 and p.mp == mana - 15,"Fireball applies Wood affinity and real spell resistance")
-	check(c.seal_limit() == 214,"Seal threshold uses the new maximum")
+	var healthy := c.capture_chance(0)
+	c.enemy_hp = 1
+	check(c.capture_chance(0) > 1.99 * healthy,"Capture uses the new maximum in the health fraction")
+
+func _targeting() -> void:
+	var p := Data.new()
+	p.legacy = true
+	p.recruit("hare")
+	p.rest()
+	var c := Combat.new(p,"wood_rat",1,[],0,rolls(13))
+	var e := c.enemies[0]
+	var before: int = e.hp
+	c.grant(e.key,"fooled",1)
+	c.grant(e.key,"poison",2,3)
+	c.grant(e.key,"bribed",4)
+	check(c.resolve("guard","guard") and e.hp == before and c.status(e.key,"fooled")==0,"Only Fool expires on a fooled turn")
+	check(c.statuses[e.key].bribed.turns==4 and c.statuses[e.key].poison.turns==2,"Fool suspends other effect timers")
+	check(c.resolve("guard","guard") and e.hp==before-3 and c.events.any(func(event): return event.actor=="foe0" and event.target=="pet"),"Bribe leaves pet targetable")
+	c.grant("pet","hidden",-1)
+	check(c.resolve("guard","guard") and c.events.any(func(event): return event.actor=="foe0" and event.target=="hero"),"Bribe cannot prevent an attack when the briber is the only visible target")
+	var spell := Combat.new(p,"fox")
+	var fox := spell.enemies[0]
+	var sheet := p.pet_stats(p.pet)
+	var base := int((6 + 2 * fox.attributes[2]) * F.element("Fire","Wood"))
+	var loss := int(base - base * minf(0.12,F.resistance(fox.attributes[2],sheet)))
+	spell._hit_pet(fox,p,"pet",true)
+	check(spell.pet_hp(p) == sheet.hp - loss,"Fire damage against a Wood pet uses its own element and resistance")
+	for seed_value in [13,14]:
+		c = Combat.new(p,"fox",2,[],0,rolls(1))
+		c.rng.seed = seed_value
+		c.grant("foe0","treachery",10)
+		c.grant("foe1","stun",1)
+		c.resolve("guard","guard")
+		check((c.events[2].target=="foe1") == (seed_value==13),"Treachery tests both sides of the 65% roll")
+	c = Combat.new(p,"wood_rat",2)
+	var dex: int = p.stats()[1]
+	for foe in c.enemies: foe.attributes[1] = dex
+	check(c.escape_chance()==55,"Even DEX gives 55% escape")
+	for foe in c.enemies: foe.attributes[1] = 1
+	check(c.escape_chance()==98,"Escape is capped at 98%")

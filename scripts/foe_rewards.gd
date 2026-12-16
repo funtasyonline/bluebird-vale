@@ -2,6 +2,7 @@ extends RefCounted
 ## Winning traveler's XP and coins for ordinary and boss encounters.
 ## Combat applies the result once. Pet training has a separate award.
 const Enemies = preload("res://scripts/enemy_stats.gd")
+const F = preload("res://scripts/foe_formulas.gd")
 
 # Core/Settings.cs:78,114–115,136 and Battles/Battle.cs:2143,2441.
 const BATTLE_BONUS := 5
@@ -14,7 +15,7 @@ const CASH_LIMIT := 2_000_000_000
 # Battles/Battle.cs:95–142,2062–2093,2143–2151. The level penalty is
 # decimal in the server. Use the exact fraction to avoid a rounding loss.
 static func mob_xp(player_level: int, mob_level: int, con_ratio: float, char_rate: float,
-		pet_count := 0, fled := false) -> int:
+		pet_count := 0, fled := false, gear_percent := 0) -> int:
 	if char_rate <= 0: return 0
 	var base := int(30 + 18 * mob_level * con_ratio * (1.25 if mob_level > 90 else 1.0))
 	var gap := player_level - mob_level - LEVEL_ALLOWANCE
@@ -22,11 +23,10 @@ static func mob_xp(player_level: int, mob_level: int, con_ratio: float, char_rat
 		base = int(base * PENALTY_STEPS / float(gap))
 	var xp := int(base * char_rate)
 	xp = int(xp * (1.0 - pet_count * 0.1))
-	if fled: xp = int(xp * 0.5)
+	xp = int(xp * (0.5 if fled else 1.0) * (1.0 + 0.01 * maxi(0,gear_percent)))
 	return mini(MOB_XP_CAP,xp)
 
-# Count final equipment slots, including a Soul whose combat effect has
-# expired. Pets previously called and then benched do not reduce this award.
+# Only final equipment slots count, including active Soul pets.
 static func equipped_count(profile) -> int:
 	var count := 0
 	for role in ["combat","arms","armor","magic","soul"]:
@@ -39,7 +39,7 @@ static func collector(c):
 	var best = null
 	for member in [c.profile] + c.party:
 		if not member.knows("fortuna"): continue
-		if best == null or member.skill_rank("fortuna") > best.skill_rank("fortuna"):
+		if best == null or F.collecting_rank(member,"fortuna") > F.collecting_rank(best,"fortuna"):
 			best = member
 	return best
 
@@ -54,26 +54,29 @@ static func calculate(c, char_rate: float, cash_rate: float) -> Dictionary:
 	var p = c.profile
 	var pets := equipped_count(p)
 	# No PartyExp by default (Core.cs:1274–1365 is commented). BossExp is
-	# read but unused. Vale has no reward affixes, timed boosts or blessings.
+	# read but unused. The gear bonus applies after the fled multiplier.
+	var bonus := F.extra(p,"combat_xp")
+	var gear_factor := 1.0 + F.extra(p,"better_loot") * 0.01
 	var xp := BATTLE_BONUS if char_rate > 0 else 0
 	# Social/Party.cs:72–81 counts same-IP characters. Local party members
 	# share the same client, including members who fell during the fight.
 	var fraction: float = 1.0 / (1 + c.party.size())
 	var trader = collector(c)
-	var shares := 0
+	var shares := 0.0
 	if trader != null:
-		shares = mini(3 if trader == p else 1,trader.skill_rank("fortuna"))
+		# Battle.cs:2051–57 applies the 0.01 only to the gear contribution.
+		shares = minf(3 if trader == p else 1,trader.skill_rank("fortuna") + F.school_bonus(trader,"collecting") * 0.01)
 	var cash := 0
 	var extra := 0
 	for e in c.enemies:
 		if e.sealed: continue
 		var ratios: Array = Enemies.TEMPLATES.get(e.species,{}).get("ratios",Enemies.DEFAULT_RATIOS)
-		xp += mob_xp(p.level,e.level,ratios[5],char_rate,pets,e.fled)
+		xp += mob_xp(p.level,e.level,ratios[5],char_rate,pets,e.fled,bonus)
 		if cash_rate <= 0: continue
 		# Battles/Battle.cs:1990–2060. Fleeing mobs still award full cash.
 		# The collector is paid on the cumulative subtotal after EACH roll.
 		var roll: int = c.rng.randi_range(1000,2000)
-		cash += floori(e.level * roll * 0.001 * fraction * cash_rate)
-		extra += _deposit(p.gion_coins + extra,cash * shares)
+		cash += floori(e.level * roll * 0.001 * gear_factor * fraction * cash_rate)
+		extra += _deposit(p.gion_coins + extra,floori(cash * shares))
 	var coins := extra + _deposit(p.gion_coins + extra,cash)
 	return {"xp":mini(BATTLE_XP_CAP,xp),"coins":coins}

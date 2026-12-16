@@ -21,7 +21,7 @@ Open **Ctrl+X** in the field. Select a class on the left to see its skills on th
 | Warrior | Axeman | Berserker | Break evasion with Windy Axe, then hit neighboring enemies with Axe Rain. |
 | Warrior | Bladesman | Blade Master | Sweep a row with Lightning Blade. Prepare Crit Hit before a stronger attack. |
 | Warrior | Swordsman | Swordsage | Use Flying Sword on one target or take a counter stance against a pack. |
-| Journeyman | Beastmaster | Beastlord | Observe the pack, raise the capture limit and coordinate attacks with your pet. |
+| Journeyman | Beastmaster | Beastlord | Observe the pack, improve capture odds and coordinate attacks with your pet. |
 | Journeyman | Martial Artist | Kung Fu Master | Unequip your weapon to use fist techniques. Heal with Force or Qi. |
 | Journeyman | Trader | Merchant Prince | Earn more coins, bribe a foe, or spend coins to attack a row or pack. |
 | Diviner | Acolyte of Light | Architect of Light | Heal a traveler, revive fallen allies and store destinations with Rainbow Bridge. |
@@ -33,7 +33,7 @@ Open **Ctrl+X** in the field. Select a class on the left to see its skills on th
 
 Every class can use an inventory capsule after hatching the starter egg. [Capsule levels](https://wmomusic.org/fl1/Ironwolves2020/Guides/oldbeastmasterguide.php) set the highest eligible pet level at 20, 40 and 60. Any class can call and train pets. Beastmaster and Beastlord retain their taming skills and optional quest.
 
-Ensnare raises the capture limit to 60% HP. Tame allows an attempt at full HP. Entrap reduces enemy CHA and Tame improves the capture roll. Hover to see the current limit or success chance. Press **F9**, choose the target and have your companion defend. Only a successful catch spends a capsule. Finish the encounter to earn credit for Taro’s optional **A Second Companion** quest.
+Leave one eligible creature alive. Select **F9** and hover over the target for a preview. At equal CHA and half HP, a Beastmaster with the minimum Beast Lore factor has a 30% chance, compared with 0.25% for an ordinary traveler. Entrap lowers the target’s CHA. Tame stuns it for three turns. Choose Defend for the pet to avoid an attack if the attempt fails. A successful catch consumes one capsule and keeps the wild level. [Pet training](foe-formulas/vale-pets.md) is available from **P → Skills**.
 
 ## Using a technique
 

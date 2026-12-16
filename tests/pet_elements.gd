@@ -36,8 +36,8 @@ func _fight(p: Data, species: String, party := []) -> Combat:
 	return c
 
 func _attacks() -> void:
-	# Fire has all five ordinary matchup values, including the legacy fox's
-	# old pet-spell bonus against Wood. Only the FOE multiplier affects Arms.
+	# The Arms pet has already augmented the traveler's rating. The matchup
+	# applies exactly once and adds no further flat support bonus.
 	var pairs := {"metal_slug":1.5,"water_spider":0.5,"wood_rat":1.2,"earth_slime":0.8,"fire_beetle":1.0}
 	for level in [1,10]:
 		var p := _owner("fire_beetle" if level == 1 else "fox",level)
@@ -45,16 +45,16 @@ func _attacks() -> void:
 			var c := _fight(p,id)
 			var expected := int(c.basic_power(p) * pairs[id])
 			if level >= 10: expected = int(expected * 1.2)
-			check(c.resolve("attack") and c.enemy_max - c.enemy_hp == expected + 3,"One Fire multiplier, then +3 Arms vs " + id)
+			check(c.resolve("attack") and c.enemy_max - c.enemy_hp == expected,"One Fire multiplier vs " + id)
 			var e := c.events[0]
 			check(e.element == "Fire" and e.defense_element == Data.PETS[id].element and e.element_multiplier == pairs[id],"Report " + id)
 		p.job = "Journeyman"
 		var c := _fight(p,"metal_slug")
 		var feint := 7 + int(p.stats()[1]/4.0) + p.level
-		check(c.resolve("skill") and c.enemy_max - c.enemy_hp == int(feint * 1.5) + 3 and c.events[0].element == "Fire","Feint at level %d" % level)
+		check(c.resolve("skill") and c.enemy_max - c.enemy_hp == int(feint * 1.5) and c.events[0].element == "Fire","Feint at level %d" % level)
 		p.equipment.erase("weapon")
 		c = _fight(p,"metal_slug")
-		check(c.resolve("attack") and c.events[0].element == "" and c.support_bonus(p,"arms",0) == 0,"Pause on unequip")
+		check(c.resolve("attack") and c.events[0].element == "" and c.active_support(p,"arms") == "","Pause on unequip")
 		p.equipment.weapon = "weapon"
 		check(c.physical_element(p) == "Fire","Resume after re-equipping")
 
@@ -72,7 +72,7 @@ func _skills() -> void:
 	var ally := _owner("hare")
 	c = _fight(p,"earth_slime",[ally])
 	check(c.resolve("guard") and c.events[1].actor == "ally0" and c.events[1].element == "Wood"
-		and c.enemy_max - c.enemy_hp == int(c.basic_power(ally) * 1.5) + 3,"Ally uses its own Arms pet")
+		and c.enemy_max - c.enemy_hp == int(c.basic_power(ally) * 1.5),"Ally uses its own Arms pet")
 	p.recruit("fox")
 	p.set_pet_role(p.first_pet("fox"),"combat",false)
 	ally.recruit("metal_slug")
@@ -118,6 +118,7 @@ func _armor() -> void:
 	p.equipment.chest = "armour"
 	c = _fight(Data.new(),"fire_beetle",[p])
 	c.round_no = 2
+	c.grant("hero","hidden",1)
 	c.enemies[0].hit = 10000
 	check(c.resolve("timeout") and c.events[-1].target == "ally0" and c.events[-1].defense_element == "Water"
 		and c.events[-1].element_multiplier == 0.5,"Incoming attacks check the actual recipient's armor")

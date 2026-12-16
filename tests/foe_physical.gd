@@ -176,9 +176,10 @@ func _costs() -> void:
 	c.statuses.clear()
 	Physical.strike(c,Skills.get_skill("cash"),0,[0])
 	_check(p.gion_coins == 400 and c.enemy_hp < c.enemy_max,"Cash charges 100 coins once on a hit")
-	c.pet_health[p.pet] = 600
+	p.pet_progress[p.pet].max_hp = 600
+	c.set_pet_hp(p,p.pet,600)
 	Physical.strike(c,Skills.get_skill("merge"),-1,[0,1,2])
-	_check(c.pet_health[p.pet] == 100 and c.events[-1].pet_hp == 100,"Merge costs 500 pet HP once per cast")
+	_check(c.pet_health[p.pet] == 100 and c.events[-1].pet_hp == 100 and p.pet_stats(p.pet).hp == 100,"Merge costs 500 pet HP once per cast")
 	Physical.strike(c,Skills.get_skill("merge"),-1,[0])
 	_check(c.pet_health[p.pet] == 1,"Merge keeps the pet alive")
 

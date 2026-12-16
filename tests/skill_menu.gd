@@ -46,13 +46,12 @@ func _menus() -> void:
 
 func _battle(job: String, path: String) -> Arena:
 	var p := _traveler(job,path)
-	# The ally takes two enemy spells after the heal. Train INT so the
-	# healed ally survives the full round and the bar can be checked.
+	# Train INT for the heal and bring a pet fit for the practice pack.
 	if job=="Diviner":
 		p.growth[2] = 2 * (p.level-1)
 		p.growth[1] = p.unspent_points()
 		p.rest()
-	p.recruit("slime")
+	p.recruit("slime","Captured",p.level)
 	p.hp -= 30
 	game.enter_world(p)
 	game.party_slots.append(1)
@@ -60,6 +59,12 @@ func _battle(job: String, path: String) -> Arena:
 	game.encounter_size = 4
 	await game.start_battle("fox")
 	var a: Arena = game.arena
+	# A level-matched pack can knock out the caster and end the UI test
+	# immediately. Use four level-ten foxes and preserve their stage IDs.
+	for e in a.fight.enemies:
+		e.merge(Combat.EnemyStats.sheet("fox",10),true)
+		e.species = "fox"
+		e.hp = e.maximum
 	a.fight.rng.seed = 13
 	a.use_clock(func(): return 0.)
 	a.pace = .08
@@ -131,6 +136,9 @@ func _spell_list() -> void:
 
 func _revival() -> void:
 	var a := await _battle("Diviner","Acolyte of Light")
+	# Leave the wounded ally visible to the first spell. The caster and
+	# active pets become targetable again when the one-turn effects expire.
+	for key in ["hero","pet","buddy0"]: a.fight.grant(key,"hidden",1)
 	await tap(KEY_F7)
 	await tap(KEY_F7)
 	await until_acted()
@@ -168,7 +176,7 @@ func run() -> void:
 	var ally := _traveler("Soldier","")
 	ally.hero_name = "Sage"
 	ally.slot = 1
-	ally.recruit("hare")
+	ally.recruit("hare","Captured",ally.level)
 	ally.rest()
 	ally.hp = 1
 	check(ally.save_profile()==OK,"Set up wounded ally")

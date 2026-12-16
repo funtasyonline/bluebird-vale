@@ -6,6 +6,13 @@ const Stage=preload("res://scripts/battle_stage.gd")
 const S=preload("res://scripts/skin.gd")
 const Book=preload("res://scripts/work_book.gd")
 const NAME_LIST=["Wood Rat","Metal Slug","Water Spider","Fire Beetle","Earth Slime","Light Bull","Dark Sheep"]
+# Pet ability effects follow learned FOE commands. Water Spider and Light
+# Bull have no battle spells in the server's species tables.
+const ORDERS := {
+	"wood_rat":[1041,1161],"metal_slug":[1051,1151],"water_spider":[1041,1081],
+	"fire_beetle":[1041,1211],"earth_slime":[1051,1221],"light_bull":[1021,1061],
+	"dark_sheep":[1051,1261]
+}
 
 func run() -> void:
 	test_dir=OS.get_temp_dir().path_join("gion-roster-"+str(Time.get_ticks_usec()))
@@ -28,9 +35,9 @@ func run() -> void:
 	seed(729)
 	for i in 300:
 		var id:=p._roll()
-		check(id in Data.PetStats.GION,"New egg pool")
+		check(id in Data.PetStats.EGG_POOL,"New egg pool")
 		rolls[id]=true
-	check(rolls.size()==7,"Every pet rolls")
+	check(rolls.size()==5 and rolls.has_all(["earth_slime","wood_rat","water_spider","fire_beetle","metal_slug"]),"Ordinary eggs draw all five eligible species")
 	for i in 7:
 		var id: String=Data.PetStats.GION[i]
 		check(Data.PETS[id].name==NAME_LIST[i],"Display name "+id)
@@ -45,15 +52,21 @@ func run() -> void:
 		var saved:=Data.new()
 		saved.local_profile=id
 		check(saved.load_profile(0) and saved.egg_roll==id,"Save rolled egg")
-		check(saved.hatch() and saved.pet_species(saved.pet)==id and saved.pet_progress[saved.pet].bond==10,"Hatch "+id)
-		check(p.recruit(id) and p.choose_pet(p.first_pet(id)),"Follow "+id)
+		check(saved.hatch() and saved.pet_species(saved.pet)==id and saved.pet_progress[saved.pet].bond==30,"Hatch "+id)
+		p.rest()
+		check(p.recruit(id,"Captured",10) and p.choose_pet(p.first_pet(id)),"Follow "+id)
 		var first:=p.pet
 		check(p.assign_slot(1,i,first),"Bind "+id)
-		for action in ["skill","magic"]:
+		for skill in ORDERS[id]:
+			check(p.learn_pet_skill(first,skill),"Learn %d on %s" % [skill,id])
 			p.rest()
 			var fight:=Combat.new(p,id,8)
-			check(fight.resolve("guard",action),"Use "+action)
-			check(fight.events.any(func(e): return e.get("pet_move")==id and e.actor=="pet" and e.pet_magic==(action=="magic")),"Companion FX")
+			fight.rng.seed=0
+			for e in fight.enemies: fight.grant(e.key,"stun",1)
+			var action:="pet:%d"%skill
+			var target:=-2 if skill in [1021,1221] else 0
+			check(fight.resolve("guard",action,0,target),"Use "+action)
+			check(fight.events.any(func(e): return e.get("pet_move")==id and e.actor=="pet" and e.pet_magic==(skill>=1141)),"Companion FX "+action)
 			for e in fight.enemies: check(e.species in p.starter_pool,"No legacy pack members")
 		p.rest()
 		var capture:=Combat.new(p,id)
@@ -62,12 +75,19 @@ func run() -> void:
 		check(capture.resolve("seal","guard") and capture.captured_ids == [p.roster.back()] and p.pet_species(p.roster.back()) == id,"Seal "+id)
 		var second:String=p.roster.back()
 		check(first!=second and p.pet_species(second)==id and p.pet==first,"Separate individuals for "+id)
-		check(p.bindings[1][i]==first and p.pet_progress[second].xp==0 and p.pet_progress[second].bond==0,"Keep original shortcut and rewards for "+id)
+		check(p.bindings[1][i]==first and p.pet_progress[second].xp==0 and p.pet_progress[second].bond==30 and p.pet_progress[second].skills.is_empty(),"Keep original shortcut and rewards for "+id)
 	check(p.roster.size()==14 and p.owned_species().size()==7,"Count each species only once in Collection")
 	check(p.save_profile()==OK,"Save both sets of seven")
 	var resumed:=Data.new()
 	check(resumed.load_profile(0) and resumed.roster==p.roster and resumed.bindings==p.bindings
-		and resumed.pet_progress==p.pet_progress and resumed.pet==p.pet,"Resume all fourteen with independent progress")
+		and resumed.pet==p.pet,"Resume all fourteen with independent bindings")
+	for id in resumed.roster:
+		var restored: Dictionary = resumed.pet_progress[id].duplicate(true)
+		var prior: Dictionary = p.pet_progress[id]
+		# ConfigFile decimal serialization can round fractional intimacy.
+		check(is_equal_approx(restored.bond_fraction,prior.bond_fraction),"Restore fractional Bond")
+		restored.bond_fraction = prior.bond_fraction
+		check(restored==prior,"Exact skills, attributes, and progress for "+p.pet_name(id))
 	var area:=Areas.new("gion")
 	for id in Work.NAMES:
 		if not Work.local_trade(id):

@@ -37,6 +37,41 @@ func run() -> void:
 	await tap(KEY_P)
 	var panels = game.hud.panels
 	var book: Panel = panels.windows.book
+	await click_control(_button(book,"Skills"))
+	await process_frame
+	var hide_skill := book.find_child("Action1061",true,false) as Button
+	if not check(hide_skill != null and not hide_skill.disabled,"Open species-specific training"):
+		finish()
+		return
+	await click_control(hide_skill)
+	check(p.pet_progress[first].skills == [1061],"Train Play Dead through the pet window")
+	check(book.find_child("Action1061",true,false).disabled,"Already learned skills cannot consume a second slot")
+	await tap(KEY_ESCAPE)
+	check(not book.has_node("PetLessons") and panels.inspected_pet==first,"Return from training to the same pet")
+	p.reward_pet(first,2000000)
+	p.gion_coins = 8000
+	p.set_pet_hp(first,p.pet_stats(first).max_hp-10)
+	panels.refresh()
+	var mana := p.mp
+	await click_control(_button(book,"Heal · 2 MP"))
+	check(p.mp == mana-2 and p.pet_stats(first).hp==p.pet_stats(first).max_hp,"Owner pays for pet recovery")
+	await click_control(_button(book,"Accessories"))
+	await process_frame
+	await click_control(_button(book,"Buy · 7990"))
+	check(p.pet_stats(first).accessory == "Volks Carpet" and p.gion_coins == 10,"Buy a pet accessory in the field")
+	await click_control(_button(book,"Remove"))
+	check(p.bag_count("Volks Carpet")==1 and p.pet_stats(first).accessory=="","Store the previous accessory")
+	await click_control(_button(book,"Equip"))
+	check(p.pet_stats(first).accessory=="Volks Carpet" and p.bag_count("Volks Carpet")==0 and p.gion_coins==10,"Equip stored gear without paying twice")
+	await click_control(_button(book,"Skills"))
+	await process_frame
+	var upgrade := book.find_child("Action1062",true,false) as Button
+	if not check(upgrade != null and not upgrade.disabled,"Offer the next rank after training"):
+		finish()
+		return
+	await click_control(upgrade)
+	check(p.pet_progress[first].skills == [1062],"Replace Play Dead in its existing slot")
+	await click_control(_button(book,"Back"))
 	await click_control(_button(book,"Care"))
 	await click_control(_button(book,"Favorite"))
 	check(p.pet_progress[first].favorite and p.pet == first,"Favorite through the panel")
@@ -85,7 +120,7 @@ func run() -> void:
 	await click_control(_button(book,"Select"))
 	check(panels.inspected_pet == first and _named_label(book,"Fish Fillet  × 3"),"Choose a different recipient without changing food")
 	await click_control(_button(book,"Feed"))
-	check(p.quantity("Fish Fillet") == 2 and p.pet_stats(first).bond == 37 and p.pet_stats(second).bond == 3,"Use one cooked serving")
+	check(p.quantity("Fish Fillet") == 2 and p.pet_stats(first).bond == 33 and p.pet_stats(second).bond == 30,"Use one cooked serving")
 	var after := Data.new(true)
 	check(after.load_profile(0) and after.pet == first and after.pet_progress == p.pet_progress and after.quantity("Fish Fillet") == 2,"Independent test copy persists")
 	check(not Data.new().load_profile(0),"No ordinary save created")

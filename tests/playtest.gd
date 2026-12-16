@@ -145,7 +145,7 @@ func rules() -> void:
 	var p := Data.new()
 	p.rest()
 	var battle := Combat.new(p,"fox")
-	check(not battle.resolve("seal","guard"),"Healthy foe cannot be sealed")
+	check(not battle.resolve("seal","guard"),"An unhatched traveler cannot capture")
 	check(not battle.resolve("herb","guard"),"Full HP cannot waste a herb")
 	p.hp = 1
 	battle.rng.seed = 13 # Guard reduces damage, but the fox connects.
@@ -163,16 +163,15 @@ func rules() -> void:
 	# A level-one hare pays floor(53 × 7 × 0.9) + 5. The first 80 XP
 	# become level two. The slime trains on its own curve.
 	check(battle.outcome=="Victory" and battle.player_xp==338 and p.level==2 and p.xp==258
-		and p.unspent_points()==3 and battle.pet_xp.get(p.pet)==12,"Victory and individual training rewards")
+		and p.unspent_points()==3 and battle.pet_xp.get(p.pet)==338,"Victory and individual training rewards")
 	battle = Combat.new(p,"hare")
-	battle.rng.seed = 24 # Failed escape followed by a landed hit.
-	var before:=p.hp
+	run_roll(battle,false)
 	battle.resolve("flee","guard")
-	check(battle.outcome=="" and p.hp<before and battle.last_roll>battle.escape_chance(),"Failed run gives the enemy a turn")
+	check(battle.outcome=="" and battle.events.any(func(e): return e.actor=="foe0") and battle.last_roll>battle.escape_chance(),"Failed run gives the enemy a turn")
 	run_roll(battle,true)
 	battle.resolve("flee","guard")
 	check(battle.outcome=="Escaped" and battle.player_xp==0 and p.level==2 and p.xp==258
-		and p.pet_stats(p.pet).xp==12,"Flee gives no XP")
+		and p.pet_stats(p.pet).level==2 and p.pet_stats(p.pet).xp==258,"Flee gives no XP")
 	check(not p.reward(141) and p.xp==399 and p.reward(1) and p.level==3 and p.xp==0,
 		"Level two needs exactly 400 XP")
 
@@ -515,7 +514,7 @@ func _village(p: Data) -> void:
 	if not check(game.arena!=null and game.hud.panels.windows.is_empty(),"Walking battle clears panels"): return
 	game.arena.pace=0.08
 	var hp:=p.hp
-	game.arena.fight.rng.seed=13
+	game.arena.fight.rng.seed=8
 	await tap(KEY_F7)
 	await tap(KEY_F7)
 	await until_acted()
@@ -531,7 +530,7 @@ func _village(p: Data) -> void:
 	p.hp=1
 	await _visit("hare")
 	game.arena.pace=0.08
-	game.arena.fight.rng.seed=13
+	game.arena.fight.rng.seed=8
 	await tap(KEY_F7)
 	await tap(KEY_F7)
 	await until_acted()

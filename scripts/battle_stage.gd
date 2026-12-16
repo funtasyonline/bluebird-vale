@@ -169,6 +169,7 @@ func preview_pet(id: String) -> void:
 		return
 	var species := p.pet_species(id)
 	if not actors.has("pet"): _spawn("pet",species,pet_places[0],_height(species))
+	actors.pet.modulate=Color.WHITE
 	actors.pet.show()
 	pads.pet.show()
 	actors.pet.setup(species,_height(species))
@@ -465,4 +466,8 @@ func _show_impact(event: Dictionary, pace: float, cast_fx := false, word_offset 
 	elif event.amount!="":
 		sound.cue("timeout" if event.effect=="timeout" else "heal")
 	if bars.has(event.target): _show_life(event.target,not fallen,pace)
+	# Withdrawals can happen during an owner heal (Sacrifice) or a
+	# Transfer HP animation, as well as when the pet itself is struck.
+	for key in ["pet","buddy0","buddy1"]:
+		if actors.has(key) and event.vitals.get(key,1) <= 0: _show_life(key,false,pace)
 	if event.amount!="": floating_word(target,event.amount,pace,word_offset)

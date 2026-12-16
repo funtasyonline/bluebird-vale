@@ -210,7 +210,7 @@ func _tick_effects(now: int) -> void:
 
 func _process(delta: float) -> void:
 	if not world: return
-	if not profile.buffs.is_empty() or hud.effects_button.visible:
+	if not profile.buffs.is_empty() or not profile.goodwill.is_empty() or hud.effects_button.visible:
 		_tick_effects(int(Time.get_unix_time_from_system()))
 	if arena or battle_fade.visible: return
 	if display.is_open(): return
@@ -222,12 +222,16 @@ func _process(delta: float) -> void:
 		var before := profile.satiety
 		var praying := profile.prayer_ticks
 		var previous_hp := profile.hp
+		var previous_mp := profile.mp
+		var before_roles := [profile.pet,profile.pet_roles.duplicate()]
 		profile.advance_time(tick)
+		var role_changed := before_roles != [profile.pet,profile.pet_roles]
+		if role_changed: world.refresh()
 		world.refresh_markers()
-		if profile.prayer_ticks != praying:
+		if profile.prayer_ticks != praying or role_changed or previous_mp != profile.mp:
 			hud.refresh()
 			hud.panels.refresh()
-			if not profile.prayer_ticks: log_line("Prayer complete · %d MP" % profile.mp)
+			if praying and not profile.prayer_ticks: log_line("Prayer complete · %d MP" % profile.mp)
 		if profile.satiety!=before or profile.hp != previous_hp:
 			hud.refresh()
 			if profile.satiety!=before and profile.satiety in [20,0]: log_line("Eat food from your inventory to recover HP over time.")

@@ -112,6 +112,17 @@ func _migration(folder: String) -> void:
 		cfg.save(p.file_path())
 		check(not p.load_profile(0) and p.current_class()=="Archmage","Reject invalid "+key+" without mutating traveler")
 		cfg.set_value("traveler",key,original)
+	# v13 could legally bind Blizzard or earn Ares by traveler level alone.
+	cfg.set_value("traveler","version",13)
+	cfg.set_value("traveler","mastery_seed",1)
+	cfg.set_value("traveler","trials",["ares"])
+	for key in ["faith","goodwill","cart_pet"]: cfg.erase_section_key("traveler",key)
+	check(cfg.save(p.file_path())==OK and p.load_profile(0) and p.trials==["ares"]
+		and p.bindings[0][2]=="" and not p.knows("blizzard") and not p.knows("ares"),
+		"Keep old trial credit and drop the now-locked shortcut")
+	check(p.save_profile()==OK and p.load_profile(0),"Rank-locked trial credit survives a current-version save")
+	p.mastery.element_control = {"rank":53,"xp":0}
+	check(p.knows("ares") and p.can_bind(0,"cast:blizzard"),"Retraining restores the old unlock without repeating the trial")
 
 func _soldier() -> void:
 	var p := player("Soldier","",1)
@@ -164,11 +175,11 @@ func _shields() -> void:
 	c.grant(e.key,"sure_hit",3)
 	c.grant("hero","mirage",3)
 	c.rng.seed = 0
-	c._counter(0,0)
+	c._counter(0)
 	check(not p.knows("shield_strike") and e.hp == 10000 and c.events[-1].amount=="Block","Shield 29 only blocks even at character level 80")
 	p.mastery.shield.rank = 30
 	c.rng.seed = 0
-	c._counter(0,0)
+	c._counter(0)
 	check(p.knows("shield_strike") and 10000-e.hp == 8*(20+2*10+3*30),"Shield 30 counters with the equipped shield level")
 	c.grant("hero","off_balance",2)
 	e.level = 71
@@ -182,15 +193,16 @@ func _shields() -> void:
 	c.grant("ally0","protected",2)
 	c.grant("ally0","mirage",2)
 	c.rng.seed = 0
-	c._counter(0,0)
+	c._counter(0)
 	check(c.events[-1].target=="ally0" and c.events[-1].amount=="Mirage","The original target can evade before Protection")
 
 func _journeyman() -> void:
 	var p := player("Journeyman","Beastmaster")
 	var c := _sparring(p)
 	check(not c.allowed("cast:synchron"),"Joint attack needs a companion")
-	check(c.seal_limit()>floori(c.enemy_max*.5),"Ensnare improves capture")
-	check(c.resolve("cast:tame") and c.seal_limit()==c.enemy_max,"Tame makes a healthy target capturable")
+	c.enemies[0].attributes[3] = p.stats()[3]
+	check(c.allowed("seal") and is_equal_approx(c.capture_chance(0),0.3),"Beast Lore permits a 30% seal at full HP and equal charisma")
+	check(c.resolve("cast:tame") and c.status("foe0","stun") and is_equal_approx(c.capture_chance(0),0.3),"Tame stuns without altering seal odds")
 	c.rng.seed = 13
 	check(c.resolve("seal") and p.sealed_count==1 and p.pet_species(p.pet)=="fox","Seal a tamed fox")
 	p = player("Journeyman","Martial Artist")

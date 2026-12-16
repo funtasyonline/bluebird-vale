@@ -65,7 +65,7 @@ func _rates() -> void:
 	var c := _fight()
 	# int(int(51 × 1.5) × 0.9) + 5
 	check(c.player_xp == 73 and c.profile.xp == 73 and c.coins_awarded == 0,"One character multiplier and independent coins")
-	check(c.pet_xp[c.profile.pet] == 6 and P.quest_xp(25) == 75,"Separate pet and quest XP")
+	check(c.pet_xp[c.profile.pet] == 27 and P.quest_xp(25) == 75,"Pet XP floors 51 × .9 × .5 and adds 5, independently of quest XP")
 	check(c.mastery_xp.impact == int(c.pending_mastery.impact * 2.5),"Skill XP scales once")
 	check(Data.Errands.reward_text(Data.Errands.JOBS.katz) == "+1500 XP, +100 coins","Errand scales XP independently of coins")
 	check(Data.Stories.reward(c.profile,"supper").contains("1500 XP") and Data.Stories.payout(c.profile,"supper")[0] == 1500,"Story preview and payout agree")
@@ -76,14 +76,17 @@ func _rates() -> void:
 	_set_rate("pet_xp",1)
 	_set_rate("battle_coin",1)
 	c = _fight()
-	check(c.player_xp == 0 and c.coins_awarded > 0 and c.pet_xp[c.profile.pet] == 12,"Zero character rate preserves other rewards")
+	check(c.player_xp == 0 and c.coins_awarded > 0 and c.pet_xp[c.profile.pet] == 50,"Zero character rate preserves other rewards")
 	check(c.mastery_xp.is_empty() and c.profile.mastery.is_empty(),"Zero skill rate")
 	_set_rate("pet_xp",0)
 	c = _fight()
-	check(c.pet_xp.is_empty() and c.profile.pet_progress[c.profile.pet].bond == Data.PetStats.BOND_GAIN,"Disabling pet XP preserves victory Bond")
+	var pet: Dictionary = c.profile.pet_progress[c.profile.pet]
+	check(c.pet_xp.is_empty() and pet.bond == 30 and pet.bond_fraction >= .2 and pet.bond_fraction <= .24,"Disabling pet XP preserves victory Bond")
 	for invalid in [-1,INF,NAN,"bad"]:
 		_set_rate("skill_xp",invalid)
 		check(P.skill_rate() == 7.0,"Invalid multiplier falls back to the snapshot rate")
+		_set_rate("pet_xp",invalid)
+		check(P.pet_rate() == 7.0,"Invalid pet rate uses the PetExp snapshot")
 
 func _persistence() -> void:
 	var previous := Data.save_root

@@ -95,15 +95,18 @@ func _training() -> void:
 		var copy := Data.new()
 		check(copy.load_profile(p.slot) and copy.current_class()==branch,"Save official class")
 		p.add_stack("Fish Fillet",2)
-		p.hp -= 15
+		p.hp = 1
 		check(not p.consume_work_item("Fish Fillet") and p.quantity("Fish Fillet")==2,"No eating when full, even if injured")
 		p.satiety = 70
 		check(p.consume_work_item("Fish Fillet") and copy.load_profile(p.slot) and copy.food_ticks==30,"Save active meal")
 		var before := copy.hp
+		var con: int = copy.stats()[5]
 		copy.advance_time(75)
-		check(copy.hp==before+6 and copy.food_ticks==15,"Recovery is spread over the serving")
+		check(copy.hp==before+6+int(con*1.6) and copy.food_ticks==15 and copy.food_healing==6,
+			"First half of the serving and one full-satiety recovery")
 		copy.advance_time(75)
-		check(copy.food_ticks==0 and copy.hp==before+12 and copy.satiety==95,"Heal gradually after reload")
+		check(copy.food_ticks==0 and copy.hp==before+12+int(con*1.6)+int(con*1.594) and copy.satiety==98,
+			"Finish the serving and recover again at 99 satiety after reload")
 
 func _spawned(node: Node) -> void:
 	if node is Warrior:

@@ -480,7 +480,7 @@ func _starter(t, i: int, species: String) -> void:
 	p = _resume(t,p)
 	t.check(p.quest == "complete" and p.hatched_species == species and p.pet == starter, "Turn-in persists")
 	var stats := p.pet_stats(starter)
-	t.check(p.pet_progress.size() == 1 and stats.level == 1 and stats.xp == 0 and stats.bond == 10, "Hatched pet starts with a bond")
+	t.check(p.pet_progress.size() == 1 and stats.level == 1 and stats.xp == 0 and stats.bond == 30 and stats.hp == 55, "Hatched pet starts with 30 Bond and 55 HP")
 	if species == "slime":
 		_pet_progress(t,p)
 
@@ -506,21 +506,22 @@ func _pet_progress(t, p: Data) -> void:
 	t.check(p.pet == fox and p.roster == [slime,fox] and p.first_pet("hare").is_empty() and p.pet_progress.size() == 2, "Only roster members gain stats")
 	var starter := p.pet_stats(slime)
 	var captured := p.pet_stats(fox)
-	t.check(starter.level == 1 and starter.xp == 0 and starter.bond == 10
-		and captured.level == 1 and captured.xp == 0 and captured.bond == 0, "Migration distinguishes starter and captured pets")
-	t.check(p.reward_pet(fox,36) and p.recruit("fox"), "Train and recapture the fox")
+	t.check(starter.level == 1 and starter.xp == 0 and starter.bond == 30 and starter.attributes == [2,2,2,2,2,2]
+		and captured.level == 1 and captured.xp == 0 and captured.bond == 30 and captured.attributes == [3,3,3,3,3,3], "Migration distinguishes starter and captured pets")
+	t.check(p.reward_pet(fox,92) and p.recruit("fox"), "Train and recapture the fox")
 	var second: String = p.roster.back()
 	t.check(p.choose_pet(slime), "Switch away from trained pet")
 	p = _resume(t,p)
 	var trained := p.pet_stats(fox)
 	t.check(p.pet == slime and p.pet_stats(slime) == starter and p.roster == [slime,fox,second]
-		and trained.level == 2 and trained.xp == 12 and trained.bond == 3, "Individual level, XP and bond survive recapture and switching")
+		and trained.level == 2 and trained.xp == 12 and trained.bond == 30, "Individual level, XP and bond survive recapture and switching")
 	t.check(second != fox and p.pet_species(second) == "fox" and p.pet_stats(second).level == 1
-		and p.pet_stats(second).xp == 0 and p.pet_stats(second).bond == 0, "Second capture gets an independent record")
+		and p.pet_stats(second).xp == 0 and p.pet_stats(second).bond == 30, "Second capture gets an independent record")
 	cfg.load(p.file_path())
 	t.check(cfg.get_value("traveler","version") == Data.SAVE_VERSION, "Save migrated progress in the current version")
 	var before := p.pet_progress.duplicate(true)
-	for invalid in ["missing","extra",{"level":100},{"xp":24},{"bond":101},{"level":"1"},{"species":"unknown"},{"attributes":[1,2]}]:
+	for invalid in ["missing","extra",{"level":201},{"xp":80},{"bond":101},{"level":"1"},{"species":"unknown"},{"attributes":[1,2]},
+		{"bond_fraction":1.1},{"hp":0},{"max_hp":1},{"skills":[1111]},{"growth":"CHA"},{"accessory":"Earth A"}]:
 		var bad := before.duplicate(true)
 		match invalid:
 			"missing": bad.erase(second)
@@ -564,10 +565,10 @@ func _version_eight_companions(t) -> void:
 	t.check(p.roster == [slime,fox] and p.pet == fox and p.active_pet("magic") == slime
 		and p.bindings[1].slice(0,3) == [slime,fox,"Guard"] and p.dolls == ["slime","hare"], "Migrate follower, support, calls and collection")
 	var sheet := p.pet_stats(slime)
-	t.check(sheet.level == 6 and sheet.xp == 77 and sheet.bond == 80 and sheet.attributes == [7,7,20,9,8,14]
-		and sheet.max_hp == 50 and sheet.max_mp == 24, "Retain exact level-six stats and pools")
+	t.check(sheet.level == 6 and sheet.xp == 77 and sheet.bond == 80 and sheet.attributes.reduce(func(a,b): return a+b) == 12 + 7*5
+		and sheet.max_hp > 55 and sheet.hp == sheet.max_hp, "Retain progress and rebuild five levels of hatchling growth")
 	sheet = p.pet_stats(fox)
-	t.check(p.pet_name(fox) == "Pip" and sheet.level == 4 and sheet.xp == 3 and sheet.bond == 25 and sheet.attributes == [16,8,7,11,6,7], "Retain exact odd number of level gains")
+	t.check(p.pet_name(fox) == "Pip" and sheet.level == 4 and sheet.xp == 3 and sheet.bond == 25 and sheet.attributes.reduce(func(a,b): return a+b) == 18 + 7*3, "Rebuild three levels from the captured fox base")
 	var before := p.pet_progress.duplicate(true)
 	t.check(_resume(t,p).pet_progress == before, "Reading the historical slot twice gives identical IDs and growth")
 	var test_copy := Data.new(true)
@@ -577,7 +578,7 @@ func _version_eight_companions(t) -> void:
 		and test_copy.pet.is_empty() and test_copy.pet_species(test_copy.active_pet("magic")) == "slime",
 		"Version 8 test mode keeps an intentionally empty Combat slot and active support")
 	var test_fox := test_copy.first_pet("fox")
-	t.check(test_copy.reward_pet(test_fox,100) and test_copy.save_profile() == OK and test_copy.load_profile(p.slot)
+	t.check(test_copy.reward_pet(test_fox,1517) and test_copy.save_profile() == OK and test_copy.load_profile(p.slot)
 		and test_copy.pet_stats(test_fox).level == 5 and _resume(t,p).pet_progress == before,
 		"Training a migrated test companion leaves the regular slot untouched")
 	t.check(p.save_profile() == OK and p.load_profile(p.slot) and p.pet_progress == before and p.pet == fox
@@ -611,7 +612,7 @@ func _legacy(t, i: int) -> void:
 	t.check(p.level == 4 and p.xp == 190 and p.xp_needed() == 1520 and p.herbs == 8 and p.stones == 2
 		and p.pet_species(p.pet) == "hare", "Preserve the prototype's 12/96 XP fraction and roster")
 	var stats := p.pet_stats(p.pet)
-	t.check(p.pet_progress.size() == 1 and stats.level == 1 and stats.xp == 0 and stats.bond == 0, "Prototype companion receives starting stats")
+	t.check(p.pet_progress.size() == 1 and stats.level == 1 and stats.xp == 0 and stats.bond == 30, "Prototype companion receives starting stats")
 	if i != 2:
 		t.check(p.bag_slots.herb == 49 and p.bag_slots.stone == 12 and p.feminine and p.hair_color == old.hair_color, "Preserve layout and appearance")
 	var q := _resume(t,p)

@@ -100,17 +100,17 @@ The seven reference images informed the shapes and materials. The editable sculp
 
 ### Starter roster
 
-[See the seven miniature models](docs/funtasy/gion-review/companions.png). The species list in [pet_stats.gd](scripts/pet_stats.gd) drives egg rolls, new preview companions and skill testing. New eggs roll once with a 1 in 7 chance per species. An egg already recorded in a save keeps its result. Earlier companions keep their stats, progress and collection entries.
+[See the seven miniature models](docs/funtasy/gion-review/companions.png). [Pet records](scripts/pet_stats.gd) store species, attributes, health, learned skills and gear for each individual. Each new Beast Egg rolls once among five species. Saved eggs keep their result. Train through **P → Skills**. Each pet has a limited number of slots. Upgrading a skill uses its existing slot.
 
-| Pet | Look for it in Gion | Skill | Spell | Growth |
-| --- | --- | --- | --- | --- |
-| Wood Rat | Southwest | Bramble Dash | Seed Volley | DEX, LUK |
-| Metal Slug | Northeast | Alloy Rush | Silver Shards | CON, STR |
-| Water Spider | Southeast, south of the pond | Web Strike | Tide Snare | INT, DEX |
-| Fire Beetle | Southern meadow | Horn Charge | Cinder Burst | STR, INT |
-| Earth Slime | West, below the crossroads | Mud Bounce | Stone Spire | CON, INT |
-| Light Bull | West, above the crossroads | Sun Stampede | Dawn Beam | STR, CON |
-| Dark Sheep | North | Night Ram | Dusk Veil | CHA, INT |
+| Species | Habitat in Gion | Example training options | Slots |
+| --- | --- | --- | ---: |
+| Wood Rat | Southwest | Combo, Timber Strike, Silence | 3 |
+| Metal Slug | Northeast | Mischief, Enchant Blade, Shaker | 2 |
+| Water Spider | Southeast, south of the pond | Combo, Frighten, Vampirism | 3 |
+| Fire Beetle | Southern meadow | Goodwill, Liquefy, Fire Missile | 3 |
+| Earth Slime | West, below the crossroads | Heal, Regeneration, Avalanche | 4 |
+| Light Bull | West, above the crossroads | Boost, Cart Pulling, Sacrifice | 2 |
+| Dark Sheep | North | Transfer HP, Curse, Poison | 3 |
 
 [Habitat coordinates](scripts/gion.gd) use the same map units as the landmarks. The wild grass and battle groups also draw from the Gion roster. [Gion pet models](scripts/gion_pet.gd) share their rigs between the field, battle and collection views.
 
@@ -364,26 +364,15 @@ Press **P**. Click a portrait for the [close view](docs/funtasy/field/close-view
 
 | Function | Bond required | Effect |
 | --- | ---: | --- |
-| Combat | 0 | Join the party in battle, receive separate orders and use the pet’s own HP and MP. |
-| Arms | 30 | Add the pet’s elemental damage to physical attacks, Impact and Feint. Equip a weapon. |
-| Armor | 50 | Reduce physical hits while wearing armor. Matching the incoming element increases protection by 50%. |
-| Magic | 60 | Boost a Diviner’s Fire Bolt. Soldiers and Journeymen can cast the assigned pet’s spell from **Spell** for 3 traveler MP. |
-| Soul | 80 | Reduce incoming spells for the first three rounds of every encounter. Matching the incoming element increases protection by 50%. |
+| Combat | 0 | Join battles with independent HP and shared owner MP. Enemies can target the pet. |
+| Arms | 30 | Apply the pet element, strength and accuracy modifiers to an equipped weapon. |
+| Armor | 50 | Give chest gear the pet’s element and increase defense and dodge. |
+| Magic | 60 | Boost spell power using pet INT and the spell element. |
+| Soul | 80 | Add INT-based spell resistance and field MP recovery. The timer runs for up to 3,600 field seconds. |
 
-**Bond** measures intimacy. A hatchling begins at 10 and a capture begins at 0. Clearing a pack grants each participating Combat pet and active support pet 3 Bond and separate training XP. Each defeated or captured creature grants 12 base pet XP below level 10, then 6 × its level. Each earns one share even if called several times. Bond caps at 100. The next level costs 24 × the pet’s level, up to level 99. Each capture adds a separate individual. All earlier companions keep their progress. An unequipped weapon or armor pauses its assigned pet’s bonus until the gear is worn again.
+Hatches and normal captures begin at 30 Bond. Walking, victories and upkeep contribute fractional Bond. The active pets at the end of the battle receive training XP. **Care** offers naming, favorites and feeding. **Compare** shows actual attributes and the probability of each result on seven independent rolls per level. See [pet formulas and battle measurements](docs/foe-formulas/vale-pets.md).
 
-Open **Care** to name a pet, mark a favorite or feed a packed meal or cooked dish. **Compare** shows current attributes and each companion's gains per six-level cycle. Every new level adds five points. An individual's growth favors the two [species attributes](#gion-companions-and-abilities). See [individual ownership, Bond and growth](docs/pet-system.md) for the formulas and test results.
-
-| Attribute | What it changes |
-| --- | --- |
-| STR | Physical attacks, skills and Arms |
-| DEX | Skill damage and damage taken for the traveler when defending |
-| INT | Spell damage, MP, Magic and Soul |
-| CHA | Damage gained from Bond and protection from Soul |
-| LUK | Critical hit chance up to 25%. Critical hits deal 50% more damage. |
-| CON | HP and Armor |
-
-Water beats Fire, Fire beats Metal, Metal beats Wood, Wood beats Earth and Earth beats Water. Light and Dark each have an advantage against the other. Older companions keep their previous bonuses. Favorable matchups add 25% to pet spells and the basic Magic bonus. Arms uses the [physical element multipliers](scripts/foe_formulas.gd). Hover over an enemy to see its level, element, HP and next move. The seven Gion species use physical attacks in the wild. Dew Slimes, Cinder Foxes and Clover Hares alternate physical hits and spells. The [battle display](docs/funtasy/pet-magic.png) shows support effects and Soul’s remaining rounds.
+**P → Skills** lists learned moves first, followed by available lessons and future ranks. Equipment and skills belong to one individual. **Stats → Heal** spends the owner’s MP. The **Accessories** tab lets you buy, equip and remove carpets and carts.
 
 ### Battles
 
@@ -392,22 +381,24 @@ One 25-second clock covers both actions. It sits above the traveler’s green HP
 | Right-side command, in order | How to use it |
 | --- | --- |
 | Attack · F5 | Arm the sword cursor and click a creature. Clicking empty ground restores the regular cursor. A direct click works without selecting Attack. |
-| Defend · F7 | Halve incoming physical damage before armor for one round. A defending pet can take part of a hit for you. Use twice to hold back both actors. |
+| Defend · F7 | Halve incoming physical damage before armor for one round. Defending protects the actor who chose it. Use twice to hold back both actors. |
 | Spell | Diviners choose from Fire Bolt and learned battle spells. Other travelers can borrow an elemental spell through Magic. A Combat pet can cast its own spell on its turn. |
 | Skill | Choose a learned technique. F6 opens Skill for Soldiers, Journeymen and pets, or Spell for Diviners. |
 | Item | F8 uses a field herb for up to 18 HP. F9 selects Capsule 1. All carried capsule tiers can be selected from the inventory or bound to shortcuts. |
-| Pet · F10 | Use the traveler’s action to call a different collected pet, then choose that pet’s move. Calling ends its support function once confirmed. Switching back preserves its remaining battle HP and MP. |
+| Pet · F10 | Use the traveler’s action to call a different collected pet, then choose that pet’s move. Calling ends its support function once confirmed. Calling costs the pet’s level in traveler MP. Switching preserves current pet HP. |
 | Run · F11 | Queue an escape attempt, then choose the pet’s action if present. Success ends the fight immediately. Failure spends the traveler’s action and the pet and remaining units act normally. |
 
 **Esc** closes the active menu, cancels a targeting mode or undoes the traveler’s queued order. Each press backs up one step. **F12** focuses the same chat box used in the field. The log contains combat messages and chat, with the same channel and filter settings. The inventory and pet shortcuts open the battle versions. Field-only menus are unavailable in combat.
 
-[Class skills](docs/classes.md) unlock by path, level and quest. Impact costs 10 MP, multiplies its starting power by 2.5 and lowers the target’s evasion. See the [skill formula notes](docs/foe-formulas/vale.md) for costs, damage and status rules. Fire Bolt and Feint cost 3 MP. Feint leaves at least 1 HP. Pets refill HP and MP each encounter. At level 1 each pet has 9 MP. A pet skill or spell costs 3 MP from that pet’s pool. Basic attacks are free. Defend redirects up to the pet’s Guard value from each hit to the pet’s HP, leaving the pet at least 1 HP. A tired pet can still hold back for a capture.
+[Class skills](docs/classes.md) unlock by class, level, school rank and quest. Impact costs 10 MP, multiplies its starting power by 2.5 and lowers the target’s evasion. See the [skill formula notes](docs/foe-formulas/vale.md) for costs, damage and status rules. Fire Bolt and Feint cost 3 MP. Feint leaves at least 1 HP. Pet injuries persist. Basic attacks and Defend are free. Learned actions use the owner’s remaining MP after the traveler’s order. A defeated pet withdraws at 1 HP and can be recalled in the field.
 
-The [capsule table](https://wmomusic.org/fl1/Ironwolves2020/Guides/oldbeastmasterguide.php) sets inclusive pet ranges of 1–20, 1–40 and 1–60. Bosses cannot be caught. Success spends one capsule and removes only the selected creature. A resisted attempt uses the action and retains the item. Existing stone stacks and shortcuts count as Capsule 1. A pet whose target fell or was captured redirects to a surviving enemy. Choose Defend to avoid that follow-up. Traveler XP depends on enemy level, species, level difference and equipped pets. Fleeing enemies give half XP and full coins. A successful clear includes a flat 5 XP when battle XP is enabled. See [progression and XP settings](docs/foe-formulas/vale-progression.md) for multipliers and examples. An escape grants no XP. Captures already made remain in the collection. Run succeeds on a 1–100 roll at or below 38 + 4 × LUK, capped at 95%. Defeat restores the player at the safe village landing.
+The [capsule table](https://wmomusic.org/fl1/Ironwolves2020/Guides/oldbeastmasterguide.php) sets inclusive pet ranges of 1–20, 1–40 and 1–60. Only the last remaining opponent can be captured. Bosses are ineligible. Success spends one capsule and preserves the wild level. A resisted attempt uses the action and retains the item. Existing stone stacks and shortcuts count as Capsule 1. A pet whose target fell or was captured redirects to a surviving enemy. Choose Defend to avoid that follow-up. Traveler XP depends on enemy level, species, level difference and equipped pets. Fleeing enemies give half XP and full coins. A successful clear includes a flat 5 XP when battle XP is enabled. See [progression and XP settings](docs/foe-formulas/vale-progression.md) for multipliers and examples. An escape grants no XP. Run compares the traveler’s DEX with average living enemy DEX and caps at 98%. Defeat restores the player at the safe village landing.
 
 ## Saves and migration
 
 [Character selection](scripts/entry.gd) offers deletion only for readable saves. The [profile code](scripts/profile.gd) checks the source path and SHA-256 digest again before removing a file. If it changed, the screen reloads the slots. Deletion never removes another mode's save. When automatic import would refill a cleared slot, a zero-byte `.empty` file blocks that fallback until the slot is reused. The [character slot tests](tests/character_slots.gd) use a temporary folder and exercise deletion, cancellation, save isolation, changed files, damaged saves and slot reuse.
+
+Version 14 stores learned pet abilities, current HP, equipment, growth, fractional Bond, Soul timers, cart use, Goodwill and elemental faith. Earlier pet records use deterministic growth to reconstruct missing attributes.
 
 Version 13 saves [equipment bonuses and timed effects](docs/foe-formulas/vale-progression.md#equipment-and-timed-effects). Earlier travelers start with no active timers.
 

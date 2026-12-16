@@ -56,7 +56,7 @@ func run() -> void:
 	p.advance_time(660)
 	check(not p.reward(79) and p.reward(1) and not p.reward(12),"Reach level 2 with 12 XP")
 	h.refresh()
-	check(not h.day and p.satiety==78 and h.gauges[2].value==78,"Moon and satiety")
+	check(not h.day and p.satiety==89 and h.gauges[2].value==89,"Moon and eleven hours of satiety")
 	check(p.remaining_points()==3 and h.glow!=null and h.xp.value==12,"Level pulse and experience")
 	await click_control(h.level_button)
 	check(h.panels.increases.size()==6,"Six attribute controls")
@@ -67,7 +67,7 @@ func run() -> void:
 	check(not p.raise_attribute(0) and h.glow==null and h.panels.increases[0].disabled,"Prevent overspend and stop pulse")
 	h.panels.close_all()
 	await click_control(h.satiety_hint)
-	check(not h.level_button.visible and p.satiety==78 and p.meals==3,"Bar cannot consume a meal")
+	check(not h.level_button.visible and p.satiety==89 and p.meals==3,"Bar cannot consume a meal")
 	p.hp -= 16
 	var before_meal := p.hp
 	check(p.eat() and p.hp==before_meal and p.satiety==100 and not p.eat() and p.meals==2,"Full blocks a second meal")

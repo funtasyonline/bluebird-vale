@@ -243,7 +243,13 @@ func _healing() -> void:
 	p.hp = 1
 	c.party[0].hp = 1
 	c.party[1].hp = 0
-	c.pet_health[p.pet] = 1
+	c.set_pet_hp(p,p.pet,1)
+	var ally := c.party[0]
+	ally.legacy = true
+	check(ally.recruit("hare"),"Give the ally a combat pet")
+	c.set_pet_hp(ally,ally.pet,1)
 	_cast(c,"rain_of_grace",false)
 	check(p.hp == p.max_hp() and c.party[0].hp == c.party[0].max_hp(),"Rain of Grace heals even on misses")
 	check(c.party[1].hp == 0 and c.pet_health[p.pet] == c.pet_sheets[p.pet].max_hp,"Rain heals living combat pets without reviving")
+	check(p.pet_stats(p.pet).hp == c.pet_health[p.pet] and ally.pet_stats(ally.pet).hp == ally.pet_stats(ally.pet).max_hp,
+		"Rain persists both the hero's and companion's combat pet healing")

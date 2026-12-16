@@ -74,25 +74,29 @@ func rules_for_packs(p: Data) -> void:
 	c.enemies[1].hp=1
 	var stones := p.stones
 	var xp:=p.xp
-	c.rng.seed=13
-	check(c.resolve("seal","guard",1) and p.stones==stones-1 and c.enemies[1].sealed and c.live_count()==2,"Seal only the chosen foe")
-	check(c.outcome=="" and p.xp==xp and c.events.filter(func(e):return e.actor.begins_with("foe")).size()==2,"Survivors retaliate and no early reward")
-	check(not c.resolve("attack","attack",1,0),"Cannot hit a captured foe")
+	check(not c.resolve("seal","guard",1) and p.stones==stones and c.live_count()==3,"Capsules require a lone survivor")
+	check(c.outcome=="" and p.xp==xp and c.events.is_empty(),"Rejected capture cannot trigger retaliation or rewards")
 	c.enemies[0].hp=1
 	c.enemies[2].hp=1
 	c.rng.seed=17
-	# The fox and slime pay 1,549 and 1,663 after the pet share. Add one
-	# battle bonus. The captured fox contributes only to pet training.
-	check(c.resolve("attack","attack",0,0) and c.outcome=="Sealed" and c.xp_awarded==3217
-		and p.xp==xp+3217 and c.pet_xp.get(p.pet)==180,"Retarget after a kill and reward the cleared level ten group")
-	check(not c.resolve("attack","attack") and c.xp_awarded==3217 and p.xp==xp+3217,"No duplicate rewards")
+	c.grant("pet","sure_hit",1)
+	check(c.resolve("attack","attack",0,0) and c.live_count()==1,"Retarget the pet after a kill")
+	var remaining := c.first_alive()
+	check(not c.resolve("attack","attack",0,0),"Cannot hit a defeated foe")
+	c.rng.seed=13
+	var expected_pet := p.pet_battle_xp(p.pet,c.enemies.filter(func(e): return e.hp == 0),p.level)
+	check(c.resolve("seal","guard",remaining) and c.enemies[remaining].sealed and p.stones == stones-1,"Seal the final opponent")
+	var expected: int = Combat.Rewards.calculate(c,Combat.Progression.character_rate(),0).xp
+	check(c.outcome=="Sealed" and c.xp_awarded==expected and p.xp==xp+expected
+		and c.pet_xp.get(p.pet)==expected_pet,"Only defeated foes add individual XP")
+	check(not c.resolve("attack","attack") and p.xp==xp+expected,"No duplicate rewards")
 	# Start the independent Run and seal cases at full HP. Preserve the
 	# stone inventory so each attempt has to spend its own stone.
 	p.hp=p.max_hp()
 	c=Combat.new(p,"fox")
 	var low := c.escape_chance()
-	p.growth[4]=3
-	check(c.escape_chance()>low,"Luck improves Run")
+	p.growth[1]=3
+	check(c.escape_chance()>low,"DEX improves Run")
 	run_roll(c,false)
 	check(c.resolve("flee","attack") and c.outcome=="" and c.enemy_hp<c.enemy_max,"Failed run still plays out the pet attack")
 	run_roll(c,true)
@@ -102,18 +106,21 @@ func rules_for_packs(p: Data) -> void:
 	var solo := Combat.new(none,"fox")
 	check(solo.resolve("attack") and solo.round_no==2,"Petless traveler acts once")
 	var tired:=Combat.new(p,"fox")
-	tired.pet_mana[p.pet]=0
-	check(not tired.resolve("guard","magic") and tired.round_no==1,"Exhausted pet cannot cast")
+	var mana := p.mp
+	p.mp=0
+	check(Combat.PetActions.learn(p,p.pet,1051) == "","Slime can learn Mischief")
+	check(not tired.resolve("guard","pet:1051") and tired.round_no==1,"Exhausted owner cannot pay for a pet spell")
+	p.mp=mana
 	p.hp=p.max_hp()
-	var duplicate:=Combat.new(p,p.pet_species(p.pet),2)
-	duplicate.pet_mana[p.pet]=3
+	var duplicate:=Combat.new(p,p.pet_species(p.pet))
 	duplicate.enemy_hp=1
 	duplicate.rng.seed=13
-	check(duplicate.resolve("seal","guard") and duplicate.enemies[0].sealed and duplicate.pet_mana[p.pet]==3
-		and duplicate.round_no==2,"Capturing a known species never refills its MP")
+	var old := p.pet
+	check(duplicate.resolve("seal","guard") and duplicate.enemies[0].sealed and p.mp==mana
+		and p.roster.back()!=old and duplicate.outcome=="Sealed","Capturing a known species preserves MP and creates a separate individual")
 	p.hp=p.max_hp()
 	var resisted:=Combat.new(p,"fox")
-	resisted.enemy_hp=resisted.seal_limit()
+	resisted.enemy_hp=int(resisted.enemy_max/2.0)
 	resisted.rng.seed=14 # First roll 0.996, above the chance at the HP limit.
 	stones=p.stones
 	check(resisted.resolve("seal","guard") and resisted.captured_ids.is_empty() and resisted.enemy_hp>0
@@ -148,13 +155,17 @@ func capture_in_pack() -> void:
 	c.enemies[0].hp=1
 	c.enemies[1].hp=1
 	await tap(KEY_F9)
+	check(a.pending=="" and a.hero_order=="","Group capture is unavailable")
+	await tap(KEY_F5)
 	check(a.stage.targets[0].has_focus(),"First eligible enemy gets initial focus")
 	await point(stage_point(a,a.stage.home.foe1))
 	check(a.stage.hovered==1 and a.stage.targets[1].has_focus(),"Gold ring and keyboard focus follow the same target")
 	await tap(KEY_ENTER)
-	check(a.hero_order=="seal" and a.hero_target==1 and not a.chat.has_focus(),"Enter queues the highlighted enemy without opening chat")
+	check(a.hero_order=="attack" and a.hero_target==1 and not a.chat.has_focus(),"Enter queues the highlighted enemy without opening chat")
 	await tap(KEY_ESCAPE)
-	c.enemies[1].hp=c.enemies[1].maximum
+	for i in [1,2]:
+		c.enemies[i].hp=0
+		a.stage.targets[i].hide()
 	await tap(KEY_F9)
 	await tap(KEY_ENTER)
 	check(a.hero_target==0 and not a.chat.has_focus(),"Enter on a single eligible target leaves pet controls active")
@@ -162,19 +173,7 @@ func capture_in_pack() -> void:
 	await tap(KEY_F7)
 	await until_acted()
 	var fox := p.first_pet("fox")
-	if not check(c.captured_ids==[fox] and c.pet_mana.get(fox)==Combat.PET_MP,"Mid-pack capture adds a full MP pool"):
-		return
-	await tap(KEY_F10)
-	press(a.command_menu,"Cinder Fox   ·   Call")
-	await tap(KEY_F6)
-	press(a.command_menu,"Pounce")
-	await click_control(a.stage.targets[1])
-	await until_acted()
-	check(p.pet==fox and c.pet_mana[fox]==Combat.PET_MP-Combat.SKILL_COST,"Newly caught companion can act immediately")
-	run_roll(c,true)
-	await tap(KEY_F11)
-	await tap(KEY_F7)
-	await until_acted()
+	check(c.captured_ids==[fox] and c.pet_health[fox]==p.pet_stats(fox).max_hp and p.pet_stats(fox).level==10,"Last enemy joins at its wild level with full HP")
 	await until_revealed()
 	press(game.receipt,"Continue")
 
@@ -187,9 +186,10 @@ func run() -> void:
 	if DisplayServer.get_name()=="headless": root.size=Vector2i(800,600)
 	rules_for_packs(beastmaster())
 	var p:=traveler(0,"fox")
-	p.recruit("slime")
+	p.recruit("slime","Captured",5)
 	var fox := p.first_pet("fox")
 	var slime := p.first_pet("slime")
+	check(Combat.PetActions.learn(p,slime,1181)=="" and Combat.PetActions.learn(p,slime,1051)=="","Teach the reserve pet a spell and skill")
 	p.save_profile()
 	var elf:=traveler(1,"hare")
 	var dwarf:=traveler(2,"slime")
@@ -261,22 +261,23 @@ func run() -> void:
 	check(c.round_no==2 and a.companion=="","Return to traveler")
 	check(a.chat.text.is_empty() and a.quick.bar==0,"Fresh traveler bar after pet turn")
 	await click_control(a.commands[5])
-	press(a.command_menu,"Dew Slime   ·   Call")
+	press(a.command_menu,"Dew Slime   ·   5 MP")
 	check(p.pet==fox and a.companion==slime and a.actors.pet.model=="slime","Preview replacement without saving early")
 	await tap(KEY_ESCAPE)
 	check(p.pet==fox and a.actors.pet.model=="fox" and a.hero_order=="","Undo switches")
 	await tap(KEY_F10)
-	press(a.command_menu,"Dew Slime   ·   Call")
+	press(a.command_menu,"Dew Slime   ·   5 MP")
 	await click_control(a.commands[2])
-	press(a.command_menu,"Tidal Bell")
+	var initial_mp := p.mp
+	press(a.command_menu,"Dancing Ripple    ·    10 MP")
 	await click_control(a.stage.targets[c.first_alive()])
-	check(a.busy and p.pet==slime and c.pet_mana[slime]==6,"Switch companion and use its spell")
+	check(a.busy and p.pet==slime and p.mp==initial_mp-15,"Switch companion and use its spell")
 	await until_acted()
 	await tap(KEY_F7)
 	await click_control(a.commands[3])
-	press(a.command_menu,"Bounce")
+	press(a.command_menu,"Mischief    ·    15 MP")
 	await click_control(a.stage.targets[c.first_alive()])
-	check(c.pet_mana[slime]==3,"Pet physical skill")
+	check(p.mp==initial_mp-30,"Pet physical skill")
 	await until_acted()
 	check(a.fight.outcome=="","Pack still active")
 	run_roll(c,true)

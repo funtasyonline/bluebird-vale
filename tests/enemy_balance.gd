@@ -29,11 +29,12 @@ func traveler(job: String, level: int) -> Data:
 	p.growth[1] = level-1
 	p.hatched_species = "metal_slug"
 	p.egg_roll = p.hatched_species
-	p.recruit(p.hatched_species)
+	p.recruit(p.hatched_species,"Hatched")
 	var rank := mini(level,Data.PetStats.MAX_LEVEL)
 	p.pet_progress[p.pet].seed = 32111
-	p.reward_pet(p.pet,12 * rank * (rank-1))
-	p.pet_progress[p.pet].bond = 10
+	for i in range(1,rank):
+		p.reward_pet(p.pet,Data.PetStats.threshold(i))
+	assert(p.pet_stats(p.pet).level == rank)
 	p.rest()
 	return p
 
@@ -57,6 +58,8 @@ func _initialize() -> void:
 			var sweeps := 0
 			var opening_losses := 0
 			var rounds := 0
+			var withdrawals := 0
+			var mp_spent := 0
 			for i in trials:
 				var p := traveler(job,level)
 				var rolls := RandomNumberGenerator.new()
@@ -66,7 +69,10 @@ func _initialize() -> void:
 				var turns := 0
 				while c.outcome.is_empty() and turns < 60:
 					var target := c.first_alive(true)
-					if not c.resolve(command(c),"attack",target,target): break
+					var action := command(c)
+					var cost := c.order_cost(action)
+					if not c.resolve(action,"attack",target,target): break
+					mp_spent += cost
 					turns += 1
 				if c.outcome == "Victory":
 					wins += 1
@@ -77,10 +83,11 @@ func _initialize() -> void:
 					push_error("Invalid command or stalled fight at %s %s, sample %d" % [job,level,i])
 					quit(1)
 					return
+				if not c.withdrawn.is_empty(): withdrawals += 1
 				rounds += turns
 				total += 1
-			print("L%d %s wins %d/%d, first-turn wins %d, first-turn losses %d, mean rounds %.2f" % [
-				level,job,wins,trials,sweeps,opening_losses,float(rounds)/trials])
+			print("L%d %s wins %d/%d, first-turn wins %d, first-turn losses %d, mean rounds %.2f, mean owner MP %.2f, pet withdrawals %d" % [
+				level,job,wins,trials,sweeps,opening_losses,float(rounds)/trials,float(mp_spent)/trials,withdrawals])
 			if opening_losses or wins * 2 < trials:
 				push_error("Check opening damage and available attacks for %s at level %d" % [job,level])
 				failures += 1

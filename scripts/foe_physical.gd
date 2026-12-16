@@ -35,17 +35,28 @@ static func _arms(p) -> Array:
 	if id.is_empty(): return []
 	return p.pet_stats(id).attributes
 
-static func _weapon(p) -> Dictionary:
-	if not p.equipment.has("weapon"): return {}
-	return p.gear_item(p.equipment.weapon,p.job)
+# SkillUtils.cs:961–1221. Weapon affixes count before the 255 cap.
+static func _weapon_rank(p, skill: String, slot: String, hit := false) -> int:
+	var school := F.Gear.weapon_school(p.equipment.get(slot,""))
+	# Extra weapon attributes are read even if a matching container was
+	# absent. The hit handler tests Whip (2131), while Noravia.cs:214
+	# grants WhipSkill (34), the skill the damage handler actually reads.
+	var trained := F.rank(p,skill) if not skill.is_empty() else 0
+	if hit and skill == "whip_skill" and not p.testing_skills(): trained = 0
+	if school.is_empty(): return trained
+	if school == "fist" and skill in ["beastmaster_fist","trader_fist"]: trained = 0
+	return mini(255,trained + F.extra(p,school,[slot]))
 
 # UserInfo.CalcDamage and SkillUtils.CalculateSCWeaponDamageBonus. Existing Vale
 # items add attributes via stats(). Five is neutral after FOE's weapon −5,
 # and also represents the fighting gloves for Vale's unarmed passives.
 static func weapon_bonus(p, group := "") -> int:
-	var weapon: int = _weapon(p).get("damage",5)
+	var slot := F.weapon_slot(p)
+	var weapon := F.rating(p,slot,"damage",5)
 	var skill := _passive(p,group)
-	var bonus := int(weapon * (mini(255,F.rank(p,skill)) * float(FACTORS.get(skill,0.0))))
+	var factor: float = FACTORS.get(skill,0.02)
+	if slot=="hands" and skill!="fist": factor = 0.02
+	var bonus := int(weapon * (_weapon_rank(p,skill,slot) * factor))
 	var arms := _arms(p)
 	if not arms.is_empty():
 		bonus = int(bonus + bonus * minf(3.0,arms[2] / 400.0))
@@ -56,18 +67,20 @@ static func rating(p, group := "") -> int:
 	var base := 15 + int(strength * minf(9.0,0.1 + strength / 25.0))
 	var arms := _arms(p)
 	if not arms.is_empty(): base += int(base * (arms[0] * 0.0028))
-	return base + weapon_bonus(p,group)
+	return base + weapon_bonus(p,group) + F.extra(p,"increase_damage")
 
 static func hit_rating(p, group := "") -> int:
 	var base: int = 5 * p.stats()[1] + 7
-	var hit: int = _weapon(p).get("hit_rate",0)
+	var slot := F.weapon_slot(p)
+	var hit := F.rating(p,slot,"hit_rate")
 	var skill := _passive(p,group)
-	var bonus := int(hit * (mini(255,F.rank(p,skill)) * 0.02)) if skill != "" else 0
+	var trained := _weapon_rank(p,skill,slot,true)
+	var bonus := int(hit * (trained * 0.02))
 	var arms := _arms(p)
 	if not arms.is_empty():
-		if skill != "": bonus = int(bonus + minf(2.0,1.0 + arms[1] * 0.001))
+		if trained > 0: bonus = int(bonus + minf(2.0,1.0 + arms[1] * 0.001))
 		base += int(base * (arms[1] * 0.2 / 100.0))
-	return base + hit + bonus
+	return base + hit + bonus + F.extra(p,"increase_hit")
 
 # The stage uses two dynamic ranks instead of the server's two fixed five-seat
 # ranks. Only random follow-ups use RNG, never a row or cross preview.
@@ -169,7 +182,7 @@ static func received(c, key: String, amount: int) -> int:
 # techniques use the traveler's equipped Arms pet, including at level one.
 static func element(p, effect := "") -> String:
 	if effect in NON_ELEMENT or (effect not in ["","attack","feint"] and effect not in EFFECTS): return ""
-	return p.pet_element("combat" if effect == "unleash" else "arms")
+	return p.pet_element("combat") if effect == "unleash" else F.attack_element(p)
 
 # P, N and U in the physical skill table. Vale travelers face the enemy front
 # rank. The non-element variant uses FOE's broader row test on either rank.
@@ -186,6 +199,10 @@ static func damage(c, p, id: int, amount: int, actor := "hero", effect := "") ->
 	var defense := F.EnemyStats.defense(F.target_stats(e)) if subtract else 0
 	if qi and subtract: amount = subtract_defense(c,defense,amount)
 	amount = received(c,e.key,outgoing(c,actor,amount))
+	# Battle.cs:7604,7831,7900,8028. Even the non-elemental attacks
+	# consult the traveler's attack attribute here. Unleash uses the pet.
+	if effect != "unleash":
+		amount = int(amount + amount * (F.faith(p,F.attack_element(p)) / 6500000.0))
 	if not qi and subtract: amount = subtract_defense(c,defense,amount)
 	return maxi(1,amount)
 
@@ -299,9 +316,8 @@ static func _unleash(c, row: Dictionary, hits: Array[int]) -> void:
 		if sheet.is_empty() or (seat == 0 and c.pet_health.get(member.pet,0) <= 0): continue
 		var actor := "pet" if seat == 0 else "buddy%d" % (seat-1)
 		var id: int = hits[c.rng.randi_range(0,hits.size()-1)]
-		var hit: int = 4 * (sheet.attributes[1] + sheet.attributes[4])
-		# The first Animal Training technique unlocks Pet.cs:483–492.
-		if member.knows("whip"): hit += int(hit + F.rank(member,"animal_training") * 0.02)
+		# Pet.cs:483–492. The equipped school bonus is included in the sheet.
+		var hit: int = sheet.hit
 		var chance := F.physical_hit(accuracy(c,actor,hit),evasion(c,id),1.0)
 		if c.status(c.enemies[id].key,"mirage") or not F.chance(c.rng,chance):
 			_miss(c,row,id,actor)
@@ -345,5 +361,5 @@ static func strike(c, row: Dictionary, target: int, hits: Array[int]) -> void:
 	Mastery.physical(c,row.id,powers,hits.size())
 	if effect == "merge" and not p.testing_skills() and c.pet_health.get(p.pet,0) > 1:
 		var cost := mini(500,c.pet_health[p.pet] - 1)
-		c.pet_health[p.pet] -= cost
+		c.set_pet_hp(p,p.pet,c.pet_health[p.pet] - cost)
 		c.note("hero","pet","Merge cost your pet %d HP." % cost,"−%d" % cost)

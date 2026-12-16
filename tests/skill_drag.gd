@@ -44,7 +44,10 @@ func _field_drops(p: Data) -> void:
 	var herbs := p.herbs
 	await tap(KEY_X,true)
 	var book: Control = game.hud.panels.skill_book
-	check(_button(book,"Spiritual Lance")==null,"Hide Spiritual Lance until level 36")
+	var locked := _button(book,"Spiritual Lance")
+	check(locked!=null and locked.tooltip_text=="Requires Element Control rank 36.","Show the next school requirement")
+	await _drag_skill(locked,bar.slots[0],false)
+	check(p.bindings[0][0] == "","Cannot drag a rank-locked spell")
 	await _drag_skill(_button(book,"Element Control"),bar.slots[0],false)
 	check(p.bindings[0][0] == "","Cannot drag a learned passive")
 	await _click(book,"›")

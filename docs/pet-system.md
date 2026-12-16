@@ -1,4 +1,6 @@
-# Individual companions in Funtasy Online
+# Individual companions in Funtasy Online · Version 9 archive
+
+> For the current game, use [companion rules and training](foe-formulas/vale-pets.md). This archive records the original individual pet rollout and its historical tests.
 
 Phase 1 keeps the existing species, capture rules, artwork and battle roles. Each hatch or successful seal grants a distinct companion. The player can follow, name, feed, compare and train each one.
 

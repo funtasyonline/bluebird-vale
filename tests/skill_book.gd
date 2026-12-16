@@ -54,6 +54,9 @@ func run() -> void:
 	check(not game.hud.skills.tooltip_text.contains("Class change"),"Clear promotion cue")
 	var saved := Data.new()
 	check(saved.load_profile(0) and saved.current_class() == "Acolyte of Light","Class choice saved")
+	var revive := _button("Revive")
+	check(revive!=null and revive.tooltip_text=="Requires Light Magic rank 15."
+		and not player.can_bind(0,"cast:revive"),"Preview locked ranks without permitting shortcuts")
 	await _click("Recovery")
 	var progress_visible := false
 	for label in panels.skill_book.find_children("*","Label",true,false):
@@ -73,7 +76,9 @@ func run() -> void:
 	await _click("Choose this class")
 	await _click("Confirm")
 	check(player.current_class() == "Architect of Light" and _button("Choose this class") == null,"Advance at level 60")
-	check(_button("Holy Star")==null,"Hide unearned quest spells")
+	var star := _button("Holy Star")
+	check(star!=null and star.tooltip_text=="Win using Holy Ghost." and not player.knows("holy_star"),
+		"Show the trial for a locked quest spell")
 	await _click("Diviner")
 	check(_button("Prayer") != null,"Keep base skills after both promotions")
 	await tap(KEY_Z,true)

@@ -89,8 +89,9 @@ func _seeded_crafts() -> void:
 		expected[key] = Data.Affixes.roll(STAR,reference)
 		if not check(p.add_crafted_item(STAR,rng)==1 and p.affixes.get(key)==expected[key],
 				"Each crafted copy stores the next roll at "+key): return
-	check(expected.values().has({}) and expected.values().any(func(v): return not v.is_empty()),
-		"Exercise both empty and nonempty rolls")
+	check(expected.values().all(func(v): return v.size()==3) and expected.values().any(func(v): return not v.has("max_hp") and not v.has("max_mp"))
+		and expected.values().any(func(v): return v.has("max_hp") and v.has("max_mp")),
+		"Exercise three separate stats, including copies with neither pool and copies with both")
 	check(p.add_crafted_item("Apple",rng)==1 and p.add_stack(AMETHYST)==1 and p.affixes==expected,
 		"Ordinary materials and unrolled grants create no affix records")
 	check(p.save_profile()==OK and p.load_profile(0) and p.affixes==expected and p.bag_count(STAR)==48,

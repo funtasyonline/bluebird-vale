@@ -30,9 +30,9 @@ func setup(id:String,level:int, title := "") -> void:
 	var story:=S.label(self,Rect2(291,73,194,78),"",14,S.INK,true)
 	story.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	story.text=info.description
-	for i in 2:
-		S.label(self,Rect2(294,157+22*i,44,21),"Spell" if i else "Skill",12,S.INK)
-		S.label(self,Rect2(336,157+22*i,146,21),info.moves[i],13,S.INK,true,true)
+	var slots := preload("res://scripts/foe_pet_actions.gd").slots(id)
+	S.label(self,Rect2(289,157,198,21),"%d skill slots" % slots,13,S.INK,true,true)
+	S.label(self,Rect2(289,179,198,21),"Pets · Skills to train",12,S.INK,true)
 	S.button(self,Rect2(287,207,202,28),"Back to list",closed.emit,true)
 	for i in 2:
 		var d:=i*2-1

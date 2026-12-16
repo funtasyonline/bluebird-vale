@@ -64,19 +64,19 @@ func _column(id: String, x: int) -> Control:
 	S.label(card,Rect2(74,40,167,18),"Bond %d  ·  %s" % [stats.bond,_profile.pet_role(id).capitalize()],12,S.PALE)
 	var now_x := 148 if left else 26
 	S.label(col,Rect2(now_x,62,74,22),"Current",12,S.CREAM,true)
-	S.label(col,Rect2(2 if left else 100,62,146,22),"Growth / 6 levels",12,S.PALE,true)
+	S.label(col,Rect2(2 if left else 100,62,146,22),"Chance per roll",12,S.PALE,true)
 	for i in Data.ATTRIBUTES.size():
 		var y := 84 + i * 21
 		var gain: int = stats.potential[i]
 		var color := S.GOLD if Data.ATTRIBUTES[i] == stats.growth else Color("#82d6c1")
 		S.label(col,Rect2(now_x,y,74,21),str(stats.attributes[i]),14,S.CREAM,true,true)
-		S.label(col,Rect2(108 if left else 100,y,40,21),"+%d" % gain,13,color,true)
+		S.label(col,Rect2(108 if left else 100,y,40,21),"%d%%" % gain,13,color,true)
 		var track := ColorRect.new()
 		S.place(col,track,Rect2(12 if left else 144,y+8,92,5))
 		track.mouse_filter = MOUSE_FILTER_IGNORE
 		track.color = Color("#38516b")
 		var bar := ColorRect.new()
-		S.place(track,bar,Rect2(0,0,roundi(92.0*gain/13.0),5))
+		S.place(track,bar,Rect2(0,0,roundi(92.0*gain/100.0),5))
 		bar.mouse_filter = MOUSE_FILTER_IGNORE
 		bar.color = color
 	for i in ROLES.size():
@@ -84,7 +84,7 @@ func _column(id: String, x: int) -> Control:
 		var value := _profile.pet_effect(id,role)
 		var reason := _profile.pet_role_error(id,role)
 		var cell := S.plate(col,Rect2(i*63,214,59,38),"jade" if reason.is_empty() else "slot")
-		cell.tooltip_text = "%s bonus at this level. %s" % [role.capitalize(),"Available" if reason.is_empty() else reason]
+		cell.tooltip_text = _profile.pet_effect_note(id,role) + ("\n" + reason if reason else "")
 		S.label(cell,Rect2(0,1,59,17),role.capitalize(),11,S.PALE,true)
-		S.label(cell,Rect2(0,17,59,19),"+%d" % value,13,S.GOLD if reason.is_empty() else S.CREAM,true,true)
+		S.label(cell,Rect2(0,17,59,19),"+%d%%" % value,13,S.GOLD if reason.is_empty() else S.CREAM,true,true)
 	return col

@@ -27,7 +27,10 @@ const ITEMS := {
 	"Advanced Life Doll":{"seconds":3600,"price":8000,"uses":10,"pool":"HP","percent":25},
 	"Advanced Magic Doll":{"seconds":3600,"price":8000,"uses":10,"pool":"MP","percent":25},
 	"Lonely Life Doll":{"seconds":3600,"price":4,"uses":1,"pool":"HP","percent":25},
-	"Lonely Magic Doll":{"seconds":3600,"price":4,"uses":1,"pool":"MP","percent":25}
+	"Lonely Magic Doll":{"seconds":3600,"price":4,"uses":1,"pool":"MP","percent":25},
+	# foe.sql:3725,3875 and Scripts/Items/BumperDoll.cs:12–60.
+	"Bumper Doll":{"seconds":3600,"price":3000,"uses":6},
+	"Lonely Bumper Doll":{"seconds":3600,"price":4,"uses":1}
 }
 
 # Scripts/Items/*_OnUse checks, lines 30–42 of each stat item. The exclusions
@@ -39,7 +42,8 @@ const EXCLUSIVE := [
 	["Factor of Ocean","Enchantress Ration","Spicy Hot Pot","Witch Herb Drink"],
 	["Witch Essence","John's Stamina Drink","Spicy Hot Pot","Witch Herb Drink"],
 	["Advanced Life Doll","Lonely Life Doll"],
-	["Advanced Magic Doll","Lonely Magic Doll"]
+	["Advanced Magic Doll","Lonely Magic Doll"],
+	["Bumper Doll","Lonely Bumper Doll"]
 ]
 
 static func valid(active: Variant) -> bool:
@@ -58,12 +62,12 @@ static func valid(active: Variant) -> bool:
 static func remaining(active: Dictionary, id: String, now: int) -> int:
 	return maxi(0,active.get(id,0) - now)
 
-# The caravan uses template prices for full tools. The two single-use
-# prizes come from FOE's token draw. Vale sells them for one advanced use.
+# The caravan uses template prices for full tools. Vale sells the single-use
+# token prizes for one equivalent use of the corresponding tool.
 static func bundle_price(id: String) -> int:
 	if id.begins_with("Lonely "):
-		var advanced: Dictionary = ITEMS[id.replace("Lonely ","Advanced ")]
-		return int(advanced.price / float(advanced.uses))
+		var tool: Dictionary = ITEMS["Bumper Doll" if id == "Lonely Bumper Doll" else id.replace("Lonely ","Advanced ")]
+		return int(tool.price / float(tool.uses))
 	return ITEMS[id].price
 
 static func error(active: Dictionary, id: String, now: int) -> String:
@@ -114,11 +118,19 @@ static func max_hp(base: int, active: Dictionary, now: int) -> int:
 static func max_mp(base: int, active: Dictionary, now: int) -> int:
 	return _maximum(base,active,now,"Magic Doll")
 
+# Battle.cs:7596–7601 and LonelyDolls.cs:134–157. Both items use one timer.
+static func bumper_damage(power: int, active: Dictionary, now: int) -> int:
+	if remaining(active,"Bumper Doll",now) > 0 or remaining(active,"Lonely Bumper Doll",now) > 0:
+		return int(power / 2.0)
+	return power
+
 static func description(id: String) -> String:
 	if id not in ITEMS: return ""
 	var item: Dictionary = ITEMS[id]
 	var parts := PackedStringArray()
-	if item.has("pool"):
+	if id.ends_with("Bumper Doll"):
+		parts.append("Physical damage −50%")
+	elif item.has("pool"):
 		parts.append("Max %s +%d%%" % [item.pool,item.percent])
 	else:
 		for attribute in item.stats:

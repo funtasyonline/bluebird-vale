@@ -57,8 +57,8 @@ func _older_versions() -> void:
 	check(FileAccess.get_sha256(p.file_path())==original,"Reading v12 leaves the original file untouched")
 	check(p.save_profile()==OK and p.load_profile(0) and p._snapshot()==expected,"Upgrade v12 only once")
 	var current := _read(p)
-	check(current.get_value("traveler","version")==13 and current.get_value("traveler","buffs")=={},
-		"Write v13 even for a traveler with no active effects")
+	check(current.get_value("traveler","version")==Data.SAVE_VERSION and current.get_value("traveler","buffs")=={},
+		"Write current save schema even for a traveler with no active effects")
 
 	# A v11 slot must go through the older XP/pool migration exactly once.
 	p.slot = 2
@@ -142,7 +142,7 @@ func _invalid_saves() -> void:
 	var until := int(Time.get_unix_time_from_system())+300
 	cfg.erase_section_key("traveler","buffs")
 	check(cfg.save(other.file_path())==OK and not p.load_profile(2) and p.slot==1 and p._snapshot()==old,
-		"Require the timers field on v13 and retain the active slot")
+		"Require the timers field on current saves and retain the active slot")
 	for invalid in [[],false,{"Unknown":until},{13:until},{"Life Doll":"123"},{"Life Doll":true},
 			{"Accelerator":until,"Enhanced Accelerator":until},
 			{"Life Doll":0},{"Life Doll":-1},{"Life Doll":float(until)},{"Life Doll":until,"Magic Doll":-1}]:

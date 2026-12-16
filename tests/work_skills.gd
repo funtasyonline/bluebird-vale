@@ -119,10 +119,14 @@ func _goods(p: Data) -> void:
 	for id in ["Fish Fillet","Ginger Tea","Rice Wine","Vinegar"]:
 		check(p.add_stack(id)==1 and p.bag_slots.has(id),"Receive "+id+" in Inventory")
 	check(p.consume_work_item("Fish Fillet") and p.satiety==50 and p.hp==1,"Cooked food starts recovery")
+	p.minutes = 480
 	p.advance_time(150)
-	check(p.hp == 13,"Cooked meal finishes over time")
-	check(p.consume_work_item("Ginger Tea") and p.hp>13,"Remedies restore health")
-	check(p.consume_work_item("Rice Wine") and p.mp>0,"Brewing restores mana")
+	var con: int = p.stats()[5]
+	var recovered := 13 + int(con * 1.3) + int(con * 1.294)
+	check(p.hp == recovered and p.satiety == 48 and p.food_ticks == 0,"Cooked meal and two hours of natural recovery")
+	check(p.consume_work_item("Ginger Tea") and p.hp>recovered,"Remedies restore health")
+	var mana := p.mp
+	check(p.consume_work_item("Rice Wine") and p.mp>mana,"Brewing restores mana")
 	check(not p.consume_work_item("Vinegar") and p.quantity("Vinegar")==1,"Recipe-only supplies cannot be drunk")
 	check(_goods_in_bag(p)=={"Vinegar":1} and not p.bag_slots.has("Rice Wine"),"Empty stacks free their inventory slots")
 	p.rest()

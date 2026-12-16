@@ -11,15 +11,14 @@ const EnemyCombat = preload("res://scripts/enemy_combat.gd")
 const EnemyStats = preload("res://scripts/enemy_stats.gd")
 const Physical = preload("res://scripts/foe_physical.gd")
 const SKILL_COST := 3
-const PET_MP := Data.PetStats.BASE_MP
+const PetActions = preload("res://scripts/foe_pet_actions.gd")
 var profile: Data
 var enemies: Array[Dictionary] = []
 var party: Array[Data] = []
-var pet_mana := {}
+var withdrawn := {}
 var pet_health := {}
 var pet_sheets := {}
 var participants: Array[String] = []
-var trained_pets := {}
 var pet_rewards: Array[String] = []
 var pet_xp := {}
 var pet_updates: Array[String] = []
@@ -100,8 +99,25 @@ func _init(traveler: Data, opponent: String, count := 1, allies: Array = [], ext
 func _prepare_pet(id: String) -> void:
 	var sheet := profile.pet_stats(id)
 	pet_sheets[id] = sheet
-	pet_health[id] = sheet.max_hp
-	pet_mana[id] = sheet.max_mp
+	pet_health[id] = sheet.hp
+
+func pet_hp(owner: Data) -> int:
+	if owner.pet.is_empty(): return 0
+	if owner == profile: return pet_health.get(owner.pet,0)
+	return owner.pet_progress[owner.pet].hp
+
+func set_pet_hp(owner: Data, id: String, hp: int) -> void:
+	owner.set_pet_hp(id,hp)
+	if owner == profile: pet_health[id] = owner.pet_progress[id].hp
+
+func withdraw_pet(owner: Data) -> void:
+	var id := owner.pet
+	if id.is_empty(): return
+	var key := "pet" if owner == profile else "buddy%d"%party.find(owner)
+	set_pet_hp(owner,id,1)
+	if owner == profile: withdrawn[id] = true
+	owner.set_pet_role(id,"rest",false)
+	statuses.erase(key)
 
 func living(id: int) -> bool:
 	return id>=0 and id<enemies.size() and enemies[id].hp>0
@@ -123,10 +139,6 @@ func name_of(id: int) -> String:
 	var title: String = Data.PETS[enemies[id].species].name
 	if profile.area == "dungeon": title = Data.Areas.DUNGEON_PETS[enemies[id].species][0]
 	return title if enemies.size()==1 else "%s %d" % [title,id+1]
-
-func seal_limit(id := 0) -> int:
-	if status(enemies[id].key,"tamed"): return enemies[id].maximum
-	return floori(enemies[id].maximum * (0.6 if profile.knows("ensnare") else 0.5))
 
 func capture_chance(id: int) -> float:
 	var e := enemies[id]
@@ -161,14 +173,13 @@ func capsule_error(action: String, target: int) -> String:
 	var limit: int = Data.CAPSULES[item]
 	if not profile.can_capture(): return "Hatch your Beast Egg first."
 	if profile.bag_count(item) <= 0: return "No %s left." % profile.item_name(item)
+	if live_count() > 1: return "Leave one wild pet to capture."
 	var reason := "Choose a wild pet."
 	for e in enemies:
 		if e.hp <= 0 or (target != -1 and e.id != target): continue
 		if e.boss: reason = "Bosses cannot be captured."
 		elif e.level > limit:
 			reason = "%s works up to Lv. %d." % [profile.item_name(item),limit]
-		elif e.hp > seal_limit(e.id):
-			reason = "Weaken a pet first." if target == -1 else "Reduce this target to %d HP." % seal_limit(target)
 		else: return ""
 	return reason
 
@@ -178,9 +189,15 @@ func action_name(action: String) -> String:
 		"magic": return borrowed_spell()
 		"seal","capsule_2","capsule_3": return profile.item_name(CAPSULE_ORDERS[action])
 	if action.begins_with("cast:"): return Data.Skills.get_skill(action.substr(5)).get("name","")
+	if action.begins_with("pet:"): return PetActions.row(action.substr(4).to_int()).get("name","")
 	return action.capitalize()
 
 func target_mode(action: String) -> String:
+	if action.begins_with("pet:"):
+		match PetActions.row(action.substr(4).to_int()).get("target",""):
+			"enemy": return "enemy"
+			"ally","friendly": return "friend"
+		return "auto"
 	if action in CAPSULE_ORDERS or action in ["attack","skill","magic"]: return "enemy"
 	if action.begins_with("cast:"):
 		match Data.Skills.get_skill(action.substr(5)).get("target",""):
@@ -190,8 +207,20 @@ func target_mode(action: String) -> String:
 	return "auto"
 
 # -1 means no selection. -2 is the hero and -3/-4 identify party seats.
-func friendly_targets(action: String) -> Dictionary:
+func friendly_targets(action: String, companion := "") -> Dictionary:
 	var targets := {}
+	if action.begins_with("pet:"):
+		var kind: String = PetActions.row(action.substr(4).to_int()).get("target","")
+		for i in range(party.size()+1):
+			var owner := profile if i == 0 else party[i-1]
+			if owner.hp <= 0: continue
+			if kind in ["ally","friendly"]:
+				targets[-2-i] = "%s · %d/%d HP" % [owner.hero_name,owner.hp,owner.max_hp()]
+			var id := companion if i == 0 and companion != "" else owner.pet
+			if kind == "friendly" and id != "":
+				var sheet := owner.pet_stats(id)
+				targets[-5-i] = "%s · %d/%d HP" % [owner.pet_name(id),sheet.hp,sheet.max_hp]
+		return targets
 	var row := Data.Skills.get_skill(action.trim_prefix("cast:"))
 	if row.is_empty(): return targets
 	for i in range(party.size()+1):
@@ -217,7 +246,7 @@ func battle_mana(row: Dictionary) -> int:
 	return Data.Skills.mana(profile,row)
 
 func _basic_cost() -> int:
-	# Apprentice attacks, borrowed spells and pet commands share one cost.
+	# Apprentice attacks and borrowed spells share one cost.
 	return 0 if profile.testing_skills() else SKILL_COST
 
 func _cast_error(action: String, target: int) -> String:
@@ -261,36 +290,22 @@ func _cast_error(action: String, target: int) -> String:
 	return ""
 
 func escape_chance() -> int:
-	return clampi(38 + 4 * int(profile.stats()[4]),10,95)
+	var dex := 0
+	for e in enemies:
+		if e.hp > 0: dex += e.attributes[1]
+	var ratio := float(profile.stats()[1]) / maxi(1,int(dex / float(maxi(1,live_count()))))
+	var chance := 0.05 + ratio / 2.0
+	if chance > 0.75: chance = 0.75 + ratio / 10.0
+	return mini(98,roundi(100.0 * chance))
 
 func following(action: String) -> String:
 	return action.trim_prefix("call:") if action.begins_with("call:") else profile.pet
 
-func soul_rounds_left() -> int:
-	return maxi(0, Data.PetStats.SOUL_ROUNDS - round_no + 1)
-
 func active_support(owner: Data, role: String) -> String:
-	if role == "soul" and soul_rounds_left() == 0: return ""
 	return owner.active_pet(role)
 
 func physical_element(owner: Data, effect := "") -> String:
 	return Physical.element(owner,effect)
-
-func support_bonus(owner: Data, role: String, foe: int) -> int:
-	var id := active_support(owner,role)
-	if id.is_empty(): return 0
-	var amount := owner.pet_effect(id,role)
-	# Arms already sets the attack's FOE multiplier. Its flat bonus does
-	# not get an additional bonus from the legacy pet spell chart.
-	if role == "arms": return amount
-	var element := owner.pet_element(role)
-	var opposing: String = Data.PETS[enemies[foe].species].element
-	if role == "magic":
-		if owner.pet_stats(id).strong_against == opposing:
-			amount = roundi(amount * (1.0 + Data.PetStats.ELEMENT_BONUS / 100.0))
-	elif element == opposing:
-		amount = roundi(amount * 1.5)
-	return amount
 
 func wild_casts(id: int) -> bool:
 	# Only species with magic in their template can cast the local moves.
@@ -310,7 +325,9 @@ func unavailable(action: String, target := -1) -> String:
 		var id := following(action)
 		if id not in profile.roster or not profile.can_recruit(): return "Companion unavailable."
 		if id==profile.pet: return "Already fighting."
-		return ""
+		if id in withdrawn: return "This pet has withdrawn for this battle."
+		if profile.mp < order_cost(action): return "Need %d MP to call." % order_cost(action)
+		return profile.pet_role_error(id,"combat")
 	match action:
 		"skill","magic":
 			if action == "magic" and borrowed_spell() == "": return "Assign a pet to Magic first."
@@ -326,18 +343,43 @@ func unavailable(action: String, target := -1) -> String:
 func allowed(action: String) -> bool:
 	return unavailable(action).is_empty()
 
-func pet_error(id: String, action: String) -> String:
-	if id not in profile.roster: return "Companion unavailable."
-	if action not in ["attack","guard","skill","magic"]: return "Choose an action for your pet."
-	if action in ["skill","magic"] and pet_mana.get(id,0)<_basic_cost(): return "Your pet needs 3 MP."
+func order_cost(action: String) -> int:
+	if profile.testing_skills(): return 0
+	if action.begins_with("call:"): return profile.pet_progress[following(action)].level
+	if action == "skill" and profile.job == "Soldier": action = "cast:impact"
+	if action.begins_with("cast:"): return battle_mana(Data.Skills.get_skill(action.substr(5)))
+	if action in ["skill","magic"]: return _basic_cost()
+	if action.begins_with("pet:"): return PetActions.row(action.substr(4).to_int()).get("cost",0)
+	return 0
+
+func pet_choices(id: String, kind: String) -> Array[String]:
+	var choices: Array[String] = []
+	if id not in profile.roster: return choices
+	var skills: Array = PetActions.offered(profile,id) if profile.testing_skills() else profile.pet_progress[id].skills
+	for skill in skills:
+		var row := PetActions.row(skill)
+		if row.get("battle",false) and row.kind == kind: choices.append("pet:%d"%skill)
+	return choices
+
+func pet_error(id: String, action: String, target := -1, order := "") -> String:
+	if id not in profile.roster or id in withdrawn: return "Companion unavailable."
+	if action in ["attack","guard"]: return ""
+	if not action.begins_with("pet:") or not action.substr(4).is_valid_int(): return "Choose an action for your pet."
+	var reason := PetActions.battle_error(self,id,action.substr(4).to_int(),target)
+	if not reason.is_empty(): return reason
+	var cost := order_cost(order) + order_cost(action)
+	if profile.mp < cost: return "Both orders need %d MP. You have %d." % [cost,profile.mp]
 	return ""
 
 func note(actor: String, target: String, text: String, amount := "", effect := "") -> void:
 	var vitals: Dictionary = {"hero":profile.hp}
 	for e in enemies: vitals[e.key] = e.hp
-	for i in party.size(): vitals["ally%d"%i] = party[i].hp
+	vitals.pet = pet_hp(profile)
+	for i in party.size():
+		vitals["ally%d"%i] = party[i].hp
+		vitals["buddy%d"%i] = pet_hp(party[i])
 	events.append({"actor":actor,"target":target,"text":text,"amount":amount,"effect":effect,
-		"pet":profile.pet,"pet_hp":pet_health.get(profile.pet,0),"pet_mp":pet_mana.get(profile.pet,0),
+		"pet":profile.pet,"pet_hp":vitals.pet,
 		"hp":profile.hp,"mp":profile.mp,"max_hp":profile.max_hp(),"max_mp":profile.max_mp(),"vitals":vitals})
 
 func hurt(actor: String, id: int, power: int, verb: String, spare := false, effect := "") -> void:
@@ -345,6 +387,7 @@ func hurt(actor: String, id: int, power: int, verb: String, spare := false, effe
 	var before: int = foe.hp
 	foe.hp = maxi(1 if spare else 0,before-power)
 	var dealt: int = before-foe.hp
+	if actor != "pet" and status(foe.key,"infested"): PetActions.leech(self,id,power)
 	note(actor,foe.key,"%s hit %s for %d." % [verb,name_of(id),dealt],"−%d"%dealt,effect)
 
 func mark_melee(attack: String, defense: String) -> void:
@@ -361,7 +404,10 @@ func basic_power(owner: Data) -> int:
 	# Apprentices need small, predictable hits for their first captures.
 	if owner.level >= 10: return 5 + Physical.rating(owner)
 	var strength: int = owner.stats()[0]
-	return 4 + int(strength / 3.0) + owner.level + Physical.weapon_bonus(owner)
+	var base := 4 + int(strength / 3.0) + owner.level
+	var arms := owner.active_pet("arms")
+	if arms != "": base += int(base * owner.pet_stats(arms).attributes[0] * 0.0028)
+	return base + Physical.weapon_bonus(owner) + F.extra(owner,"increase_damage")
 
 func _dodged(actor: String, target: int) -> bool:
 	var e := enemies[target]
@@ -371,11 +417,7 @@ func _dodged(actor: String, target: int) -> bool:
 	if e.level >= 10 or status(actor,"accuracy") or status(e.key,"exposed") or status(actor,"blinded"):
 		var owner := profile
 		if actor.begins_with("ally"): owner = party[int(actor.trim_prefix("ally"))]
-		if actor.begins_with("buddy"): owner = party[int(actor.trim_prefix("buddy"))]
 		var hit := float(Physical.hit_rating(owner))
-		if actor == "pet" or actor.begins_with("buddy"):
-			var attrs: Array = owner.pet_stats(owner.pet).attributes
-			hit = 4.0 * (attrs[1] + attrs[4])
 		hit = Physical.accuracy(self,actor,hit)
 		if F.chance(rng,F.physical_hit(hit,Physical.evasion(self,target))): return false
 	else:
@@ -384,7 +426,6 @@ func _dodged(actor: String, target: int) -> bool:
 	return true
 
 func _traveler_hit(owner: Data, actor: String, target: int, power: int, verb: String, spare := false, effect := "") -> bool:
-	var role := "arms" if effect == "" else "magic"
 	var e := enemies[target]
 	var attack := physical_element(owner) if effect == "" else ""
 	if effect == "" and not status(actor,"sure_hit") and _dodged(actor,target):
@@ -399,14 +440,15 @@ func _traveler_hit(owner: Data, actor: String, target: int, power: int, verb: St
 			power = Physical.outgoing(self,actor,power)
 			power = int(power * F.factor(self,e.key,"sundered"))
 		else:
+			var magic := active_support(owner,"magic")
+			if magic != "":
+				var matching := effect != "fire" or owner.pet_element("magic") == "Fire"
+				power = int(power * F.pet_multiplier(owner.pet_stats(magic).attributes[2],matching))
 			power = F.spell_attack(self,actor,power)
 		if not status(actor,"counter"): power = maxi(1,power - maxi(0,floori((e.level-9)/6.0)))
 		if effect != "": power = F.spell_defense(self,e.key,power)
-	var boost := support_bonus(owner,role,target)
-	if boost > 0:
-		verb += " (+%d %s)" % [boost,role.capitalize()]
-	if actor == "hero" and effect == "" and not spare: Mastery.attack(self,power+boost)
-	hurt(actor,target,power+boost,verb,spare,effect)
+	if actor == "hero" and effect == "" and not spare: Mastery.attack(self,power)
+	hurt(actor,target,power,verb,spare,effect)
 	if effect == "": mark_melee(attack,F.enemy_element(e))
 	return true
 
@@ -421,14 +463,17 @@ func resolve(action: String, pet_action := "", target := 0, pet_target := 0) -> 
 	if aimed and target == -1: return false
 	var companion := following(action)
 	if action!="timeout" and companion!="":
-		if pet_error(companion,pet_action)!="": return false
-		if pet_action!="guard" and not living(pet_target): return false
+		if pet_error(companion,pet_action,pet_target,action)!="": return false
+		match target_mode(pet_action):
+			"enemy":
+				if not living(pet_target): return false
+			"friend":
+				if pet_target not in friendly_targets(pet_action,companion): return false
 	events.clear()
 	if action != "timeout" and statuses.get("hero",{}).get("hidden",{}).get("break_on_action",false):
 		statuses.hero.erase("hidden")
 	var stats := profile.stats()
 	var protection := 0
-	var intercept := 0
 	if action.begins_with("cast:"):
 		var row := Data.Skills.get_skill(action.substr(5))
 		if not profile.testing_skills():
@@ -444,6 +489,7 @@ func resolve(action: String, pet_action := "", target := 0, pet_target := 0) -> 
 		if not outcome.is_empty(): return true
 	if action.begins_with("call:"):
 		if not profile.set_pet_role(companion,"combat",false): return false
+		profile.mp -= order_cost(action)
 		statuses.erase("pet")
 		note("hero","hero","Called %s."%profile.pet_name(companion),"Switch","swap")
 	match action:
@@ -458,7 +504,7 @@ func resolve(action: String, pet_action := "", target := 0, pet_target := 0) -> 
 		"seal","capsule_2","capsule_3":
 			var e := enemies[target]
 			var success := F.chance(rng,capture_chance(target))
-			if success and not profile.recruit(e.species): return false
+			if success and not profile.recruit(e.species,"Captured",e.level): return false
 			Mastery.capture(self,e.level,success)
 			if success:
 				profile._take_stack(CAPSULE_ORDERS[action])
@@ -503,42 +549,34 @@ func resolve(action: String, pet_action := "", target := 0, pet_target := 0) -> 
 			if helper != "" and helper not in participants: participants.append(helper)
 	if action!="timeout" and companion!="" and live_count()>0:
 		if pet_action=="guard":
-			intercept = pet_sheets[companion].guard
+			grant("pet","defend",1)
 			note("pet","pet","%s defended."%profile.pet_name(companion),"Defend","guard")
 		else:
-			if not living(pet_target): pet_target = first_alive()
-			if pet_action in ["skill","magic"]:
-				pet_mana[companion] -= _basic_cost()
-				if pet_action=="skill": protection+=1
-			_pet_attack(profile,"pet",pet_target,pet_action)
+			if target_mode(pet_action) == "enemy" and not living(pet_target): pet_target = first_alive()
+			if pet_action=="attack":
+				PetActions.basic(self,profile,"pet",pet_target)
+			else:
+				var skill := pet_action.substr(4).to_int()
+				if companion != profile.pet or not PetActions.battle_error(self,companion,skill,pet_target).is_empty() or profile.mp < order_cost(pet_action):
+					note("hero","hero","Pet order cancelled. No MP spent.","Cancelled","miss")
+				else:
+					var first := events.size()
+					profile.mp -= order_cost(pet_action)
+					PetActions.cast(self,companion,skill,pet_target)
+					if not outcome.is_empty(): return true
+					var move := PetActions.row(skill)
+					for i in range(first,events.size()):
+						var event := events[i]
+						if event.actor != "pet" or event.effect == "miss": continue
+						event.pet_move = profile.pet_species(companion)
+						event.pet_magic = move.kind == "magic"
+						if not event.has("element"): event.element = move.get("element",Data.PETS[event.pet_move].element)
 	if action!="timeout": _party_attacks()
-	if live_count()>0: _counter(protection,intercept)
+	if live_count()>0: _counter(protection)
 	if outcome == "" and live_count()>0: _tick_effects()
 	if outcome == "" and live_count() == 0: _reward()
 	elif outcome == "": round_no += 1
 	return true
-
-func _pet_attack(owner: Data, actor: String, target: int, action: String) -> void:
-	var sheet: Dictionary = pet_sheets[owner.pet] if owner == profile else owner.pet_stats(owner.pet)
-	var power: int = sheet[action]
-	if action != "magic" and _dodged(actor,target):
-		if action=="skill": _pet_fx(owner.pet_species(owner.pet),false)
-		return
-	if action != "magic":
-		power = int(power * F.factor(self,actor,"attack"))
-		power = int(power * F.factor(self,enemies[target].key,"sundered"))
-	var verb := owner.pet_name(owner.pet)
-	if action != "attack":
-		verb = sheet.moves[int(action == "magic")]
-	if action == "magic" and Data.PETS[enemies[target].species].element == sheet.strong_against:
-		power = roundi(power * (1.0 + Data.PetStats.ELEMENT_BONUS / 100.0))
-		verb += " (effective)"
-	if rng.randi_range(1,100) <= sheet.crit:
-		power = roundi(power * 1.5)
-		verb += " (critical)"
-	if actor == "pet" and action != "magic": Mastery.pet_hit(self,power)
-	hurt(actor,target,power,verb,false,"magic" if action=="magic" else "")
-	if action in ["skill","magic"]: _pet_fx(owner.pet_species(owner.pet),action=="magic")
 
 func _pet_fx(model: String, spell: bool) -> void:
 	events[-1].pet_move=model
@@ -558,23 +596,34 @@ func _party_attacks() -> void:
 		else:
 			_traveler_hit(member,key,first_alive(true),basic_power(member),member.hero_name)
 		if member.pet!="" and live_count()>0:
-			_pet_attack(member,"buddy%d"%i,first_alive(true),"attack")
+			PetActions.basic(self,member,"buddy%d"%i,first_alive(true))
 
 func _tick_effects() -> void:
 	for e in enemies:
-		if not living(e.id): continue
+		if not living(e.id) or status(e.key,"fooled"): continue
 		if status(e.key,"doom") and statuses[e.key].doom.turns == 1:
 			hurt("hero",e.id,e.hp,"Death Toll",false,"magic")
 		elif status(e.key,"poison"):
-			hurt("hero",e.id,status(e.key,"poison"),"Poison",false,"magic")
+			var from_pet: bool = statuses[e.key].poison.get("pet_source",false)
+			hurt("pet" if from_pet else "hero",e.id,PetActions.poison_damage(self,e.key),"Poison",from_pet,"magic")
 	for seat in range(party.size()+1):
 		var key := Techniques.friend_key(seat)
 		var member := profile if seat == 0 else party[seat-1]
+		var pet_key := "pet" if seat == 0 else "buddy%d"%(seat-1)
+		if member.pet != "" and status(pet_key,"regen"):
+			var old := pet_hp(member)
+			set_pet_hp(member,member.pet,old + status(pet_key,"regen"))
+			var healed := pet_hp(member) - old
+			if healed > 0: note(pet_key,pet_key,"%s recovered %d HP."%[member.pet_name(member.pet),healed],"+%d"%healed)
 		if member.hp <= 0 or member.hp >= member.max_hp(): continue
 		var regen := status(key,"regen") + ceili(member.max_hp()*status(key,"regen_percent")*.01)
 		if regen > 0: Techniques.heal(self,seat,regen,"Regeneration",key)
 	for key in statuses:
 		var active: Dictionary = statuses[key]
+		# Battle.cs:6480–6505 runs only FinishFool on a fooled turn.
+		if active.has("fooled"):
+			active.erase("fooled")
+			continue
 		for effect in active.keys():
 			if active[effect].turns > 0:
 				active[effect].turns -= 1
@@ -616,29 +665,82 @@ func _blocked(e: Dictionary, owner: Data, key: String, protecting: bool) -> bool
 		hurt(key,e.id,8 * (20 + 2 * int(item.get("equip_level",0)) + 3 * shield),"Shield Strike")
 	return true
 
-func _counter(protection: int, intercept: int) -> void:
+# Ordinary enemy damage follows Battle.cs:7490–7638. Combat pets have
+# their own dodge, element and defense, independent of their owner's gear.
+func _hit_pet(e: Dictionary, owner: Data, key: String, spell: bool) -> void:
+	var id := owner.pet
+	var sheet := owner.pet_stats(id)
+	var element := owner.pet_element("combat")
+	var damage: int
+	if spell:
+		var intel: int = e.attributes[2]
+		damage = int((6 + 2 * intel) * F.element(e.element,element))
+		damage = F.spell_attack(self,e.key,damage)
+		damage = int(damage - damage * minf(0.12,F.resistance(intel,sheet)))
+		damage = F.spell_defense(self,key,damage)
+	else:
+		var hit := Physical.accuracy(self,e.key,e.hit)
+		var evade := Physical.modified_evasion(self,key,sheet.dodge)
+		if not status(e.key,"sure_hit") and not F.chance(rng,F.physical_hit(hit,evade)):
+			note(e.key,key,owner.pet_name(id) + " evaded the attack.","Miss","miss")
+			return
+		damage = int(EnemyCombat.melee_power(e) * F.element(e.element,element))
+		if e.id < Techniques.front_size(enemies.size()): damage = int(damage * 1.2)
+		damage = Physical.received(self,key,Physical.outgoing(self,e.key,damage))
+		if not status(e.key,"counter"): damage = Physical.subtract_defense(self,sheet.defense,damage)
+	var pressure := maxf(1.0,enemies.size() / float(1 + party.size()))
+	damage = maxi(1,ceili(damage / pressure))
+	var remaining := pet_hp(owner) - damage
+	if remaining <= 0: withdraw_pet(owner)
+	else: set_pet_hp(owner,id,remaining)
+	var line := "%s hit %s for %d."%[name_of(e.id),owner.pet_name(id),damage]
+	if remaining <= 0: line += " %s withdrew at 1 HP."%owner.pet_name(id)
+	note(e.key,key,line,"−%d"%damage,"magic" if spell else "")
+	if spell: _pet_fx(e.species,true)
+	else: mark_melee(e.element,element)
+
+func _treachery(e: Dictionary) -> bool:
+	if not status(e.key,"treachery") or live_count() < 2 or not F.chance(rng,0.65): return false
+	var others := enemies.filter(func(other): return other.id != e.id and other.hp > 0)
+	var other: Dictionary = others[rng.randi_range(0,others.size()-1)]
+	var hit := Physical.accuracy(self,e.key,e.hit)
+	var evade := Physical.modified_evasion(self,other.key,other.dodge)
+	if not F.chance(rng,F.physical_hit(hit,evade)):
+		note(e.key,other.key,name_of(other.id)+" dodged Treachery.","Miss","miss")
+		return true
+	var power := int(EnemyCombat.melee_power(e) * F.element(e.element,other.element))
+	power = Physical.received(self,other.key,Physical.outgoing(self,e.key,power))
+	hurt(e.key,other.id,maxi(1,Physical.subtract_defense(self,other.defense,power)),"Treachery")
+	return true
+
+func _counter(protection: int) -> void:
 	for e in enemies:
 		if e.hp<=0: continue
-		if status(e.key,"stun") or status(e.key,"bribed"):
-			note(e.key,e.key,name_of(e.id)+" skipped a turn.","Stunned" if status(e.key,"stun") else "Bribed","miss")
+		if status(e.key,"stun") or status(e.key,"fooled"):
+			var reason := "Fooled" if status(e.key,"fooled") else "Stunned"
+			note(e.key,e.key,name_of(e.id)+" skipped a turn.",reason,"miss")
 			continue
 		if status(e.key,"scared") and Techniques.Effects.fear_turn(self,e): continue
-		if status(e.key,"treachery") and live_count() > 1:
-			for other in enemies:
-				if other.id != e.id and other.hp > 0:
-					hurt(e.key,other.id,EnemyCombat.melee_power(e),"Treachery")
-					break
-			continue
-		var recipients := []
-		if not status("hero","hidden"): recipients.append(-1)
-		for i in party.size():
-			if party[i].hp>0: recipients.append(i)
+		if _treachery(e): continue
+		# 0–2 are travelers, 3–5 are their respective combat pets.
+		var recipients: Array[int] = []
+		for seat in range(party.size()+1):
+			var member := profile if seat == 0 else party[seat-1]
+			if member.hp <= 0: continue
+			if not status(Techniques.friend_key(seat),"hidden"): recipients.append(seat)
+			var pet_key := "pet" if seat == 0 else "buddy%d"%(seat-1)
+			if member.pet != "" and not status(pet_key,"hidden"): recipients.append(3+seat)
 		if recipients.is_empty():
 			note(e.key,e.key,name_of(e.id)+" could not find a target.","Hidden","miss")
 			continue
-		var index: int = recipients[(round_no+e.id-1)%recipients.size()]
+		if recipients.size() > 1 and status(e.key,"bribed"): recipients.erase(0)
+		var chosen := recipients[0] if recipients.size() == 1 else recipients[rng.randi_range(0,recipients.size()-1)]
+		var index := chosen % 3 - 1
 		var spell := wild_casts(e.id)
 		var recipient := profile if index<0 else party[index]
+		if chosen >= 3:
+			_hit_pet(e,recipient,"pet" if index < 0 else "buddy%d"%index,spell)
+			continue
 		var key := Techniques.friend_key(index+1)
 		# Battle.cs checks accuracy and computes damage against the original
 		# target before a successful Protection sends half to the shield user.
@@ -657,26 +759,9 @@ func _counter(protection: int, intercept: int) -> void:
 				hurt(key,e.id,status(key,"thorns"),"Flame Shield",false,"fire")
 				events[-1].element = "Fire"
 				continue
-		var role := "soul" if spell else "armor"
 		if base == 0: base = EnemyCombat.incoming(self,e,recipient,key,spell)
-		var unblocked := maxi(1,base-(protection if index<0 else 0))
-		var reduced := mini(unblocked-1,support_bonus(recipient,role,e.id))
-		var damage := unblocked - reduced
+		var damage := maxi(1,base-(protection if index<0 else 0))
 		var cover := ""
-		if reduced > 0: cover = " %s blocked %d." % [role.capitalize(),reduced]
-		if index < 0 and intercept > 0:
-			# Only transfer damage that would actually land. A tired pet can
-			# always hold its attack for a capture, even at its last HP.
-			var taken := mini(intercept, mini(damage-1, pet_health[profile.pet]-1))
-			if taken > 0:
-				var attrs: Array = pet_sheets[profile.pet].attributes
-				var evade: float = (attrs[1] + attrs[4]) * F.factor(self,"pet","evasion")
-				var hit: float = e.hit
-				if not status("pet","evasion") or F.chance(rng,F.physical_hit(hit,evade)):
-					pet_health[profile.pet] -= taken
-				else: cover += " Pet evaded the redirected hit."
-				damage -= taken
-				cover += " %s guarded %d." % [profile.pet_name(profile.pet),taken]
 		recipient.hp = maxi(0,recipient.hp-damage)
 		var attack := name_of(e.id)
 		if spell: attack += "'s " + Data.PETS[e.species].moves[1]
@@ -685,7 +770,9 @@ func _counter(protection: int, intercept: int) -> void:
 			cover += " Weakened for two turns."
 		note(e.key,key,"%s hit %s for %d."%[attack,recipient.hero_name,damage] + cover,"−%d"%damage,"magic" if spell else "")
 		if spell: _pet_fx(e.species,true)
-		else: mark_melee(e.element,recipient.pet_element("armor"))
+		else: mark_melee(e.element,F.defense_element(recipient))
+		if recipient.hp <= 0 and not PetActions.sacrifice(self,recipient,key):
+			recipient.pet_defeat()
 		if profile.hp<=0:
 			outcome="Defeated"
 			if bull_trial: Data.Stories.bull_result(profile,outcome)
@@ -706,14 +793,16 @@ func _reward() -> void:
 	xp_awarded = payout.xp
 	profile.gion_coins += payout.coins
 	var collector: Data = Rewards.collector(self)
-	var pet_award := 0
+	var pet_award := {}
+	for role in ["combat","arms","armor","magic","soul"]:
+		var id := profile.active_pet(role)
+		if id != "": pet_award[id] = profile.pet_battle_xp(id,enemies,start_level)
 	for e in enemies:
 		if e.fled: continue
 		if not e.sealed and e.species not in profile.dolls:
 			profile.dolls.append(e.species)
 			discoveries.append(Data.PETS[e.species].name)
 			note("hero","hero",Data.PETS[e.species].name+" doll added to your album.")
-		pet_award += 12 if e.level < 10 else e.level*6
 	for title in Data.Profession.complete_trials(profile,moves_used):
 		quest_updates.append("Learned "+title)
 		note("hero","hero","Class quest complete · Learned " + title)
@@ -754,17 +843,17 @@ func _reward() -> void:
 			mastery_levels[key] = rank
 			note("hero","hero","%s reached rank %d." % [str(key).capitalize(),rank])
 
-func _reward_pets(quest_credit: Dictionary, amount: int) -> void:
-	var recipients := participants.duplicate()
+func _reward_pets(quest_credit: Dictionary, awards: Dictionary) -> void:
+	var recipients := awards.keys()
 	for id in quest_credit:
 		if id not in recipients: recipients.append(id)
 	for id in recipients:
 		var old: Dictionary = profile.pet_progress[id].duplicate()
-		var leveled: bool = id in participants and profile.reward_pet(id,amount)
+		if id in awards: profile.pet_victory(id,rng)
+		var leveled: bool = id in awards and profile.reward_pet(id,awards[id])
+		pet_health[id] = profile.pet_progress[id].hp
 		var trained: Dictionary = profile.pet_progress[id]
 		var sources := PackedStringArray()
-		if id in trained_pets and Data.PetStats.add_bond(trained,1,"Training") > 0:
-			sources.append("Training")
 		if id in quest_credit and Data.PetStats.add_bond(trained,2,quest_credit[id]) > 0:
 			sources.append(quest_credit[id])
 		var line := profile.pet_name(id)

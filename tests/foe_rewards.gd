@@ -12,6 +12,8 @@ class Rolls:
 		return values.pop_front()
 
 class Trader:
+	var equipment := {}
+	var affixes := {}
 	var level := 10
 	var gion_coins := 0
 	var rank: int
@@ -113,6 +115,15 @@ func _party() -> void:
 	var c := _fight(10)
 	# Pay 3 x 10, then 3 x 50, then the ordinary 50.
 	check(Rewards.calculate(c,1.0,1.0).coins == 230,"Pay the collector from each running subtotal")
+	c = _fight(1)
+	c.profile.equipment = {"necklace":"Chain of Dragon","weapon":"World No.1 Abacus"}
+	c.profile.affixes = {"@Chain of Dragon":{"better_loot":50},"@World No.1 Abacus":{"collecting":25}}
+	# Base cash 15 + 60, then floor(15 × 1.25) + floor(75 × 1.25).
+	check(Rewards.calculate(c,1.0,1.0).coins == 186,"Cash gear applies per enemy, Collecting bonuses apply to each subtotal")
+	c = _fight(25,[Trader.new(1)])
+	c.party[0].equipment.weapon = "World No.1 Abacus"
+	c.party[0].affixes["@World No.1 Abacus"] = {"collecting":25}
+	check(Rewards.collector(c)==c.party[0],"Collecting gear also contributes to party selection")
 	c = _fight(2,[Trader.new(2)])
 	check(Rewards.collector(c) == c.profile,"A tied ally keeps the first collector")
 	check(Rewards.calculate(c,1.0,1.0).coins == 85,"Two shares of 5 and 25, plus base 25")

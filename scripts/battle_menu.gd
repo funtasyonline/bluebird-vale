@@ -40,27 +40,18 @@ func _focus_first() -> void:
 			b.grab_focus()
 			break
 
-func show_list(key: String, fight: Combat, pet: String) -> void:
+func show_list(key: String, fight: Combat, pet: String, hero_order := "") -> void:
 	round_no = fight.round_no
 	companion = pet!=""
-	if not companion and key in ["skills","magic"]:
-		_traveler_list(key,fight)
+	if key in ["skills","magic"]:
+		if companion: _pet_list(key,fight,pet,hero_order)
+		else: _traveler_list(key,fight)
 		_focus_first()
 		return
 	var p := fight.profile
 	var capsules := Combat.CAPSULE_ORDERS.keys().filter(func(order): return p.bag_count(Combat.CAPSULE_ORDERS[order]) > 0)
 	_open(TITLES[key],WIDTH,{"magic":150,"skills":150,"pets":min(345,90+32*p.roster.size()),"bag":139 + 67*capsules.size()}[key])
 	match key:
-		"skills","magic":
-			var spell := key=="magic"
-			var id := "magic" if spell else "skill"
-			var sheet: Dictionary = fight.pet_sheets[pet]
-			var move: String = sheet.moves[int(spell)]
-			var effect := "%d damage and 1 protection." % sheet.skill
-			if spell:
-				effect = "%d %s damage. +%d%% vs %s." % [sheet.magic,Data.PETS[p.pet_species(pet)].element,Data.PetStats.ELEMENT_BONUS,sheet.strong_against]
-			row(32,id,move,"Free" if p.testing_skills() else "3 MP",effect,fight.pet_error(pet,id))
-			hint(110,"%s   ·   %d / %d MP" % [p.pet_name(pet),fight.pet_mana[pet],sheet.max_mp],S.GOLD)
 		"bag":
 			row(32,"herb","Field herb","× %d"%p.herbs,"Restore up to 18 HP.",fight.unavailable("herb"))
 			for i in capsules.size():
@@ -84,19 +75,55 @@ func show_list(key: String, fight: Combat, pet: String) -> void:
 				scroll.add_child(rows)
 				for i in p.roster.size():
 					var id: String = p.roster[i]
-					var b := choice(Rect2(12,33+41*i,226,35),p.pet_name(id)+("   ·   Active" if id==p.pet else "   ·   Call"),"call:"+id)
+					var b := choice(Rect2(12,33+41*i,226,35),p.pet_name(id)+("   ·   Active" if id==p.pet else "   ·   %d MP"%fight.order_cost("call:"+id)),"call:"+id)
 					b.reparent(rows,false)
 					b.clip_text = true
 					b.custom_minimum_size=Vector2(216,30)
 					var sheet: Dictionary = fight.pet_sheets[id]
 					var species: Dictionary = Data.PETS[p.pet_species(id)]
-					b.tooltip_text = "%s   ·   %s\nLv. %d   ·   %s   ·   %d HP   ·   %d MP\nAttack %d   ·   Guard %d   ·   Spell %d" % [
-						p.pet_name(id),species.name,sheet.level,species.element,fight.pet_health[id],fight.pet_mana[id],sheet.attack,sheet.guard,sheet.magic]
+					b.tooltip_text = "%s   ·   %s   ·   Lv. %d   ·   %s\nHP %d/%d   ·   DMG %d   ·   DEF %d" % [
+						p.pet_name(id),species.name,sheet.level,species.element,fight.pet_health[id],sheet.max_hp,sheet.damage,sheet.defense]
 					if id in p.pet_roles.values():
 						b.tooltip_text += "\nCalling ends the %s function." % p.pet_role(id).capitalize()
-					b.disabled=id==p.pet
+					var reason := fight.unavailable("call:"+id)
+					b.disabled = not reason.is_empty()
+					if b.disabled: b.tooltip_text += "\n"+reason
 				hint(int(size.y)-49,"Switching uses your action. Choose the new pet’s move next.",S.GOLD)
 	_focus_first()
+
+func _pet_list(key: String, fight: Combat, pet: String, order: String) -> void:
+	var p := fight.profile
+	var moves := fight.pet_choices(pet,"magic" if key == "magic" else "skill")
+	var mana := maxi(0,p.mp - fight.order_cost(order))
+	var height := mini(maxi(1,moves.size()),MAX_ROWS)*ROW_HEIGHT
+	_open("%s   ·   %d MP left"%[TITLES[key],mana],LIST_WIDTH,height+106)
+	if moves.is_empty():
+		hint(35,"No learned %ss here."%TITLES[key].to_lower(),S.GOLD)
+		hint(76,"Open Pets (P) in the field and choose Skills to train your pet.")
+		return
+	var scroll := ScrollContainer.new()
+	S.place(self,scroll,Rect2(9,32,LIST_WIDTH-18,height))
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = true
+	var list := VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(list)
+	var info := S.label(self,Rect2(13,height+36,LIST_WIDTH-26,61),"",12,S.GOLD)
+	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	for action in moves:
+		var move := Combat.PetActions.row(action.substr(4).to_int())
+		var reason := fight.pet_error(pet,action,-1,order)
+		var cost := fight.order_cost(action)
+		var b := choice(Rect2(),"%s    ·    %d MP"%[move.name,cost],action)
+		b.reparent(list,false)
+		b.custom_minimum_size.y = ROW_HEIGHT-4
+		b.disabled = not reason.is_empty()
+		b.tooltip_text = reason if b.disabled else move.description
+		b.accessibility_description = b.tooltip_text
+		var show_note := func(): info.text = b.tooltip_text
+		b.focus_entered.connect(show_note)
+		b.mouse_entered.connect(show_note)
+		if choices.size()==1: show_note.call()
 
 func _traveler_list(key: String, fight: Combat) -> void:
 	var p := fight.profile
@@ -112,7 +139,7 @@ func _traveler_list(key: String, fight: Combat) -> void:
 			detail = "Send a bolt of fire at one enemy." if starter else ("Cast your Magic pet’s spell." if testing else "Cast your Magic pet’s spell using your own MP.")
 			var support := fight.active_support(p,"magic")
 			if support!="":
-				detail += " %s adds %d %s damage." % [p.pet_name(support),p.pet_effect(support,"magic"),p.pet_element("magic")]
+				detail += " " + p.pet_effect_note(support,"magic")
 		moves.push_front({"action":action,"name":fight.action_name(action),"target":"enemy",
 			"mp":Combat.SKILL_COST,"hp":0,"coins":0,"element":"","description":detail})
 		if testing and starter: moves[0].job = p.job
@@ -194,8 +221,8 @@ func _traveler_list(key: String, fight: Combat) -> void:
 			if first >= 0: previews[first].call()
 		)
 
-func show_targets(fight: Combat, action: String) -> void:
-	var targets := fight.friendly_targets(action)
+func show_targets(fight: Combat, action: String, pet := "") -> void:
+	var targets := fight.friendly_targets(action,pet)
 	var either := fight.target_mode(action)=="any"
 	_open(fight.action_name(action),LIST_WIDTH,75+targets.size()*38)
 	for id in targets:

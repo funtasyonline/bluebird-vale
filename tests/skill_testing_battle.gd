@@ -23,7 +23,6 @@ func _fight(testing := true) -> Combat:
 	fallen.hp = 0
 	var c := Combat.new(p,"fox",3,[fallen])
 	c.rng.seed = 42
-	c.pet_mana[p.pet] = 0
 	for e in c.enemies:
 		e.hp = 1_000_000 # Keep victories and their rewards out of cost checks.
 		e.maximum = e.hp
@@ -63,13 +62,13 @@ func _catalog() -> void:
 			"ally","any_pet": target = -2
 			"fallen": target = -3
 		var hp := p.hp
-		if not c.resolve(action,"magic",target):
+		if not c.resolve(action,"pet:1181",target):
 			_check(false,"Cast %s: %s" % [row.id,c.unavailable(action,target)])
 			continue
 		casts += 1
 		_check(not c.events.is_empty() and c.events[0].get("skill_id") == row.id and c.events[0].hp == hp,
 			"First impact costs no HP for " + row.id)
-		_check(p.mp == 0 and p.gion_coins == 0 and c.pet_mana[p.pet] == 0,"Free cast and pet order for " + row.id)
+		_check(p.mp == 0 and p.gion_coins == 0,"Free cast and pet order for " + row.id)
 	_check(casts == commands.size(),"Every menu command executes once")
 	print("Battle testing mode: %d catalog actions at zero MP and coins" % casts)
 
@@ -83,23 +82,23 @@ func _limits() -> void:
 	c = _fight()
 	c.profile.gion_coins = 2000
 	c.profile.mp = 15
-	c.pet_mana[c.profile.pet] = 3
-	_check(c.resolve("cast:cash","skill") and c.profile.gion_coins == 2000 and c.profile.mp == 15
-		and c.pet_mana[c.profile.pet] == 3,"A free cast leaves existing balances intact")
+	_check(c.resolve("cast:cash","pet:1051") and c.profile.gion_coins == 2000 and c.profile.mp == 15,"A free cast leaves existing balances intact")
 	for job in ["Soldier","Journeyman","Diviner"]:
 		c = _fight()
 		c.profile.job = job
-		_check(c.resolve("skill","skill") and c.profile.mp == 0 and c.pet_mana[c.profile.pet] == 0,"Free starter for " + job)
+		_check(c.resolve("skill","pet:1051") and c.profile.mp == 0,"Free starter for " + job)
 	c = _fight()
 	c.profile.recruit("hare")
 	var hare := c.profile.first_pet("hare")
 	c.profile.pet_progress[hare].bond = 100
 	_check(c.profile.set_pet_role(hare,"magic",false) and c.resolve("magic","guard") and c.profile.mp == 0,"Free borrowed spell")
 	c = _fight(false)
-	_check(not c.allowed("skill") and not c.allowed("cast:fireball") and c.pet_error(c.profile.pet,"magic") != "","Normal costs and class locks")
-	c.profile.mp = 10
-	c.pet_mana[c.profile.pet] = 3
-	_check(c.resolve("skill","magic") and c.profile.mp == 0 and c.pet_mana[c.profile.pet] == 0,"Normal MP deductions")
+	_check(not c.allowed("skill") and not c.allowed("cast:fireball") and c.pet_error(c.profile.pet,"pet:1051") != "","Normal costs and class locks")
+	_check(Combat.PetActions.learn(c.profile,c.profile.pet,1051) == "","Learn a level-one pet skill")
+	c.profile.mp = 24
+	_check(not c.resolve("skill","pet:1051") and c.profile.mp == 24 and c.round_no == 1,"Reject the combined bill atomically")
+	c.profile.mp = 25
+	_check(c.resolve("skill","pet:1051") and c.profile.mp == 0,"Normal MP deductions")
 	c = _fight(false)
 	c.profile.job = "Diviner"
 	c.profile.specialization = "Acolyte of Light"

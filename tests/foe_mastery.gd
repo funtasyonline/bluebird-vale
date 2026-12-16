@@ -14,6 +14,7 @@ var failures := 0
 
 func _initialize() -> void:
 	_schools()
+	_rank_gates()
 	_awards()
 	_casts()
 	_melee()
@@ -42,6 +43,66 @@ func _traveler(job: String, branch: String) -> Data:
 
 func _cast(c: Combat, id: String, target := 0) -> void:
 	Combat.Techniques.cast(c,Skills.get_skill(id),target)
+
+func _rank_gates() -> void:
+	# A fresh school needs an ungated, XP-earning first action.
+	var starters := {
+		"Mage":"timber_strike","Priest":"healing_spring",
+		"Acolyte of Light":"recovery","Acolyte of Dark":"curse",
+		"Trader":"cash"
+	}
+	for branch in starters:
+		var p := _traveler("Journeyman" if branch=="Trader" else "Diviner",branch)
+		var c := Combat.new(p,"fox")
+		var id: String = starters[branch]
+		var key := Mastery.school(id)
+		p.hp = 1
+		p.gion_coins = 500
+		_check(p.skill_rank(id)==1 and p.knows(id),id+" is available to a fresh school")
+		Mastery.cast(c,Skills.get_skill(id))
+		_check(c.pending_mastery.get(key,0) > 0,id+" can train "+key)
+		if branch=="Trader":
+			_check(p.knows("fool"),"Fool starts Disguise training")
+			Mastery.applied(c,"fool")
+			_check(c.pending_mastery.get("disguise",0) > 0,"Fool earns a first Disguise award")
+	# SpellTeachers.cs:150–228 and ContainedSkills/MapRelated/*.cs.
+	# Every named threshold must reject one rank below even at traveler 80.
+	var gates := {
+		"Mage":{"fireball":12,"blizzard":24,"blood_boil":50,"ice_spike":56,"rock_spike":65},
+		"Priest":{"priest_tunneling":24,"pontifex_ice_spike":47,"pontifex_wooden_skin":55},
+		"Acolyte of Light":{"revive":15,"rainbow_bridge":40,"rain_of_grace":65},
+		"Acolyte of Dark":{"poison":5,"dark_ritual":40,"super_burst":61},
+		"Trader":{"cash_flow":15,"cash_rain":30,"innocent":15,"magnet":30}
+	}
+	for branch in gates:
+		var p := _traveler("Journeyman" if branch=="Trader" else "Diviner",branch)
+		for id in gates[branch]:
+			var row := Skills.get_skill(id)
+			var key := Mastery.school(id)
+			var rank: int = gates[branch][id]
+			_check(row.rank_school==key and row.rank==rank,id+" metadata")
+			p.mastery[key] = {"rank":rank-1,"xp":0}
+			_check(not p.knows(id) and p.skill_lock(id)=="Requires %s rank %d."%[key.capitalize(),rank],
+				id+" requires a trained rank")
+			Mastery.award(p,{key:Progression.skill_cost(rank-1)},1.0)
+			_check(p.knows(id),id+" unlocks at the exact threshold")
+	var mage := _traveler("Diviner","Mage")
+	mage.level = 60
+	mage.mastery_seed = 1
+	mage.mastery.element_control = {"rank":64,"xp":0}
+	_check(Data.Profession.complete_trials(mage,["rock_spike"]).is_empty(),"No premature Atlas trial")
+	mage.mastery.element_control.rank = 65
+	_check(mage.knows("rock_spike") and not mage.knows("atlas"),"Mastery can exceed level, and Atlas still needs a trial")
+	_check(Data.Profession.complete_trials(mage,["rock_spike"])==["Atlas"] and mage.knows("atlas"),
+		"Atlas is earnable before traveler 65 at rank 65")
+	mage.advanced = false
+	_check(not mage.knows("rock_spike"),"Rank does not bypass a class promotion")
+	var beast := _traveler("Journeyman","Beastmaster")
+	_check(Skills.trainer_rank(beast,"Expert Animal Training")==2 and not beast.knows("unleash"),
+		"A high XP rank does not award a trainer's third grade")
+	beast.trials.assign(["merge","unleash"])
+	_check(Skills.trainer_rank(beast,"Expert Animal Training")==3 and beast.knows("unleash"),
+		"Completing the trainer trial raises the grade")
 
 func _schools() -> void:
 	var seen := {}
@@ -195,12 +256,16 @@ func _battle() -> void:
 	p.growth[2] = 180
 	var c := Combat.new(p,"fox")
 	c.enemy_hp = 1
+	_check(p.skill_lock("fireball")=="Requires Element Control rank 12." and not c.resolve("cast:fireball"),
+		"An Archmage cannot bypass the Fireball prerequisite with traveler level")
+	p.mastery.element_control = {"rank":12,"xp":0}
 	p.mp = 14
 	_check(not c.resolve("cast:fireball") and c.pending_mastery.is_empty(),"Rejected casts award nothing")
 	p.rest()
 	c.rng.seed = 13
-	_check(c.resolve("cast:fireball") and c.outcome == "Victory","A rank 1 Fireball remains playable")
+	_check(c.resolve("cast:fireball") and c.outcome == "Victory","Fireball is playable exactly at rank 12")
 	var probe := Data.new()
+	probe.mastery.element_control = {"rank":12,"xp":0}
 	var granted := Mastery.award(probe,{"element_control":3},Progression.skill_rate())
 	_check(c.mastery_xp == granted and p.mastery == probe.mastery and not p.mastery.is_empty(),"Victory awards the configured rate once")
 	_check(not c.resolve("attack") and p.mastery == probe.mastery,"A finished battle cannot award XP twice")

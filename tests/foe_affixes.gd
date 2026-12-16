@@ -6,6 +6,7 @@ var checks := 0
 
 func _initialize() -> void:
 	_catalog()
+	_gear_rolls()
 	_validation()
 	_source_rolls()
 	_endpoints()
@@ -61,6 +62,36 @@ func _validation() -> void:
 	_check(Equipment.valid("Dragon God Helm",{"max_hp":1250}) and not Equipment.valid("Dragon God Helm",{"max_hp":1251}),"Non-doubled upper bound on GID 30140")
 	_check(Equipment.valid("Black Iron Staff",{"max_mp":250}),"GID 40444 allows five times its minimum")
 
+func _gear_rolls() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 311
+	_check(Equipment.GEAR.size()==808 and Equipment.RATINGS.size()==807,"All equipment recipes with one unrated Agate Whip")
+	var choices := 0
+	for id in Equipment.GEAR:
+		var data: Array = Equipment.GEAR[id]
+		choices += int((data.size()-8)/3.0)
+		var legal := true
+		for n in 16:
+			var rolls := Equipment.roll(id,rng)
+			if not Equipment.rollable(id):
+				legal = legal and rolls.is_empty()
+				continue
+			if not Equipment.valid(id,rolls): legal = false
+			for index in range(8,data.size(),3):
+				if data[index] >= 0: continue
+				var key: String = Equipment.KEYS[-data[index]]
+				legal = legal and rolls.has(key)
+		_check(legal,id+" produces valid rolls including priority affixes")
+	_check(choices==5420,"Full SQL bonus pool, including duplicate source rows")
+	_check(Equipment.combat_item("Newbie Sword")=={"combat_level":1,"hit_rate":11,"damage":9}
+		and Equipment.combat_item("shop_sword_1")==Equipment.combat_item("Newbie Sword"),"GID 40101 Normal stock")
+	_check(Equipment.combat_item("shop_armor_1")=={"combat_level":1,"armor_class":6,"defense_bonus":54},"GID 31101 Normal stock")
+	_check(not Equipment.valid("Newbie Sword",{"damage":14}) and not Equipment.valid("Newbie Sword",{"hit_rate":10}),
+		"GID 40101 bounds are 9 to 13 damage and 11 to 15 hit")
+	_check(not Equipment.valid("Odin Plate Mail",{"defense_bonus":1076}) and not Equipment.valid("Odin Plate Mail",{"defense_attribute":8}),"Armor ratings and element values are bounded")
+	_check(not Equipment.valid("Dragon God Axe",{"bonus_str":25,"bonus_luk":25,"axe":25,"bonus_dex":25,"bonus_int":25}),
+		"Weapon ratings do not permit a fifth affix")
+
 # Expanded SQL rows [bonus_type, min_value, max_value]. Compare a complete
 # roll including non-pool values against the compact production catalog.
 func _reference(rng: RandomNumberGenerator, slots: int, rows: Array, priority: int) -> Dictionary:
@@ -72,8 +103,8 @@ func _reference(rng: RandomNumberGenerator, slots: int, rows: Array, priority: i
 		if picked.has(row[0]): continue
 		picked[row[0]] = row[1] if row[1]==row[2] else rng.randi_range(row[1],row[2])
 	var result := {}
-	if picked.has(23): result["max_hp"] = picked[23]
-	if picked.has(24): result["max_mp"] = picked[24]
+	for type in picked:
+		if Equipment.KEYS.has(type): result[Equipment.KEYS[type]] = picked[type]
 	return result
 
 func _compare(id: String, slots: int, rows: Array, priority := -1) -> void:
@@ -83,7 +114,7 @@ func _compare(id: String, slots: int, rows: Array, priority := -1) -> void:
 	actual.seed = source.seed
 	for trial in 512:
 		var expected := _reference(source,slots,rows,priority)
-		var result := Equipment.roll(id,actual)
+		var result := Equipment.roll_bonuses(id,actual)
 		if result!=expected or source.state!=actual.state:
 			_check(false,"%s diverged from MakeBonusSet at craft %d" % [id,trial])
 			return

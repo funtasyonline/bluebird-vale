@@ -32,10 +32,11 @@ const DESCRIPTIONS = {
 	"Journeyman":"Feint leaves at least 1 HP, useful when capturing pets."
 }
 const PetStats = preload("res://scripts/pet_stats.gd")
+const PetActions = preload("res://scripts/foe_pet_actions.gd")
 const PETS = PetStats.SPECIES
 const PET_ROLES = PetStats.ROLES
 const START = Vector2(768, 540)
-const SAVE_VERSION = 13
+const SAVE_VERSION = 14
 const Buffs = preload("res://scripts/foe_buffs.gd")
 const Affixes = preload("res://scripts/foe_equipment.gd")
 const Quiz = preload("res://scripts/village_quiz.gd")
@@ -80,7 +81,8 @@ const V9_FIELDS = V8_FIELDS + ["pet_key"]
 const V10_FIELDS = V9_FIELDS + ["village_kit","discarded_egg"]
 const V11_FIELDS = V10_FIELDS + ["apprentice","food_ticks","food_healing","food_rate"]
 const V12_FIELDS = V11_FIELDS + ["base_hp","base_mp","old_origin","mastery","mastery_seed"]
-const FIELDS = V12_FIELDS + ["buffs"]
+const V13_FIELDS = V12_FIELDS + ["buffs"]
+const FIELDS = V13_FIELDS + ["faith","goodwill","cart_pet"]
 const CHANNELS = ["Local","Whisper","Party","Guild"]
 const REQUESTS = ["Party","Trade","PvP"]
 # The original item key is also a save field, a quest reward and a shortcut.
@@ -137,6 +139,9 @@ var mp := 60
 var base_hp := 0
 var base_mp := 0
 var buffs := {}
+var faith := {}
+var goodwill := {}
+var cart_pet := ""
 var old_origin := false
 var mastery := {}
 var mastery_seed := 1
@@ -334,8 +339,9 @@ func mark_waypoint(index: int) -> bool:
 func herb_price(buying: bool) -> int:
 	if knows("bargaining"):
 		# Vale uses one vendor for buying and selling the same unlimited stock.
-		var purchase := Formulas.bargain(HERB_PRICE,skill_rank("bargaining"),true)
-		return purchase if buying else mini(purchase,Formulas.bargain(HERB_PRICE,skill_rank("bargaining"),false))
+		var trading := skill_rank("bargaining") + Formulas.school_bonus(self,"trading")
+		var purchase := Formulas.bargain(HERB_PRICE,trading,true)
+		return purchase if buying else mini(purchase,Formulas.bargain(HERB_PRICE,trading,false))
 	return HERB_PRICE if buying else CustomItems.resale(HERB_PRICE)
 
 func trade_herb(buying: bool, area_data) -> bool:
@@ -406,7 +412,11 @@ func _use_buff(key: String, id: String) -> bool:
 	return _commit(previous)
 
 func expire_buffs(now := int(Time.get_unix_time_from_system())) -> bool:
-	if buffs.is_empty() or not Buffs.prune(buffs,now): return false
+	var changed := false
+	if not goodwill.is_empty() and goodwill.until <= now:
+		goodwill.clear()
+		changed = true
+	if buffs.is_empty() or not Buffs.prune(buffs,now): return changed
 	hp = mini(hp,max_hp())
 	mp = mini(mp,max_mp())
 	return true
@@ -472,12 +482,28 @@ func assign_slot(bar: int,index: int,id: String,persist := true) -> bool:
 	bindings[bar][index] = id
 	return _commit(previous) if persist else true
 
-func advance_time(count: int) -> void:
-	if count <= 0: return
+func advance_time(count: int, rng: RandomNumberGenerator = null) -> void:
+	while count > 0:
+		# Field minutes advance once per second. Honor every crossed hour
+		# even if a frame advances multiple prayer, food or upkeep ticks.
+		var elapsed := mini(count,60 - minutes % 60)
+		_pulse(elapsed)
+		minutes += elapsed
+		count -= elapsed
+		if pet_roles.has("soul") and soul_seconds_left(pet_roles.soul) == 0:
+			var expiry: int = pet_progress[pet_roles.soul].soul_until
+			var id: String = pet_roles.soul
+			_end_soul(id)
+			pet_progress[id].soul_ready -= minutes - expiry
+		if minutes % 60 == 0:
+			if rng == null: rng = RandomNumberGenerator.new()
+			_hourly_recovery(rng)
+
+func _pulse(count: int) -> void:
 	if prayer_ticks > 0:
 		var ticks := mini(prayer_ticks,floori((minutes%5+count)/5.0))
 		for i in ticks:
-			mp = mini(max_mp(),mp + Formulas.prayer_tick(stats()[2],randi_range(88,100)))
+			mp = mini(max_mp(),mp + Formulas.prayer_tick(stats()[2],randi_range(88,100),Formulas.school_bonus(self,"prayer")))
 			prayer_ticks -= 1
 			if mp == max_mp():
 				prayer_ticks = 0
@@ -491,12 +517,40 @@ func advance_time(count: int) -> void:
 		hp = mini(max_hp(),hp + restored)
 		food_healing -= restored
 		food_ticks -= 1
-	satiety = maxi(0,satiety-floori((minutes%30+count)/30.0))
+	if food_ticks == 0: food_rate = 0.
+
+# UserInfo.cs:2868–3034. Feed each pet in stable roster order after applying
+# the owner's hourly recovery. The game clock already pauses during battles.
+func _hourly_recovery(rng: RandomNumberGenerator) -> void:
+	var a := stats()
+	var food := 1.0 + satiety * 0.006
+	var health: float = (a[5] + Formulas.extra(self,"hp_recovery")) * food
+	var mana: float = (a[2] / 2.0 + Formulas.extra(self,"mp_recovery")) * food
+	satiety = maxi(0,satiety - maxi(1,Formulas.extra(self,"food_effect")))
 	if satiety == 0:
 		food_ticks = 0
 		food_healing = 0
-	if food_ticks == 0: food_rate = 0.
-	minutes += count
+		food_rate = 0.
+	var cart := pet_cart(cart_pet)
+	health += cart.get("hp",0)
+	mana += cart.get("mp",0)
+	var soul := active_pet("soul")
+	if soul != "": mana += 5.0 + pet_stats(soul).attributes[2] * 0.2
+	hp = mini(max_hp(),hp + int(health))
+	mp = mini(max_mp(),mp + int(mana))
+	for id in roster:
+		var record: Dictionary = pet_progress[id]
+		var equipped := active_pet(pet_role(id)) == id
+		var cost := int(record.level / (8.0 if equipped else 4.0))
+		if mp >= cost:
+			mp -= cost
+			if record.bond < 30:
+				PetStats.intimacy(record,rng.randi_range(2,6) * 0.01,"Upkeep")
+		elif equipped:
+			_assign_pet(id,"rest")
+		elif rng.randf() < 0.2:
+			PetStats.reduce_bond(record,1,"Hungry")
+			if record.bond < PET_ROLES[pet_role(id)]: _assign_pet(id,"rest")
 
 func eat() -> bool:
 	if satiety>=100: return _reject("Already full.")
@@ -542,11 +596,14 @@ func stats() -> Array:
 	var result := _origin()
 	for i in range(bonus.size()):
 		result[i] += bonus[i] + growth[i] + random_growth[i]
+		if not affixes.is_empty(): result[i] += Formulas.extra(self,"bonus_"+ATTRIBUTES[i].to_lower())
 	for id in equipment.values():
 		var item := gear_item(id,job)
 		if item.has("attribute") and gear_requirement(item).is_empty():
 			result[item.attribute] += item.bonus
 	if not buffs.is_empty(): Buffs.apply_stats(result,buffs,int(Time.get_unix_time_from_system()))
+	if not goodwill.is_empty() and goodwill.until > int(Time.get_unix_time_from_system()):
+		result[4] += goodwill.luck
 	return result
 
 # Only these two values are saved and carried forward by level-up rolls.
@@ -582,6 +639,7 @@ func rest() -> void:
 	meals = maxi(meals,3)
 	hp = max_hp()
 	mp = max_mp()
+	for record in pet_progress.values(): record.hp = record.max_hp
 	herbs = maxi(herbs, HEALER_RESERVE.herb)
 	stones = maxi(stones, HEALER_RESERVE.stone)
 
@@ -611,6 +669,11 @@ func objective() -> String:
 
 static func gear_item(id: String, profession: String) -> Dictionary:
 	id = base_id(id)
+	var item := _gear_definition(id,profession)
+	var combat := Affixes.combat_item(id)
+	return item.merged(combat,true) if not item.is_empty() and not combat.is_empty() else item
+
+static func _gear_definition(id: String, profession: String) -> Dictionary:
 	if id in Quiz.ITEMS: return Quiz.ITEMS[id]
 	if id in ShopGear.ITEMS: return ShopGear.ITEMS[id]
 	if id in CustomItems.items: return CustomItems.gear(CustomItems.items[id])
@@ -656,8 +719,8 @@ func is_equipped(id: String) -> bool:
 
 func can_swap_copy(key: String) -> bool:
 	var id := base_id(key)
-	if id not in Affixes.TABLE or not is_equipped(id) or key not in bag_slots: return false
-	var fixed: Dictionary = Affixes.BONUSES[id]
+	if not Affixes.rollable(id) or not is_equipped(id) or key not in bag_slots: return false
+	var fixed: Dictionary = Affixes.BONUSES.get(id,{})
 	return affixes.get(key,fixed) != affixes.get("@"+id,fixed)
 
 func bag_capacity() -> int:
@@ -766,7 +829,7 @@ func _resize_stacks(id: String, before: int, after: int, key := "") -> void:
 		index += 1
 
 static func _non_recipe_stock(id: String) -> bool:
-	return id in ["capsule_2","capsule_3"] or id in Loot.GEAR or id in ShopGear.ITEMS or id in CustomItems.items or id in Buffs.ITEMS
+	return id in ["capsule_2","capsule_3"] or id in Loot.GEAR or id in ShopGear.ITEMS or id in CustomItems.items or id in Buffs.ITEMS or id in PetStats.ACCESSORIES
 
 static func is_stock(id: String) -> bool:
 	return _non_recipe_stock(id) or not Work.find_item(id).is_empty()
@@ -774,7 +837,7 @@ static func is_stock(id: String) -> bool:
 func add_crafted_item(id: String, rng: RandomNumberGenerator = null) -> int:
 	var index := bag_count(id)
 	if add_stack(id) != 1: return 0
-	if id in Affixes.TABLE:
+	if Affixes.rollable(id):
 		if rng == null: rng = RandomNumberGenerator.new()
 		affixes[_stack_key(id,index)] = Affixes.roll(id,rng)
 	return 1
@@ -820,7 +883,7 @@ func _take_stack(key: String, count := 1, exact := true) -> void:
 
 func item_name(key: String) -> String:
 	var id := base_id(key)
-	if id in Buffs.ITEMS: return id
+	if id in Buffs.ITEMS or id in PetStats.ACCESSORIES: return id
 	if id in CustomItems.items: return CustomItems.items[id].name
 	if id in CAPSULES: return "Capsule %d" % int(CAPSULES[id] / 20.0)
 	if id in stacks and not _non_recipe_stock(id): return id
@@ -831,6 +894,11 @@ func item_name(key: String) -> String:
 
 func item_note(key: String, worn := false) -> String:
 	var id := base_id(key)
+	if id in PetStats.ACCESSORIES:
+		var gear: Dictionary = PetStats.ACCESSORIES[id]
+		var note := "Pet Lv. %d  ·  +%d %s" % [gear.level,gear.bonus,ATTRIBUTES[gear.attribute]]
+		if gear.has("cart"): note += "  ·  Pull for +%d HP, +%d MP per hour" % [gear.cart.hp,gear.cart.mp]
+		return note
 	if id == "egg": return "Right-click to hatch · Cannot trade"
 	if id in CAPSULES: return "Wild pets Lv. 1–%d · Use in battle" % CAPSULES[id]
 	var item := gear_item(id,job)
@@ -838,6 +906,8 @@ func item_note(key: String, worn := false) -> String:
 	var pools := ""
 	if modifiers.has("max_hp"): pools += "  ·  +%d Max HP" % modifiers.max_hp
 	if modifiers.has("max_mp"): pools += "  ·  +%d Max MP" % modifiers.max_mp
+	var extra := Affixes.describe(affixes.get("@"+id if worn else key,{}))
+	if extra != "": pools += "  ·  " + extra
 	if id in ShopGear.ITEMS:
 		return "Lv. %d  ·  +%d %s" % [item.equip_level,item.bonus,ATTRIBUTES[item.attribute]] + pools
 	if item.get("job",job) != job: return "Requires %s" % item.job
@@ -962,7 +1032,7 @@ func claim_wayfarer() -> bool:
 func _roll() -> String:
 	if starter_pool.is_empty():
 		return ""
-	var choice = starter_pool.pick_random()
+	var choice = (PetStats.EGG_POOL if starter_pool == PetStats.GION else starter_pool).pick_random()
 	return choice if PETS.has(choice) else ""
 
 func claim(id: String) -> bool:
@@ -1120,25 +1190,56 @@ func pet_role_error(id: String, role: String) -> String:
 	if pet_progress[id].bond < PET_ROLES[role]: return "Requires %d Bond." % PET_ROLES[role]
 	if role == "arms" and not equipment.has("weapon"): return "Equip a weapon first."
 	if role == "armor" and not equipment.has("chest"): return "Equip chest gear first."
+	if role == "soul" and soul_cooldown(id) > 0: return "Soul recharges in %d seconds." % soul_cooldown(id)
 	return ""
 
 func pet_effect(id: String, role: String) -> int:
 	return PetStats.effect(pet_stats(id),role) if id in roster else 0
 
+func pet_effect_note(id: String, role: String) -> String:
+	return PetStats.effect_note(pet_stats(id),role) if id in roster else ""
+
+func soul_seconds_left(id: String) -> int:
+	return maxi(0,pet_progress[id].soul_until - minutes) if id in pet_progress else 0
+
+func soul_cooldown(id: String) -> int:
+	return maxi(0,pet_progress[id].soul_ready - minutes) if id in pet_progress else 0
+
+# Pets.cs:223–234,1131–1172 adds three seconds of cooldown per timer
+# callback. Use Vale's five-second field pulse, including across reloads.
+func _end_soul(id: String) -> void:
+	var record: Dictionary = pet_progress[id]
+	var elapsed := PetStats.SOUL_SECONDS - soul_seconds_left(id)
+	record.soul_ready = minutes + int(elapsed / 5.0) * 3
+	record.soul_until = 0
+	pet_roles.erase("soul")
+
 func _assign_pet(id: String, role: String) -> void:
+	var previous := pet_role(id)
+	if previous == role: return
+	if previous == "soul": _end_soul(id)
+	if role == "soul":
+		if pet_roles.has("soul"): _end_soul(pet_roles.soul)
+		pet_progress[id].soul_until = minutes + PetStats.SOUL_SECONDS
 	if pet == id: pet = ""
-	pet_roles.erase(pet_role(id))
+	pet_roles.erase(previous)
 	if role == "combat": pet = id
 	elif role != "rest": pet_roles[role] = id
+	if cart_pet != pet: cart_pet = ""
 
 func set_pet_role(id: String, role: String, persist := true) -> bool:
 	var reason := pet_role_error(id,role)
 	if reason != "": return _reject(reason)
+	if pet_role(id) == role: return true
 	# Battle switches use the traveler's existing pre-battle checkpoint.
 	if not persist:
 		_assign_pet(id,role)
 		return true
+	# Pets.cs:125–135. Battle mode changes pay once in battle resolution.
+	var cost: int = 0 if role == "rest" or testing_skills() else pet_progress[id].level
+	if mp < cost: return _reject("Requires %d owner MP." % cost)
 	var previous := _snapshot()
+	mp -= cost
 	_assign_pet(id,role)
 	return _commit(previous)
 
@@ -1199,15 +1300,101 @@ func _add_pet(species: String, origin: String, location: String, progress: Dicti
 	pet_progress[id] = PetStats.individual(species,origin,location,hero_name,id,progress)
 	return id
 
-func recruit(species: String, origin := "Captured") -> bool:
-	if not can_recruit() or species not in PETS: return false
-	var id := _add_pet(species,origin,area,PetStats.starter(origin == "Hatched"))
+func recruit(species: String, origin := "Captured", captured_level := 1) -> bool:
+	if not can_recruit() or species not in PETS or captured_level < 1 or captured_level > PetStats.MAX_LEVEL: return false
+	var hatched := origin == "Hatched"
+	var id := _add_pet(species,origin,area,PetStats.starter(hatched,1 if hatched else captured_level))
 	if roster.size() == 1: pet = id
 	return true
 
 func pet_stats(id: String) -> Dictionary:
 	if id not in pet_progress: return {}
-	return PetStats.sheet(pet_species(id), pet_progress[id], stats()[3])
+	var training := skill_rank("animal_training") + Formulas.school_bonus(self,"animal_training") if knows("whip") else 0
+	return PetStats.sheet(pet_species(id),pet_progress[id],training)
+
+func set_pet_hp(id: String, current: int) -> void:
+	if id in pet_progress: pet_progress[id].hp = clampi(current,1,pet_progress[id].max_hp)
+
+func pet_cart(id: String) -> Dictionary:
+	if id not in pet_progress: return {}
+	return PetStats.ACCESSORIES.get(pet_progress[id].accessory,{}).get("cart",{})
+
+# Network/PacketHandlers.cs:4353–4450. One accessory per pet, held
+# separately from traveler equipment. A removed item goes back to the bag.
+func set_pet_accessory(id: String, item: String) -> bool:
+	if id not in pet_progress: return _reject("Select a companion.")
+	var record: Dictionary = pet_progress[id]
+	if item == record.accessory: return true
+	var price := 0
+	if item != "":
+		if item not in PetStats.ACCESSORIES: return _reject("Unknown pet accessory.")
+		var gear: Dictionary = PetStats.ACCESSORIES[item]
+		if record.level < gear.level: return _reject("Requires pet level %d." % gear.level)
+		if bag_count(item) == 0: price = gear.price
+		if price > gion_coins: return _reject("Requires %d coins." % price)
+	if record.accessory != "" and bag_count(record.accessory) >= Work.MAX_ITEM_COUNT:
+		return _reject("No room to store the previous accessory.")
+	var previous := _snapshot()
+	if item != "" and price == 0: _take_stack(item)
+	gion_coins -= price
+	if record.accessory != "": add_stack(record.accessory)
+	record.accessory = item
+	if cart_pet == id: cart_pet = ""
+	return _commit(previous)
+
+# Pets.cs:1175–1203. A deficit of 1–4 HP costs no MP.
+func heal_pet(id: String) -> bool:
+	if id not in pet_progress: return _reject("Select a companion.")
+	var record: Dictionary = pet_progress[id]
+	var missing: int = record.max_hp - record.hp
+	if missing < 1: return _reject("Pet HP is already full.")
+	var cost := int(missing / 5.0)
+	if mp < cost:
+		cost = mp
+		missing = mp * 5
+	if missing == 0: return _reject("You need MP to heal this pet.")
+	var previous := _snapshot()
+	mp -= cost
+	record.hp += missing
+	return _commit(previous)
+
+func learn_pet_skill(id: String, skill: int) -> bool:
+	var previous := _snapshot()
+	var reason := PetActions.learn(self,id,skill)
+	if not reason.is_empty(): return _reject(reason)
+	return _commit(previous)
+
+func use_pet_skill(id: String, skill: int) -> bool:
+	var previous := _snapshot()
+	var reason := PetActions.field(self,id,skill)
+	if not reason.is_empty(): return _reject(reason)
+	return _commit(previous)
+
+func pet_battle_xp(id: String, enemies: Array, owner_level: int) -> int:
+	if id not in pet_progress: return 0
+	var equipped := 0
+	for role in PET_ROLES:
+		if role != "rest" and active_pet(role) != "": equipped += 1
+	if active_pet(pet_role(id)) != id: return 0
+	return PetStats.Growth.battle_xp(pet_progress[id].level,owner_level,enemies,equipped,
+		Progression.pet_rate(),Formulas.extra(self,"combat_xp"))
+
+func pet_victory(id: String, rng: RandomNumberGenerator) -> int:
+	if id not in pet_progress: return 0
+	var record: Dictionary = pet_progress[id]
+	record.fed = false
+	var charm: int = stats()[3]
+	var companion: int = pet_stats(id).attributes[3]
+	var factor := clampf(float(charm) / maxi(1,companion),0.5,1.0)
+	var gear := maxi(1,Formulas.extra(self,"bond_victory"))
+	return PetStats.intimacy(record,rng.randi_range(10,12) * 0.01 * factor * (1 + gear),"Victory")
+
+func pet_defeat() -> void:
+	# Battles/Battle.cs:1781–1801. Losing intimacy may close a support slot.
+	for id in roster:
+		var record: Dictionary = pet_progress[id]
+		PetStats.reduce_bond(record,mini(5,int(record.bond / 20.0)),"Defeat")
+		if record.bond < PET_ROLES[pet_role(id)]: _assign_pet(id,"rest")
 
 func reward_pet(id: String, amount: int) -> bool:
 	if id not in pet_progress: return false
@@ -1231,16 +1418,24 @@ func favorite_pet(id: String) -> bool:
 	pet_progress[id].favorite = not pet_progress[id].favorite
 	return _commit(previous)
 
-func walk_pet(distance: float) -> String:
-	if pet.is_empty() or distance <= 0.0: return ""
+func walk_pet(distance: float, rng: RandomNumberGenerator = null) -> String:
+	if pet.is_empty() or distance <= 0.0 or not is_finite(distance): return ""
 	var record: Dictionary = pet_progress[pet]
 	if record.bond >= PetStats.MAX_BOND: return ""
 	record.travel += distance
 	if record.travel < PetStats.WALK_DISTANCE: return ""
+	var checks := floori(record.travel / PetStats.WALK_DISTANCE)
 	record.travel = fmod(record.travel,PetStats.WALK_DISTANCE)
 	record.fed = false
-	PetStats.add_bond(record,1,"Travel")
-	return bond_message(pet,record.bond - 1)
+	# Pets.cs:892–905. Vale has no separate Walk slot. The active companion
+	# stays in range and rolls once per movement interval, independent of FPS.
+	var before: int = record.bond
+	if rng == null: rng = RandomNumberGenerator.new()
+	var factor := 1 + maxi(1,Formulas.extra(self,"bond_walking"))
+	for i in checks:
+		if record.bond >= 70: break
+		PetStats.intimacy(record,(0.01 if rng.randi_range(0,1) == 0 else 0.015) * factor,"Travel")
+	return bond_message(pet,before) if record.bond > before else ""
 
 func bond_message(id: String, before: int) -> String:
 	var bond: int = pet_progress[id].bond
@@ -1662,11 +1857,11 @@ func _read_traveler(cfg: ConfigFile) -> bool:
 				return false
 		if data.call("area","village") not in ["basement","village"]:
 			return false
-	elif not version is int or version not in [2,3,4,5,6,7,8,9,10,11,12,SAVE_VERSION]:
+	elif not version is int or version not in [2,3,4,5,6,7,8,9,10,11,12,13,SAVE_VERSION]:
 		return false
 	else:
 		var required: Array = {2:BASE_FIELDS, 3:V3_FIELDS, 4:V3_FIELDS + ["pet_progress"], 5:V5_FIELDS,
-			6:V7_FIELDS, 7:V7_FIELDS, 8:V8_FIELDS, 9:V9_FIELDS, 10:V10_FIELDS, 11:V11_FIELDS, 12:V12_FIELDS, SAVE_VERSION:FIELDS}[version]
+			6:V7_FIELDS, 7:V7_FIELDS, 8:V8_FIELDS, 9:V9_FIELDS, 10:V10_FIELDS, 11:V11_FIELDS, 12:V12_FIELDS, 13:V13_FIELDS, SAVE_VERSION:FIELDS}[version]
 		for key in required:
 			if not cfg.has_section_key("traveler", key):
 				return false
@@ -1728,8 +1923,20 @@ func _read_traveler(cfg: ConfigFile) -> bool:
 			waypoints.erase(key)
 	if not Profession.valid(self): return false
 	hatched_species = data.call("hatched_species","")
+	faith = data.call("faith",{}) if version >= 14 else {}
+	for element in faith:
+		if element not in PetStats.TINTS or not faith[element] is int or faith[element] < 0: return false
+	goodwill = data.call("goodwill",{}) if version >= 14 else {}
+	if not goodwill.is_empty():
+		if not goodwill.get("luck") is int or not goodwill.get("until") is int: return false
+		if goodwill.luck < 10 or goodwill.luck > 560 or goodwill.until <= 0: return false
+		if goodwill.until <= int(Time.get_unix_time_from_system()): goodwill.clear()
+	cart_pet = data.call("cart_pet","") if version >= 14 else ""
 	if not _read_pets(cfg,version): return false
 	if not _load_hud(cfg,version): return false
+	if version < 14 and pet_roles.has("soul"):
+		pet_progress[pet_roles.soul].soul_until = minutes + PetStats.SOUL_SECONDS
+	if cart_pet != "" and (cart_pet != pet or pet_cart(cart_pet).is_empty() or 1111 not in pet_progress[cart_pet].skills): return false
 	if not _read_random_growth(cfg,version): return false
 	if version < 12:
 		_migrate_progress(data)
@@ -1801,9 +2008,17 @@ func _read_pets(cfg: ConfigFile, version: int) -> bool:
 		if not id is String: return false
 		if version >= 9:
 			if id in pet_progress or not id.begins_with("pet_") or id.length() != 28 or not id.substr(4).is_valid_hex_number(): return false
-			if not PetStats.valid(records.get(id)): return false
+			var record = records.get(id)
+			if not record is Dictionary: return false
+			if version < 14 and not record.has("start_level"):
+				if record.get("species") not in PETS: return false
+				for key in ["owner","origin","location"]:
+					if not record.get(key) is String: return false
+				var fresh := PetStats.individual(record.species,record.origin,record.location,record.owner,id,PetStats.starter(record.origin == "Hatched"))
+				record = PetStats.import_legacy(fresh,record)
+			if not PetStats.valid(record) or not PetActions.valid(record): return false
 			roster.append(id)
-			pet_progress[id] = records[id]
+			pet_progress[id] = record
 		else:
 			if id not in PETS: return false
 			if not first_pet(id).is_empty():
@@ -1814,7 +2029,8 @@ func _read_pets(cfg: ConfigFile, version: int) -> bool:
 			if not PetStats.valid_progress(progress): return false
 			for key in progress:
 				if key not in ["level","xp","bond","nickname","attributes"]: return false
-			var migrated := _add_pet(id,"Hatched" if hatched else "Captured","Unknown",progress)
+			var migrated := _add_pet(id,"Hatched" if hatched else "Captured","Unknown",PetStats.starter(hatched))
+			pet_progress[migrated] = PetStats.import_legacy(pet_progress[migrated],progress)
 			if not PetStats.valid(pet_progress[migrated]): return false
 	if version < 9:
 		if version >= 4 and active != "" and first_pet(active).is_empty(): return false
@@ -1912,7 +2128,13 @@ func _load_hud(cfg: ConfigFile,version: int) -> bool:
 			if version < 9 and bar == 1 and id in PETS:
 				id = first_pet(id)
 				bindings[bar][i] = id
-			if not can_bind(bar,id): return false
+			if not can_bind(bar,id):
+				# An older slot could bind a spell by traveler level alone.
+				# Keep the save usable until its school reaches the required rank.
+				if version < 14 and bar == 0 and id.begins_with("cast:") and Profession.legacy_unlock(self,id.substr(5)):
+					bindings[bar][i] = ""
+					continue
+				return false
 	for i in friends:
 		if i not in range(3): return false
 	for species in dolls:

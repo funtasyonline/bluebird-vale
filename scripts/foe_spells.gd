@@ -129,16 +129,19 @@ static func _rain_heal(c, base: int) -> int:
 
 static func _rain_of_grace(c, base: int, title: String) -> void:
 	# RainOfGrace.cs:263-279 rolls separately for each living participant,
-	# including the combat pet. Vale tracks HP only for the hero's pet.
+	# including each active combat pet.
 	var party: Array = [c.profile] + c.party
 	for seat in party.size():
 		if party[seat].hp > 0:
 			c.Techniques.heal(c,seat,_rain_heal(c,base),title)
-	var id: String = c.profile.pet
-	if c.pet_health.get(id,0) > 0:
-		var amount := mini(_rain_heal(c,base),c.pet_sheets[id].max_hp - c.pet_health[id])
-		c.pet_health[id] += amount
-		c.note("hero","pet","%s restored %d HP to your pet." % [title,amount],"+%d"%amount,"heal")
+	for seat in party.size():
+		var owner = party[seat]
+		var health: int = c.pet_hp(owner)
+		if health <= 0: continue
+		var amount := mini(_rain_heal(c,base),owner.pet_stats(owner.pet).max_hp - health)
+		c.set_pet_hp(owner,owner.pet,health + amount)
+		var key := "pet" if seat == 0 else "buddy%d" % (seat-1)
+		c.note("hero",key,"%s restored %d HP to %s." % [title,amount,owner.pet_name(owner.pet)],"+%d"%amount,"heal")
 
 static func cast(c, row: Dictionary, target: int, hits: Array[int]) -> void:
 	var p = c.profile

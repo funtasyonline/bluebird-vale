@@ -465,13 +465,16 @@ func _physics_process(delta: float) -> void:
 			while picking_distance >= CELL:
 				picking_distance -= CELL
 				picking_steps += 1
-				var rate := Data.Formulas.picking_rate(profile.skill_rank("picking"),picking_steps)
+				var rate := Data.Formulas.picking_rate(Data.Formulas.collecting_rank(profile,"picking"),picking_steps)
 				if randi_range(1,rate) == 1 and profile.add_stack("herb") > 0:
 					found_herb.emit()
 		if profile.charm_until > profile.minutes:
 			walked *= 1.5 if profile.encounter_charm == "magnet" else 0.5
 		# Scale progress, preserving the current roll when the player changes rates.
 		var percent := profile.encounter_percent("dungeon_percent" if area.id=="dungeon" else "outdoor_percent")
+		if profile.cart_pet != "":
+			var reduction: int = profile.pet_cart(profile.cart_pet).get("encounter",0)
+			walked *= maxf(0.0,1.0 - 0.01 * reduction)
 		roaming -= walked * percent / 100.0
 		if percent > 0 and roaming<=0:
 			if area.id=="dungeon":

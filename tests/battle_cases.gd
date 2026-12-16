@@ -18,7 +18,7 @@ func run(t) -> void:
 	var stones := p.stones
 	var mana := p.mp
 	var herbs := p.herbs
-	c.rng.seed=13 # First enemy attack lands despite both defenders guarding.
+	c.rng.seed=8 # First enemy attack lands despite both defenders guarding.
 	a.use_clock(func(): return seconds)
 	a.pace=.1 if t.shots.is_empty() else .5
 	t.check(c.species=="fox" and a.actors.pet.model=="hare","Formation uses the current enemy and actual hatch")
@@ -38,7 +38,7 @@ func run(t) -> void:
 	await t.tap(KEY_F5)
 	t.check(a.pending=="attack" and a.target_button.has_focus(),"Attack selects an accessible target")
 	await t.tap(KEY_F9)
-	t.check(a.pending.is_empty() and a.target_button.visible,"Refused seal leaves normal direct attack available")
+	t.check(a.pending=="seal" and a.target_button.visible,"A lone healthy foe may be targeted for capture")
 	await t.tap(KEY_F5)
 	await t.tap(KEY_ESCAPE)
 	t.check(a.pending.is_empty() and c.round_no==1,"Esc cancels targeting")
@@ -46,6 +46,7 @@ func run(t) -> void:
 	t.check(a.chat.has_focus(),"F12 focuses shared chat")
 	a.chat.text="Ready"
 	seconds+=2.
+	c.rng.seed=8
 	await t.tap(KEY_F7)
 	t.check(c.round_no==1 and not a.busy and a.chat.text=="Ready","Hotkeys ignore text editing")
 	a.chat.clear()
@@ -78,7 +79,7 @@ func run(t) -> void:
 	seconds+=24.75
 	await t.click_control(a.target_button)
 	t.check(a.hero_order=="attack" and not a.busy and c.enemy_hp==initial_hp,"Direct attack waits for companion")
-	# The hare adds 5 per attack. The fox has 50 HP and needs both fighters.
+	# The hare rolls its own hit and damage against the fox.
 	await t.click_control(a.target_button)
 	t.check(a.busy and c.enemy_hp<initial_hp and a.stage.bars.foe0.value==initial_hp,"Melee waits for impact to show damage")
 	seconds+=.25
@@ -103,7 +104,7 @@ func run(t) -> void:
 	await _shot_in_motion(t,"23-fire-bolt",6)
 	t.check(a.actors.hero.position==start,"Fire Bolt is cast from the formation ring")
 	await t.until_acted()
-	t.check(c.enemy_hp>0 and c.enemy_hp<=c.seal_limit() and a.mana_bar.value==mana-3,"Fire Bolt and the hare weaken the fox below half HP")
+	t.check(c.enemy_hp>0 and c.enemy_hp<=int(c.enemy_max/2.0) and a.mana_bar.value==mana-3,"Fire Bolt and the hare weaken the fox below half HP")
 	t.check(c.allowed("seal"),"A Diviner can use a capsule on a weakened foe")
 	await t.tap(KEY_F9)
 	t.check(a.pending=="seal" and p.stones==stones and c.captured_ids.is_empty(),"F9 selects a capsule without spending it")
@@ -116,7 +117,7 @@ func run(t) -> void:
 	await t.click_control(a.target_button)
 	await t.until_acted()
 	t.check(c.outcome=="Victory" and c.player_xp==326 and p.level==2 and p.xp==xp+246 and c.free_awarded==3
-		and c.pet_xp.get(p.pet)==12 and p.stones==stones and p.roster==[p.pet] and p.pet_species(p.pet)=="hare",
+		and c.pet_xp.get(p.pet)==326 and p.stones==stones and p.roster==[p.pet] and p.pet_species(p.pet)=="hare",
 		"Diviner wins, levels once and trains the hare without a capture")
 	await t.until_revealed()
 	await t.shot("24-diviner-victory")
@@ -130,25 +131,27 @@ func capture(t) -> void:
 	var stones := p.stones
 	t.check(p.can_capture() and p.knows("ensnare"),"A promoted Beastmaster knows Ensnare")
 	var boundary := Combat.new(p,"fox")
-	t.check(boundary.seal_limit()>floori(boundary.enemy_max*.5),"Ensnare raises the ordinary half-HP threshold")
-	boundary.enemy_hp=boundary.seal_limit()+1
-	t.check(not boundary.allowed("seal"),"One HP above the limit cannot be sealed")
-	boundary.enemy_hp-=1
-	t.check(boundary.allowed("seal"),"Seal allowed exactly at the Beastmaster limit")
+	var full_chance := boundary.capture_chance(0)
+	t.check(boundary.allowed("seal") and full_chance > 0,"A single healthy opponent is eligible")
+	boundary.enemy_hp = int(boundary.enemy_max/2.0)
+	t.check(is_equal_approx(boundary.capture_chance(0),full_chance),"HP term caps at half")
+	boundary.enemy_hp = 1
+	t.check(boundary.allowed("seal") and boundary.capture_chance(0)>full_chance,"Weakening improves the roll")
 	a.use_clock(func(): return seconds)
 	a.pace=.1 if t.shots.is_empty() else .5
 	await t.click_control(a.commands[4])
-	t.check(a.panel_key=="bag" and a.command_menu.choices[1].disabled,"Beastmaster cannot seal a healthy fox")
+	t.check(a.panel_key=="bag" and not a.command_menu.choices[1].disabled,"Beastmaster can try to seal a healthy fox")
 	await t.tap(KEY_ESCAPE)
-	c.rng.seed=3 # Dodge the first blow. The timeout counterattack will land.
+	# Keep the level-one hare alive for the timeout and seal checks.
 	for i in 2:
+		c.rng.seed=8
 		await t.tap(KEY_F6)
 		t.press(a.command_menu,"Feint")
 		await t.click_control(a.target_button)
 		await t.tap(KEY_F7)
 		await t.until_acted()
-		t.check(c.allowed("seal")==(i==1),"Only the second Feint brings the fox into capture range")
-	t.check(c.enemy_hp==c.seal_limit(),"Two 26-damage Feints reach the 76 HP seal boundary")
+		t.check(c.allowed("seal"),"Feint keeps the fox eligible")
+	t.check(c.enemy_hp==c.enemy_max-52,"Two 26-damage Feints reduce HP")
 	await t.tap(KEY_F9)
 	t.check(a.pending=="seal" and p.stones==stones,"Seal waits for confirmation")
 	await t.tap(KEY_ESCAPE)
@@ -165,16 +168,16 @@ func capture(t) -> void:
 	await t.shot("25-seal-target")
 	var before_timeout := [p.mp,p.herbs,p.stones,c.enemy_hp]
 	var turn := c.round_no
-	var hp:=p.hp
 	await t.click_control(a.target_button)
 	t.check(a.companion!="" and p.stones==stones,"Capture waits for a pet action too")
 	seconds+=2.
+	c.rng.seed=8
 	await t.tap(KEY_F7)
 	a.tick_clock()
 	a.commit_target(0)
 	t.check(a.busy and a.current_action=="timeout" and a.pending=="","Expiry wins over late pet action")
 	t.check(before_timeout==[p.mp,p.herbs,p.stones,c.enemy_hp],"Timeout spends no supplies or mana")
-	t.check(p.hp<hp and c.round_no==turn+1 and c.events.filter(func(e): return e.actor=="foe0").size()==1,"Exactly one enemy hit at expiry")
+	t.check(c.round_no==turn+1 and c.events.filter(func(e): return e.actor=="foe0").size()==1,"Exactly one enemy action at expiry")
 	seconds+=60.
 	a.tick_clock()
 	await t.until_acted()
@@ -186,7 +189,7 @@ func capture(t) -> void:
 	await _shot_in_motion(t,"26-seal-swirl",19)
 	await t.until_acted()
 	t.check(c.outcome=="Sealed" and "fox" in p.owned_species() and p.stones==stones-1
-		and c.player_xp==5 and p.xp==xp+5 and c.coins_awarded==0 and c.pet_xp.get(p.pet)==60,
+		and c.player_xp==5 and p.xp==xp+5 and c.coins_awarded==0 and c.pet_xp.get(p.pet)==5,
 		"Capture pays the battle bonus and trains the active pet without paying a kill reward")
 	seconds+=100.
 	a.tick_clock()

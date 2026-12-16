@@ -56,7 +56,7 @@ func _introduction(p: Data) -> void:
 		await click_control(panels.bag_grid.get_child(p.bag_slots[id]),MOUSE_BUTTON_RIGHT)
 	await click_control(panels.bag_grid.get_child(p.bag_slots.egg))
 	await click_control(panels.item_action)
-	if not check(p.quest == "ready" and p.pet_species(p.pet) == "wood_rat" and p.pet_stats(p.pet).bond == 10,"Hatch a Wood Rat"): return
+	if not check(p.quest == "ready" and p.pet_species(p.pet) == "wood_rat" and p.pet_stats(p.pet).bond == 30,"Hatch a Wood Rat"): return
 	panels.close_all()
 	await _visit("up")
 	await _visit("head")
@@ -113,8 +113,8 @@ func _train(p: Data) -> void:
 		await _win(p,i)
 		if errors: return
 	var trained := p.pet_stats(starter)
-	check(trained.level == 3 and trained.xp == 0 and trained.attributes != initial.attributes and trained.max_hp > initial.max_hp,"Earn two levels and attribute growth in six victories")
-	check(trained.bond == 28 and not p.pet_role_error(starter,"arms").is_empty(),"Arms locked before feeding")
+	check(trained.level > 3 and trained.xp < trained.next_xp and trained.attributes != initial.attributes and trained.max_hp > initial.max_hp,"Earn multiple levels and attribute growth in six victories")
+	check(trained.bond >= 30 and trained.bond_fraction > 0 and p.pet_role_error(starter,"arms").is_empty(),"Arms available, wins add fractional Bond")
 	await tap(KEY_P)
 	book = game.hud.panels.windows.book
 	await shot("pet-growth")
@@ -122,7 +122,7 @@ func _train(p: Data) -> void:
 	await shot("pet-care")
 	var meals := p.meals
 	await _click(book,"Feed")
-	check(p.meals == meals-1 and p.pet_stats(starter).bond == 30 and p.pet_role_error(starter,"arms").is_empty(),"Feed one meal to unlock Arms")
+	check(p.meals == meals-1 and p.pet_stats(starter).bond == trained.bond+2 and p.pet_role_error(starter,"arms").is_empty(),"Feed one meal with Arms unlocked")
 	await shot("pet-fed")
 	await _click(book,"Stats")
 	await _click(book,"Functions")
@@ -151,7 +151,7 @@ func _win(p: Data, index: int) -> void:
 	if errors: return
 	await until_revealed()
 	if index == 5:
-		check(_shows(game.receipt,"Maple") and _shows(game.receipt,"HP +2") and _shows(game.receipt,"MP +3"),"Show Maple's actual level-three gains")
+		check(_shows(game.receipt,"Maple") and _shows(game.receipt,"XP"),"Show Maple’s actual training award")
 		await shot("pet-rewards")
 	await _click(game.receipt,"Continue")
 	if p.hp <= 30 and p.herbs > 0:
@@ -164,7 +164,7 @@ func _check_win(fight: Combat,p: Data) -> void:
 	var awards := [0,326,464,597,735,874,1006,1145,1277,1416]
 	if not check(fight.outcome == "Victory" and p.pet in fight.participants,"Win with Maple"): return
 	check(fight.player_xp == awards[fight.start_level],"Traveler XP at level %d, got %d" % [fight.start_level,fight.player_xp])
-	check(fight.pet_xp.get(p.pet) == 12,"Maple earns 12 XP independently")
+	check(fight.pet_xp.get(p.pet) == awards[fight.start_level],"Maple earns the adjusted pet XP share")
 
 func _promote(p: Data) -> void:
 	# Continue training without replaying every animation. After 24 wins,
@@ -179,14 +179,14 @@ func _promote(p: Data) -> void:
 		_check_win(fight,p)
 		if errors: return
 	check(p.level == 9 and p.xp_needed()-p.xp == 964,"Leave the last traveler level to the errands")
-	var bond: int = p.pet_stats(p.pet).bond
+	var bond: float = p.pet_stats(p.pet).bond + p.pet_stats(p.pet).bond_fraction
 	for source in Data.Errands.JOBS:
 		var job: Dictionary = Data.Errands.JOBS[source]
 		for step in 3:
 			await _visit(job.to if step == 1 else source)
 			if not check(game.modal != null,"Open the errand for " + source): return
 			press(game.modal,["Accept quest","Deliver","Collect reward"][step])
-	check(p.level == 10 and p.xp == 336 and p.pet_stats(p.pet).bond > bond,"Travel for Bond and earn the promotion through errands")
+	check(p.level == 10 and p.xp == 336 and p.pet_stats(p.pet).bond + p.pet_stats(p.pet).bond_fraction > bond,"Travel for Bond and earn the promotion through errands")
 	check(not p.promote("Beastmaster"),"Apprentices need a city master")
 	await _visit("bluebird")
 	press(game.modal,"Visit Bluebird")
@@ -212,7 +212,7 @@ func _seal(p: Data) -> void:
 	var arena = game.arena
 	arena.pace = .08
 	var fight: Combat = arena.fight
-	var bond: int = p.pet_stats(p.pet).bond
+	var bond: float = p.pet_stats(p.pet).bond + p.pet_stats(p.pet).bond_fraction
 	for turn in 6:
 		if fight.allowed("seal") or fight.outcome != "": break
 		await tap(KEY_F6)
@@ -221,14 +221,14 @@ func _seal(p: Data) -> void:
 		fight.rng.seed = 13
 		await tap(KEY_F7)
 		await until_acted()
-	if not check(fight.allowed("seal"),"Use Feint to weaken the rat safely"): return
+	if not check(fight.allowed("seal"),"Eligible when a single rat remains"): return
 	await tap(KEY_F9)
 	await click_control(arena.target_button)
 	fight.rng.seed = 13
 	await tap(KEY_F7)
 	await until_acted()
 	if not check(fight.outcome == "Sealed" and p.stones == stock-1 and p.roster.size() == count+1,"Spend one stone to add a new individual"): return
-	check(p.pet_stats(p.pet).bond == bond+3,"Active rat earns the victory Bond")
+	check(p.pet_stats(p.pet).bond + p.pet_stats(p.pet).bond_fraction > bond,"Active rat earns the victory Bond")
 	await until_revealed()
 	if count == 2: await shot("pet-seal")
 	await _click(game.receipt,"Continue")
@@ -239,7 +239,7 @@ func _family(p: Data) -> void:
 		await _seal(p)
 		if errors: return
 		var id: String = p.roster.back()
-		check(p.pet_stats(id).level == 1 and p.pet_stats(id).bond == 0,"Fresh capture starts untrained")
+		check(p.pet_stats(id).level == 10 and p.pet_stats(id).bond == 30,"Capture retains the wild level and starts at 30 Bond")
 		await tap(KEY_P)
 		var book: Panel = game.hud.panels.windows.book
 		var old := p.pet
@@ -254,7 +254,7 @@ func _family(p: Data) -> void:
 	var oak := p.roster[1]
 	var willow := p.roster[2]
 	check(p.owned_species() == ["wood_rat"] and p.roster.size() == 3,"One species and three individuals")
-	check(p.pet == oak and p.pet_stats(oak).level == 2 and p.pet_stats(willow).bond == 0,"Only the called rat earns the second seal")
+	check(p.pet == oak and p.pet_stats(oak).xp == 5 and p.pet_stats(willow).xp == 0,"Only the called rat earns the second seal")
 	await tap(KEY_P)
 	var list: Panel = game.hud.panels.windows.book
 	await _click(list.find_child("Inspect_"+maple,true,false).get_parent(),"Stats")
@@ -262,7 +262,7 @@ func _family(p: Data) -> void:
 	await _click(list,"Compare")
 	if not check(list.has_node("PetCompare"),"Compare the starter and the first capture"): return
 	var comparison := list.get_node("PetCompare")
-	check(_shows(comparison,"Maple") and _shows(comparison,"Oak") and p.pet_stats(maple).potential != p.pet_stats(oak).potential,"Compare two profiles with distinct growth")
+	check(_shows(comparison,"Maple") and _shows(comparison,"Oak") and p.pet_stats(maple).attributes != p.pet_stats(oak).attributes and _shows(comparison,"Chance per roll"),"Compare independent attributes and species growth")
 	await shot("pet-compare")
 	await _click(list,"Next companion")
 	check(_shows(comparison,"Maple") and _shows(comparison,"Willow"),"Cycle to the second capture")

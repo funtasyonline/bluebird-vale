@@ -12,6 +12,7 @@ const Combat = preload("res://scripts/combat.gd")
 const S = preload("res://scripts/skin.gd")
 const Art = preload("res://scripts/hud_art.gd")
 const PetCare = preload("res://scripts/pet_care.gd")
+const PetLessons = preload("res://scripts/pet_lessons.gd")
 const PetCompare = preload("res://scripts/pet_compare.gd")
 const Closeup=preload("res://scripts/companion_view.gd")
 const Actor = preload("res://scripts/actor.gd")
@@ -22,10 +23,10 @@ const PET_ROLE_ICONS = {"combat":"strike", "armor":"guard", "magic":"skill", "so
 const GEAR_ROLES = {"weapon":"arms","chest":"armor"}
 const PET_EFFECTS = [
 	"Strength raises physical attack and Arms damage.",
-	"Dexterity raises skill power, Guard, accuracy, evasion and Arms hit rating.",
-	"Intelligence raises spell power, MP, Magic, Soul and Arms technique bonuses.",
-	"Charisma strengthens damage from Bond and Soul protection.",
-	"Luck raises critical chance up to 25%, accuracy, evasion and Armor evasion.",
+	"Dexterity raises accuracy, evasion and the Arms hit bonus.",
+	"Intelligence boosts spells and the Magic and Soul bonuses.",
+	"Charisma contributes to certain pet skills.",
+	"Luck raises accuracy, evasion and the Armor dodge bonus.",
 	"Constitution raises HP and Armor protection."
 ]
 const Catalog = preload("res://scripts/item_catalog.gd")
@@ -69,7 +70,7 @@ var profile: Data
 var windows := {}
 var skill_book: SkillBook
 var inspected_pet := ""
-enum PetPage { STATS, FUNCTIONS, CARE }
+enum PetPage { STATS, FUNCTIONS, CARE, SKILLS, ACCESSORIES }
 var pet_page := PetPage.STATS
 var showing_functions: bool:
 	get: return pet_page == PetPage.FUNCTIONS
@@ -175,6 +176,9 @@ func close_top() -> bool:
 	var top:=get_child(-1)
 	if top.has_meta("close_tool"):
 		top.get_meta("close_tool").call()
+		return true
+	if top.has_node("PetLessons"):
+		_inspect_pet(inspected_pet,windows.find_key(top))
 		return true
 	if top.has_node("PetCloseup") or top.has_node("PetCompare"):
 		_render(windows.find_key(top))
@@ -369,7 +373,23 @@ func _inspect_pet(id: String, key: String, functions := false) -> void:
 	pet_page = PetPage.FUNCTIONS if functions else PetPage.STATS
 	_render(key)
 
+func _lessons(key: String, gear: bool) -> void:
+	_expanded[key] = true
+	pet_page = PetPage.ACCESSORIES if gear else PetPage.SKILLS
+	_render(key)
+
 func _pet_list(f: Panel, key: String) -> void:
+	if key == "book" and pet_page in [PetPage.SKILLS,PetPage.ACCESSORIES] and inspected_pet in profile.roster:
+		var lessons := PetLessons.new()
+		lessons.name = "PetLessons"
+		S.place(f,lessons,Rect2(6,28,502,286))
+		lessons.closed.connect(_inspect_pet.bind(inspected_pet,key))
+		lessons.tab.connect(func(gear: bool): _lessons(key,gear))
+		lessons.updated.connect(func(message: String):
+			refresh()
+			changed.emit(message))
+		lessons.setup(profile,inspected_pet,pet_page == PetPage.ACCESSORIES)
+		return
 	var collection := key == "collection"
 	if profile.roster.is_empty() and not collection:
 		_empty(f, "egg", "No companions yet", "Hatch a Beast Egg to meet one.")
@@ -392,10 +412,11 @@ func _pet_list(f: Panel, key: String) -> void:
 		else:
 			S.label(f,Rect2(10,28,132,25),"%d companions" % profile.roster.size(),13,S.GOLD)
 			S.button(f,Rect2(141,28,95,25),"Functions",_inspect_pet.bind(inspected_pet,key,true))
-		var care := S.button(f,Rect2(8,278,110,32),"Care",_care.bind(key),pet_page != PetPage.CARE)
+		S.button(f,Rect2(8,278,70,32),"Skills",_lessons.bind(key,false),true)
+		var care := S.button(f,Rect2(81,278,64,32),"Care",_care.bind(key),pet_page != PetPage.CARE)
 		care.disabled = pet_page == PetPage.CARE
 		care.tooltip_text = "Rename, mark a favorite or share food."
-		var compare := S.button(f,Rect2(123,278,113,32),"Compare",_compare.bind(key))
+		var compare := S.button(f,Rect2(148,278,88,32),"Compare",_compare.bind(key))
 		compare.disabled = profile.roster.size() < 2
 		compare.tooltip_text = "Compare strength and growth." if not compare.disabled else "Needs two companions."
 	if inspected_pet in profile.roster and _expanded[key]:
@@ -467,7 +488,7 @@ func _pet_list(f: Panel, key: String) -> void:
 			S.label(row,Rect2(58,44,90,18),"Bond %d" % stats.bond,12,S.PALE)
 			S.button(row,Rect2(150,34,74,24),"View",_closeup.bind(id,key))
 			continue
-		S.label(row,Rect2(58,20,160,17),"Lv. %d    HP %d/%d" % [stats.level,stats.max_hp,stats.max_hp],11,S.CREAM)
+		S.label(row,Rect2(58,20,160,17),"Lv. %d    HP %d/%d" % [stats.level,stats.hp,stats.max_hp],11,S.CREAM)
 		var picking := pet_page == PetPage.CARE and _feed_item != ""
 		var b := S.button(row,Rect2(150,1,74,24),"Select" if picking else "Stats",_select_food_recipient.bind(id,key) if picking else _inspect_pet.bind(id,key))
 		b.accessibility_name = b.text + " for " + title
@@ -494,6 +515,7 @@ func _role_icons(row: Panel, id: String) -> void:
 		b.name = "Role_" + role
 		b.accessibility_name = role.capitalize() + " for " + profile.pet_name(id)
 		b.tooltip_text = b.accessibility_name + ("  ·  Active" if active else "")
+		if not active and role != "rest" and not profile.testing_skills(): b.tooltip_text += " · %d MP" % profile.pet_progress[id].level
 		if reason != "": b.tooltip_text += "\n" + reason
 		var holder := profile.pet_for_role(role)
 		if holder != "" and not active: b.tooltip_text += "\n" + profile.pet_name(holder) + " will rest."
@@ -530,29 +552,32 @@ func _pet_sheet(f: Panel, key: String, info: Dictionary, stats: Dictionary) -> v
 	if showing_functions:
 		_pet_functions(sheet, info, stats)
 		return
-	sheet.tooltip_text = "HP and MP refill each battle."
+	sheet.tooltip_text = "Pet HP carries over between battles. Skills use your MP."
 	var tag := S.label(sheet,Rect2(5,2,165,25),"%s  ·  Lv. %d" % [profile.pet_name(inspected_pet),stats.level],13,S.GOLD,true,true)
 	tag.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	var xp := _pet_meter(sheet, 7, "XP", stats.xp, stats.next_xp, "xp")
 	xp.tooltip_text = "%d XP to the next level." % (stats.next_xp-stats.xp) if stats.next_xp else "Maximum level reached."
 	var bond := _pet_meter(sheet, 132, "Bond", stats.bond, 100, "food")
-	bond.tooltip_text = "Bond measures intimacy and unlocks pet functions.\nBond and pet Charisma add %d damage to attacks, skills and spells." % stats.bond_bonus
-	S.label(sheet, Rect2(4,48,252,23), "HP  %d     MP  %d     Crit  %d%%" % [stats.max_hp,stats.max_mp,stats.crit], 13, S.CREAM, true)
+	bond.tooltip_text = "Bond unlocks functions and abilities. Win battles, walk or share food to grow closer."
+	S.label(sheet, Rect2(4,48,129,23), "HP  %d / %d" % [stats.hp,stats.max_hp], 13, S.CREAM, true)
+	var cost := mini(profile.mp,int((stats.max_hp - stats.hp)/5.0))
+	var heal := S.button(sheet,Rect2(134,48,117,23),"Heal · %d MP"%cost,_heal_pet)
+	heal.disabled = stats.hp >= stats.max_hp or (cost == 0 and stats.max_hp - stats.hp >= 5)
+	heal.tooltip_text = "Spend up to 1 of your MP per 5 missing HP."
 	for i in Data.ATTRIBUTES.size():
 		var stat: String = Data.ATTRIBUTES[i]
 		var focus: bool = stat == stats.growth
 		var cell := S.plate(sheet, Rect2(7+i%3*83,73+floori(i/3.0)*27,80,25), "jade" if focus else "slot")
-		cell.tooltip_text = PET_EFFECTS[i] + "\nPotential +%d per six-level cycle." % stats.potential[i]
+		cell.tooltip_text = PET_EFFECTS[i] + "\n%d%% per roll, seven rolls per level." % stats.potential[i]
 		S.label(cell, Rect2(7,0,37,25), stat, 12, S.CREAM)
 		S.label(cell, Rect2(41,0,34,25), str(stats.attributes[i]), 14, S.GOLD, true, true)
-	var moves := ["Attack", "Guard", stats.moves[0], stats.moves[1]]
-	var values := [stats.attack, stats.guard, stats.skill, stats.magic]
-	var cost := "Free" if profile.testing_skills() else "%d MP" % Combat.SKILL_COST
+	var moves := ["Damage", "Defense", "Hit", "Dodge"]
+	var values := [stats.damage, stats.defense, stats.hit, stats.dodge]
 	var tips := [
-		"Physical damage. Bond and your Charisma boost your pet’s attacks.",
-		"Your pet takes damage for you, keeping at least 1 HP.",
-		"Skill · %s. Skills and attacks can land critical hits." % cost,
-		"Spell · %s. Spells can land critical hits." % cost
+		"Normal hits start at damage + 5 before elements, position and defense.",
+		"Defend halves incoming physical damage before defense.",
+		"Your pet’s hit rating competes with the enemy’s dodge.",
+		"Helps your pet evade incoming attacks."
 	]
 	for i in moves.size():
 		var line := S.plate(sheet, Rect2(7+i%2*125,132+floori(i/2.0)*27,121,25), "glass")
@@ -561,10 +586,14 @@ func _pet_sheet(f: Panel, key: String, info: Dictionary, stats: Dictionary) -> v
 		S.label(line, Rect2(86,0,32,25), str(values[i]), 14, S.GOLD, true, true)
 	var identity := S.label(sheet,Rect2(4,188,252,22),"%s  ·  %s  ·  %s" % [info.name,info.element,profile.pet_role(inspected_pet).capitalize()],12,S.GOLD,true)
 	identity.mouse_filter = MOUSE_FILTER_PASS
-	identity.tooltip_text = "%s spell   +%d%% vs %s" % [info.element,Data.PetStats.ELEMENT_BONUS,stats.strong_against]
-	var a := Data.ATTRIBUTES.find(info.growth)
-	var b := Data.ATTRIBUTES.find(info.secondary)
-	S.label(sheet,Rect2(4,210,252,21),"Per 6 levels    %s +%d    %s +%d" % [info.growth,stats.potential[a],info.secondary,stats.potential[b]],12,S.PALE,true)
+	identity.tooltip_text = "Your pet joins you in battle when assigned to Combat."
+	var equipment: String = "Accessories" if stats.accessory == "" else stats.accessory
+	S.button(sheet,Rect2(7,210,244,25),equipment,_lessons.bind(key,true))
+
+func _heal_pet() -> void:
+	var healed := profile.heal_pet(inspected_pet)
+	refresh()
+	changed.emit("%s recovered HP."%profile.pet_name(inspected_pet) if healed else profile.error_message)
 
 func _pet_functions(sheet: Panel, info: Dictionary, stats: Dictionary) -> void:
 	S.label(sheet,Rect2(5,2,165,25),profile.pet_name(inspected_pet),13,S.GOLD,true,true).text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -574,35 +603,18 @@ func _pet_functions(sheet: Panel, info: Dictionary, stats: Dictionary) -> void:
 		var required: int = Data.PET_ROLES[role]
 		var reason := profile.pet_role_error(inspected_pet,role)
 		var active := current == role
+		if not active and role != "rest" and not profile.testing_skills() and profile.mp < stats.level and reason.is_empty():
+			reason = "Requires %d MP." % stats.level
 		var occupant := profile.pet_for_role(role)
-		var effect := profile.pet_effect(inspected_pet,role)
-		var summary := ""
-		var detail := ""
-		match role:
-			"combat":
-				summary = "Follow and fight"
-				detail = "Join you in battle and take a separate turn."
-			"arms":
-				summary = "%s weapon · +%d dmg" % [info.element,effect]
-				detail = "Your weapon takes the %s element.\nBasic hits gain %d damage. Most physical skills use the weapon element." % [info.element,effect]
-			"armor":
-				summary = "%s armor · +%d def" % [info.element,effect]
-				detail = "Your chest gear takes the %s element.\nPhysical damage depends on the attacker's element." % info.element
-			"magic":
-				var spell: String = "Fire Bolt" if profile.job == "Diviner" else stats.moves[1]
-				var cost := "Free" if profile.testing_skills() else "%d MP" % Combat.SKILL_COST
-				summary = "%s orb · +%d magic" % [info.element,effect]
-				detail = "%s floats in the %s orb.\n%s (%s) gains %d damage. Pet INT boosts class spells." % [info.name,info.element,spell,cost,effect]
-			"soul":
-				summary = "%s · −%d spell dmg" % [info.element,effect]
-				detail = "Reduce incoming spell damage for the first %d rounds of each battle." % Data.PetStats.SOUL_ROUNDS
-			"rest":
-				summary = "Remove function"
-				detail = "Your pet rests in your collection."
-		if role in ["armor","soul"]:
-			detail += "\n50%% more protection against %s." % info.element
-		elif role == "magic":
-			detail += "\nThe basic spell bonus gets +%d%% against %s." % [Data.PetStats.ELEMENT_BONUS,stats.strong_against]
+		var summary: String = {
+			"combat":"Join battles","arms":info.element+" weapon","armor":info.element+" armor",
+			"magic":info.element+" orb","soul":info.element+" protection","rest":"Remove function"
+		}[role]
+		var detail := profile.pet_effect_note(inspected_pet,role)
+		if role == "combat": detail = "Take a separate turn in battle. Abilities share your MP."
+		elif role == "rest": detail = "Your pet rests in your collection."
+		elif role == "soul" and active: summary = "%ds left" % profile.soul_seconds_left(inspected_pet)
+		if role != "rest" and not active and not profile.testing_skills(): detail += "\nActivation costs %d MP." % stats.level
 		if role in ["arms","armor"]: detail += "\nRemoving the gear pauses this function."
 		var state := "%d Bond" % required
 		if active: state += "  ·  Active" if reason == "" else "  ·  Paused"
@@ -610,7 +622,7 @@ func _pet_functions(sheet: Panel, info: Dictionary, stats: Dictionary) -> void:
 		elif occupant != "":
 			state += "  ·  " + profile.pet_name(occupant)
 			detail += "\n%s will rest." % profile.pet_name(occupant)
-		else: state += "  ·  Available"
+		else: state += "  ·  %d MP"%stats.level if role!="rest" and not profile.testing_skills() else "  ·  Available"
 		if reason != "":
 			detail = reason + "\n" + detail
 			if stats.bond >= required: summary = reason

@@ -16,7 +16,7 @@ See [the Vale implementation](vale.md), [progression and XP settings](vale-progr
 | How do critical hits work? | Critical Hit spends 50 MP and adds 5,000 to positive damage passing through the outgoing-effect helper. Scaled attacks separately roll `min(cap, base + LUK / divisor)`. | [Combat](combat.md) · [19 saved profiles and two fallbacks](crit-profiles.csv) |
 | What does a level grant? | Three weighted random points and three spendable points by default. Permanent HP and MP growth uses the old level and current CON and INT after the random rolls. | [Player progression](progression.md) · [All 200 levels](progression-xp.csv) |
 | What does reborn require? | With `r` prior reborns, the minimum level is `min(200,71 + 5r)` and the cost is `1,000,000 + 3,000,000r`. Reset values use the pre-reset stats and prior count. | [Reborn and reset formulas](progression.md) · [All 50 rituals](progression-reborn.csv) |
-| What about pets and production? | Pets receive seven stat rolls per level. Work success begins at 30% plus three percentage points per level above the recipe, capped at 81% before guild, doll, title and blessing adjustments. | [Pets](pets.md) · [Work](work.md) |
+| What about pets and production? | Pets receive seven stat rolls per level. Work success begins at 30% plus three percentage points per level above the recipe, capped at 81% before guild, doll, title and blessing adjustments. | [Pets](pets.md) · [Vale companions](vale-pets.md) · [Work](work.md) |
 
 ## What's covered
 
