@@ -45,7 +45,8 @@ func _outfit(stage: Control, center: Vector2, row: int, level: int) -> Actor:
 	var actor := Actor.new()
 	stage.add_child(actor)
 	actor.position = center + Vector2(-82,92)
-	actor.setup(p.race.to_lower(),[174,166,172][row],p.dye,p)
+	var kind := p.race.to_lower()
+	actor.setup(kind,174 * Actor.field_height(kind) / Actor.field_height("human"),p.dye,p)
 	_enlarge_portrait(actor,2)
 	actor.preview_yaw = [-.26,.45,-.45][row]
 	_pose(actor,0)

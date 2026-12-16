@@ -16,10 +16,10 @@ FUNTASY ONLINE is a 2.5D, class-based pet RPG in Godot 4.8. This offline prototy
 
 ## Gion changes for December 15
 
-- The twelve starter appearances use the supplied Human, Elf and Dwarf portraits. [Traveler models](scripts/traveler_models.gd) shapes the hair, face, outfit and body on the shared rig. The portraits show one angle each. Side and back surfaces are interpretations. The optional Rowan model, save indices, dyes and equipment sockets remain available.
+- The [twelve starter appearances](docs/funtasy/gion-review/travelers.png) use the supplied Human, Elf and Dwarf portraits on a shared rig. [Traveler models](scripts/traveler_models.gd) fits the clothing and sets each body’s proportions. Elf and Dwarf heads keep their sculpted shape as the body moves, including when wearing hats. The optional Rowan model, save indices, dyes and equipment sockets remain available.
 - Starter clothing has no equipment attached. The inventory controls wearable gear. The [wardrobe tests](tests/wardrobe.gd) check that the correct layers show for each combination.
 - [Companion poses](scripts/gion_pet.gd) add individual idle gestures. The Wood Rat sniffs and flicks its bud, Metal Slug blinks its shutters in sequence, Water Spider taps one leg at a time, Fire Beetle fans its wings, Earth Slime slumps and rebounds, Light Bull lifts its chin and Dark Sheep looks over its shoulder. Walking and attack poses take priority.
-- The [shared theme](scripts/skin.gd) uses parchment, chestnut leather, stitched edges and brass details. The HUD retains its original controls and layout. The [character lineup](docs/funtasy/gion-review/travelers.png), [companion lineup](docs/funtasy/gion-review/companions.png) and [plaza](docs/funtasy/gion-review/plaza.png) are Godot development captures from this pass. They precede final adjustments to hair, clothing, chat and the minimap. Older walkthrough screenshots may show the previous palette.
+- The [shared theme](scripts/skin.gd) uses parchment, chestnut leather, stitched edges and brass details. The HUD retains its original controls and layout. The [companion lineup](docs/funtasy/gion-review/companions.png) and [plaza](docs/funtasy/gion-review/plaza.png) are Godot development captures. Older walkthrough screenshots may show the previous palette.
 - [Gion](scripts/gion.gd) defines the rails, openings and safe rectangle in map coordinates. The [field](scripts/world.gd) and [overview](scripts/minimap.gd) draw the same spans. Each side has a single opening on the main road. The fence, the pond meadow and the village interior are safe. Leave before casting Dark Ritual. A rejected cast costs no mana.
 - Regular characters are the default. Ctrl+X shows skills earned by class, level and trials. At levels 10 and 60 the eligible class choices appear. The all-skills option still uses separate test saves.
 - The battle ends after its last animation. [Main](scripts/main.gd) restores the field and HUD, then opens [the results panel](scripts/battle_rewards.gd) after the fade. The panel keeps movement paused and allows a failed save to be retried without awarding loot twice.
@@ -51,7 +51,7 @@ godot --headless --fixed-fps 60 --script res://tests/gion_rooms.gd
 godot --headless --fixed-fps 60 --script res://tests/gion_equipment.gd
 godot --resolution 1200x852 --fixed-fps 60 --script res://tests/gear_tiers.gd -- --shots=review
 godot --headless --fixed-fps 60 --script res://tests/village_rooms.gd
-godot --resolution 1440x900 --fixed-fps 60 --script res://tests/traveler_lineup.gd -- --shots=review
+godot --resolution 1440x1020 --fixed-fps 60 --script res://tests/traveler_lineup.gd -- --shots=review --fittings
 ~~~
 
 ## GitHub workflow

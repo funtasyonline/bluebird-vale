@@ -399,7 +399,6 @@ func _traveler(coat: Color, hair: Color, skin: Color, look: int, feminine: bool,
 		head.transform = socket
 	if model_id!="Rowan":
 		Models.fit(body,head,kind,feminine,model_id)
-		Models.bare_head(head,model_id)
 		if not equipment.has("chest"):
 			dyes["Linen"] = Color(look_data[3])
 			dyes["Cream"] = Color(look_data[3]).lerp(Color("#8b5a32"),.29)

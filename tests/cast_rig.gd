@@ -56,6 +56,9 @@ func _poses(model: Figure) -> void:
 	if model.painted_face:
 		_check(model.painted_face.get_shader_parameter("blink") > 0.9,label + " closes the painted eyes")
 	model.pose(PI * 0.5, true, 0.3, 1.0)
+	if model.traveler and model.kind in ["elf","dwarf"]:
+		_check(model.head.global_basis.is_conformal(),label + " keeps its face and hat proportions during a strike")
+		_check(model.eyes.get_node("Eyes_Art").scale.is_equal_approx(Vector3.ONE),label + " keeps its sculpted eye shape")
 	if model.painted_face:
 		_check(model.painted_face.get_shader_parameter("blink") < 0.1,label + " opens the painted eyes")
 	_check(model.eyes.scale.y > 0.9 and model.body.position.z > 0, label + " opens eyes and moves on impact")
@@ -132,6 +135,9 @@ func _fitting(plain: Actor, equipped: Actor, p: Data) -> void:
 		equipped.setup(kind, height, p.dye, p)
 		var dressed := equipped.figure
 		var label := "%s with %s chest gear" % [base.model_id, job]
+		if kind in ["elf","dwarf"]:
+			_check(base.head.global_basis.is_conformal(),label + " starts with an undistorted face")
+			_check(dressed.head.global_basis.is_conformal(),label + " keeps the same head proportions when dressed")
 		_check(base.is_ancestor_of(base.body), base.model_id + " keeps its body on the active rig")
 		_check(dressed.model_id == base.model_id, label + " keeps the selected model")
 		if dressed.model_id == "Rowan":
