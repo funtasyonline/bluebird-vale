@@ -1,5 +1,5 @@
 extends "res://tests/playtest.gd"
-## Exercise real field clicks and the map with normal, unmodified encounter rolls.
+## Exercise rate controls, field clicks, and overview navigation with real rolls.
 const UNIT = Areas.Gion.UNIT
 
 func run() -> void:
@@ -44,6 +44,7 @@ func run() -> void:
 			for j in count+1:
 				if w.area.wild_at(line[i-1].lerp(line[i],float(j)/count)): clear = false
 			check(clear,"Road centerline stays safe")
+	await _rates(p)
 	await tap(KEY_N,true)
 	await shot("overview")
 	var map = game.hud.map_view
@@ -100,24 +101,51 @@ func run() -> void:
 	await _visit("ranger")
 	check(game.modal!=null and not game.arena,"Direct trainer route is safe")
 	game.close_modal()
-	await _visit("wood_rat")
-	if check(game.arena!=null,"Visible wood_rat challenge"):
-		check(w.last_species=="wood_rat","Explicit target takes priority over a random roll")
-		game.arena.fight.outcome="Escaped"
-		await game.return_from_battle()
-	w.relocate(w.area.points.wood_rat.pos-Vector2(140,0))
+	var den: Vector2 = w.area.points.wood_rat.pos
+	w.relocate(den-Vector2(140,0))
 	await _settle()
-	var tag: Label = w.signs.wood_rat
-	var caption := tag.get_rect().get_center()
-	w.show_tags(false)
-	check(w._at(caption).is_empty(),"Hidden nameplates do not intercept movement")
-	w.show_tags(true)
-	await floor_click(caption)
-	check(w.arrival=="wood_rat","Click the visible nameplate")
+	check(p.set_encounter_percent("outdoor_percent",0),"Turn off outdoor encounters")
+	w.roaming = 0
+	check("wood_rat" not in w.signs and "wood_rat" not in w.units and w._at(den).is_empty(),"Habitat has no sprite, label or hidden target")
+	await floor_click(den)
+	check(w.arrival=="","Clicking a habitat walks on ordinary ground")
 	await until_still()
-	await until_revealed()
-	check(game.arena!=null and w.last_species=="wood_rat","Targeted nameplate starts the correct battle")
+	check(w.hero.position.distance_to(den)<1 and not game.arena and w.roaming==0,"Off suppresses a due random fight")
+	await _visit("wood_rat")
+	check(game.arena!=null and w.last_species=="wood_rat","Deliberate quest hunt still works with encounters off")
 	finish()
+
+func _rates(p: Data) -> void:
+	var w = game.world
+	var initial: Vector2 = w.hero.position
+	var start := Vector2(400,211)*UNIT
+	w.relocate(start)
+	var roll: float = w.roaming
+	check(p.encounter_percent("outdoor_percent")==20 and p.encounter_percent("dungeon_percent")==100,"Old saves use slower outdoor and unchanged dungeon defaults")
+	check(w.navigate(start+Vector2(250,0)),"Walk in the eastern grass")
+	await until_still()
+	check(not game.arena and is_equal_approx(w.roaming,roll-50),"Walking 250 pixels consumes only 50 at 20 percent")
+	w.relocate(initial)
+	w.roaming = roll
+	game.dispatch("settings")
+	var tools = game.hud.tools
+	await process_frame
+	await shot("rates")
+	press(tools.frame,"−")
+	check(_resume().encounter_percent("outdoor_percent")==10,"Minus saves the lower rate")
+	press(tools.frame,"−")
+	check(_resume().encounter_percent("outdoor_percent")==0 and p.encounter_percent("dungeon_percent")==100,"Off persists independently of dungeon rate")
+	press(tools.frame,"Reset")
+	check(not _resume().preferences.has("outdoor_percent") and p.encounter_percent("outdoor_percent")==20,"Reset follows the project default")
+	press(tools.frame,"+")
+	check(_resume().encounter_percent("outdoor_percent")==30,"Plus saves the higher rate")
+	tools.close()
+	Data.save_root = test_dir.path_join("missing")
+	check(not p.set_encounter_percent("outdoor_percent",80) and p.encounter_percent("outdoor_percent")==30,"A failed save restores the previous rate")
+	Data.save_root = test_dir
+	check(not p.set_encounter_percent("outdoor_percent",201) and not p.toggle_preference("outdoor_percent"),"Protect numeric settings")
+	check(p.set_encounter_percent("outdoor_percent",100),"Restore original pace for distance checks")
+	check(is_equal_approx(w.roaming,roll),"Rate changes keep the current roll")
 
 func _pointer(at: Vector2) -> void:
 	for down in [true,false]:

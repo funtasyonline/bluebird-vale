@@ -7,9 +7,8 @@ const STRONG = Pets.ADVANTAGE
 const SECONDARY = {"Fire":"Wood","Wood":"Water","Water":"Metal","Metal":"Earth","Earth":"Fire"}
 const CHARM_DURATION := 1200 # One field clock unit per real second.
 
-static func rank(p) -> int:
-	# Vale's school levels advance with traveler level (docs/classes.md).
-	return p.level
+static func rank(p, id: String = "") -> int:
+	return p.level if id.is_empty() else p.skill_rank(id)
 
 static func target_stats(e: Dictionary) -> Array:
 	# Combat rolls the wild sheet once. Formula previews can supply lightweight targets.
@@ -39,7 +38,7 @@ static func school(p, row: Dictionary) -> Dictionary:
 	var matching: bool = id != "" and p.pet_element("magic") == row.element
 	# Current gear grants flat stats already included in stats(). Vale has
 	# no separate school affixes or faith points. Their neutral values apply.
-	return {"intel":p.stats()[2],"level":rank(p),"gear":0,"pet":pet,"matching":matching,
+	return {"intel":p.stats()[2],"level":rank(p,row.id),"gear":0,"pet":pet,"matching":matching,
 		"b":pet_multiplier(pet,matching),"q":pet_multiplier(pet,matching,0.0023),"faith":0}
 
 static func wand_bonus(p, damage: int) -> int:
@@ -52,8 +51,10 @@ static func chance(rng: RandomNumberGenerator, probability: float) -> bool:
 	return probability >= 1.0 or (probability > 0.0 and rng.randf() < probability)
 
 static func physical_hit(hit: float, evasion: float, coefficient := 1.38) -> float:
-	hit = maxf(1.0,hit)
-	return clampf(coefficient * hit / (hit + maxf(1.0,evasion)),0.05,0.95)
+	# SkillUtils floors the input ratings before effects. Blinding and
+	# reduced evasion can leave a fractional rating after that step.
+	if hit + evasion <= 0: return 0.05
+	return clampf(coefficient * hit / (hit + evasion),0.05,0.95)
 
 static func magic_hit(p, e: Dictionary) -> float:
 	var target := target_stats(e)
@@ -66,10 +67,13 @@ static func effect_hit(p, e: Dictionary) -> float:
 	var hit: float = 0.2 * p.stats()[2]
 	for id in ["element_control","dark_magic","light_magic","divine_guardianship"]:
 		if p.knows(id):
-			hit += 0.05 * rank(p)
+			hit += 0.05 * rank(p,id)
 			break
 	var miss: float = 0.14 * target[2] + 0.05 * target[4]
-	return clampf(hit / maxf(1.0,hit + miss),0.25,0.98)
+	# SkillUtils.cs:841–895 clamps the probability. A low-INT caster and
+	# a level-one target can have a positive denominator below one.
+	if hit + miss <= 0: return 0.25
+	return clampf(hit / (hit + miss),0.25,0.98)
 
 static func resistance(intel: int, e: Dictionary) -> float:
 	var target := target_stats(e)
@@ -84,6 +88,21 @@ static func grant_factor(c, key: String, effect: String, turns: int, value: floa
 static func factor(c, key: String, effect: String) -> float:
 	var entry: Dictionary = c.statuses.get(key,{}).get(effect,{})
 	return entry.get("factor",1.0 + 0.01 * entry.get("power",0))
+
+# Fireball.cs:143–152,174–183. Apply the caster's modifier before
+# resistance and the defender's afterwards. Each step truncates separately.
+static func spell_attack(c, key: String, power: int) -> int:
+	if c.status(key,"spell_power"): return int(power * factor(c,key,"spell_power"))
+	if c.status(key,"spell_weakened"): return int(power / factor(c,key,"spell_weakened"))
+	return power
+
+static func spell_defense(c, key: String, power: int, focus := "") -> int:
+	# HolyBlast.cs:165–173 checks the primary target's status and reads
+	# the multiplier from each recipient. Missing multipliers stay neutral.
+	if focus.is_empty(): focus = key
+	if c.status(focus,"magic_defense"): return int(power / factor(c,key,"magic_defense"))
+	if c.status(focus,"spell_exposed"): return int(power * factor(c,key,"spell_exposed"))
+	return power
 
 static func tunneling(p, enemies: Array) -> float:
 	var stats: Array = p.stats()
@@ -105,7 +124,7 @@ static func prayer_tick(intel: int, roll: int, bonus := 0) -> int:
 static func capture(p, e: Dictionary, snared: bool, tamed: bool) -> float:
 	var charisma: int = target_stats(e)[3]
 	if snared: charisma = maxi(1,int(charisma / 10.0))
-	var lore := maxf(0.45,rank(p) / 400.0)
+	var lore := maxf(0.45,rank(p,"beast_lore") / 400.0)
 	var charm := clampf(p.stats()[3] / maxf(1.0,charisma) * 0.1,0.15,0.5)
 	var health := minf(0.5,e.hp / maxf(1.0,e.maximum))
 	return minf(1.0,(charm + lore) * (1.0 - health + (0.25 if tamed else 0.0)))

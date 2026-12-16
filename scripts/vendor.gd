@@ -36,6 +36,9 @@ static func price(key: String) -> int:
 	var id := Data.base_id(key)
 	if id == "herb": return Data.CustomItems.resale(Data.HERB_PRICE)
 	if id in Data.CAPSULE_PRICES: return Data.CustomItems.resale(Data.CAPSULE_PRICES[id])
+	if id in Data.Buffs.ITEMS:
+		var unit := int(Data.Buffs.bundle_price(id) / float(Data.Buffs.ITEMS[id].uses))
+		return Data.CustomItems.resale(unit)
 	if is_bound(id): return 1 if id == "egg" else 5
 	if id in Data.ShopGear.ITEMS: return Data.CustomItems.resale(Data.ShopGear.ITEMS[id].price)
 	if id in Data.CustomItems.items: return Data.CustomItems.resale(Data.CustomItems.items[id].price)

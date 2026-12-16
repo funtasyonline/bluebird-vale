@@ -175,13 +175,13 @@ func _market(p: Data) -> void:
 	var w = game.world
 	check(w.area.id == "village" and w.hero.position == MARKET,"Stand on the market path")
 	w.hero.facing = 1
-	check(w.ally.model == "fox" and w.ally.visible,"The real follower is Cinder Fox")
-	w.ally.position = MARKET + Vector2(51,3)
-	# These two models exist for the photograph only. Neither enters the party.
+	check(p.pet_species(p.active_pet("combat")) == "fox","Cinder Fox holds the Combat assignment")
+	# All three pet models exist only for this photograph.
 	var hare := _actor(w.depth,"hare",MARKET+Vector2(-37,14),Actor.field_height("hare"))
+	var fox := _actor(w.depth,"fox",MARKET+Vector2(51,3),Actor.field_height("fox"))
 	var slime := _actor(w.depth,"slime",MARKET+Vector2(70,30),Actor.field_height("slime"))
 	slime.facing = 0
-	var actors: Array[Actor] = [hare,w.hero,w.ally,slime]
+	var actors: Array[Actor] = [hare,w.hero,fox,slime]
 	for actor in actors: check(w.walkable(actor.position),"Clear ground for " + actor.model)
 	await _settle()
 	check(game.hud.visible and w.signs.hero.visible,"Market HUD and traveler name visible")
@@ -190,6 +190,7 @@ func _market(p: Data) -> void:
 	check(not game.hud.visible and not w.signs.hero.visible,"Real F2 hides the interface and labels")
 	await _capture("06-market-clean",actors)
 	await _market_detail(actors)
+	for model in [hare,fox,slime]: model.free()
 	await tap(KEY_F2)
 	check(game.hud.visible and p.roster == [p.pet] and p.pet_species(p.pet) == "fox","Restore HUD and keep the original party")
 

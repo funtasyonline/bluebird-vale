@@ -1,4 +1,5 @@
 extends RefCounted
+const Progression = preload("res://scripts/foe_progression.gd")
 ## Steps are ordered handoffs. A contact prefixed by its region is a future
 ## encounter, never payment for clicking the signpost on this side of the gate.
 const S = preload("res://scripts/skin.gd")
@@ -12,7 +13,7 @@ const NAMES = {
 	"head":"Jeff", "clerk":"Garbon", "stranger":"Strange old man", "granny":"Old woman",
 	"fruit":"Goldie", "tree":"Old Tree", "light_bull":"Wild Bull",
 	"gion_02":"Cloudie", "gion_08":"Deeca", "gion_11":"Deli grandmother", "gion_17":"Seth",
-	"gion_22":"Swamp guard", "bluebird":"Moore", "bobo":"Bobo"
+	"gion_22":"Swamp guard", "bluebird":"Moore", "bobo":"Bobo’s trail"
 }
 # Title, first request, route, experience, fame, coins, item rewards.
 const ROUTES = {
@@ -26,7 +27,7 @@ const ROUTES = {
 		["moore","moore"],0,0,0,{}],
 	"supper":["Fried Chicken","Fanny has kept a plate warm for Rob. Take it to him on the north road and bring back his empty basket.",
 		["fanny","rob","fanny"],500,0,0,{"Assorted Bun":3}],
-	"bull":["Al's Bull","A bull has slipped its tether. Challenge the lone level 4 bull northwest of the fountain. Al pays even if it wins.",
+	"bull":["Al's Bull","A bull has slipped its tether. Use Track & walk to challenge the level 4 bull northwest of the fountain. Al pays even if it wins.",
 		["al","light_bull","al"],0,0,0,{}],
 	"secret":["Sepp's Secret","Carry Sepp's letter to Hillary at the Temple of Fire. His reply explains who may enter the swamp.",
 		["bern","sepp","south:Mage Hillary (65, 77)","sepp"],0,0,2500,{}],
@@ -50,7 +51,7 @@ const ROUTES = {
 		["fanny","katz","katz","lars","katz","fanny","rob","fanny","katz","lars","katz","rob","katz","lars","rob","lars","katz"],0,100,0,{"stone":1}],
 	"roy":["Amy and Roy","Take Amy's message to Roy. Defeat the Vulture King and return with the seaweed paste.",
 		["amy","greenville:Roy (48, 184)","amy","west:Vulture King (28, 88)","west:Collect seaweed paste","amy","greenville:Roy (48, 184)"],2000,100,2000,{}],
-	"puppy":["Bobo the Puppy","Follow the lost puppy's trail from Melanie to the city tavern. The tavern keeper accepts six bottles of white wine or 80,000 coins.",
+	"puppy":["Bobo the Puppy","A lost puppy’s collar hangs from this sign. Show it to Melanie, then follow the trail to the city tavern. The tavern keeper accepts six bottles of white wine or 80,000 coins.",
 		["bobo","melanie","rainbow:Wevan (171, 344)","rainbow:Wevan (171, 344)","rainbow:Wett"],2000,30,0,{}],
 	"shoots":["Bamboo Shoot","Bernard is cooking for five. Bring him five tender bamboo shoots.",
 		["bernard","bernard"],2000,50,0,{}],
@@ -180,7 +181,7 @@ static func goal(p,id: String) -> String:
 		if cost(p,id)>0: tip+="  ·  %d coins"%cost(p,id)
 		if not materials(p,id).is_empty(): tip+="  ·  "+goods(materials(p,id))
 		return tip
-	if key=="light_bull": return "Challenge the wild bull northwest of town"
+	if key=="light_bull": return "Track & walk to challenge the wild bull"
 	if id=="power" and n==3:
 		var seconds := maxi(0,p.story_flags.get("ready_at",0)-int(Time.get_unix_time_from_system()))
 		if seconds>0: return "Katz is weaving. Return to Lars in %d:%02d"%[floori(seconds/60.0),seconds%60]
@@ -192,7 +193,9 @@ static func goal(p,id: String) -> String:
 static func payout(p,id: String,choice := 0) -> Array:
 	if id=="bull": return [0,0,300 if p.story_flags.get("lost",0) else 500,{}]
 	if id=="deeca": return [0,0,1000,{}] if choice==0 else [0,0,0,{"Healing Potion":15}]
-	return ROUTES[id].slice(3)
+	var result: Array = ROUTES[id].slice(3)
+	result[0] = Progression.quest_xp(result[0])
+	return result
 
 static func reward(p,id: String) -> String:
 	if id=="bull" and step(p,id) in [0,1]: return "Victory 500 coins  ·  Defeat 300 coins"
@@ -225,7 +228,7 @@ static func entries(p,selected: String) -> Array[Dictionary]:
 			"action":"" if blocked!="" else "Track & walk" if n else "Find "+giver})
 	return result
 
-static func advance(p,id: String,n: int,key: String,choice := 0) -> bool:
+static func advance(p,id: String,n: int,key: String,choice := 0,level_gains: Array[Dictionary] = []) -> bool:
 	if id not in ROUTES or n<0 or step(p,id)!=n or contact(p,id)!=key or requirement(p,id)!="": return false
 	if key=="light_bull": return false
 	if ":" in key:
@@ -259,7 +262,7 @@ static func advance(p,id: String,n: int,key: String,choice := 0) -> bool:
 		p.stories[id]=DONE
 		if id=="deeca": p.story_flags.potions=choice
 		if p.tracked_quest==id: p.tracked_quest=""
-		if r[0]>0: p.reward(r[0])
+		if r[0]>0: p.reward(r[0],null,level_gains)
 		p.reputation+=r[1]
 		p.gion_coins+=r[2]
 		for item in r[3]: p.add_stack(item,r[3][item])
@@ -323,7 +326,7 @@ static func talk(game,key: String,asked:=false) -> bool:
 		request=randi_range(0,TOLLS.size()-1)
 		message="The gate needs one %s. Bring it to Moore for a Rainbow City pass. Come back later if you want a different request."%TOLLS[request]
 	var button: String="Accept quest" if n==0 else "Collect reward" if final else "Deliver" if not materials(p,id).is_empty() else "Continue quest"
-	var portrait:=key if key!="tree" and game.Areas.NPCS.has(key) else ""
+	var portrait:=key if key not in ["tree","bobo"] and game.Areas.NPCS.has(key) else ""
 	if final and id=="deeca": button="1,000 coins"
 	game.dialog(ROUTES[id][0],message,button,_submit.bind(game,key,id,n,request),portrait)
 	if final and id=="deeca":
@@ -335,10 +338,10 @@ static func talk(game,key: String,asked:=false) -> bool:
 static func _submit(game,key: String,id: String,n: int,choice: int) -> void:
 	var p=game.profile
 	if game.arena or not game.world.area.points.has(key) or game.world.hero.position.distance_to(game.world.area.points[key].landing)>15: return
-	var before:int=p.level
-	if not advance(p,id,n,key,choice):
+	var level_gains: Array[Dictionary] = []
+	if not advance(p,id,n,key,choice,level_gains):
 		game.dialog(ROUTES[id][0],p.error_message if p.error_message!="" else "Check the quest journal.")
 		return
 	game.close_modal()
 	game._changed(ROUTES[id][0]+"  ·  "+(reward(p,id) if step(p,id)==DONE else goal(p,id)))
-	if p.level>before: game.notify_level(before)
+	game.notify_level(level_gains)

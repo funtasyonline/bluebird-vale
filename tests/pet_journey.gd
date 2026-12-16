@@ -147,7 +147,8 @@ func _win(p: Data, index: int) -> void:
 		await click_control(arena.target_button)
 		await until_acted()
 		if not fight.outcome.is_empty(): break
-	if not check(fight.outcome == "Victory" and fight.xp_awarded == 12 and p.pet in fight.participants,"Win with Maple"): return
+	_check_win(fight,p)
+	if errors: return
 	await until_revealed()
 	if index == 5:
 		check(_shows(game.receipt,"Maple") and _shows(game.receipt,"HP +2") and _shows(game.receipt,"MP +3"),"Show Maple's actual level-three gains")
@@ -158,7 +159,26 @@ func _win(p: Data, index: int) -> void:
 		await click_control(game.hud.panels.item_action)
 		await tap(KEY_ESCAPE)
 
+func _check_win(fight: Combat,p: Data) -> void:
+	# A single same-level Earth Slime at 7x with one equipped companion.
+	var awards := [0,326,464,597,735,874,1006,1145,1277,1416]
+	if not check(fight.outcome == "Victory" and p.pet in fight.participants,"Win with Maple"): return
+	check(fight.player_xp == awards[fight.start_level],"Traveler XP at level %d, got %d" % [fight.start_level,fight.player_xp])
+	check(fight.pet_xp.get(p.pet) == 12,"Maple earns 12 XP independently")
+
 func _promote(p: Data) -> void:
+	# Continue training without replaying every animation. After 24 wins,
+	# the errands (1,300 XP) can finish the 25,680 XP journey to level 10.
+	for i in 18:
+		p.rest()
+		var fight := Combat.new(p,"earth_slime")
+		fight.rng.seed = 13
+		for turn in 12:
+			if not fight.outcome.is_empty(): break
+			fight.resolve("attack","attack")
+		_check_win(fight,p)
+		if errors: return
+	check(p.level == 9 and p.xp_needed()-p.xp == 964,"Leave the last traveler level to the errands")
 	var bond: int = p.pet_stats(p.pet).bond
 	for source in Data.Errands.JOBS:
 		var job: Dictionary = Data.Errands.JOBS[source]
@@ -166,7 +186,7 @@ func _promote(p: Data) -> void:
 			await _visit(job.to if step == 1 else source)
 			if not check(game.modal != null,"Open the errand for " + source): return
 			press(game.modal,["Accept quest","Deliver","Collect reward"][step])
-	check(p.level >= 10 and p.pet_stats(p.pet).bond > bond,"Travel for Bond and earn the promotion through errands")
+	check(p.level == 10 and p.xp == 336 and p.pet_stats(p.pet).bond > bond,"Travel for Bond and earn the promotion through errands")
 	check(not p.promote("Beastmaster"),"Apprentices need a city master")
 	await _visit("bluebird")
 	press(game.modal,"Visit Bluebird")

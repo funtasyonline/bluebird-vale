@@ -40,6 +40,7 @@ var party_slots: Array[int] = []
 var party := preload("res://scripts/field_party.gd").new()
 var logs: Array = []
 var _clock_elapsed := 0.0
+var _effect_second := -1
 var last_saved_spot := Vector2.ZERO
 var cue := preload("res://scripts/battle_sound.gd").new()
 var _elapsed := 0.0
@@ -105,6 +106,8 @@ func enter_world(traveler: Data) -> void:
 		entry.queue_free()
 		entry = null
 	profile = traveler
+	profile.expire_buffs()
+	_effect_second = -1
 	if profile.testing_skills() and profile.quest != "complete":
 		profile.prepare_skill_test()
 		profile.area = "gion"
@@ -148,8 +151,6 @@ func _build_area() -> void:
 	hud.route.connect(_route)
 	hud.panels.changed.connect(_changed)
 	hud.panels.drop_egg_requested.connect(_confirm_drop_egg)
-	hud.panels.pet_fed.connect(func(id: String):
-		if id == profile.pet: world.ally.perform("Heart"))
 	hud.panels.field_skill.connect(_field_skill)
 	hud.conversation.submitted.connect(_say)
 	world.show_tags(profile.preferences.names)
@@ -183,7 +184,7 @@ func _changed(message: String = "") -> void:
 	world.show_tags(hud.visible and profile.preferences.names)
 	hud.refresh()
 	hud.conversation.render(logs)
-	if message.contains("hatched and is following"):
+	if message.contains("hatched and is ready"):
 		cue.cue("seal")
 	if message!="": log_line(message)
 
@@ -194,8 +195,24 @@ func save() -> bool:
 	last_saved_spot = profile.spot
 	return true
 
+func _tick_effects(now: int) -> void:
+	if _effect_second == now: return
+	_effect_second = now
+	var active := profile.buffs.keys()
+	if profile.expire_buffs(now):
+		for id in active:
+			if not profile.buffs.has(id): log_line("%s wore off." % id)
+		hud.refresh()
+		hud.panels.refresh()
+		if arena and not arena.busy: arena.refresh_vitals()
+	else:
+		hud.refresh_effects(now)
+
 func _process(delta: float) -> void:
-	if not world or arena or battle_fade.visible: return
+	if not world: return
+	if not profile.buffs.is_empty() or hud.effects_button.visible:
+		_tick_effects(int(Time.get_unix_time_from_system()))
+	if arena or battle_fade.visible: return
 	if display.is_open(): return
 	if work_session and not modal: work_session.advance(delta)
 	_clock_elapsed += delta
@@ -334,8 +351,9 @@ func interact(key: String) -> void:
 				dialog(info.title,"The caravan has arrived. Browse our supplies or sell goods from your bag at their base price.","Close")
 				var card := modal.get_child(0)
 				card.get_node("Dialogue").size.y = 60
-				S.button(card,Rect2(13,92,221,30),"Caravan goods",Store.open.bind(self),true)
-				S.button(card,Rect2(259,92,209,30),"Sell items",_vendor.bind(key))
+				S.button(card,Rect2(13,92,147,30),"Caravan goods",Store.open.bind(self),true)
+				S.button(card,Rect2(165,92,160,30),"Tonics and dolls",Store.open.bind(self,"",0,key))
+				S.button(card,Rect2(330,92,138,30),"Sell items",_vendor.bind(key))
 			else:
 				dialog(info.title,Areas.Gion.NOTES[info.number-1] if key!=profile.area else Areas.Rooms.greeting(key))
 			var lessons := Work.lessons(key)
@@ -350,7 +368,7 @@ func interact(key: String) -> void:
 			else: _travel(key)
 		"chest": _chest(key)
 		"npc":
-			if key!="tree": world.units[key].step_direction(world.hero.position-info.pos)
+			if world.units[key] is Actor: world.units[key].step_direction(world.hero.position-info.pos)
 			if key == "mentor":
 				_mentor()
 				return
@@ -397,7 +415,7 @@ func interact(key: String) -> void:
 				_changed("Ivo restored your HP, MP, meals, herbs and capsules.")
 				hud.panels.refresh()
 				if save(): dialog(info.title,"You and your companion are ready for the road. I’ve packed meals, herbs and capsules, too.","Thanks",close_modal,"keeper")
-			else: dialog(info.title,Areas.TALK[key],"Continue",close_modal,key if key!="tree" else "")
+			else: dialog(info.title,Areas.TALK[key],"Continue",close_modal,key if world.units[key] is Actor else "")
 
 func _mentor() -> void:
 	if profile.job != "":
@@ -447,10 +465,16 @@ func _follow_quest(id: String) -> void:
 	_changed()
 	dispatch("objective")
 
-func notify_level(before: int) -> void:
-	var levels := profile.level-before
-	log_line("Level %d  ·  +%d random attributes  ·  %d points to spend in Attributes (F12)." % [
-		profile.level,levels * Data.RANDOM_POINTS_PER_LEVEL,levels * Data.FREE_POINTS_PER_LEVEL])
+func notify_level(level_gains: Array[Dictionary]) -> void:
+	if level_gains.is_empty(): return
+	for step in level_gains:
+		var attributes := PackedStringArray()
+		for i in Data.ATTRIBUTES.size():
+			if step.gains[i] > 0:
+				attributes.append("%s +%d" % [Data.ATTRIBUTES[i],step.gains[i]])
+		log_line("Level %d  ·  %s  ·  +%d HP, +%d MP" % [
+			step.level,", ".join(attributes),step.hp,step.mp])
+	log_line("%d points to spend in Attributes (F12)." % (level_gains.size() * Data.FREE_POINTS_PER_LEVEL))
 	hud.panels.refresh()
 
 func _equipment_shop(key: String, title: String) -> void:
@@ -939,7 +963,7 @@ func _show_field() -> void:
 	_changed(fight.outcome+" · Back in the field.")
 	for id in fight.captured_ids: log_line("%s joined your companions." % profile.pet_name(id))
 	for line in fight.quest_updates: log_line(line)
-	if fight.free_awarded: notify_level(fight.start_level)
+	notify_level(fight.level_gains)
 	world.refresh()
 
 func _unhandled_key_input(e: InputEvent) -> void:

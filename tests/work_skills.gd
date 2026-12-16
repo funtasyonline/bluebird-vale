@@ -153,7 +153,7 @@ func _goods(p: Data) -> void:
 		and p.bag_slots.get("weapon")==slot,"The displaced weapon takes the selected copy’s slot and leaves the spare in place")
 	var saved := _resume()
 	check(saved.equipment.get("weapon")=="Newbie Sword" and saved.stacks==p.stacks and saved.bag_slots==p.bag_slots,"Save crafted gear alongside spare copy")
-	check(saved.equipment_error("sword_skill")=="" and saved.stats()[0]==13+saved.random_growth[0],"Crafted gear counts for skills and stats")
+	check(saved.equipment_error("sword_skill")=="" and saved.stats()[0]==11+saved.random_growth[0],"Crafted gear counts for skills and stats")
 	await click_control(panels._gear_buttons["Newbie Sword"],MOUSE_BUTTON_RIGHT)
 	check(p.bag_count("Newbie Sword")==2 and not p.is_equipped("Newbie Sword") and p.bag_slots.get("Newbie Sword")==spare
 		and p.bag_slots.has("Newbie Sword#1"),"Unequip restores a separate weapon without moving its spare")
@@ -280,11 +280,10 @@ func run() -> void:
 	fresh.search.text_changed.emit("")
 	await _click("Fish")
 	await shot("work-fishing")
-	w.relocate(w.hero.position) # The default following position overlaps the rod.
-	await _click("Start")
 	var at: Vector2 = w.hero.position
+	await _click("Start")
 	await _settle()
-	check(w.ally.position.x > at.x and w.hero.position==at,"Follower steps clear of the tools without moving the traveler")
+	check(w.hero.work_skill=="fishing" and w.hero.z_index==1 and w.hero.position==at,"Raise the fishing pose without moving the traveler")
 	game.work_session.advance(Work.SECONDS*.5)
 	await shot("working")
 	check(w.hero.work_motion.tool=="Fishing Pole" and w._fishing_line.is_visible_in_tree(),"Reel in from the pond")
@@ -306,7 +305,7 @@ func run() -> void:
 	await tap(KEY_F2)
 	await click_control(game.work_session.stop_button)
 	check(w.hero.work_motion==null and w._fishing_line==null,"Stop removes the tool and float")
-	check(w.trail[0]==w.ally.position and w.trail[-1]==w.hero.position,"Resume following from the resting spot")
+	check(w.hero.work_skill.is_empty() and w.hero.z_index==0 and w.hero.position==at,"Restore field depth at the same fishing spot")
 	check(_goods_in_bag(p).is_empty() and p.work_xp=={"cooking":0,"fishing":0},"No partial credit")
 	check(not w.blocked and not w.work_tag.visible and w.path.is_empty(),"Stop releases movement without stale route")
 	await floor_click(w.area.points.fishing.hit.get_center())

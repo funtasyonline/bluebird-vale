@@ -235,7 +235,8 @@ func _skills(rows: Array) -> void:
 		b.add_theme_stylebox_override("normal",S.frame("jade" if index == selected_index else "key"))
 		b.tooltip_text = description(row,profile.testing_skills()) if learned else reason
 		b.accessibility_description = "%s. %s" % [state,b.tooltip_text]
-		S.label(b,Rect2(2,1,49,24),"Rank %d" % row.rank,11,S.PALE,true)
+		var requirement := "Rank %d" % row.rank if row.id == "shield_strike" else "Lv. %d" % row.rank
+		S.label(b,Rect2(2,1,49,24),requirement,11,S.PALE,true)
 		SkillIcons.place(b,Rect2(51,2,22,22),row.id)
 		SkillIcons.align_row(b,78,58)
 		SkillDrag.attach(b,profile,row)
@@ -289,7 +290,16 @@ func _details(column: Panel, row: Dictionary) -> void:
 	_card_line(card,Rect2(5+inset,25,276-inset,19)," · ".join(costs),false)
 	var detail := description(row,profile.testing_skills())
 	if row.whip_rank > 0 and not profile.testing_skills(): detail += " Requires Whip %d and Merge." % row.whip_rank
-	_text(card,Rect2(9+inset,44,268-inset,56),detail,S.CREAM)
+	var school := Data.Mastery.school(row.id)
+	if school != "" and not profile.testing_skills():
+		var rank := profile.skill_rank(row.id)
+		var xp: int = profile.mastery.get(school,{}).get("xp",0)
+		var progress := "%s  ·  Rank %d  ·  %d / %d XP" % [
+			school.capitalize(),rank,xp,Data.Progression.skill_cost(rank)]
+		_card_line(card,Rect2(6,87,274,20),progress,false)
+		_text(card,Rect2(9+inset,43,268-inset,44),detail,S.CREAM)
+	else:
+		_text(card,Rect2(9+inset,44,268-inset,56),detail,S.CREAM)
 	var reason := profile.skill_lock(row.id)
 	SkillDrag.attach(card,profile,row)
 	if reason.is_empty(): reason = profile.equipment_error(row.id)
@@ -302,9 +312,9 @@ func _details(column: Panel, row: Dictionary) -> void:
 			return
 	if reason.is_empty():
 		var hint := "Active automatically." if row.kind == "passive" else "Choose %s in battle or drag to a shortcut." % row.kind.capitalize()
-		_text(card,Rect2(8,102,270,43),hint,S.GOLD)
+		_text(card,Rect2(8,107,270,40),hint,S.GOLD)
 	else:
-		_text(card,Rect2(8,102,270,43),reason,CAUTION)
+		_text(card,Rect2(8,107,270,40),reason,CAUTION)
 
 func _card_line(card: Panel, rect: Rect2, line: String, heading: bool) -> void:
 	var px := 13 if heading else 12

@@ -4,7 +4,7 @@
 
 This is a source review of `E:\FOE_LATEST`. File and line references in the reports and exports are relative to that directory. The server, client and database were not started. Local SQL snapshots were read as text. The review left the FOE source unchanged.
 
-See [the Vale implementation](vale.md) for the subsequent Godot changes and [the 180-entry skill list](vale-skills.csv) for the cost, target and matching source of each class ability.
+See [the Vale implementation](vale.md), [progression and XP settings](vale-progression.md) and [the 180-entry skill list](vale-skills.csv) for the cost, target and matching source of each class ability.
 
 ## Main findings
 

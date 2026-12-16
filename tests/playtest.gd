@@ -160,7 +160,10 @@ func rules() -> void:
 	check(battle.resolve("herb","guard") and p.herbs == 2,"Battle herb")
 	while battle.outcome.is_empty():
 		battle.resolve("attack","attack")
-	check(battle.outcome=="Victory" and p.xp==12,"Victory rewards")
+	# A level-one hare pays floor(53 × 7 × 0.9) + 5. The first 80 XP
+	# become level two. The slime trains on its own curve.
+	check(battle.outcome=="Victory" and battle.player_xp==338 and p.level==2 and p.xp==258
+		and p.unspent_points()==3 and battle.pet_xp.get(p.pet)==12,"Victory and individual training rewards")
 	battle = Combat.new(p,"hare")
 	battle.rng.seed = 24 # Failed escape followed by a landed hit.
 	var before:=p.hp
@@ -168,9 +171,10 @@ func rules() -> void:
 	check(battle.outcome=="" and p.hp<before and battle.last_roll>battle.escape_chance(),"Failed run gives the enemy a turn")
 	run_roll(battle,true)
 	battle.resolve("flee","guard")
-	check(battle.outcome=="Escaped" and p.xp==12,"Flee gives no XP")
-	p.reward()
-	check(p.level == 2 and p.xp == 0,"Level-up threshold")
+	check(battle.outcome=="Escaped" and battle.player_xp==0 and p.level==2 and p.xp==258
+		and p.pet_stats(p.pet).xp==12,"Flee gives no XP")
+	check(not p.reward(141) and p.xp==399 and p.reward(1) and p.level==3 and p.xp==0,
+		"Level two needs exactly 400 XP")
 
 func tap(key: Key, ctrl := false) -> void:
 	for down in [true,false]:
@@ -227,7 +231,6 @@ func _walk(point: Vector2) -> void:
 		previous=next
 	await until_still()
 	await _settle()
-	check(game.world.ally.position.distance_to(game.world.hero.position)<70,"Follower stays in range")
 	check(game.world.hero.position.distance_to(point)<12 and not game.arena,"Reached "+str(point))
 
 func _drag(f: Control) -> void:
@@ -436,7 +439,7 @@ func run() -> void:
 	panels=game.hud.panels
 	await shot("10-inventory-egg")
 	await click_control(panels.item_action)
-	check(not p.egg and p.pet_species(p.pet)=="hare" and game.world.ally.visible and game.world.ally.model=="hare" and p.quest=="ready","Hatch uses saved species")
+	check(not p.egg and p.pet_species(p.pet)=="hare" and not game.world.hero.magic_orb and p.quest=="ready","Hatch uses saved species")
 	check(not p.hatch() and not Areas.can_travel(p,"street"),"No duplicate or early exit")
 	await shot("11-hatched")
 	panels.close_all()
@@ -499,8 +502,9 @@ func _village(p: Data) -> void:
 	await _walk(Vector2(2976,876))
 	await shot("17-wild-trail")
 	game.encounter_size=1
+	game.world.roaming = 12
 	await _visit("fox",true)
-	if not check(is_instance_valid(game.arena),"Visible encounter"): return
+	if not check(is_instance_valid(game.arena) and game.arena.fight.species == "fox","Walking encounter on the trail"): return
 	await BattleCases.new().run(self)
 	check(p.pet_species(p.pet)=="hare" and _resume().pet==p.pet,"Diviner retains the hatched companion")
 	game.dispatch("collection")

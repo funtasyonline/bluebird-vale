@@ -65,12 +65,11 @@ func _rules() -> void:
 	check(Journal.turn_in(p,"nets").is_empty() and p.quantity("tide_charm")==charms+1,"No duplicate claim")
 	check(Journal.accept(p,"companion"),"Training open to every class")
 	var battle := Combat.new(p,"earth_slime")
-	# The later delivery expects just the Coal from the Fire Beetle hunt.
 	battle.rng.seed = 17
 	battle.enemy_hp = 1
 	check(battle.allowed("seal") and battle.resolve("attack","guard"),"Apprentice can choose to attack or capture")
 	check(not Journal.turn_in(p,"companion").is_empty() and not Journal.unlocked(p,"beastlore"),"Training stands alone")
-	p.reward(1100)
+	p.reward(25_680) # Cumulative character thresholds to reach level 10.
 	check(p.promote("Beastmaster") and Journal.accept(p,"beastlore"),"Beastmaster unlocks capture quest")
 	check(Journal.accept(p,"orchard"),"Track parallel hunt")
 	battle = Combat.new(p,"wood_rat")
@@ -90,7 +89,9 @@ func _rules() -> void:
 			check(battle.resolve("attack","guard"),"Make hunt progress")
 		check(not Journal.turn_in(p,id).is_empty(),"Return to Mika for "+id)
 	check(Journal.accept(p,"lantern") and Journal.ready(p,"lantern"),"Use Coal from previous hunt")
-	check(not Journal.turn_in(p,"lantern").is_empty() and p.quantity("Coal")==1,"Leave extra Coal")
+	# The hunt protects the two Coal needed for the follow-up.
+	var coal := p.quantity("Coal")
+	check(coal >= 2 and not Journal.turn_in(p,"lantern").is_empty() and p.quantity("Coal")==coal-2,"Deliver exactly two Coal")
 	check(loaded.load_profile(1) and Journal.entries(loaded).size()==1+loaded.contracts.size(),"Save and restore final story")
 	var rank := Data.PetStats.MAX_LEVEL - 1
 	p.pet_progress[p.pet].level = rank
@@ -107,6 +108,26 @@ func _rules() -> void:
 	cfg.erase_section("journal")
 	cfg.save(p.file_path())
 	check(loaded.load_profile(1) and loaded.contracts.is_empty() and loaded.tracked_quest=="","Pre-journal saves still work")
+
+func _check_level_chat(p: Data, previous_growth: Array, previous_hp: int, previous_mp: int) -> void:
+	# Read the visible history shared by the arena and field. Use the profile
+	# deltas as an independent reference for the announcement.
+	var history: RichTextLabel = game.hud.conversation.history
+	var text := history.get_parsed_text()
+	var label := "Level %d" % p.level
+	if not check(history.is_visible_in_tree() and label in text,"Show the new level in field chat"): return
+	check(text.count(label)==1,"Announce the level once across the arena and field")
+	var announcement := text.substr(text.rfind(label))
+	var expected := {}
+	for i in Data.ATTRIBUTES.size():
+		var change: int = p.random_growth[i] - previous_growth[i]
+		if change: expected[Data.ATTRIBUTES[i]] = change
+	var gains := RegEx.create_from_string("\\b(STR|DEX|INT|CHA|LUK|CON)\\s*\\+([0-9]+)\\b").search_all(announcement)
+	var shown := {}
+	for gain in gains: shown[gain.get_string(1)] = gain.get_string(2).to_int()
+	check(gains.size()==expected.size() and shown==expected,"List each rolled attribute once with its total gain")
+	check("+%d HP" % (p.max_hp()-previous_hp) in announcement,"Report the permanent HP gain in chat")
+	check("+%d MP" % (p.max_mp()-previous_mp) in announcement,"Report the permanent MP gain in chat")
 
 func _journey() -> void:
 	var p := _traveler("Diviner",0)
@@ -132,6 +153,7 @@ func _journey() -> void:
 	game.interact("ranger")
 	press(game.modal,"Accept quest")
 	check(Journal.track(p,"orchard"),"Follow the hunt")
+	check(p.set_encounter_percent("outdoor_percent",0),"Disable random fights before a journal hunt")
 	game._changed()
 	await click_control(game.hud.find_child("Journal",true,false))
 	if not check(game.modal!=null,"HUD book opens the journal"): return
@@ -142,14 +164,13 @@ func _journey() -> void:
 	if not check(game.arena and game.arena.fight.species=="wood_rat","Journal leads to the right encounter"): return
 	var arena = game.arena
 	var fight: Combat = arena.fight
+	var previous_growth := p.random_growth.duplicate()
+	var previous_hp := p.max_hp()
+	var previous_mp := p.max_mp()
 	arena.pace = .025
 	fight.enemy_hp = 1
-	# Exercise the equipment row as well as the guaranteed material.
-	for roll in 100:
-		fight.rng.seed = roll
-		if fight.rng.randi_range(1,100) <= Data.Loot.TABLE.wood_rat.chance:
-			fight.rng.seed = roll
-			break
+	# Exercise both the material roll and the equipment row.
+	fight.rng.seed = 661 # Cash roll 1538, Apple and an Orchard Ring.
 	arena.dispatch("stone")
 	check(p.stones==5 and arena.pending=="seal","Shortcut queues the capsule")
 	await tap(KEY_F5)
@@ -160,8 +181,11 @@ func _journey() -> void:
 	await until_revealed()
 	if not check(game.arena==null and game.receipt!=null and game.world.hero.visible and game.world.blocked,"Open results over the field"): return
 	await shot("rewards")
-	check(fight.player_xp==12 and fight.coins_awarded==12 and fight.drops.size()>=2 and p.quantity("orchard_ring")==1,"Show real gear, materials, coins and XP")
-	check(p.level==2 and fight.growth_awarded.size()==3 and fight.free_awarded==3,"Show level gains")
+	check(fight.player_xp==326 and fight.coins_awarded==10 and fight.drops.size()>=2 and p.quantity("orchard_ring")==1,"Show real gear, materials, coins and XP")
+	check(p.level==2 and fight.growth_awarded.values().reduce(func(total,n):return total+n,0)==3 and fight.free_awarded==3,"Show level gains")
+	var pools := "Max HP +%d    ·    Max MP +%d" % [p.max_hp()-previous_hp,p.max_mp()-previous_mp]
+	check(game.receipt.find_children("*","Label",true,false).any(func(row): return row.text==pools),"Show actual maximum gains on the battle receipt")
+	check(game.hud.conversation.history.get_parsed_text().count("Level %d" % p.level)==1,"Return to the field with one level announcement")
 	check(fight.quest_updates.size()==2 and Journal.progress(p,"orchard")==1,"Both active objectives advanced")
 	var saved := _resume()
 	check(saved.contracts==p.contracts and saved.random_growth==p.random_growth and saved.quantity("Apple")==1,"Saved while popup is open")
@@ -173,6 +197,8 @@ func _journey() -> void:
 	await until_revealed()
 	await _settle()
 	if not check(game.hud.panels.windows.has("status"),"Spend shortcut opens the sheet"): return
+	# The receipt temporarily hides chat. Recheck after dismissal and retry.
+	_check_level_chat(p,previous_growth,previous_hp,previous_mp)
 	await shot("attributes")
 	for i in 3:
 		game.hud.panels.increases[2].pressed.emit()
@@ -187,7 +213,7 @@ func _journey() -> void:
 	arena.pace = .025
 	arena.fight.enemy_hp = 1
 	# Keep a random regional Apple from masking a duplicate payout on retry.
-	arena.fight.rng.seed = 17
+	arena.fight.rng.seed = 70
 	Data.save_root = test_dir.path_join("missing")
 	await tap(KEY_F5)
 	await click_control(arena.target_button)

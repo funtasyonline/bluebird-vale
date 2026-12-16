@@ -2,7 +2,6 @@ extends Control
 ## Independent field windows. Empty space belongs to the field, each panel
 ## and its children stop clicks before they can reach the walk controls.
 signal changed(message: String)
-signal pet_fed(id: String)
 signal drop_egg_requested
 signal field_skill(id: String)
 const Data = preload("res://scripts/profile.gd")
@@ -189,6 +188,14 @@ func close_all() -> void:
 	for key in windows.keys():
 		_close(key)
 
+var effect_clocks := {}
+
+func refresh_timers(now: int) -> void:
+	if not windows.has("status"): return
+	for id in effect_clocks:
+		var seconds := Data.Buffs.remaining(profile.buffs,id,now)
+		effect_clocks[id].text = "%d:%02d" % [floori(seconds/60.0),seconds%60]
+
 func refresh() -> void:
 	for key in windows:
 		_render(key)
@@ -214,7 +221,8 @@ func _render(key: String) -> void:
 	if key == "bag":
 		caption = ""
 	elif key == "status":
-		f.size.y = 252
+		f.size.y = 252 + profile.buffs.size()*23
+		f.position.y = minf(f.position.y,size.y-f.size.y-110)
 	elif key == "collection" or (key == "book" and not profile.roster.is_empty()):
 		if key == "book" and inspected_pet not in profile.roster:
 			inspected_pet = profile.pet if profile.pet in profile.roster else profile.roster[0]
@@ -244,22 +252,37 @@ func _render(key: String) -> void:
 
 func _status(f: Panel) -> void:
 	var above := S.plate(f, Rect2(8,30,230,84), "inset")
+	above.mouse_filter = Control.MOUSE_FILTER_PASS
+	var health := profile.equipment_bonus("max_hp")
+	var mana := profile.equipment_bonus("max_mp")
+	above.tooltip_text = "Max HP    %d base  +%d gear  +%d effects\nMax MP    %d base  +%d gear  +%d effects" % [
+		profile.permanent_hp(),health,profile.max_hp()-profile.permanent_hp()-health,
+		profile.permanent_mp(),mana,profile.max_mp()-profile.permanent_mp()-mana]
 	S.label(above, Rect2(4,2,222,21), "%s   Lv. %d" % [profile.hero_name, profile.level], 15, S.GOLD, true, true).clip_text = true
 	S.label(above, Rect2(4,23,222,20), profile.race + "  •  " + profile.current_class(), 13, S.CREAM, true)
 	S.label(above, Rect2(6,42,218,19), "HP   %d/%d     MP   %d/%d" % [profile.hp, profile.max_hp(), profile.mp, profile.max_mp()], 13, S.CREAM, true)
-	S.label(above, Rect2(6,61,218,19), "XP   %d / %d" % [profile.xp, profile.level * 24], 13, S.GOLD, true)
+	S.label(above, Rect2(6,61,218,19), "XP   %d / %d" % [profile.xp, profile.xp_needed()], 13, S.GOLD, true)
 	var attrs := profile.stats()
 	var points := profile.unspent_points()
 	var balance := "1 point to assign" if points == 1 else "%d points to assign" % points
 	S.label(f,Rect2(6,115,234,21),balance,13,S.GOLD,true,true)
 	S.label(f,Rect2(8,226,230,20),"Per level   ·   3 random + 3 to assign",12,S.PALE,true)
+	effect_clocks.clear()
+	for id in profile.buffs:
+		var y := 246 + 23*effect_clocks.size()
+		var active := S.plate(f,Rect2(8,y,230,22),"slot")
+		active.mouse_filter = Control.MOUSE_FILTER_STOP
+		active.tooltip_text = id + "\n" + Data.Buffs.description(id)
+		S.label(active,Rect2(5,0,175,22),id,12,S.CREAM)
+		effect_clocks[id] = S.label(active,Rect2(181,0,46,22),"",12,S.GOLD,true)
+	refresh_timers(int(Time.get_unix_time_from_system()))
 	increases.clear()
 	for i in range(6):
 		var row := S.plate(f, Rect2(8 + i % 2 * 116,137 + floori(i / 2.0) * 30,114,29), "slot")
 		S.label(row, Rect2(6,1,38,27), Data.ATTRIBUTES[i], 12, S.CREAM)
 		S.label(row, Rect2(44,1,39,27), str(attrs[i]), 14, S.GOLD, true, true)
 		var b := S.button(row, Rect2(84,3,26,24), "+", _increase.bind(i),true)
-		var description: String = ["Strength · physical attack","Dexterity · defense and Feint","Intelligence · mana and Fire Bolt","Charisma · companion damage","Luck · run chance and rewards","Constitution · maximum HP"][i]
+		var description: String = ["Strength · physical attack","Dexterity · defense and Feint","Intelligence · MP growth and spell power","Charisma · companion damage","Luck · run chance and rewards","Constitution · defense and HP growth"][i]
 		row.tooltip_text = "%s\nLevel gains   +%d random   +%d assigned" % [description,profile.random_growth[i],profile.growth[i]]
 		b.tooltip_text = row.tooltip_text
 		b.accessibility_name = "Raise "+Data.ATTRIBUTES[i]
@@ -335,7 +358,6 @@ func _select_food_recipient(id: String, key: String) -> void:
 
 func _care_updated(message: String, fed: bool) -> void:
 	if fed:
-		pet_fed.emit(inspected_pet)
 		if item_key != "" and item_key not in profile.bag_slots: item_key = ""
 		_feed_item = ""
 	refresh()
@@ -559,7 +581,7 @@ func _pet_functions(sheet: Panel, info: Dictionary, stats: Dictionary) -> void:
 		match role:
 			"combat":
 				summary = "Follow and fight"
-				detail = "Walk with you and take a separate turn in battle."
+				detail = "Join you in battle and take a separate turn."
 			"arms":
 				summary = "%s weapon · +%d dmg" % [info.element,effect]
 				detail = "Your weapon takes the %s element.\nBasic hits gain %d damage. Most physical skills use the weapon element." % [info.element,effect]
@@ -620,10 +642,12 @@ func choose_pet(id: String) -> void:
 		return
 	inspected_pet = id
 	refresh()
-	changed.emit("%s is following you." % profile.pet_name(id))
+	changed.emit("%s is ready for battle." % profile.pet_name(id))
 
 func item_icon(key: String) -> Texture2D:
 	var id := Data.base_id(key)
+	if id in Data.Buffs.ITEMS and Data.Buffs.ITEMS[id].has("pool"):
+		return S.texture("sun" if Data.Buffs.ITEMS[id].pool=="HP" else "moon")
 	if id in Data.ShopGear.ITEMS: return GearIcons.icon(id)
 	if id in Data.CustomItems.items: return Data.CustomItems.icon(Data.CustomItems.items[id].icon)
 	if id in LOOT_ICONS: return Catalog.icon(id)
@@ -777,7 +801,7 @@ func _sale_hint(key: String, worn: bool) -> String:
 
 func _bind_use(b: Button, key: String, worn := false) -> void:
 	var id := Data.base_id(key)
-	var note := profile.item_note(id)
+	var note := profile.item_note(key,worn)
 	b.tooltip_text = profile.item_name(id)
 	var gear := Data.gear_item(id,profile.job)
 	if not gear.is_empty():
@@ -788,6 +812,10 @@ func _bind_use(b: Button, key: String, worn := false) -> void:
 	if note != "": b.tooltip_text += "\n" + note
 	if id in Data.CAPSULES:
 		b.tooltip_text += "\nGion Store  ·  Caravan goods\nUsed only on a successful catch."
+	elif id in Data.Buffs.ITEMS:
+		b.tooltip_text += "\nGion Store  ·  Tonics and dolls"
+		var reason := Data.Buffs.error(profile.buffs,id,int(Time.get_unix_time_from_system()))
+		if reason: b.tooltip_text += "\n" + reason
 	elif id in Data.CustomItems.items:
 		var row: Dictionary = Data.CustomItems.items[id]
 		if row.description != "" and row.description != note: b.tooltip_text += "\n" + row.description
@@ -977,7 +1005,7 @@ func select_item(key: String, worn := false) -> void:
 	_item_name.tooltip_text = _item_name.text
 	_item_price.text = Vendor.base_price_label(key)
 	_item_price.tooltip_text = _sale_hint(key,worn)
-	var note := profile.item_note(id)
+	var note := profile.item_note(key,worn)
 	var gear := Data.gear_item(id,profile.job)
 	var effect := Data.item_effect(id)
 	if id in Data.Loot.GEAR:
@@ -1000,7 +1028,7 @@ func select_item(key: String, worn := false) -> void:
 	elif not gear.is_empty():
 		if worn:
 			item_action.text = "Unequip"
-		elif profile.is_equipped(id):
+		elif profile.is_equipped(id) and not profile.can_swap_copy(key):
 			item_action.text = "Wearing"
 			item_action.disabled = true
 			item_action.tooltip_text = "A matching piece is already equipped."
@@ -1028,6 +1056,9 @@ func select_item(key: String, worn := false) -> void:
 		item_action.disabled = true
 	elif not effect.is_empty():
 		item_action.text = "Eat" if effect.has("food") else "Use"
+		if effect.has("buff"):
+			item_action.tooltip_text = Data.Buffs.error(profile.buffs,id,int(Time.get_unix_time_from_system()))
+			item_action.disabled = not item_action.tooltip_text.is_empty()
 		if effect.get("food",0) > 0 and not profile.roster.is_empty():
 			_offer_food.show()
 			_item_note.size.x -= 87
@@ -1045,7 +1076,7 @@ func use_item(key: String, worn := false) -> void:
 	if id == "egg":
 		ok = profile.hatch()
 		if ok:
-			message = "%s hatched and is following you!" % Data.PETS[profile.hatched_species].name
+			message = "%s hatched and is ready for battle!" % Data.PETS[profile.hatched_species].name
 			if not windows.has("book") and not windows.has("collection"): toggle("book")
 	elif id == "herb":
 		var before := profile.hp
@@ -1054,6 +1085,7 @@ func use_item(key: String, worn := false) -> void:
 	elif not Data.item_effect(id).is_empty():
 		ok = profile.consume_work_item(key)
 		message = "Used %s." % profile.item_name(id)
+		if id in Data.Buffs.ITEMS: message = profile.item_name(id) + "  ·  " + Data.Buffs.description(id)
 	elif not Data.gear_item(id,profile.job).is_empty():
 		if worn:
 			var extra := profile.bag_count(id)
@@ -1062,7 +1094,7 @@ func use_item(key: String, worn := false) -> void:
 				key = id if extra == 0 else "%s#%d" % [id,extra]
 				bag_page = floori(profile.bag_slots[key] / float(PAGE_SIZE))
 			message = "Unequipped %s." % profile.item_name(id)
-		elif profile.is_equipped(id):
+		elif profile.is_equipped(id) and not profile.can_swap_copy(key):
 			select_item(key)
 			return
 		else:

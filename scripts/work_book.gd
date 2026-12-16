@@ -267,11 +267,22 @@ func _details() -> void:
 	name_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	name_line.text = row[0]
 	var note: String = profile.item_note(row[0])
+	if row[0] in profile.Affixes.TABLE:
+		var ranges: Dictionary = profile.Affixes.TABLE[row[0]]
+		var possible := PackedStringArray()
+		for pool in ["max_hp","max_mp"]:
+			if ranges.has(pool):
+				var span: Array = ranges[pool]
+				possible.append("%d–%d %s" % [span[0],span[1],pool.right(2).to_upper()])
+		note = "May add " + ", ".join(possible)
 	if note.is_empty(): note = "%d sec each" % Work.SECONDS
 	var count: int = profile.bag_count(row[0])
 	var selected: String = row[0] if count > 0 else ""
 	var stock := S.label(item,Rect2(3,39,234,21),"Inventory × %d  ·  %s" % [count,note],12,S.PALE,true)
 	if stock.get_minimum_size().x > 234: stock.add_theme_font_size_override("font_size",10)
+	stock.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	stock.mouse_filter = Control.MOUSE_FILTER_PASS
+	stock.tooltip_text = note
 	if gathering:
 		S.label(item,Rect2(5,65,230,20),"No materials needed",13,MINT,true)
 		S.label(item,Rect2(5,91,230,53),"Work repeats until you stop.\nItems go into your inventory.",12,S.CREAM,true)

@@ -1,6 +1,7 @@
 extends "res://tests/playtest.gd"
 ## godot --headless --fixed-fps 60 --script res://tests/custom_maps.gd
 const Maps = preload("res://scripts/custom_maps.gd")
+const Draft = preload("res://scripts/editor/map_draft.gd")
 
 func _draft() -> Dictionary:
 	var grove := {
@@ -54,7 +55,12 @@ func _validation() -> void:
 	check(not Maps.validate(bad).is_empty(),"Fractional size")
 	bad = _draft()
 	bad.maps.map_cellar.style = "hall"
-	bad.links.append({"a":["gion",2580,3192],"b":["village",804,864]})
+	# Orin now stands beside the original portal location. Use the editor's
+	# placement rule so new portals leave the class master accessible.
+	var village := Areas.new("village",false)
+	var landing := Draft.free_position(village,bad)
+	check(landing.is_finite() and landing.distance_to(village.points.guildmaster.pos) >= 84,"Village portal clears the class master")
+	bad.links.append({"a":["gion",2580,3192],"b":Draft.endpoint("village",landing)})
 	bad.links.append({"a":["dungeon",672,396],"b":["map_cellar",240,396]})
 	var problem := Maps.validate(bad)
 	check(problem=="","All four original maps support portals. "+problem)

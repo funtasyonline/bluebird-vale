@@ -54,8 +54,10 @@ static func skill_lock(p, id: String) -> String:
 		return "Choose your class in Bluebird at level 10."
 	if row.job not in [p.job, p.specialization, p.current_class()]:
 		return "Requires %s." % row.job
-	if p.level < row.rank: return "Requires level %d." % row.rank
-	if row.whip_rank > 0 and (not p.knows("whip_skill") or p.level < row.whip_rank):
+	if id == "shield_strike":
+		if p.skill_rank("block") < row.rank: return "Requires Shield rank %d." % row.rank
+	elif p.level < row.rank: return "Requires level %d." % row.rank
+	if row.whip_rank > 0 and (not p.knows("whip_skill") or p.skill_rank("whip_skill") < row.whip_rank):
 		return "Requires Whip rank %d." % row.whip_rank
 	if row.requires != "" and not p.knows(row.requires):
 		return "Learn %s first." % Skills.get_skill(row.requires).name

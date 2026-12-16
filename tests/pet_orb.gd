@@ -112,21 +112,17 @@ func _live() -> void:
 	game.enter_world(p)
 	await process_frame
 	var hero: Actor = game.world.hero
-	var orb := hero.magic_orb
-	check(orb != null and orb.species == "dark_sheep" and not game.world.ally.visible,"Magic pet appears overhead without a follower")
-	check(game.world.signs.hero.position.y + game.world.signs.hero.size.y <= -hero.overhead_height(),"Name clears the orb")
+	check(p.active_pet("magic") == sheep and not hero.magic_orb and not hero.show_magic_orb,"Magic stays active without a field orb")
+	check(hero.overhead_height() == hero._height and game.world.signs.hero.position.y + game.world.signs.hero.size.y <= -hero._height,"Name clears the traveler without reserving orb space")
 	check(not game.hud.portrait.magic_orb,"Skip the cropped HUD portrait")
-	var y := orb.position.y
 	var body := hero.figure
-	for i in 12: await process_frame
-	check(orb.position.y != y and orb.position.y + orb.radius < -hero._height,"Orb hovers above the hat")
 	game.world.refresh()
-	check(hero.figure == body and hero.magic_orb == orb,"A field refresh preserves both models")
+	check(hero.figure == body and not hero.magic_orb,"A field refresh preserves the traveler alone")
 	await shot("orb-field")
 	check(p.set_pet_role(p.first_pet("metal_slug"),"magic"),"Swap Magic")
 	game.world.refresh()
 	await process_frame
-	check(not is_instance_valid(orb) and hero.magic_orb.species == "metal_slug" and hero.figure == body,"Changing Magic only replaces the previous orb")
+	check(p.active_pet("magic") == p.first_pet("metal_slug") and not hero.magic_orb and hero.figure == body,"Changing Magic leaves the field model intact")
 	check(p.set_pet_role(sheep,"magic"),"Restore Dark Sheep")
 	game.world.refresh()
 	game.encounter_size = 2
@@ -134,7 +130,12 @@ func _live() -> void:
 	var a = game.arena
 	if not check(a != null,"Start test encounter"): return
 	var actor: Actor = a.actors.hero
-	check(actor.magic_orb.species == "dark_sheep" and a.stage.indicator.position.y < actor.position.y - actor.overhead_height(),"Turn marker clears the orb")
+	var orb := actor.magic_orb
+	if not check(orb != null and orb.species == "dark_sheep","The assigned Magic pet appears in battle"): return
+	check(a.stage.indicator.position.y < actor.position.y - actor.overhead_height(),"Turn marker clears the orb")
+	var y := orb.position.y
+	for i in 12: await process_frame
+	check(orb.position.y != y and orb.position.y + orb.radius < -actor._height,"Battle orb hovers above the hat")
 	await shot("orb-battle")
 	a.select_action("call:"+sheep)
 	check(not actor.magic_orb and a.actors.pet.visible and p.active_pet("magic") == sheep,"Hide a Magic pet while previewing a call")
@@ -155,7 +156,7 @@ func _live() -> void:
 	await until_acted()
 	check(a.fight.outcome=="Escaped","Finish the encounter after calling the pet")
 	await until_revealed()
-	check(hero.magic_orb == null and game.world.ally.visible and game.world.ally.model == "dark_sheep","Return with just the follower")
+	check(hero.visible and not hero.magic_orb and p.active_pet("combat") == sheep,"Return with the Combat assignment and a clear field view")
 
 func run() -> void:
 	test_dir = OS.get_temp_dir().path_join("vale-pet-orb-%d-%d" % [OS.get_process_id(),Time.get_ticks_usec()])

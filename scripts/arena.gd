@@ -396,13 +396,16 @@ func _plan(id: String) -> void:
 	stage.choose("pet" if id!="" else "hero",hero_target,friend)
 	_show_plan()
 
-func _prepare_turn() -> void:
+func refresh_vitals() -> void:
 	var p := fight.profile
+	_vitals(p.hp,p.max_hp(),p.mp,p.max_mp())
+
+func _prepare_turn() -> void:
 	_round=fight.round_no
 	current_action=""
 	hero_order=""
 	hero_target=-1
-	_vitals(p.hp,p.max_hp(),p.mp,p.max_mp())
+	refresh_vitals()
 	_plan("")
 	_update_clock(decision_seconds)
 

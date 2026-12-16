@@ -175,7 +175,6 @@ const SHRUBS := ["hedge", "azalea", "daisy"]
 const APPLES := [[69,112],[66,167],[67,285],[84,368],[72,410],[150,65],[189,51],
 	[283,63],[317,78],[346,36],[393,89],[419,137],[408,195],[413,290],
 	[414,363],[410,389],[376,408],[334,413],[272,440],[169,437]]
-const FIELDS := [[114,143],[101,118],[141,126],[90,150],[127,102],[103,160]]
 const BOUNDARY := [20,37,28,13,48,14,54,23,142,21,214,14,287,22,360,23,423,14,445,13,459,63,455,148,462,197,450,272,460,329,453,395,461,444,438,454,383,451,311,463,257,465,206,452,173,467,135,467,108,452,56,455,22,447,16,363,22,309,15,253,20,198,13,164,24,129,16,79]
 
 static func vertices(data: Array, start := 0) -> PackedVector2Array:
@@ -302,9 +301,6 @@ static func build(a) -> void:
 			var p: Vector2 = (Vector2(at[0],at[1])+offset)*UNIT
 			if on_road(p/UNIT,3): continue
 			a._add("apple",p.x,p.y,rng.randf_range(188,225),Vector2(53,39),rng.randf()>.5)
-	for i in FIELDS.size():
-		var at: Array=FIELDS[i]
-		a._add("cow" if i%2==0 else "sheep",at[0]*UNIT,at[1]*UNIT,78 if i%2==0 else 52,Vector2(58,27),i%3==1)
 	# The second farmhouse is scenery on the reference legend. Give it a
 	# doorway without shifting the original 25 map numbers.
 	a._point("orchard_cottage","Orchard Cottage",COTTAGE,Vector2(264,262),COTTAGE_STEP-COTTAGE,"site")
@@ -324,7 +320,7 @@ static func build(a) -> void:
 				a._add(["old_oak","fir","elm"][rng.randi_range(0,2)],v.x*UNIT,v.y*UNIT,rng.randf_range(240,308),Vector2.ZERO,i%2==0)
 
 # Place the low, non-blocking greenery last, once residents and their
-# approaches are known. Even a small bush can hide a puppy or a work sign.
+# approaches are known. Even a small bush can hide a quest or work sign.
 static func scatter(a) -> void:
 	var reserved: Array[Rect2] = []
 	for point: Dictionary in a.points.values():

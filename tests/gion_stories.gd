@@ -98,6 +98,12 @@ func run() -> void:
 	for key in w.area.points:
 		var pt:Dictionary=w.area.points[key]
 		if pt.kind=="npc": check(w._at(pt.hit.get_center())==key,"Selectable resident "+key)
+	w.relocate(w.area.points.bobo.landing)
+	await _visit("bobo",true)
+	if check(game.modal!=null,"The lost puppy notice opens Bobo’s quest"):
+		press(game.modal,"Accept quest")
+		check(_resume().stories.get("puppy")==1 and Routes.target(p,"puppy")=="melanie","The notice preserves Bobo’s quest and next stop")
+		game.close_modal()
 	w.relocate(w.area.points.mark.landing)
 	p.add_stack("Bamboo",20)
 	check(game.Vendor.sell(p,w.area,"mark","Bamboo",20) and _resume().reputation==3,"Fame on a full consignment")

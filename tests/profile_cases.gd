@@ -123,6 +123,9 @@ func _legacy_inventory(cfg: ConfigFile, version: int) -> void:
 	cfg.erase_section_key("traveler","pet_key")
 	cfg.erase_section_key("traveler","stacks")
 	cfg.erase_section_key("traveler","bag_size")
+	# These slots predate saved growth rolls, permanent maxima and mastery.
+	for key in ["random_growth","base_hp","base_mp","old_origin","mastery","mastery_seed","buffs"]:
+		cfg.erase_section_key("traveler",key)
 	if not stock.is_empty() or cfg.has_section("work"):
 		cfg.set_value("work","items",stock)
 		cfg.set_value("work","xp",cfg.get_value("work","xp",{}))
@@ -296,7 +299,8 @@ func _wardrobe(t) -> void:
 	p.rest()
 	var stats := p.stats()
 	var maximum := p.max_hp()
-	t.check(p.unequip("armour") and p.hp==maximum-4, "Removing armour clamps HP")
+	t.check(p.unequip("armour") and p.stats()[5]==stats[5]-2 and p.hp==maximum and p.max_hp()==maximum,
+		"Removing armour takes away 2 CON and keeps the existing HP pool")
 	p = _resume(t,p)
 	t.check(not p.equipment.has("chest") and p.equip("armour") and p.equipment.chest=="armour", "Chest removal survives reload and armour can be restored")
 	for id in ["gloves","boots","hat","necklace","book"]:
@@ -604,7 +608,8 @@ func _legacy(t, i: int) -> void:
 	p = _resume(t,p)
 	t.check(p.legacy and p.quest == "complete" and p.claimed.size() == 3 and p.quantity("weapon") == 0, "Old access without a second starter set")
 	t.check((p.area == "town" and p.spot == Data.START) if i == 0 else (p.area == "village" and p.spot == Vector2(680,864)), "Legacy safe landing")
-	t.check(p.level == 4 and p.xp == 12 and p.herbs == 8 and p.stones == 2 and p.pet_species(p.pet) == "hare", "Preserve progress and roster")
+	t.check(p.level == 4 and p.xp == 190 and p.xp_needed() == 1520 and p.herbs == 8 and p.stones == 2
+		and p.pet_species(p.pet) == "hare", "Preserve the prototype's 12/96 XP fraction and roster")
 	var stats := p.pet_stats(p.pet)
 	t.check(p.pet_progress.size() == 1 and stats.level == 1 and stats.xp == 0 and stats.bond == 0, "Prototype companion receives starting stats")
 	if i != 2:

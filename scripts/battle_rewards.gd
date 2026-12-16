@@ -62,7 +62,7 @@ func _header(fight: Combat) -> void:
 		var xp := S.label(strip,Rect2(195,1,101,21),"+ %d XP" % row[1],13,S.INK)
 		xp.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_top = 32+maxi(rows.size(),5)*24
-	S.label(self,Rect2(10,_top,WIDTH-20,23),"Lv. %d   ·   %d / %d XP     ·     Round %d" % [p.level,p.xp,p.level*24,fight.round_no],12,S.GOLD,true)
+	S.label(self,Rect2(10,_top,WIDTH-20,23),"Lv. %d   ·   %d / %d XP     ·     Round %d" % [p.level,p.xp,p.xp_needed(),fight.round_no],12,S.GOLD,true)
 	_top += 25
 	if fight.free_awarded > 0:
 		_line("Level up   %d → %d     +%d points to spend" % [fight.start_level,p.level,fight.free_awarded])
@@ -70,6 +70,12 @@ func _header(fight: Combat) -> void:
 		for stat: String in fight.growth_awarded:
 			earned.append("%s +%d" % [stat,fight.growth_awarded[stat]])
 		_line("Random gains    "+"    ".join(earned))
+		var hp_gain := 0
+		var mp_gain := 0
+		for step in fight.level_gains:
+			hp_gain += step.hp
+			mp_gain += step.mp
+		_line("Max HP +%d    ·    Max MP +%d" % [hp_gain,mp_gain])
 	if fight.coins_awarded > 0:
 		S.tex(_content,Rect2(3,_y,23,23),S.texture("money"))
 		S.label(_content,Rect2(34,_y,238,23),"You receive %d coins." % fight.coins_awarded,14,S.INK)
@@ -91,8 +97,12 @@ func _breakdown(fight: Combat, icon: Callable) -> void:
 		_line("The Keeper will help you recover.")
 	elif fight.outcome=="Escaped":
 		_line("You escaped safely.")
-	elif fight.xp_awarded==0:
-		_line("The pack fled before you could earn a reward.")
+	if not fight.mastery_xp.is_empty():
+		_section("Skill training")
+		for key in fight.mastery_xp:
+			var line := "%s  +%d XP" % [str(key).capitalize(),fight.mastery_xp[key]]
+			if key in fight.mastery_levels: line += "  ·  Rank %d" % fight.mastery_levels[key]
+			_line(line)
 	if not fight.drops.is_empty():
 		for drop in fight.drops:
 			var tile := S.plate(_content,Rect2(1,_y,WIDTH-49,29),"glass")

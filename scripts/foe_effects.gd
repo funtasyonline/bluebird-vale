@@ -2,13 +2,18 @@ extends RefCounted
 ## FOE's player support and hindering actions, using Vale's party seats.
 ## See docs/foe-formulas/skills.csv for the original handlers and constants.
 const F = preload("res://scripts/foe_formulas.gd")
+const Mastery = preload("res://scripts/foe_mastery.gd")
 const Skills = preload("res://scripts/class_skills.gd")
 
 const REVIVES = ["revive","angels_call","holy_star"]
-const CURES = ["silenced","stun","sundered","weakened","exposed","blinded","poison","doom"]
+# Guardianship.cs:56–68,92–110 also clears both spell penalties.
+const CURES = ["silenced","stun","sundered","weakened","exposed","blinded","poison","doom",
+	"spell_weakened","spell_exposed"]
 const OPPOSITES = {
 	"accuracy":"blinded","blinded":"accuracy","evasion":"exposed","exposed":"evasion",
-	"attack":"weakened","weakened":"attack","defense":"sundered","sundered":"defense"
+	"attack":"weakened","weakened":"attack","defense":"sundered","sundered":"defense",
+	# ForceOfNature.cs:106–114, WaveArmor.cs:96–104, Spellsbane.cs:128–136.
+	"spell_power":"spell_weakened","magic_defense":"spell_exposed"
 }
 # These handlers roll CalculateEffectSpellSuccessChances on a friendly target.
 const FRIENDLY_ROLL = ["holy_light","enchant_blade","wooden_skin","wave_armor",
@@ -16,7 +21,7 @@ const FRIENDLY_ROLL = ["holy_light","enchant_blade","wooden_skin","wave_armor",
 
 # Map use is deterministic. Battle callers roll separately with the fight's RNG.
 static func healing(p, effect: String, field := false) -> int:
-	var rank := F.rank(p)
+	var rank := F.rank(p,effect)
 	match effect:
 		"lesser_healing_force": return 22 + 4 * rank
 		"healing_force": return int(45 + (6.0 if field else 3.6) * rank)
@@ -53,6 +58,7 @@ static func _battle_heal(c, effect: String, member) -> int:
 	return value
 
 static func cast(c, row: Dictionary, target: int, hits: Array[int]) -> void:
+	Mastery.cast(c,row)
 	if row.effect in ["hide","invisibility"] and c.solo_dodge():
 		c.outcome = "Escaped"
 		c.note("hero","hero",row.name + " · Escaped","Escaped")
@@ -76,6 +82,7 @@ static func cast(c, row: Dictionary, target: int, hits: Array[int]) -> void:
 			elif e.fled:
 				c.note("hero",e.key,"%s sent %s away." % [row.name,c.name_of(id)],"Fled","magic")
 			else:
+				Mastery.applied(c,row.id,e.level)
 				c.note("hero",e.key,"%s · %s" % [row.name,c.name_of(id)],row.name,"magic" if row.kind == "spell" else "")
 		return
 	var team: Array = [c.profile] + c.party
@@ -93,6 +100,7 @@ static func cast(c, row: Dictionary, target: int, hits: Array[int]) -> void:
 		var key: String = c.Techniques.friend_key(i,pet)
 		var subject: String = member.pet_name(member.pet) if pet else member.hero_name
 		if _support(c,row,key,ghost_roll):
+			Mastery.applied(c,row.id)
 			if pet and i == 0: c.trained_pets[member.pet] = true
 			c.note("hero",key,"%s · %s" % [row.name,subject],row.name,"guard")
 		else:
@@ -127,7 +135,7 @@ static func _flag(c, key: String, stat: String, turns: int, value := 1) -> bool:
 
 static func _support(c, row: Dictionary, key: String, ghost_roll: float) -> bool:
 	var effect: String = row.effect
-	var rank := F.rank(c.profile)
+	var rank := F.rank(c.profile,row.id)
 	var stats: Array = c.profile.stats()
 	var rng: RandomNumberGenerator = c.rng
 	match effect:
@@ -227,7 +235,7 @@ static func _hinder(c, row: Dictionary, e: Dictionary, focus: int) -> bool:
 	var effect: String = row.effect
 	var key: String = e.key
 	var rng: RandomNumberGenerator = c.rng
-	var rank := F.rank(c.profile)
+	var rank := F.rank(c.profile,row.id)
 	if e.boss and effect in ["tame","pine_forest","paralyzing","fear","death_toll","whirlpool"]: return false
 	match effect:
 		"entrap": return _flag(c,key,"snared",-1,90)

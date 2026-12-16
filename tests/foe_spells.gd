@@ -31,6 +31,7 @@ func check(ok: bool, message: String) -> void:
 func _initialize() -> void:
 	_catalog()
 	_damage()
+	_modifiers()
 	_row_cast()
 	_special()
 	_healing()
@@ -131,6 +132,37 @@ func _damage() -> void:
 	_cast(c,"fireball")
 	check(c.enemy_hp == 99999,"Successful spell has minimum damage 1")
 
+func _modifiers() -> void:
+	# SkillUtils.cs:275–317 applies Critical Hit to physical damage.
+	# ScaledBattleUtils.cs:234–307 only rolls LUK for scaled battles.
+	var c := _fight()
+	c.grant("hero","crit_hit",3,5000)
+	c.profile.growth[4] += 1000
+	_cast(c,"fireball")
+	check(100000 - c.enemy_hp == 183,"Ordinary magic ignores physical Critical Hit and caster LUK")
+	F.grant_factor(c,"hero","spell_weakened",3,1.5)
+	F.grant_factor(c,"foe0","spell_exposed",3,1.75)
+	_cast(c,"fireball")
+	# 442 / 1.5 -> 294, minus 12% -> 258, minus 205 -> 53, x 1.75 -> 92.
+	check(99817 - c.enemy_hp == 92,"Spell attack penalty before resistance and exposure after")
+	F.grant_factor(c,"hero","spell_power",3,1.25)
+	F.grant_factor(c,"foe0","magic_defense",3,1.2)
+	_cast(c,"fireball")
+	check(99725 - c.enemy_hp == 233,"Positive spell effects take priority over simultaneous penalties")
+	# HolyBlast.cs:165–173 first checks the primary target's defense
+	# status, then uses each affected neighbor's own multiplier.
+	var row := Data.Skills.get_skill("holy_blast")
+	for stat in ["magic_defense","spell_exposed"]:
+		c = _fight(2)
+		F.grant_factor(c,"foe1",stat,4,2.0)
+		c.rng.seed = 42
+		Combat.Techniques.cast(c,row,0)
+		check(c.enemies[1].hp == 98438,"A neutral primary ignores its neighbor's " + stat)
+		F.grant_factor(c,"foe0",stat,4,1.25)
+		c.rng.seed = 42
+		Combat.Techniques.cast(c,row,0)
+		check(98438 - c.enemies[1].hp == (781 if stat == "magic_defense" else 3124),"Holy Blast uses neighbor's multiplier for " + stat)
+
 func _row_cast() -> void:
 	for id in ["fireball","blizzard"]:
 		var p := Data.new()
@@ -205,6 +237,9 @@ func _healing() -> void:
 	p.recruit("slime")
 	c = Combat.new(p,"fox",1,[_player(),_player()])
 	c.enemies[0].attributes = [8,8,100,8,40,8]
+	# Each living member can recover up to the cap even on the lowest roll.
+	p.base_hp = 2400
+	c.party[0].base_hp = 2400
 	p.hp = 1
 	c.party[0].hp = 1
 	c.party[1].hp = 0

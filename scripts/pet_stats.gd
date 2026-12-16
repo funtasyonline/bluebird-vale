@@ -1,6 +1,7 @@
 extends RefCounted
 ## Wild ratings live in enemy_stats.gd. Trained companions use the same
 ## attribute order as travelers.
+const Progression = preload("res://scripts/foe_progression.gd")
 const ATTRIBUTES = ["STR", "DEX", "INT", "CHA", "LUK", "CON"]
 const GION = ["wood_rat","metal_slug","water_spider","fire_beetle","earth_slime","light_bull","dark_sheep"]
 const LEGACY = ["slime","fox","hare"]
@@ -140,7 +141,7 @@ static func reward(record: Dictionary, amount: int) -> bool:
 	var before: int = record.level
 	record.fed = false
 	add_bond(record,BOND_GAIN,"Victory")
-	record.xp += amount
+	record.xp += Progression.pet_xp(amount)
 	while record.level < MAX_LEVEL and record.xp >= threshold(record.level):
 		record.xp -= threshold(record.level)
 		_grow(record)

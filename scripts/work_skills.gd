@@ -2,6 +2,8 @@ extends RefCounted
 ## Each trade has one station in Gion. The field, recipe book and reward
 ## transaction all use the same point and the same recipe index.
 const RECIPES = preload("res://scripts/work_recipes.gd").RECIPES
+const Equipment = preload("res://scripts/foe_equipment.gd")
+const Buffs = preload("res://scripts/foe_buffs.gd")
 const GROUPS = {
 	"Gathering":["farming","fishing","harvesting","hunting","mining","woodcutting"],
 	"Processing":["apothecary","brewing","cooking","gemcutting","metalworking","weaving"],
@@ -199,9 +201,11 @@ static func gear(item: String, templates: Dictionary, outfits: Dictionary, job: 
 	outfit.attribute = pattern[1]
 	var rank: int = RECIPES[skill][where[1]][1]
 	outfit.bonus = outfit.get("bonus",0) + 1 + floori(rank/40.0)
+	if item in Equipment.BONUSES: outfit.merge(Equipment.BONUSES[item])
 	return outfit
 
 static func effect(item: String) -> Dictionary:
+	if item in Buffs.ITEMS: return {"buff":item,"note":Buffs.description(item)}
 	var where := find_item(item)
 	if where.is_empty(): return {}
 	var rank: int = RECIPES[where[0]][where[1]][1]

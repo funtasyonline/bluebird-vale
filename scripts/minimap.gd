@@ -47,13 +47,10 @@ func _draw() -> void:
 	if overview and area.id == "dungeon": _dungeon_key(goal)
 	for key in area.points:
 		var point: Dictionary = area.points[key]
+		if point.kind == "wild": continue
 		var at: Vector2 = origin+point.pos*scale_factor
 		if overview and area.id == "dungeon":
-			if point.kind == "wild":
-				draw_circle(at,5.,Color("#3c1e15"))
-				draw_circle(at,3.5,Color("#ff9757"))
-			else:
-				_dungeon_pin(at,key,key==goal)
+			_dungeon_pin(at,key,key==goal)
 			continue
 		if point.kind=="work":
 			_work_pin(key,at)
@@ -72,7 +69,6 @@ func _draw() -> void:
 		if point.kind=="chest":
 			if key in world.profile.claimed: continue
 			color=Color("#ebba77")
-		if point.kind=="wild": color=Color("#ff7e56")
 		if goal==key:
 			draw_arc(at,6.5,0,TAU,20,Color("#593618"),3.5,true)
 			draw_arc(at,6.5,0,TAU,20,S_GOLD,1.65,true)
@@ -108,27 +104,19 @@ func _dungeon_pin(at: Vector2, key: String, goal: bool) -> void:
 
 func _dungeon_key(goal: String) -> void:
 	var font := get_theme_default_font()
-	for side in 2:
-		var x := 9. if side == 0 else size.x-169.
-		var labels := ["Village House","Healer Naco","Weapon","Outfit and ring","Beast Egg"]
-		var keys := ["up","naco","armory","storeroom","hatchery"] if side == 0 else Areas.DUNGEON_PETS.keys()
-		draw_string(font,Vector2(x,45),"MILESTONES" if side == 0 else "WILD PETS    ·    LV. 1",HORIZONTAL_ALIGNMENT_CENTER,160,12,S_GOLD)
-		for i in keys.size():
-			var key: String = keys[i]
-			var rect := Rect2(x,57+i*38,160,33)
-			dungeon_rows[key] = rect
-			var current := key == goal
-			draw_rect(rect,Color("#624327" if current else "#38271d"))
-			draw_rect(rect,S_GOLD if current else Color("#69462a"),false,1.)
-			var point := rect.position+Vector2(17,16)
-			var title: String
-			if side == 0:
-				_dungeon_pin(point,key,current)
-				title = labels[i]
-			else:
-				draw_circle(point,4.,Color("#ff9757"))
-				title = Areas.DUNGEON_PETS[key][0]
-			draw_string(font,point+Vector2(17,5),title,HORIZONTAL_ALIGNMENT_LEFT,122,13,Color("#ffedcb"))
+	var labels := ["Village House","Healer Naco","Weapon","Outfit and ring","Beast Egg"]
+	var keys := ["up","naco","armory","storeroom","hatchery"]
+	draw_string(font,Vector2(9,45),"MILESTONES",HORIZONTAL_ALIGNMENT_CENTER,160,12,S_GOLD)
+	for i in keys.size():
+		var key: String = keys[i]
+		var rect := Rect2(9,57+i*38,160,33)
+		dungeon_rows[key] = rect
+		var current := key == goal
+		draw_rect(rect,Color("#624327" if current else "#38271d"))
+		draw_rect(rect,S_GOLD if current else Color("#69462a"),false,1.)
+		var point := rect.position+Vector2(17,16)
+		_dungeon_pin(point,key,current)
+		draw_string(font,point+Vector2(17,5),labels[i],HORIZONTAL_ALIGNMENT_LEFT,122,13,Color("#ffedcb"))
 
 func _gion() -> void:
 	var k := scale_factor*Areas.Gion.UNIT
@@ -209,6 +197,7 @@ func _gui_input(event: InputEvent) -> void:
 	var best := 15.0
 	var key := ""
 	for id in world.area.points:
+		if world.area.points[id].kind == "wild": continue
 		var distance: float = (origin+world.area.points[id].pos*scale_factor).distance_to(event.position)
 		if distance<best:
 			key=id

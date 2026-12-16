@@ -10,6 +10,7 @@ var failures := 0
 func _initialize() -> void:
 	_healing()
 	_support()
+	_spell_penalties()
 	_hindrances()
 	print("FOE healing and status effects, %d failures" % failures)
 	quit(1 if failures else 0)
@@ -25,8 +26,8 @@ func _member() -> Data:
 	p.specialization = "Priest"
 	p.level = 75
 	p.random_growth.fill(0)
-	p.bonus[2] = 91 # INT 100
-	p.bonus[5] = 5000 # Enough HP to measure uncapped heals.
+	p.bonus[2] = 100 - p.stats()[2]
+	p.base_hp = 20000 # Enough HP to measure uncapped heals.
 	p.hatched_species = "slime"
 	p.recruit("slime")
 	p.rest()
@@ -126,6 +127,25 @@ func _support() -> void:
 	_cast(c,"wooden_skin",-2)
 	_cast(c,"pontifex_wooden_skin",-3)
 	_check(F.factor(c,"hero","defense") == 50 and F.factor(c,"ally0","defense") == 30,"Class-specific Wooden Skin caps")
+
+func _spell_penalties() -> void:
+	var c := _fight()
+	for key in ["hero","ally0"]:
+		F.grant_factor(c,key,"spell_weakened",4,1.5)
+		F.grant_factor(c,key,"spell_exposed",4,1.75)
+	_cast(c,"guardianship",-2)
+	_check(not c.status("hero","spell_weakened") and not c.status("hero","spell_exposed"),"Guardianship removes spell penalties")
+	_check(c.status("ally0","spell_weakened") and c.status("ally0","spell_exposed"),"Guardianship leaves other travelers alone")
+	_cast(c,"force_of_nature",-3)
+	_check(not c.status("ally0","spell_weakened") and not c.status("ally0","spell_power"),"Force of Nature first restores neutral spell power")
+	_cast(c,"force_of_nature",-3)
+	_check(is_equal_approx(F.factor(c,"ally0","spell_power"),2.06),"Force of Nature applies on a second cast")
+	_cast(c,"wave_armor",-3)
+	_check(not c.status("ally0","spell_exposed") and not c.status("ally0","magic_defense"),"Wave Armor clears exposure before adding defense")
+	F.grant_factor(c,"hero","spell_exposed",4,1.75)
+	_cast(c,"spellsbane")
+	_check(not c.status("hero","spell_exposed") and not c.status("hero","magic_defense"),"Spellsbane cancels exposure")
+	_check(is_equal_approx(F.factor(c,"ally0","magic_defense"),3.0475),"Spellsbane protects the unaffected ally")
 
 func _hindrances() -> void:
 	var c := _fight()

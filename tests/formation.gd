@@ -59,11 +59,15 @@ func check_layout(a) -> void:
 
 func rules_for_packs(p: Data) -> void:
 	var sizes := {}
+	var rolls := RandomNumberGenerator.new()
+	rolls.seed=83
 	for i in 50:
-		var sample := Combat.new(p,"hare",0)
+		var sample := Combat.new(p,"hare",0,[],0,rolls)
 		sizes[sample.enemies.size()]=true
-	check(sizes.size()>1 and sizes.keys().max()<=4,"Random solo pack sizes")
-	var c := Combat.new(p,"fox",3)
+	check(sizes.size()==4 and sizes.keys().min()==1 and sizes.keys().max()==4,"All four solo pack sizes")
+	rolls.seed=14
+	var c := Combat.new(p,"fox",3,[],0,rolls)
+	check(c.enemies.map(func(e):return e.species)==["fox","fox","slime"],"Two foxes and a slime")
 	var mp := p.mp
 	check(not c.resolve("skill","") and p.mp==mp,"Cannot skip a pet action")
 	check(not c.resolve("skill","attack",1,3) and p.mp==mp,"Bad pet target rolls back the whole plan")
@@ -77,8 +81,11 @@ func rules_for_packs(p: Data) -> void:
 	c.enemies[0].hp=1
 	c.enemies[2].hp=1
 	c.rng.seed=17
-	check(c.resolve("attack","attack",0,0) and c.outcome=="Sealed" and c.xp_awarded==180,"Retarget after a kill and reward the cleared level ten group")
-	check(not c.resolve("attack","attack") and c.xp_awarded==180,"No duplicate rewards")
+	# The fox and slime pay 1,549 and 1,663 after the pet share. Add one
+	# battle bonus. The captured fox contributes only to pet training.
+	check(c.resolve("attack","attack",0,0) and c.outcome=="Sealed" and c.xp_awarded==3217
+		and p.xp==xp+3217 and c.pet_xp.get(p.pet)==180,"Retarget after a kill and reward the cleared level ten group")
+	check(not c.resolve("attack","attack") and c.xp_awarded==3217 and p.xp==xp+3217,"No duplicate rewards")
 	# Start the independent Run and seal cases at full HP. Preserve the
 	# stone inventory so each attempt has to spend its own stone.
 	p.hp=p.max_hp()

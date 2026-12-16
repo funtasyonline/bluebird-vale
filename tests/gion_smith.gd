@@ -84,7 +84,6 @@ func run() -> void:
 	w.show_tags(false)
 	w.relocate(pin + Vector2(31,90))
 	w.hero.facing = 1
-	w.ally.facing = 1
 	w.camera.offset = Vector2(-31,-229)
 	await _settle()
 	check(w.hero.position.distance_to(site.landing)<115,"Rowan stands beside the entrance")

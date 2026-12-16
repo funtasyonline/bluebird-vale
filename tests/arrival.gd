@@ -44,7 +44,10 @@ func run() -> void:
 		return
 	Data.save_root=test_dir
 	check(Account.derive("password","salt".to_utf8_buffer(),2).hex_encode()=="ae4d0c95af6b46d32d0adff928f06dd02a303f8ef3c251dfd6e2d85a95474c43","Password verifier matches PBKDF2-SHA256 vector")
-	await _lineup()
+	# The lineup is a screenshot-only scene. The creator checks below
+	# exercise all twelve previews through the actual model controls.
+	if not shots.is_empty() and DisplayServer.get_name() != "headless":
+		await _lineup()
 	game=preload("res://scenes/Main.tscn").instantiate()
 	root.add_child(game)
 	await process_frame

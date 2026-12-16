@@ -5,6 +5,9 @@ const Areas = preload("res://scripts/areas.gd")
 const Stories = preload("res://scripts/gion_stories.gd")
 const Errands = preload("res://scripts/gion_errands.gd")
 const Quests = preload("res://scripts/quests.gd")
+const Progression = preload("res://scripts/foe_progression.gd")
+const Growth = preload("res://scripts/foe_growth.gd")
+const Mastery = preload("res://scripts/foe_mastery.gd")
 const Formulas = preload("res://scripts/foe_formulas.gd")
 const Skills = preload("res://scripts/class_skills.gd")
 const Profession = preload("res://scripts/profession.gd")
@@ -32,7 +35,9 @@ const PetStats = preload("res://scripts/pet_stats.gd")
 const PETS = PetStats.SPECIES
 const PET_ROLES = PetStats.ROLES
 const START = Vector2(768, 540)
-const SAVE_VERSION = 11
+const SAVE_VERSION = 13
+const Buffs = preload("res://scripts/foe_buffs.gd")
+const Affixes = preload("res://scripts/foe_equipment.gd")
 const Quiz = preload("res://scripts/village_quiz.gd")
 const CHESTS = ["armory", "storeroom", "hatchery"]
 # Slots are stable save keys. Different item IDs can share a slot or a visual.
@@ -73,7 +78,9 @@ const V7_FIELDS = V5_FIELDS + CLASS_FIELDS
 const V8_FIELDS = V7_FIELDS + ["stacks", "bag_size"]
 const V9_FIELDS = V8_FIELDS + ["pet_key"]
 const V10_FIELDS = V9_FIELDS + ["village_kit","discarded_egg"]
-const FIELDS = V10_FIELDS + ["apprentice","food_ticks","food_healing","food_rate"]
+const V11_FIELDS = V10_FIELDS + ["apprentice","food_ticks","food_healing","food_rate"]
+const V12_FIELDS = V11_FIELDS + ["base_hp","base_mp","old_origin","mastery","mastery_seed"]
+const FIELDS = V12_FIELDS + ["buffs"]
 const CHANNELS = ["Local","Whisper","Party","Guild"]
 const REQUESTS = ["Party","Trade","PvP"]
 # The original item key is also a save field, a quest reward and a shortcut.
@@ -118,11 +125,21 @@ var level: int:
 		if _level == previous: return
 		if _level < previous:
 			random_growth = [0,0,0,0,0,0]
+			base_hp = 0
+			base_mp = 0
 			previous = 1
+		if mastery.is_empty(): mastery_seed = mini(level,Progression.MAX_LEVEL)
 		_backfill_growth(previous)
 var xp := 0
-var hp := 40
-var mp := 16
+var hp := 85
+var mp := 60
+# A draft's race, sex and starting allocation can still change at level 1.
+var base_hp := 0
+var base_mp := 0
+var buffs := {}
+var old_origin := false
+var mastery := {}
+var mastery_seed := 1
 var _herbs: int = HEALER_RESERVE.herb
 var _stones: int = HEALER_RESERVE.stone
 var herbs: int:
@@ -154,6 +171,9 @@ var stacks := {}
 # the first of two full stacks leaves 39 and 40 in those exact cells.
 var split_counts := {}
 var equipment := {}
+# Rolled pool bonuses follow individual bag copies. A worn piece is keyed
+# by @ plus its ID. No entry means a fixed legacy or shop item.
+var affixes := {}
 # Old chest rewards and unique monster drops wait here if the bag is full.
 var pending_gear := []
 var quest := "new"
@@ -278,6 +298,9 @@ func skill_book() -> Array[Dictionary]:
 		if row.job in classes and knows(row.id): entries.append(row)
 	return entries
 
+func skill_rank(id: String) -> int:
+	return Mastery.rank(self,id)
+
 func skill_lock(id: String) -> String:
 	return Profession.skill_lock(self,id)
 
@@ -311,8 +334,8 @@ func mark_waypoint(index: int) -> bool:
 func herb_price(buying: bool) -> int:
 	if knows("bargaining"):
 		# Vale uses one vendor for buying and selling the same unlimited stock.
-		var purchase := Formulas.bargain(HERB_PRICE,Formulas.rank(self),true)
-		return purchase if buying else mini(purchase,Formulas.bargain(HERB_PRICE,Formulas.rank(self),false))
+		var purchase := Formulas.bargain(HERB_PRICE,skill_rank("bargaining"),true)
+		return purchase if buying else mini(purchase,Formulas.bargain(HERB_PRICE,skill_rank("bargaining"),false))
 	return HERB_PRICE if buying else CustomItems.resale(HERB_PRICE)
 
 func trade_herb(buying: bool, area_data) -> bool:
@@ -349,7 +372,7 @@ func complete_work(area_data, skill: String, index: int) -> bool:
 	var row: Array = Work.RECIPES[skill][index]
 	for input in row[2]:
 		_take_stack(input,row[2][input],false)
-	add_stack(row[0])
+	add_crafted_item(row[0])
 	work_xp[skill] = mini(Work.MAX_XP,work_xp.get(skill,0) + Work.gain(skill))
 	return _commit(previous)
 
@@ -360,6 +383,7 @@ static func item_effect(id: String) -> Dictionary:
 func consume_work_item(key: String) -> bool:
 	var effect := item_effect(base_id(key))
 	if effect.is_empty() or stack_count(key) < 1: return _reject("That item is unavailable.")
+	if effect.has("buff"): return _use_buff(key,effect.buff)
 	var serving: int = effect.get("food",0)
 	if serving > 0 and satiety >= 100: return _reject("You are full.")
 	var health := hp if serving > 0 else mini(max_hp(),hp+effect.get("hp",0))
@@ -372,6 +396,20 @@ func consume_work_item(key: String) -> bool:
 	mp = mana
 	if serving > 0: _digest(food-satiety,effect.get("hp",serving))
 	return _commit(previous)
+
+func _use_buff(key: String, id: String) -> bool:
+	var now := int(Time.get_unix_time_from_system())
+	expire_buffs(now)
+	var previous := _snapshot()
+	if not Buffs.activate(buffs,id,now): return _reject(Buffs.error(buffs,id,now))
+	_take_stack(key)
+	return _commit(previous)
+
+func expire_buffs(now := int(Time.get_unix_time_from_system())) -> bool:
+	if buffs.is_empty() or not Buffs.prune(buffs,now): return false
+	hp = mini(hp,max_hp())
+	mp = mini(mp,max_mp())
+	return true
 
 func _digest(amount: int, recovery: int) -> void:
 	satiety += amount
@@ -391,12 +429,29 @@ func raise_attribute(index: int) -> bool:
 	if index not in range(6) or remaining_points()<=0: return _reject("No points available.")
 	var previous := _snapshot()
 	growth[index] += 1
-	if index==5: hp += 2
-	if index==2: mp += 1
+	return _commit(previous)
+
+# Only explicit overrides are saved, so older travelers follow the project defaults.
+const ENCOUNTER_DEFAULTS := {"outdoor_percent":20,"dungeon_percent":100}
+const MAX_ENCOUNTER_PERCENT := 200
+
+func encounter_percent(key: String) -> int:
+	if preferences.has(key): return preferences[key]
+	var fallback: int = ENCOUNTER_DEFAULTS[key]
+	var value = ProjectSettings.get_setting("encounters/"+key,fallback)
+	if not (value is float or value is int) or not is_finite(float(value)): return fallback
+	return roundi(clampf(value,0,MAX_ENCOUNTER_PERCENT))
+
+func set_encounter_percent(key: String, percent: int) -> bool:
+	if key not in ENCOUNTER_DEFAULTS or percent < -1 or percent > MAX_ENCOUNTER_PERCENT:
+		return _reject("Invalid encounter rate.")
+	var previous := _snapshot()
+	if percent == -1: preferences.erase(key)
+	else: preferences[key] = percent
 	return _commit(previous)
 
 func toggle_preference(key: String) -> bool:
-	if not preferences.has(key): return false
+	if not preferences.get(key) is bool: return false
 	var previous := _snapshot()
 	preferences[key] = not preferences[key]
 	return _commit(previous)
@@ -474,24 +529,49 @@ func open_letter(index: int, discard := false) -> bool:
 	return _commit(previous)
 
 
-func stats() -> Array:
+func _origin() -> Array:
+	# Keep existing characters' exact pre-migration racial and job stats.
+	if not old_origin: return Growth.starting(race,feminine)
 	var result: Array = {"Human":[7,7,7,7,7,7], "Elf":[5,8,9,6,8,6], "Dwarf":[9,5,5,8,6,9]}[race].duplicate()
 	if job != "":
 		var index: int = {"Soldier":0, "Diviner":2, "Journeyman":1}[job]
 		result[index] += 2
+	return result
+
+func stats() -> Array:
+	var result := _origin()
 	for i in range(bonus.size()):
 		result[i] += bonus[i] + growth[i] + random_growth[i]
 	for id in equipment.values():
 		var item := gear_item(id,job)
 		if item.has("attribute") and gear_requirement(item).is_empty():
 			result[item.attribute] += item.bonus
+	if not buffs.is_empty(): Buffs.apply_stats(result,buffs,int(Time.get_unix_time_from_system()))
 	return result
 
+# Only these two values are saved and carried forward by level-up rolls.
+func permanent_hp() -> int:
+	return base_hp if base_hp > 0 else Growth.initial_hp(_origin()[5] + bonus[5])
+
+func permanent_mp() -> int:
+	return base_mp if base_mp > 0 else Growth.initial_mp(_origin()[2] + bonus[2])
+
+# UserInfo.RecalculateStats adds worn affixes before applying timed dolls.
+func equipment_bonus(key: String) -> int:
+	var total := 0
+	for id in equipment.values():
+		var item := gear_item(id,job)
+		var modifiers: Dictionary = affixes.get("@"+id,item)
+		if modifiers.has(key) and gear_requirement(item).is_empty(): total += modifiers[key]
+	return total
+
 func max_hp() -> int:
-	return 25 + int(stats()[5]) * 2 + (level - 1) * 4 + (5 if job == "Soldier" else 0) + maxi(0,level-10)*3
+	var amount := permanent_hp() + equipment_bonus("max_hp")
+	return amount if buffs.is_empty() else Buffs.max_hp(amount,buffs,int(Time.get_unix_time_from_system()))
 
 func max_mp() -> int:
-	return 5 + int(stats()[2]) + (level - 1) * 2 + (6 if job == "Diviner" else 0) + maxi(0,level-10)*2
+	var amount := permanent_mp() + equipment_bonus("max_mp")
+	return amount if buffs.is_empty() else Buffs.max_mp(amount,buffs,int(Time.get_unix_time_from_system()))
 
 func rest() -> void:
 	prayer_ticks = 0
@@ -574,6 +654,12 @@ func starter_equipment() -> Dictionary:
 func is_equipped(id: String) -> bool:
 	return equipment.find_key(id) != null
 
+func can_swap_copy(key: String) -> bool:
+	var id := base_id(key)
+	if id not in Affixes.TABLE or not is_equipped(id) or key not in bag_slots: return false
+	var fixed: Dictionary = Affixes.BONUSES[id]
+	return affixes.get(key,fixed) != affixes.get("@"+id,fixed)
+
 func bag_capacity() -> int:
 	return bag_size
 
@@ -583,7 +669,7 @@ static func base_id(key: String) -> String:
 static func stack_limit(key: String) -> int:
 	var id := base_id(key)
 	if id in CustomItems.items: return 1 if CustomItems.items[id].kind == "gear" else STACK_SIZE
-	if id=="herb" or id in CAPSULES: return STACK_SIZE
+	if id=="herb" or id in CAPSULES or id in Buffs.ITEMS: return STACK_SIZE
 	var recipe := Work.find_item(id)
 	return STACK_SIZE if not recipe.is_empty() and recipe[0] not in Work.PATTERNS else 1
 
@@ -660,6 +746,13 @@ func _resize_stacks(id: String, before: int, after: int, key := "") -> void:
 		end = _resize_split(id,before,after-before,selected)
 	if start == end: return
 	if end < start:
+		# A removed individual copy is replaced by the last bag key.
+		# Preserve that copy's rolled bonuses, including an empty roll.
+		if not affixes.is_empty() and stack_limit(id) == 1:
+			if selected >= 0 and selected < end:
+				affixes.erase(key)
+				_move_affixes(_stack_key(id,start-1),key)
+			for i in range(end,start): affixes.erase(_stack_key(id,i))
 		if selected >= 0 and selected < end: bag_slots[key] = bag_slots[_stack_key(id,start-1)]
 		for i in range(end,start): bag_slots.erase(_stack_key(id,i))
 		return
@@ -673,10 +766,34 @@ func _resize_stacks(id: String, before: int, after: int, key := "") -> void:
 		index += 1
 
 static func _non_recipe_stock(id: String) -> bool:
-	return id in ["capsule_2","capsule_3"] or id in Loot.GEAR or id in ShopGear.ITEMS or id in CustomItems.items
+	return id in ["capsule_2","capsule_3"] or id in Loot.GEAR or id in ShopGear.ITEMS or id in CustomItems.items or id in Buffs.ITEMS
 
 static func is_stock(id: String) -> bool:
 	return _non_recipe_stock(id) or not Work.find_item(id).is_empty()
+
+func add_crafted_item(id: String, rng: RandomNumberGenerator = null) -> int:
+	var index := bag_count(id)
+	if add_stack(id) != 1: return 0
+	if id in Affixes.TABLE:
+		if rng == null: rng = RandomNumberGenerator.new()
+		affixes[_stack_key(id,index)] = Affixes.roll(id,rng)
+	return 1
+
+func _move_affixes(source: String, destination: String) -> void:
+	if source in affixes:
+		affixes[destination] = affixes[source]
+		affixes.erase(source)
+
+func _valid_affixes() -> bool:
+	for key in affixes:
+		if not key is String: return false
+		var id := base_id(key)
+		if key.begins_with("@"):
+			id = key.substr(1)
+			if not is_equipped(id): return false
+		elif key not in bag_slots: return false
+		if not Affixes.valid(id,affixes[key]): return false
+	return true
 
 func add_stack(id: String, count := 1) -> int:
 	if count <= 0 or (id not in ["herb","stone"] and not is_stock(id)): return 0
@@ -703,6 +820,7 @@ func _take_stack(key: String, count := 1, exact := true) -> void:
 
 func item_name(key: String) -> String:
 	var id := base_id(key)
+	if id in Buffs.ITEMS: return id
 	if id in CustomItems.items: return CustomItems.items[id].name
 	if id in CAPSULES: return "Capsule %d" % int(CAPSULES[id] / 20.0)
 	if id in stacks and not _non_recipe_stock(id): return id
@@ -711,17 +829,22 @@ func item_name(key: String) -> String:
 	if not item.is_empty(): return item.name
 	return {"egg":"Beast Egg", "herb":"Field Herb"}.get(id, id.capitalize())
 
-func item_note(key: String) -> String:
+func item_note(key: String, worn := false) -> String:
 	var id := base_id(key)
 	if id == "egg": return "Right-click to hatch · Cannot trade"
 	if id in CAPSULES: return "Wild pets Lv. 1–%d · Use in battle" % CAPSULES[id]
 	var item := gear_item(id,job)
+	var modifiers: Dictionary = affixes.get("@"+id if worn else key,item)
+	var pools := ""
+	if modifiers.has("max_hp"): pools += "  ·  +%d Max HP" % modifiers.max_hp
+	if modifiers.has("max_mp"): pools += "  ·  +%d Max MP" % modifiers.max_mp
 	if id in ShopGear.ITEMS:
-		return "Lv. %d  ·  +%d %s" % [item.equip_level,item.bonus,ATTRIBUTES[item.attribute]]
+		return "Lv. %d  ·  +%d %s" % [item.equip_level,item.bonus,ATTRIBUTES[item.attribute]] + pools
 	if item.get("job",job) != job: return "Requires %s" % item.job
-	if item.has("note"): return item.note
+	if item.has("note"): return item.note + pools
 	if item.has("attribute"):
-		return (job + "  " if id == "weapon" else "") + "+%d %s" % [item.bonus, ATTRIBUTES[item.attribute]]
+		return (job + "  " if id == "weapon" else "") + "+%d %s" % [item.bonus, ATTRIBUTES[item.attribute]] + pools
+	if pools: return pools.trim_prefix("  ·  ")
 	match id:
 		"herb": return "Restores 18 HP"
 	if id in CustomItems.items and CustomItems.items[id].kind == "material":
@@ -741,11 +864,13 @@ func _snapshot() -> Dictionary:
 	for key in FIELDS:
 		# Restoring a snapshot also restores its slots. Skip the supply
 		# setters so a rollback cannot resize the old layout mid-restore.
-		if key == "herbs": state._herbs = herbs
+		if key == "level": state._level = level
+		elif key == "herbs": state._herbs = herbs
 		elif key == "stones": state._stones = stones
 		else: state[key] = get(key)
 	state.split_counts = split_counts
 	state.random_growth = random_growth
+	state.affixes = affixes
 	return state.duplicate(true)
 
 func _reject(reason: String) -> bool:
@@ -908,16 +1033,24 @@ func report() -> bool:
 func equip(key: String) -> bool:
 	var id := base_id(key)
 	var item := gear_item(id,job)
-	if item.is_empty() or key not in bag_slots or is_equipped(id):
+	if item.is_empty() or key not in bag_slots or (is_equipped(id) and not can_swap_copy(key)):
 		return _reject("That item cannot be equipped.")
 	var requirement := gear_requirement(item)
 	if requirement: return _reject(requirement + ".")
 	var previous := _snapshot()
 	# Equipment always occupies one whole slot, including duplicate copies.
-	if equipment.has(item.slot):
-		if not _store_gear(equipment[item.slot],bag_slots[key]): return false
-	_take_stack(key)
-	equipment[item.slot] = id
+	if is_equipped(id):
+		# The stock ID, slot and quantities stay identical in this case.
+		var worn = affixes.get("@"+id)
+		affixes.erase("@"+id)
+		_move_affixes(key,"@"+id)
+		if worn != null: affixes[key] = worn
+	else:
+		if equipment.has(item.slot):
+			if not _store_gear(equipment[item.slot],bag_slots[key]): return false
+		_move_affixes(key,"@"+id)
+		_take_stack(key)
+		equipment[item.slot] = id
 	hp = mini(max_hp(), hp)
 	mp = mini(max_mp(), mp)
 	return _commit(previous)
@@ -926,9 +1059,13 @@ func _store_gear(id: String, index := -1) -> bool:
 	if is_stock(id):
 		var before: int = stacks.get(id,0)
 		if before >= Work.MAX_ITEM_COUNT: return _reject("Free some inventory space first.")
-		if index < 0: return add_stack(id) == 1
-		bag_slots[_stack_key(id,before)] = index
-		stacks[id] = before + 1
+		var key := _stack_key(id,before)
+		if index < 0:
+			if add_stack(id) != 1: return false
+		else:
+			bag_slots[key] = index
+			stacks[id] = before + 1
+		_move_affixes("@"+id,key)
 		return true
 	if index < 0: index = _empty_slot(bag_slots)
 	if index < 0:
@@ -1151,35 +1288,67 @@ func use_herb(key := "herb") -> int:
 	hp = mini(max_hp(), hp + 18)
 	return hp - before
 
-# A partial shuffle draws distinct attributes without touching combat or loot RNG.
-func _roll_growth(steps: int, rng: RandomNumberGenerator) -> void:
-	var pool := range(ATTRIBUTES.size())
-	for step in steps:
-		for i in RANDOM_POINTS_PER_LEVEL:
-			var pick := rng.randi_range(i,pool.size()-1)
-			var stat: int = pool[pick]
-			pool[pick] = pool[i]
-			pool[i] = stat
-			random_growth[stat] += 1
+func xp_needed() -> int:
+	return Progression.character_cost(level)
+
+func _advance(old_level: int, rng: RandomNumberGenerator) -> Dictionary:
+	var step := Growth.advance(race,feminine,old_level,stats(),rng)
+	for i in ATTRIBUTES.size(): random_growth[i] += step.gains[i]
+	base_hp = permanent_hp() + step.hp
+	base_mp = permanent_mp() + step.mp
+	step.level = old_level + 1
+	return step
+
+func _migration_rng() -> RandomNumberGenerator:
+	var rolls := RandomNumberGenerator.new()
+	rolls.seed = hash([local_profile.strip_edges().to_lower(),slot,hero_name,race,job])
+	return rolls
 
 func _backfill_growth(previous := 1) -> void:
-	# Slot previews must agree before the first save persists the rolls.
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash([local_profile.strip_edges().to_lower(),slot,hero_name,race,job])
-	_roll_growth(level-previous,rng)
+	var rolls := _migration_rng()
+	for lv in range(previous,level): _advance(lv,rolls)
 
-func reward(amount := 12) -> bool:
+# Keep the actual rolls with this payout. Refilling missing HP and MP must
+# never inflate the permanent gains reported for a level.
+func reward(amount := 12, rolls: RandomNumberGenerator = null, level_gains: Array[Dictionary] = []) -> bool:
+	if amount <= 0 or level > Progression.MAX_LEVEL: return false
 	var start := level
 	xp += amount
-	while level<999 and xp>=level*24:
-		xp -= level*24
-		_level+=1
-	if level==999: xp=mini(xp,level*24-1)
-	if level==start: return false
-	_roll_growth(level-start,RandomNumberGenerator.new())
+	if rolls == null: rolls = RandomNumberGenerator.new()
+	while level < Progression.MAX_LEVEL and xp >= xp_needed():
+		xp -= xp_needed()
+		level_gains.append(_advance(level,rolls))
+		_level += 1
+	if level == Progression.MAX_LEVEL: xp = mini(xp,xp_needed())
+	if level == start: return false
 	hp = max_hp()
 	mp = max_mp()
 	return true
+
+# Old saves contain final growth totals, without a history of individual
+# rolls or past gear. Spread earned CON/INT evenly over completed levels.
+func _migrate_progress(data: Callable) -> void:
+	var attrs := stats()
+	var old_hp := 25 + 2 * int(attrs[5]) + (level-1)*4 + (5 if job == "Soldier" else 0) + maxi(0,level-10)*3
+	var old_mp := 5 + int(attrs[2]) + (level-1)*2 + (6 if job == "Diviner" else 0) + maxi(0,level-10)*2
+	var innate := _origin()
+	var con: int = innate[5] + bonus[5]
+	var intel: int = innate[2] + bonus[2]
+	base_hp = Growth.initial_hp(con)
+	base_mp = Growth.initial_mp(intel)
+	var rng := _migration_rng()
+	for lv in range(1,level):
+		var fraction := lv / float(level-1)
+		var gain := Growth.roll_pools(lv,con + floori((growth[5]+random_growth[5])*fraction),
+			intel + floori((growth[2]+random_growth[2])*fraction),rng)
+		base_hp += gain.hp
+		base_mp += gain.mp
+	base_hp = maxi(base_hp,old_hp)
+	base_mp = maxi(base_mp,old_mp)
+	hp = clampi(roundi(data.call("hp",old_hp) * float(base_hp) / old_hp),1,base_hp)
+	mp = clampi(roundi(data.call("mp",old_mp) * float(base_mp) / old_mp),0,base_mp)
+	var old_cost := level * 24
+	xp = floori(clampi(data.call("xp",0),0,old_cost-1) * float(xp_needed()) / old_cost)
 
 func file_path() -> String:
 	return _profile_path(testing_skills())
@@ -1207,11 +1376,22 @@ static func _slot_path(directory: String, filename: String) -> String:
 
 func save_profile() -> Error:
 	error_message = ""
+	if not Buffs.valid(buffs):
+		error_message = "Invalid timed effects. The previous save has been kept."
+		return ERR_INVALID_DATA
+	if not _valid_affixes():
+		error_message = "Invalid equipment bonuses. The previous save has been kept."
+		return ERR_INVALID_DATA
+	if not Mastery.valid(mastery,mastery_seed) or xp < 0 or xp > xp_needed() \
+			or (xp == xp_needed() and level < Progression.MAX_LEVEL):
+		error_message = "Invalid level or training progress. The previous save has been kept."
+		return ERR_INVALID_DATA
 	for slot_name in equipment:
 		var id = equipment[slot_name]
 		if not id is String or not can_equip(id) or gear_item(id,job).slot != slot_name:
 			error_message = "Invalid equipment for this class. The previous save has been kept."
 			return ERR_INVALID_DATA
+	expire_buffs()
 	var cfg := ConfigFile.new()
 	cfg.set_value("traveler", "version", SAVE_VERSION)
 	cfg.set_value("gion","tasks",errands)
@@ -1227,9 +1407,12 @@ func save_profile() -> Error:
 		if id in CustomItems.items: definitions[id] = CustomItems.items[id]
 	if not definitions.is_empty(): cfg.set_value("traveler","custom_items",definitions)
 	if not split_counts.is_empty(): cfg.set_value("traveler","split_counts",split_counts)
+	if not affixes.is_empty(): cfg.set_value("traveler","affixes",affixes)
 	cfg.set_value("traveler","random_growth",random_growth)
 	for key in FIELDS:
 		cfg.set_value("traveler", key, get(key))
+	cfg.set_value("traveler","base_hp",permanent_hp())
+	cfg.set_value("traveler","base_mp",permanent_mp())
 	var path := file_path()
 	var tmp := path + ".tmp"
 	var err := cfg.save(tmp)
@@ -1281,6 +1464,7 @@ func delete_character() -> bool:
 	return true
 
 func load_profile(which: int) -> bool:
+	var previous_slot := slot
 	slot = which
 	error_message = ""
 	_selected_hash = ""
@@ -1289,8 +1473,10 @@ func load_profile(which: int) -> bool:
 	var path := _source_path()
 	var status := cfg.load(path)
 	if status == ERR_FILE_NOT_FOUND and not FileAccess.file_exists(path):
+		slot = previous_slot
 		return false
 	if status != OK or not cfg.has_section("traveler"):
+		slot = previous_slot
 		return _reject("Cannot read this save. The original file has been kept.")
 	var previous := _snapshot()
 	if _read_traveler(cfg):
@@ -1300,6 +1486,7 @@ func load_profile(which: int) -> bool:
 			if job == "": job = "Soldier"
 			apprentice = false
 		return true
+	slot = previous_slot
 	for key in previous:
 		set(key, previous[key])
 	if error_message.is_empty():
@@ -1475,11 +1662,11 @@ func _read_traveler(cfg: ConfigFile) -> bool:
 				return false
 		if data.call("area","village") not in ["basement","village"]:
 			return false
-	elif not version is int or version not in [2,3,4,5,6,7,8,9,10,SAVE_VERSION]:
+	elif not version is int or version not in [2,3,4,5,6,7,8,9,10,11,12,SAVE_VERSION]:
 		return false
 	else:
 		var required: Array = {2:BASE_FIELDS, 3:V3_FIELDS, 4:V3_FIELDS + ["pet_progress"], 5:V5_FIELDS,
-			6:V7_FIELDS, 7:V7_FIELDS, 8:V8_FIELDS, 9:V9_FIELDS, 10:V10_FIELDS, SAVE_VERSION:FIELDS}[version]
+			6:V7_FIELDS, 7:V7_FIELDS, 8:V8_FIELDS, 9:V9_FIELDS, 10:V10_FIELDS, 11:V11_FIELDS, 12:V12_FIELDS, SAVE_VERSION:FIELDS}[version]
 		for key in required:
 			if not cfg.has_section_key("traveler", key):
 				return false
@@ -1513,8 +1700,24 @@ func _read_traveler(cfg: ConfigFile) -> bool:
 	if not village_kit.is_empty() and not Quiz.valid(village_kit): return false
 	egg = data.call("egg",false)
 	_level = clampi(int(data.call("level",1)),1,999)
+	feminine = data.call("feminine",false)
+	old_origin = version < 12 or data.call("old_origin",false)
+	base_hp = 0
+	base_mp = 0
+	buffs = data.call("buffs",{}) if version >= 13 else {}
+	if not Buffs.valid(buffs): return false
+	Buffs.prune(buffs,int(Time.get_unix_time_from_system()))
+	affixes = {}
+	mastery = data.call("mastery",{}) if version >= 12 else {}
+	mastery_seed = data.call("mastery_seed",1) if version >= 12 else mini(level,Progression.MAX_LEVEL)
+	if not Mastery.valid(mastery,mastery_seed): return false
 	if not _read_inventory(cfg,version): return false
 	if not _read_equipment(data.call("equipment", {}),version): return false
+	if version >= 13:
+		var saved_affixes = data.call("affixes",{})
+		if not saved_affixes is Dictionary: return false
+		affixes = saved_affixes
+		if not _valid_affixes(): return false
 	var defaults = get_script().new()
 	for key in CLASS_FIELDS:
 		set(key,data.call(key,null) if version >= 6 else defaults.get(key))
@@ -1527,13 +1730,19 @@ func _read_traveler(cfg: ConfigFile) -> bool:
 	hatched_species = data.call("hatched_species","")
 	if not _read_pets(cfg,version): return false
 	if not _load_hud(cfg,version): return false
-	if not _read_random_growth(cfg): return false
-	xp = clampi(int(data.call("xp",0)),0,level*24-1)
-	hp = clampi(int(data.call("hp",max_hp())),1,max_hp())
-	mp = clampi(int(data.call("mp",max_mp())),0,max_mp())
+	if not _read_random_growth(cfg,version): return false
+	if version < 12:
+		_migrate_progress(data)
+	else:
+		base_hp = data.call("base_hp",0)
+		base_mp = data.call("base_mp",0)
+		xp = data.call("xp",0)
+		if base_hp < 1 or base_mp < 1 or xp < 0 or xp > xp_needed(): return false
+		if xp == xp_needed() and level < Progression.MAX_LEVEL: return false
+		hp = clampi(data.call("hp",max_hp()),1,max_hp())
+		mp = clampi(data.call("mp",max_mp()),0,max_mp())
 	area = data.call("area","village")
 	nickname = str(data.call("nickname","")).left(16)
-	feminine = bool(data.call("feminine",false))
 	look = clampi(int(data.call("look",0)),0,look_count()-1)
 	for key in ["suit_color","hair_color","skin_color"]:
 		var tint = data.call(key,get(key))
@@ -1649,16 +1858,27 @@ func _valid_quest() -> bool:
 	return quest in ["ready","complete"]
 
 
-func _read_random_growth(cfg: ConfigFile) -> bool:
+func _read_random_growth(cfg: ConfigFile, version: int) -> bool:
 	if not cfg.has_section_key("traveler","random_growth"):
+		if version >= 12: return false
+		# Pre-growth profiles never stored these points. Reproduce their
+		# original slot preview (three distinct stats) exactly once.
 		random_growth = [0,0,0,0,0,0]
-		_backfill_growth()
+		var pool := range(ATTRIBUTES.size())
+		var rng := _migration_rng()
+		for lv in range(1,level):
+			for i in RANDOM_POINTS_PER_LEVEL:
+				var j := rng.randi_range(i,pool.size()-1)
+				var stat: int = pool[j]
+				pool[j] = pool[i]
+				pool[i] = stat
+				random_growth[stat] += 1
 		return true
 	var gains = cfg.get_value("traveler","random_growth")
 	if not gains is Array or gains.size() != ATTRIBUTES.size(): return false
 	var total := 0
 	for n in gains:
-		if not n is int or n < 0 or n > level-1: return false
+		if not n is int or n < 0 or n > (level-1) * (RANDOM_POINTS_PER_LEVEL if version >= 12 else 1): return false
 		total += n
 	if total != (level-1)*RANDOM_POINTS_PER_LEVEL: return false
 	random_growth = gains
@@ -1673,6 +1893,10 @@ func _load_hud(cfg: ConfigFile,version: int) -> bool:
 		if key == "preferences":
 			preferences = defaults.preferences
 			for pref in value:
+				if pref in ENCOUNTER_DEFAULTS:
+					if not value[pref] is int or value[pref] < 0 or value[pref] > MAX_ENCOUNTER_PERCENT: return false
+					preferences[pref] = value[pref]
+					continue
 				if not value[pref] is bool: return false
 				if preferences.has(pref): preferences[pref] = value[pref]
 		else: set(key,value)

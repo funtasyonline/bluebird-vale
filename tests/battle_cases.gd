@@ -115,7 +115,9 @@ func run(t) -> void:
 	await t.click_control(a.target_button)
 	await t.click_control(a.target_button)
 	await t.until_acted()
-	t.check(c.outcome=="Victory" and p.xp==xp+12 and p.stones==stones and p.roster==[p.pet] and p.pet_species(p.pet)=="hare","Diviner wins without a capture")
+	t.check(c.outcome=="Victory" and c.player_xp==326 and p.level==2 and p.xp==xp+246 and c.free_awarded==3
+		and c.pet_xp.get(p.pet)==12 and p.stones==stones and p.roster==[p.pet] and p.pet_species(p.pet)=="hare",
+		"Diviner wins, levels once and trains the hare without a capture")
 	await t.until_revealed()
 	await t.shot("24-diviner-victory")
 	t.press(t.game.receipt,"Continue")
@@ -183,12 +185,14 @@ func capture(t) -> void:
 	await t.tap(KEY_F7)
 	await _shot_in_motion(t,"26-seal-swirl",19)
 	await t.until_acted()
-	t.check(c.outcome=="Sealed" and "fox" in p.owned_species() and p.stones==stones-1 and p.xp==xp+60,"Level ten capture records fox and rewards")
+	t.check(c.outcome=="Sealed" and "fox" in p.owned_species() and p.stones==stones-1
+		and c.player_xp==5 and p.xp==xp+5 and c.coins_awarded==0 and c.pet_xp.get(p.pet)==60,
+		"Capture pays the battle bonus and trains the active pet without paying a kill reward")
 	seconds+=100.
 	a.tick_clock()
 	a.dispatch("guard")
-	t.check(a.time_left()==0 and c.outcome=="Sealed" and p.xp==xp+60,"Results lock input and rewards")
+	t.check(a.time_left()==0 and c.outcome=="Sealed" and p.xp==xp+5,"Results lock input and rewards")
 	await t.until_revealed()
 	await t.shot("27-captured")
 	t.press(t.game.receipt,"Continue")
-	t.check(not is_instance_valid(t.game.arena) and t.game.hud.visible and t.game.world.ally.visible,"Return restores field HUD and follower")
+	t.check(not is_instance_valid(t.game.arena) and t.game.hud.visible and t.game.world.hero.visible and not t.game.world.hero.magic_orb,"Return restores field HUD and traveler")

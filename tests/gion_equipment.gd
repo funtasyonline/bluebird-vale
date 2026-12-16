@@ -27,8 +27,11 @@ func _stock(merchant: String, required: Array) -> Dictionary:
 		var item := Data.gear_item(id,"Diviner")
 		if not check(item.get("equip_level") in LEVELS,"Equipment level for " + id): continue
 		var kind: String = item.name.rsplit(" ",true,1)[-1]
-		if kind not in lines: lines[kind] = {}
-		lines[kind][item.equip_level] = id
+		# The final carpenter row offers three different crafted designs.
+		# Every standard line still needs one upgrade in each column.
+		if id not in Data.ShopGear.SPECIALTIES:
+			if kind not in lines: lines[kind] = {}
+			lines[kind][item.equip_level] = id
 		var p := _traveler(item.get("job","Diviner"),item.equip_level)
 		var room := _counter(p,merchant)
 		var price := Store.price(p,id)

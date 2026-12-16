@@ -1,4 +1,5 @@
 extends RefCounted
+const Progression = preload("res://scripts/foe_progression.gd")
 ## Town errands are optional and independent of the companion tutorial.
 ## Each route uses an offer, handoff, and return. Only the final step pays.
 const JOBS := {
@@ -43,20 +44,20 @@ static func talk(game,key: String) -> bool:
 
 static func reward_text(job: Dictionary) -> String:
 	var amount: String = "%d coins"%job.coins if job.coins else "%d reputation"%job.reputation
-	return "+%d XP, +%s"%[job.xp,amount]
+	return "+%d XP, +%s"%[Progression.quest_xp(job.xp),amount]
 
 static func advance(game,source: String,stage: int) -> void:
 	var p=game.profile
 	if p.area!="gion" or p.errands.get(source,0)!=stage: return
 	var job: Dictionary=JOBS[source]
 	var previous: Dictionary=p._snapshot()
-	var before: int = p.level
+	var level_gains: Array[Dictionary] = []
 	p.errands[source]=stage+1
 	if stage < 2: p.tracked_quest = source
 	elif p.tracked_quest == source: p.tracked_quest = ""
 	var line: String=job.name+"  ·  "
 	if stage==2:
-		p.reward(job.xp)
+		p.reward(Progression.quest_xp(job.xp),null,level_gains)
 		p.gion_coins+=job.coins
 		p.reputation+=job.reputation
 		line+=reward_text(job)
@@ -67,4 +68,4 @@ static func advance(game,source: String,stage: int) -> void:
 		return
 	game.close_modal()
 	game._changed(line)
-	if p.level > before: game.notify_level(before)
+	game.notify_level(level_gains)

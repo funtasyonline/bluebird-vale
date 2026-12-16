@@ -23,7 +23,10 @@ func run(t) -> void:
 			var point: Dictionary = w.area.points[key]
 			var label := "%s from %s to %s" % [area, start, key]
 			w.hero.position = start
-			t.check(w._at(point.hit.get_center()) == key, label + " can be clicked")
+			if point.kind == "wild":
+				t.check(w._at(point.hit.get_center()) == "" and key not in w.units and key not in w.signs, label + " is ordinary ground")
+			else:
+				t.check(w._at(point.hit.get_center()) == key, label + " can be clicked")
 			if not w.approach(key) or w.path.is_empty():
 				t.check(false, label + " has an approach route")
 				continue

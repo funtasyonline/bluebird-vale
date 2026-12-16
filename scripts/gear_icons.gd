@@ -21,12 +21,14 @@ static func icon(id: String) -> Texture2D:
 	return _cache[id]
 
 func _draw(gear: Dictionary) -> Texture2D:
+	if gear.visual == "book": return preload("res://assets/gear/book.svg")
 	_fine = gear.equip_level >= 5
 	_elite = gear.equip_level >= 10
 	var colors := Finish.palette(gear.equip_level)
 	var defs := ""
 	for key in colors:
 		var color: Color = colors[key]
+		if key == "gem" and gear.has("gem"): color = gear.gem
 		var gleam := 0.64 if key in ["plate", "edge", "trim", "gem"] else 0.38
 		defs += Art.gradient(key, color.lightened(gleam).to_html(false),
 			color.to_html(false), color.darkened(0.44).to_html(false))

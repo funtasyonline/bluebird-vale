@@ -42,15 +42,24 @@ func run() -> void:
 	check(p.hp==p.max_hp() and p.mp==p.max_mp() and _resume().hp==p.hp,"Naco heals and saves")
 	await shot("naco")
 	await tap(KEY_ESCAPE)
-	# Challenge the visible spider before hatching. A victory must remain
-	# loadable even when the player has yet to collect a single chest.
-	await _reach("water_spider")
+	# A walking victory must be loadable before the first chest or hatch.
+	var world = game.world
+	var den: Vector2 = world.area.points.water_spider.pos
+	check("water_spider" not in world.units and world._at(den)=="","No dungeon pet or hidden click target")
+	check(p.set_encounter_percent("dungeon_percent",0),"Disable dungeon encounters")
+	world.roaming = 20
+	check(world.navigate(den),"Walk into dungeon encounter territory")
+	await until_still()
+	check(not game.arena and world.hero.position.distance_to(den)<1 and world.roaming==20,"Dungeon Off pauses automatic battles")
+	check(p.set_encounter_percent("dungeon_percent",-1),"Resume dungeon encounters")
+	check(world.navigate(world.area.points.water_spider.landing),"Resume walking in the dungeon")
+	await until_still()
 	await until_revealed()
-	if not check(game.arena != null,"Visible dungeon encounter"):
+	if not check(game.arena != null,"Walking dungeon encounter"):
 		finish()
 		return
 	var battle = game.arena
-	check(battle.fight.enemies[0].level == 1 and battle.fight.species == "water_spider","Tutorial battle is level one")
+	check(battle.fight.enemies[0].level == 1 and battle.fight.species in Areas.DUNGEON_PETS,"Tutorial battle is level one")
 	battle.pace = .1
 	battle.fight.rng.seed = 13
 	battle.fight.enemy_hp = 1
@@ -68,6 +77,7 @@ func run() -> void:
 	await process_frame
 	await shot("dungeon-map")
 	var map = game.hud.map_view
+	check(map.dungeon_rows.size()==5 and not map.dungeon_rows.has("water_spider"),"Dungeon map lists only milestones")
 	if not check(map.dungeon_rows.has("armory"),"Armory route on map"):
 		finish()
 		return

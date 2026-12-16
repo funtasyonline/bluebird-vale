@@ -41,6 +41,12 @@ func _reload(p: Data) -> Data:
 	return saved
 
 func _tables() -> void:
+	# Force both optional categories while checking the complete inventory
+	# catalog. The rate tests exercise default and disabled settings.
+	var material_rate = ProjectSettings.get_setting("loot/material_chance")
+	var equipment_rate = ProjectSettings.get_setting("loot/equipment_multiplier")
+	ProjectSettings.set_setting("loot/material_chance",1.0)
+	ProjectSettings.set_setting("loot/equipment_multiplier",100.0)
 	var rarities := {}
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 35
@@ -53,6 +59,7 @@ func _tables() -> void:
 		check(row.gear in Data.Loot.GEAR and row.chance > 0 and row.chance <= 100,"Wearable chance for " + id)
 		var foe := {"species":id,"hp":0,"sealed":false,"fled":false}
 		var drops := Data.Loot.award(p,[foe],rng)
+		if not check(drops.size()==2 and drops[1].id==row.gear,"Force both drop categories for " + id): continue
 		check(drops[0].id == row.material and p.stack_count(row.material) == 1 and drops[0].note=="Inventory","Store material for " + id)
 		rarities[drops[0].rarity] = true
 		rarities[Data.Loot.GEAR[row.gear].rarity] = true
@@ -64,19 +71,13 @@ func _tables() -> void:
 	var pack := []
 	for i in 8: pack.append({"species":"wood_rat","hp":0,"sealed":false,"fled":false})
 	p = Data.new()
-	# Target a deterministic duplicate roll in the same pack.
-	for seed_value in 256:
-		rng.seed = seed_value
-		var copies := 0
-		for enemy in pack:
-			if rng.randi_range(1,100) <= catalog.wood_rat.chance: copies += 1
-		if copies < 2: continue
-		rng.seed = seed_value
+	for copies in [1,2]:
 		var rewards := Data.Loot.award(p,pack,rng)
-		check(rewards.size()==2 and rewards[0].count==8 and rewards[1].count==copies,"Aggregate repeated loot by ID")
-		check(p.quantity("orchard_ring")==copies and p.gion_coins==0 and p.stack_count("orchard_ring#1")==1,"Every drop has its own slot and no automatic sale")
-		break
-	check(p.bag_count("orchard_ring") > 1,"Exercise duplicate accessory drops")
+		check(rewards.size()==2 and rewards[0].count==1 and rewards[1].count==1,"One material and accessory from the full pack")
+		check(p.quantity("Apple")==copies and p.quantity("orchard_ring")==copies and p.gion_coins==0,"Keep both packs' drops without automatic sale")
+	check(p.stack_count("orchard_ring")==1 and p.stack_count("orchard_ring#1")==1,"Duplicate accessories occupy individual slots")
+	ProjectSettings.set_setting("loot/material_chance",material_rate)
+	ProjectSettings.set_setting("loot/equipment_multiplier",equipment_rate)
 
 func _prices() -> void:
 	var goods := ["herb","egg"] + Data.CAPSULES.keys() + Data.CLASS_OUTFITS.keys() + Data.GEAR_ITEMS.keys()
@@ -124,18 +125,23 @@ func _supply_sales() -> void:
 
 func _result() -> void:
 	var p := _traveler("Defeated monsters","Journeyman")
-	p.reward(1080)
-	check(p.promote("Beastmaster"),"Advance before attempting a seal")
+	var rolls := RandomNumberGenerator.new()
+	rolls.seed = 17
+	p.reward(25_680,rolls) # char_tnl levels 1 through 9.
+	check(p.level == 10 and p.promote("Beastmaster"),"Advance before attempting a seal")
+	check(Data.Quests.accept(p,"nets"),"Accept the Silk Cocoon delivery before hunting")
 	var fight := Combat.new(p,"water_spider")
 	fight.rng.seed = 17
 	fight.enemy_hp = 1
 	check(fight.resolve("attack","guard") and fight.outcome=="Victory","Regular battle resolves")
+	check(fight.player_xp == 1554 and p.xp == 1554 and fight.coins_awarded in range(70,141),"Level 10 spider pays XP with one pet and a 7x coin roll")
 	check(p.quantity("Silk Cocoon")==1 and fight.drops[0].name=="Silk Cocoon","Water Spider yields the delivery item")
 	check(not fight.resolve("attack","guard") and p.quantity("Silk Cocoon")==1,"A second action cannot repeat drops")
 	fight = Combat.new(p,"water_spider")
 	fight.enemy_hp = 1
 	fight.rng.seed = 13
 	check(fight.resolve("seal","guard") and fight.outcome=="Sealed","Seal a second spider")
+	check(fight.player_xp == 5 and p.xp == 1559 and fight.coins_awarded == 0,"Sealing pays the one-time XP bonus alone")
 	check(p.quantity("Silk Cocoon")==1,"No ingredient for a seal")
 	var pack := [
 		{"species":"fire_beetle","hp":0,"sealed":false,"fled":true},
@@ -159,7 +165,8 @@ func _storage() -> void:
 	check(p.bag_slots.sun_pendant==60 and p.bag_slots["sun_pendant#1"]==61,"Keep physical slots across reload")
 	check(p.equip("necklace") and p.bag_slots.size()==before.size()+1,"Free a slot by equipping the original necklace")
 	var hp := p.max_hp()
-	check(p.equip("sun_pendant") and p.max_hp()==hp+10 and p.bag_slots.necklace==60,"Swap and apply the actual bonus")
+	var con: int = p.stats()[5]
+	check(p.equip("sun_pendant") and p.stats()[5]==con+5 and p.max_hp()==hp and p.bag_slots.necklace==60,"Swap for +5 CON without changing earned HP")
 	check(_reload(p).is_equipped("sun_pendant") and p.stack_count("sun_pendant")==1,"Persist a worn copy and spare")
 	check(Data.Loot.grant(p,"sun_pendant").kept==1 and p.quantity("sun_pendant")==3,"Keep an additional equipped duplicate")
 	Data.Loot.grant(p,"Apple",39)

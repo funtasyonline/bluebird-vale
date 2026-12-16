@@ -55,6 +55,11 @@ func run() -> void:
 	var saved := Data.new()
 	check(saved.load_profile(0) and saved.current_class() == "Acolyte of Light","Class choice saved")
 	await _click("Recovery")
+	var progress_visible := false
+	for label in panels.skill_book.find_children("*","Label",true,false):
+		if label.is_visible_in_tree() and label.text.contains("Light Magic") and label.text.contains("Rank 10") and label.text.contains("0 / 36 XP"):
+			progress_visible = true
+	check(progress_visible,"Show Recovery's school, rank and training progress")
 	await shot("skills-field")
 	var mana := player.mp
 	await _click("Use in field")

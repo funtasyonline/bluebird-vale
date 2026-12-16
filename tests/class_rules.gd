@@ -41,6 +41,7 @@ func _initialize() -> void:
 	_crafted_gear()
 	_migration(root_path)
 	_soldier()
+	_shields()
 	_journeyman()
 	_diviner()
 	_trials()
@@ -88,11 +89,14 @@ func _migration(folder: String) -> void:
 	cfg.load(p.file_path())
 	for key in Data.CLASS_FIELDS: cfg.erase_section_key("traveler",key)
 	cfg.set_value("traveler","version",5)
+	cfg.erase_section_key("traveler","random_growth")
 	cfg.erase_section("work")
 	for key in ["stacks","bag_size","pet_key"]: cfg.erase_section_key("traveler",key)
 	cfg.save(p.file_path())
 	var loaded := player("Soldier","Axeman")
-	check(loaded.load_profile(0) and loaded.current_class()=="Diviner" and loaded.mp==50,"v5 resets class fields but keeps progress")
+	check(loaded.load_profile(0) and loaded.current_class()=="Diviner" and loaded.mastery_seed==61,"v5 resets class fields but keeps progress")
+	var old_mp := 5 + int(loaded.stats()[2]) + 60*2 + 6 + 51*2
+	check(loaded.mp == roundi(50.0 * loaded.max_mp() / old_mp),"v5 preserves the MP fraction")
 	Data.save_root = folder.path_join("missing")
 	check(not loaded.promote("Mage") and loaded.specialization == "" and loaded.quantity("weapon")==0,"Failed save rolls back class and gear")
 	Data.save_root = folder
@@ -114,6 +118,7 @@ func _soldier() -> void:
 	var c := Combat.new(p,"fox")
 	c.rng.seed = 0
 	c.enemy_hp = 500
+	p.mp = 19
 	var mp := p.mp
 	check(c.resolve("cast:double_combo") and p.mp == mp-10 and c.events[1].actor=="hero","Two hits for one cost")
 	check(c.events[0].vitals.foe0>c.events[1].vitals.foe0,"Per-hit health snapshots")
@@ -148,6 +153,38 @@ func _soldier() -> void:
 	var hits := Combat.Techniques.enemy_targets(c,Data.Skills.get_skill("draco"),1)
 	check(hits == [1,0,2,5],"Cross covers the selected seat, its neighbors and opposite rank")
 
+func _shields() -> void:
+	var p := player("Soldier","Axeman")
+	p.equipment = p.starter_equipment()
+	p.equipment.offhand = "shop_shield_10"
+	p.mastery.shield = {"rank":29,"xp":0}
+	var c := _sparring(p)
+	var e := c.enemies[0]
+	e.hp = 10000
+	c.grant(e.key,"sure_hit",3)
+	c.grant("hero","mirage",3)
+	c.rng.seed = 0
+	c._counter(0,0)
+	check(not p.knows("shield_strike") and e.hp == 10000 and c.events[-1].amount=="Block","Shield 29 only blocks even at character level 80")
+	p.mastery.shield.rank = 30
+	c.rng.seed = 0
+	c._counter(0,0)
+	check(p.knows("shield_strike") and 10000-e.hp == 8*(20+2*10+3*30),"Shield 30 counters with the equipped shield level")
+	c.grant("hero","off_balance",2)
+	e.level = 71
+	check(not c._blocked(e,p,"hero",false),"Ordinary blocks respect level and balance restrictions")
+	c.rng.seed = 0
+	check(c._blocked(e,p,"hero",true) and e.hp==8960,"Protection can block a stronger attacker without countering")
+	var friend := player("Diviner")
+	c = Combat.new(p,"fox",1,[friend],-70)
+	c.enemies[0].magic_enabled = false
+	c.grant("hero","hidden",2)
+	c.grant("ally0","protected",2)
+	c.grant("ally0","mirage",2)
+	c.rng.seed = 0
+	c._counter(0,0)
+	check(c.events[-1].target=="ally0" and c.events[-1].amount=="Mirage","The original target can evade before Protection")
+
 func _journeyman() -> void:
 	var p := player("Journeyman","Beastmaster")
 	var c := _sparring(p)
@@ -176,7 +213,7 @@ func _journeyman() -> void:
 	c.enemy_hp = 1
 	c.grant("hero","accuracy",1,100)
 	c.rng.seed = 13
-	check(c.resolve("attack") and p.gion_coins==80*12*4,"Fortuna increases reward")
+	check(c.resolve("attack") and p.gion_coins==689*4,"Fortuna increases reward")
 	check(p.herb_price(true)<20 and p.herb_price(false)>10,"Bargaining works both ways")
 
 func _diviner() -> void:
@@ -209,7 +246,7 @@ func _diviner() -> void:
 	check(c.resolve("cast:life_draw") and p.hp>hp,"Drain restores HP")
 	c = Combat.new(p,"hare")
 	c.rng.seed = 13
-	check(c.resolve("cast:fear") and c.enemies[0].fled and c.xp_awarded==0,"A fleeing creature pays no reward")
+	check(c.resolve("cast:fear") and c.enemies[0].fled and c.xp_awarded==6662,"A fleeing level 80 hare awards half XP plus the encounter bonus")
 	p = player("Diviner","Priest")
 	c = _sparring(p,4)
 	c.rng.seed = 13

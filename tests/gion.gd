@@ -23,13 +23,12 @@ func run() -> void:
 	var w=game.world
 	check(is_equal_approx(w.hero._height,w.units.host._height),"Guide and human traveler share the same field scale")
 	check(w.units.katz._height < w.hero._height,"Dwarf stands shorter than a human")
+	check(w.units.bobo.kind=="sign" and w._at(w.area.points.bobo.pos)=="bobo","The missing puppy notice keeps its quest interaction")
+	check(not w.area.scenery.any(func(prop): return prop.kind in ["cow","sheep"]),"No animal scenery in the pasture")
 	for species in Data.PetStats.GION:
 		check(w.area.wild_at(w.area.points[species].pos),"Wild habitat "+species)
-		check(is_equal_approx(w.units[species]._height,w.Actor.field_height(species)),"Consistent wild scale for "+species)
-	check(is_equal_approx(w.ally._height,w.Actor.field_height("slime")),"Companion uses its species scale")
-	var first_position: Vector2=w.ally.position
-	w._record_step(w.hero.position+Vector2(6,0))
-	check(w.ally.position.distance_to(first_position)<=6.01,"Companion starts moving without jumping")
+		check(species not in w.units and species not in w.signs,"No pet or nameplate in "+species+" habitat")
+	check(p.pet_species(p.pet)=="slime" and not w.hero.magic_orb,"Combat pet stays assigned off the field")
 	w.relocate(Areas.Gion.HOME)
 	NavigationCases.new().run(self)
 	const Plan = Areas.Gion
@@ -143,7 +142,8 @@ func run() -> void:
 	check(p.hp==p.max_hp() and game.modal!=null,"Healer works")
 	game.close_modal()
 	await _visit("courtyard")
-	check(_resume().area=="gion" and _resume().spot==p.spot,"Gion save and reload")
+	var starter := _resume()
+	check(starter.area=="gion" and starter.spot==p.spot,"Gion save and reload")
 	for source in Data.Errands.JOBS:
 		var job: Dictionary=Data.Errands.JOBS[source]
 		for step in 3:
@@ -151,10 +151,11 @@ func run() -> void:
 			if not check(game.modal!=null,"Quest dialog"): break
 			press(game.modal,["Accept quest","Deliver","Collect reward"][step])
 			check(_resume().errands.get(source)==step+1,"Saved step "+source)
+		if source == "stein": _check_errand_levels(starter,_resume())
 		var before:=p.xp
 		Data.Errands.advance(game,source,2)
 		check(p.xp==before,"Reward paid once")
-	check(_resume().reputation==20 and _resume().gion_coins==100 and p.level==10 and p.xp==220,"All rewards persist")
+	check(_resume().reputation==20 and _resume().gion_coins==100 and p.level==3 and p.xp==820,"All rewards persist")
 	await _visit("wood_rat")
 	if check(game.arena!=null,"Gion wild encounter"):
 		game.arena.fight.outcome="Defeated"
@@ -180,6 +181,36 @@ func run() -> void:
 	DirAccess.remove_absolute(preview_file)
 	DirAccess.remove_absolute(preview_dir)
 	finish()
+
+func _check_errand_levels(before: Data, after: Data) -> void:
+	# Stein awards 500 XP. The first two levels cost 80 and 400 XP.
+	check(before.level == 1 and before.xp == 0 and after.level == 3 and after.xp == 20,"Stein's reward earns two levels")
+	var history: RichTextLabel = game.hud.conversation.history
+	var level_line := RegEx.create_from_string(r"Level\s+(\d+)\s*·\s*([^·\n]+)\s*·\s*\+(\d+)\s*HP\s*,\s*\+(\d+)\s*MP")
+	var levels := level_line.search_all(history.get_parsed_text())
+	check(history.is_visible_in_tree(),"Show chat when the quest dialog closes")
+	if not check(levels.size() == 2,"Expected both quest level gains in chat, found %d" % levels.size()): return
+	var stats := before.stats()
+	var hp := before.max_hp()
+	var mp := before.max_mp()
+	var attribute := RegEx.create_from_string(r"^\s*([A-Z]+)\s*\+(\d+)\s*$")
+	for i in 2:
+		var line := levels[i]
+		check(int(line.get_string(1)) == i+2,"Chat reports each level in order")
+		var points := 0
+		for item in line.get_string(2).split(","):
+			var gain := attribute.search(item)
+			if not check(gain != null and gain.get_string(1) in Data.ATTRIBUTES,"Named attribute gain in chat for "+item): return
+			var amount := int(gain.get_string(2))
+			check(amount > 0,"Show only increased attributes")
+			stats[Data.ATTRIBUTES.find(gain.get_string(1))] += amount
+			points += amount
+		var health := int(line.get_string(3))
+		var mana := int(line.get_string(4))
+		check(points == 3 and health > 0 and mana > 0,"Level %d reports three stat points and both pool gains" % (i+2))
+		hp += health
+		mp += mana
+	check(stats == after.stats() and hp == after.max_hp() and mp == after.max_mp(),"Chat gains match the saved attributes, HP and MP")
 
 func _check_planting(area: Areas) -> void:
 	var pond := Areas.Gion.vertices(Areas.Gion.SHORE)

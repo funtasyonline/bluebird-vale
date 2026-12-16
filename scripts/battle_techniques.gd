@@ -4,6 +4,7 @@ extends RefCounted
 ## different rank or price while dispatching the same effect here.
 const Data = preload("res://scripts/profile.gd")
 const F = preload("res://scripts/foe_formulas.gd")
+const Mastery = preload("res://scripts/foe_mastery.gd")
 const Physical = preload("res://scripts/foe_physical.gd")
 const Spells = preload("res://scripts/foe_spells.gd")
 const Effects = preload("res://scripts/foe_effects.gd")
@@ -21,6 +22,7 @@ static func cast(c, row: Dictionary, target: int) -> void:
 		return
 	match effect:
 		"tunneling":
+			Mastery.cast(c,row)
 			if F.chance(c.rng,F.tunneling(c.profile,c.enemies)):
 				c.outcome = "Escaped"
 				c.note("hero","hero","Tunneling · Escaped","Escaped")
@@ -30,7 +32,8 @@ static func cast(c, row: Dictionary, target: int) -> void:
 			if c.solo_dodge():
 				c.outcome = "Escaped"
 				c.note("hero","hero","Play Dead · Escaped","Escaped")
-			elif F.chance(c.rng,0.5 + 0.0025 * F.rank(c.profile)):
+			elif F.chance(c.rng,0.5 + 0.0025 * F.rank(c.profile,row.id)):
+				Mastery.applied(c,row.id)
 				c.grant("hero","hidden",-1)
 				c.statuses.hero.hidden.break_on_action = true
 				c.note("hero","hero","Playing dead until the next action.","Hidden","guard")
@@ -41,6 +44,7 @@ static func cast(c, row: Dictionary, target: int) -> void:
 			c.profile.charm_until = c.profile.minutes + F.CHARM_DURATION
 			c.note("hero","hero",row.name + " changed the wild encounter rate.",row.name,"guard")
 		"observe":
+			Mastery.cast(c,row)
 			if not c.observed: c.grant("hero","observed",10)
 			var values := PackedStringArray()
 			for e in c.enemies:

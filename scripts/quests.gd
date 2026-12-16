@@ -1,4 +1,5 @@
 extends RefCounted
+const Progression = preload("res://scripts/foe_progression.gd")
 ## One journal across the existing tutorial, town errands and data-driven hunts.
 ## New contracts store an objective count, or CLAIMED after the hand-in.
 ## Delivery quantities come from the inventory, never a second item counter.
@@ -218,7 +219,7 @@ static func accept(p, id: String, npc := "") -> bool:
 	p.tracked_quest = id
 	return p._commit(previous)
 
-static func turn_in(p, id: String, npc := "") -> Dictionary:
+static func turn_in(p, id: String, npc := "", level_gains: Array[Dictionary] = []) -> Dictionary:
 	if not _at_giver(p,id,npc) or not unlocked(p,id) or not ready(p,id):
 		p._reject("This quest is not ready for turn-in.")
 		return {}
@@ -232,7 +233,7 @@ static func turn_in(p, id: String, npc := "") -> Dictionary:
 	p.contracts[id] = CLAIMED
 	if p.tracked_quest == id: p.tracked_quest = ""
 	p.gion_coins += job.coins
-	p.reward(job.xp)
+	p.reward(Progression.quest_xp(job.xp),null,level_gains)
 	var drop: Dictionary = p.Loot.grant(p,job.item,job.get("amount",1)) if job.item else {"note":"Completed"}
 	if not p._commit(previous): return {}
 	return drop
@@ -307,9 +308,9 @@ static func has_offer(p, key: String) -> bool:
 	return false
 
 static func _reward(p, job: Dictionary) -> String:
-	if job.item.is_empty(): return "%d XP  ·  %d coins" % [job.xp,job.coins]
+	if job.item.is_empty(): return "%d XP  ·  %d coins" % [Progression.quest_xp(job.xp),job.coins]
 	var quantity := " × %d" % job.amount if job.get("amount",1)>1 else ""
-	return "%d XP  ·  %d coins  ·  %s%s" % [job.xp,job.coins,p.item_name(job.item),quantity]
+	return "%d XP  ·  %d coins  ·  %s%s" % [Progression.quest_xp(job.xp),job.coins,p.item_name(job.item),quantity]
 
 static func _assignments(key: String, row: Dictionary) -> Array:
 	var ids: Array = row.quests.duplicate()
@@ -399,10 +400,10 @@ static func talk(game, key: String) -> bool:
 
 static func _change(game, id: String, claim: bool) -> void:
 	var p = game.profile
-	var old_level: int = p.level
+	var level_gains: Array[Dictionary] = []
 	var line: String = JOBS[id].title
 	if claim:
-		var drop := turn_in(p,id)
+		var drop := turn_in(p,id,"",level_gains)
 		if drop.is_empty():
 			game.dialog("Quest not saved",p.error_message)
 			return
@@ -415,4 +416,4 @@ static func _change(game, id: String, claim: bool) -> void:
 	game.close_modal()
 	game._changed(line)
 	game.hud.panels.refresh()
-	if p.level > old_level: game.notify_level(old_level)
+	game.notify_level(level_gains)

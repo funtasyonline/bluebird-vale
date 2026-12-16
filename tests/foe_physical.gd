@@ -15,6 +15,7 @@ func _check(ok: bool, message: String) -> void:
 
 func _initialize() -> void:
 	_ratings()
+	_basic_attack()
 	_power()
 	_targets()
 	_effects()
@@ -44,7 +45,7 @@ func _arena(p: Data, party := []) -> Combat:
 
 func _ratings() -> void:
 	var p := Data.new()
-	_check(Physical.rating(p) == 19 and Physical.hit_rating(p) == 42,"Untrained human soldier")
+	_check(Physical.rating(p) == 17 and Physical.hit_rating(p) == 42,"Untrained human soldier with 7 STR and 7 DEX")
 	p.level = 60
 	p.equipment.weapon = "weapon"
 	var strength: int = p.stats()[0]
@@ -71,6 +72,25 @@ func _ratings() -> void:
 	var c := _arena(p)
 	c.grant("hero","counter",3)
 	_check(Physical.damage(c,p,0,100) == 180,"Water arms pet against Fire, then front rank")
+
+func _basic_attack() -> void:
+	var p := Data.new()
+	p.level = 80
+	p.growth[0] = 50 - p.stats()[0]
+	p.rest()
+	var c := _arena(p)
+	var e := c.enemies[0]
+	e.level = 101
+	for foe in c.enemies: c.grant(foe.key,"stun",4)
+	c.grant(e.key,"mirage",4)
+	_check(c.resolve("attack") and e.hp == e.maximum and c.events[0].effect == "miss","Stun does not cancel Mirage")
+	c.grant("hero","sure_hit",3)
+	c.grant("hero","counter",3,2000)
+	# STR 50 -> rating 120 -> normal attack 125 -> front 150 -> level 101 resistance 90.
+	_check(c.resolve("attack") and e.maximum - e.hp == 90,"Sure Hit overrides Mirage with ordinary damage")
+	c.grant("hero","crit_hit",3,5000)
+	var before: int = e.hp
+	_check(c.resolve("attack") and before - e.hp == 5090,"Crit Hit adds 5000 after level resistance")
 
 func _power() -> void:
 	var p := _traveler()
@@ -104,6 +124,13 @@ func _power() -> void:
 	var roll := c.rng.randi_range(1000,2000)
 	c.rng.seed = 12
 	_check(Physical.damage(c,p,0,100) == int(72 - 106 * roll * 0.0001),"Defense subtraction with random roll")
+	c.grant("hero","crit_hit",3,5000)
+	_check(Physical.damage(c,p,0,1,"hero","qi_fist") == 1,"Qi Fist applies armor first and cannot crit on nonpositive damage")
+	_check(Physical.damage(c,p,0,1,"hero","haymaker") == 5001,"Haymaker ignores armor and level resistance")
+	F.grant_factor(c,"hero","blinded",2,1.25)
+	_check(Physical.accuracy(c,"hero",17) == 21.25,"HitDecrease multiplies and preserves fractional hit")
+	F.grant_factor(c,"hero","accuracy",2,1.6)
+	_check(Physical.accuracy(c,"hero",17) == 34,"HitIncrease truncates only after multiplication")
 
 func _targets() -> void:
 	var c := _arena(_traveler())

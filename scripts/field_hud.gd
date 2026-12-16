@@ -28,6 +28,7 @@ var requests := {}
 var crosses := {}
 var unread: Label
 var satiety_hint: Control
+var effects_button: Button
 var skills: Button
 var gauges: Array[ProgressBar] = []
 var gauge_text: Array[Label] = []
@@ -96,6 +97,9 @@ func _top() -> void:
 	level_button = S.button(top,Rect2(227,4,52,53),"Level\nUp",action.emit.bind("status"),true)
 	level_button.add_theme_font_size_override("font_size",13)
 	level_button.hide()
+	effects_button = S.button(self,Rect2(0,98,139,25),"",action.emit.bind("status"))
+	effects_button.add_theme_font_size_override("font_size",12)
+	effects_button.hide()
 	var clock := Art.plate(self,Rect2(roundf(size.x*.5)-109,7,235,56))
 	clock.set_anchors_preset(PRESET_CENTER_TOP)
 	dial = Control.new()
@@ -211,7 +215,7 @@ func refresh() -> void:
 	level_button.visible = available > 0
 	skills.accessibility_name = skills.tooltip_text
 	skills.add_theme_stylebox_override("normal",Art.face("gold" if can_advance else "pearl"))
-	level_button.tooltip_text = "%s · %s · Lv %d\nAttributes · %d points available\nEach level raises three random attributes and grants three points to spend.\n%s" % [p.hero_name,p.current_class(),p.level,available,skills.tooltip_text]
+	level_button.tooltip_text = "%s · %s · Lv %d\nAttributes · %d points available\nEach level grants three random stat points and three to spend.\nCON increases HP growth. INT increases MP growth.\n%s" % [p.hero_name,p.current_class(),p.level,available,skills.tooltip_text]
 	if available>0 and not glow:
 		level_button.add_theme_stylebox_override("normal",Art.face("gold"))
 		glow = level_button.create_tween().set_loops()
@@ -231,9 +235,13 @@ func refresh() -> void:
 		requests[key].tooltip_text = "%s requests · %s\nRight-click a nearby player first.\nRight-click this icon to %s requests." % [key,"Decline" if reject else "Allow","allow" if reject else "decline"]
 	var count: int = p.inbox.filter(func(letter): return letter.unread).size()
 	unread.text = str(count) if count else ""
-	xp.max_value = p.level*24
+	xp.max_value = p.xp_needed()
 	xp.value = p.xp
-	xp_text.text = "%d / %d   ·   %d%%" % [p.xp,p.level*24,floori(xp.ratio*100.)]
+	var progress := "%d / %d" % [p.xp,p.xp_needed()]
+	var percent := "%d%%" % floori(xp.ratio*100.)
+	xp_text.text = progress+"   ·   "+percent if progress.length() <= 13 else "XP   "+percent
+	xp.tooltip_text = progress+" XP"
+	if p.level >= Data.Progression.MAX_LEVEL: xp_text.text = "Maximum level"
 	for i in 3:
 		var val: int = [p.hp,p.mp,p.satiety][i]
 		var cap: int = [p.max_hp(),p.max_mp(),100][i]
@@ -242,7 +250,22 @@ func refresh() -> void:
 		gauge_text[i].text = "%d / %d" % [val,cap]
 	satiety_hint.tooltip_text = "Full" if p.satiety == 100 else "Eat food from your inventory to recover HP."
 	if p.food_ticks > 0: satiety_hint.tooltip_text += "\nRecovering %d HP over %d seconds" % [p.food_healing,p.food_ticks*5-p.minutes%5]
+	refresh_effects(int(Time.get_unix_time_from_system()))
 	_update_map()
+
+func refresh_effects(now: int) -> void:
+	var active: Dictionary = world.profile.buffs
+	effects_button.visible = not active.is_empty()
+	if active.is_empty(): return
+	var first: int = active.values().min() - now
+	var tips := PackedStringArray()
+	for id in active:
+		var seconds := Data.Buffs.remaining(active,id,now)
+		tips.append("%s  ·  %s  ·  %d:%02d left" % [id,Data.Buffs.description(id),floori(seconds/60.),seconds%60])
+	first = maxi(first,0)
+	effects_button.text = "%d %s  ·  %d:%02d" % [active.size(),"effect" if active.size()==1 else "effects",floori(first/60.),first%60]
+	effects_button.tooltip_text = "\n".join(tips)
+	panels.refresh_timers(now)
 
 func _update_map() -> void:
 	var minutes: int = world.profile.minutes
@@ -259,12 +282,13 @@ func _update_map() -> void:
 	if world.area.id=="gion": pos=Vector2i((world.hero.position/Areas.Gion.TILE).round())
 	coords.text = "%d, %d" % [pos.x,pos.y]
 	if world.area.id=="gion":
-		if mode==1: coords.text += "    •    Gold grass starts battles    •    Orange dots mark wild pets    •    W for Work Skills"
+		if mode==1: coords.text += "    •    Gold grass is wild terrain    •    W for Work Skills"
 		elif world.area.wild_at(world.hero.position): coords.text = "Wild grass  ·  "+coords.text
 	elif mode==1: coords.text += "     •     Select a pin to walk there     •     Gold marks your objective"
 	map_view.queue_redraw()
 
 func _create_map() -> void:
+	effects_button.position.x = 13 + _map_width()
 	if is_instance_valid(map_panel):
 		map_panel.hide()
 		map_panel.queue_free()

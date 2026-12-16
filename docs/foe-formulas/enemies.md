@@ -65,9 +65,17 @@ The ordinary constructor calls `GenRandStats()`, which overwrites the earlier HP
 
 [Enemy melee power](../../scripts/enemy_combat.gd) starts at `D = 5 + damage`. Above level 50 add `T((D × A × 0.0004)²)`, using `A = L` through 100 and `A = L − 10` thereafter. Hit chance is `1.38 × hit / (hit + evasion)`, bounded to 5–95%. Element, position, status multipliers and a roll of 10–20% of the defender’s defense plus five determine the hit before local adjustments. See `Battles/Battle.cs:3753–3810,7490–7638` and `UserInfo.cs:3594–3652`.
 
-FOE [health gains](progression.md#starting-stats-and-growth) grow with level and CON. Vale’s traveler HP grows approximately linearly. Above level 50, Vale therefore converts a landed melee hit to `ceil(hit × 50 / L)` after defense. This keeps the raw ratings and HP intact. A pack larger than the party shares its damage budget. Guard, Armor, Soul and companion interception then apply. The seven Gion species use physical attacks. Only the three older species alternate with their local magic moves, using `6 + 2 × INT` before spell modifiers and resistance. FOE instead rolls for eligible spells on magic-enabled mobs (`Battles/Battle.cs:6368–6422`).
+Travelers now receive [permanent HP gains](vale-progression.md#character-growth) based on level and CON. Landed melee hits above level 50 use their full damage after defense. A pack larger than the party shares its damage budget. Guard, Armor, Soul and companion interception then apply. The seven Gion species use physical attacks. Only the three older species alternate with their local magic moves, using `6 + 2 × INT` before spell modifiers and resistance. FOE instead rolls for eligible spells on magic-enabled mobs (`Battles/Battle.cs:6368–6422`).
 
 [Player abilities](vale.md) use the wild attributes for accuracy, spell resistance, defense, control and capture. Basic traveler attacks switch from apprentice damage to FOE physical damage at traveler level 10, retaining Vale’s flat Arms bonus. Ordinary swings use dodge from enemy level 10, or earlier when an accuracy modifier applies. Feint, Fire Bolt, borrowed magic and companion moves retain their own formulas.
+
+### Damage checks against FOE
+
+- **Accuracy.** Apply the minimum input rating before hit and dodge effects. Preserve fractional values until a modifier calls for truncation. Sure Hit overrides Mirage. Stun prevents acting and leaves evasion intact.
+- **Physical effects.** Crit Hit adds 5,000 to positive physical damage before attack modifiers. Ordinary traveler swings and ordinary spells have no random luck-based critical. Vale retains the separate trained pet crit roll. FOE’s special scaled profiles have their own rules and are absent from these encounters.
+- **Defense.** Defense, Defend and Sunder apply in sequence with integer truncation between steps. Counter skips the armor subtraction. An Armor pet adds a truncated CON bonus to twice the owner’s CON.
+- **Shields.** On a normal block at Shield rank 30 or above, Shield Strike returns `8 × (20 + 2 × shield item level + 3 × Shield rank)`. A successful Protection intercept uses the original target’s damage. The protector can block it or take half, with no Shield Strike. See `Battles/Battle.cs:3857–3972`.
+- **Spells.** Outgoing spell modifiers precede resistance. Incoming modifiers use the recipient’s status. Holy Blast checks the selected target’s defense status for the splash as well, using a neutral multiplier for a neighbor missing the effect. See `Skills/SkillUtils.cs` and `HolyBlast.cs:165–173`.
 
 ## Reproducing the balance checks
 
@@ -77,15 +85,15 @@ FOE [health gains](progression.md#starting-stats-and-growth) grow with level and
 & $godot --headless --script res://tests/enemy_balance.gd
 ```
 
-The [balance test](../../tests/enemy_balance.gd) plays 16 seeds per opening species for three class paths across 14 traveler levels. Each traveler uses starter gear, a Metal Slug using basic attacks, two points per level in STR or INT and one in DEX. Eligible class trials are complete. The script spends actual MP, selects the strongest living target and uses no healing items. It checks for stalled fights, opening defeats and paths losing more than half their fights at a sampled level.
+The [balance test](../../tests/enemy_balance.gd) plays 16 seeds per opening species for three class paths across 14 traveler levels. Each traveler uses starter gear, a Metal Slug using basic attacks, two points per level in STR or INT and one in DEX. Eligible class trials are complete. These fixtures set school ranks to the traveler level up to rank 200. The level 999 case exercises an older save above the current cap. The script spends actual MP, selects the strongest living target and uses no healing items. It checks for stalled fights, opening defeats and paths losing more than half their fights at a sampled level.
 
 | Traveler level | Soldier → Swordsman | Diviner → Mage | Journeyman → Martial Artist |
 |---:|---:|---:|---:|
-| 1 | 111/112 | 94/112 | 102/112 |
-| 9 | 112/112 | 71/112 | 90/112 |
-| 10 | 112/112 | 112/112 | 83/112 |
+| 1 | 112/112 | 111/112 | 112/112 |
+| 9 | 112/112 | 110/112 | 111/112 |
+| 10 | 112/112 | 112/112 | 111/112 |
 | 81 | 112/112 | 112/112 | 112/112 |
-| 195 | 94/112 | 112/112 | 112/112 |
-| 200 | 102/112 | 112/112 | 112/112 |
+| 195 | 112/112 | 112/112 | 112/112 |
+| 200 | 112/112 | 112/112 | 112/112 |
 
-The seeded run produced 4,523 victories in 4,704 fights and zero first-turn defeats. Level 9 is the hardest sampled point for the Diviner. The promoted paths can still clear packs quickly with stronger techniques. These results depend on the selected skills, allocated points and companion. They do not establish a win rate for every build.
+The seeded run produced 4,699 victories in 4,704 fights and zero first-turn defeats. Level 9 is the hardest sampled point for the Diviner. The promoted paths can still clear packs quickly with stronger techniques. These results depend on the selected skills, allocated points and companion. They do not establish a win rate for every build.

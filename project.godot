@@ -25,6 +25,26 @@ window/size/window_height_override=900
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 
+[encounters]
+
+outdoor_percent=20
+dungeon_percent=100
+
+[loot]
+
+material_chance=0.20
+regional_chance=0.05
+equipment_multiplier=0.25
+herb_chance=0.05
+
+[progression]
+
+character_xp_multiplier=7.0
+skill_xp_multiplier=7.0
+battle_coin_multiplier=7.0
+quest_xp_multiplier=1.0
+pet_xp_multiplier=1.0
+
 [rendering]
 
 renderer/rendering_method="gl_compatibility"

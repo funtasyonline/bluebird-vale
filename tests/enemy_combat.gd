@@ -4,6 +4,7 @@ const Data = preload("res://scripts/profile.gd")
 const Combat = preload("res://scripts/combat.gd")
 const Stats = preload("res://scripts/enemy_stats.gd")
 const Monster = preload("res://scripts/enemy_combat.gd")
+const F = preload("res://scripts/foe_formulas.gd")
 var checks := 0
 var failures := 0
 
@@ -21,6 +22,9 @@ func rolls(value: int) -> RandomNumberGenerator:
 func _initialize() -> void:
 	_encounters()
 	_attacks()
+	_modifiers()
+	_defend()
+	_armor()
 	_actions()
 	print("Enemy combat: %d checks, %d failures" % [checks,failures])
 	quit(1 if failures else 0)
@@ -60,7 +64,7 @@ func _encounters() -> void:
 	check(not legacy.wild_casts(0),"Silence cancels a wild spell")
 
 func _attacks() -> void:
-	# Raw damage before front row, status, defense and Vale HP conversion.
+	# Raw damage before front row, status and defense.
 	for entry in [[50,96],[51,101],[100,241],[101,234],[200,1139]]:
 		var e := Stats.sheet("wood_rat",entry[0])
 		check(Monster.melee_power(e) == entry[1],"Wood Rat melee at %d" % entry[0])
@@ -74,14 +78,78 @@ func _attacks() -> void:
 	var roll := rolls(13).randi_range(1000,2000)
 	var after_defense := int(4524 - defense * (roll * 0.0001))
 	var hit := Monster.incoming(c,bull,p,"hero",false)
-	check(hit == ceili(after_defense / 4.0) and hit < p.hp,"High-level conversion follows defense")
+	check(hit == after_defense and hit < p.hp,"Level 200 HP supports full damage after defense")
 	c.rng.seed = 14
 	check(c.resolve("timeout") and p.hp == p.max_hp() and c.events.back().effect == "miss","Enemy misses use actual hit rolls")
+
+func _defend() -> void:
+	var p := Data.new()
+	p.level = 30
+	p.rest()
+	var c := Combat.new(p,"wood_rat")
+	var e := c.enemies[0]
+	e.damage = 95
+	c.grant(e.key,"sure_hit",3)
+	c.grant(e.key,"counter",3)
+	var hp := p.hp
+	check(c.resolve("guard") and hp-p.hp == 60,"Defend halves the front-row hit of 120")
+	check(not c.status("hero","defend"),"Defend expires after one round")
+	hp = p.hp
+	check(c.resolve("timeout") and hp-p.hp == 120,"The next round takes the full hit")
+
+func _modifiers() -> void:
+	var p := Data.new()
+	p.growth[1] = 7 - p.stats()[1]
+	p.growth[4] = 5 - p.stats()[4]
+	var c := Combat.new(p,"wood_rat",1,[],0,rolls(13))
+	var e := c.enemies[0]
+	F.grant_factor(c,"hero","exposed",2,1.2)
+	check(is_equal_approx(Monster.evasion(c,p,"hero"),17.0 / 1.2),"Evasion decrease preserves fractions")
+	c.grant("hero","counter",2,2000)
+	F.grant_factor(c,"hero","evasion",2,1.5)
+	check(Monster.evasion(c,p,"hero") == 2521,"Counter precedes both evasion effects and truncation")
+	c.statuses.clear()
+	e.damage = 95
+	c.grant(e.key,"crit_hit",2,5000)
+	F.grant_factor(c,e.key,"attack",2,1.6)
+	F.grant_factor(c,"hero","defense",2,1.3)
+	c.grant("hero","defend",1)
+	F.grant_factor(c,"hero","sundered",2,1.6)
+	# 100 -> front 120 -> crit 5120 -> 8192 -> 6301 -> 3150 -> 5040.
+	var roll := rolls(13).randi_range(1000,2000)
+	var expected := int(5040 - (5 + 2 * p.stats()[5]) * (roll * 0.0001))
+	check(Monster.incoming(c,e,p,"hero",false) == expected,"Enemy melee applies physical effects before defense")
+	F.grant_factor(c,e.key,"weakened",2,1.7)
+	c.grant(e.key,"counter",2,2000)
+	var state := c.rng.state
+	check(Monster.incoming(c,e,p,"hero",false) == 1852,"Weakness overrides attack and Counter skips armor")
+	check(c.rng.state == state,"Bypassing defense consumes no roll")
+	c.statuses.clear()
+	p.growth[2] = 20 - p.stats()[2]
+	e.attributes[2] = 20
+	F.grant_factor(c,e.key,"spell_power",2,1.5)
+	F.grant_factor(c,"hero","spell_exposed",2,1.5)
+	# 46 -> 69 -> resistance capped at 12% -> 60 -> 90.
+	check(Monster.incoming(c,e,p,"hero",true) == 90,"Wild spell modifiers surround resistance")
+
+func _armor() -> void:
+	var p := Data.new()
+	p.hatched_species = "slime"
+	p.recruit("slime")
+	p.pet_progress[p.pet].bond = 50
+	p.pet_progress[p.pet].attributes = [40,40,40,40,40,116]
+	p.equipment.chest = "chest"
+	p.growth[5] = 25 - p.stats()[5]
+	check(p.set_pet_role(p.pet,"armor",false),"Equip the armor pet without saving")
+	# UserInfo.cs:3628 evaluates 50 * (116 * 0.5 / 100) just below 29.
+	check(Monster.defense_rating(p) == 78,"Armor pet bonus preserves source multiplication order")
 
 func _actions() -> void:
 	var p := Data.new()
 	p.level = 17
-	p.growth[0] = 32
+	# Preserve the reference attacker's STR and DEX across growth rolls.
+	p.growth[0] = 49 - p.stats()[0]
+	p.growth[1] = 13 - p.stats()[1]
 	p.rest()
 	var c := Combat.new(p,"wood_rat",1,[],0,rolls(13))
 	var e := c.enemies[0]
@@ -94,7 +162,7 @@ func _actions() -> void:
 	p.level = 24
 	p.specialization = "Mage"
 	p.quest = "complete"
-	p.growth[2] = 46
+	p.growth[2] = 64 - p.stats()[2] # INT before equipping the staff.
 	p.equipment = p.starter_equipment()
 	p.rest()
 	c = Combat.new(p,"wood_rat",1,[],0,rolls(13))

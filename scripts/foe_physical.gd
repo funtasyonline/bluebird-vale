@@ -3,6 +3,7 @@ extends RefCounted
 ## The command layer validates the cast and pays up front, except for Cash,
 ## which takes the coins only after the accuracy roll.
 const F = preload("res://scripts/foe_formulas.gd")
+const Mastery = preload("res://scripts/foe_mastery.gd")
 const EFFECTS = [
 	"double_combo","triple_combo","quadruple_combo","impact","rush","charge",
 	"windy_axe","thunder_axe","axe_rain","axe_flash","haymaker",
@@ -13,11 +14,6 @@ const EFFECTS = [
 ]
 const COMBOS = {"double_combo":2,"triple_combo":3,"quadruple_combo":4}
 const NON_ELEMENT = ["air_sword","draco","haymaker"]
-const WEAPONS = {
-	"Axeman":"axe_skill","Bladesman":"blade_skill","Swordsman":"sword_skill",
-	"Beastmaster":"whip_skill","Trader":"abacus","Diviner":"magic_wand"
-}
-const FISTS = {"Martial Artist":"fist","Trader":"trader_fist","Beastmaster":"beastmaster_fist"}
 const FACTORS = {
 	"axe_skill":0.165,"blade_skill":0.18,"sword_skill":0.108,"magic_wand":0.02,
 	"whip_skill":0.04,"abacus":0.085,"fist":0.1,"trader_fist":0.1,"beastmaster_fist":0.1
@@ -32,10 +28,7 @@ static func _passive(p, group: String) -> String:
 			"Fist","Advanced Fist": return "fist"
 			"Coin Strike": return "abacus"
 			"Expert Beast Lore","Expert Animal Training","Expert Whip": return "whip_skill"
-	var path: String = "Diviner" if p.job == "Diviner" else p.specialization
-	var skills := WEAPONS if p.equipment.has("weapon") else FISTS
-	var id: String = skills.get(path,"")
-	return id if id != "" and p.knows(id) and p.equipment_error(id) == "" else ""
+	return Mastery.weapon_skill(p)
 
 static func _arms(p) -> Array:
 	var id := F.support(p,"arms")
@@ -52,7 +45,7 @@ static func _weapon(p) -> Dictionary:
 static func weapon_bonus(p, group := "") -> int:
 	var weapon: int = _weapon(p).get("damage",5)
 	var skill := _passive(p,group)
-	var bonus := int(weapon * (mini(255,F.rank(p)) * float(FACTORS.get(skill,0.0))))
+	var bonus := int(weapon * (mini(255,F.rank(p,skill)) * float(FACTORS.get(skill,0.0))))
 	var arms := _arms(p)
 	if not arms.is_empty():
 		bonus = int(bonus + bonus * minf(3.0,arms[2] / 400.0))
@@ -68,12 +61,12 @@ static func rating(p, group := "") -> int:
 static func hit_rating(p, group := "") -> int:
 	var base: int = 5 * p.stats()[1] + 7
 	var hit: int = _weapon(p).get("hit_rate",0)
-	var trained := _passive(p,group) != ""
-	var bonus := int(hit * (mini(255,F.rank(p)) * 0.02)) if trained else 0
+	var skill := _passive(p,group)
+	var bonus := int(hit * (mini(255,F.rank(p,skill)) * 0.02)) if skill != "" else 0
 	var arms := _arms(p)
 	if not arms.is_empty():
-		if trained: bonus = int(bonus + minf(2.0,1.0 + arms[1] * 0.001))
-		base += int(base * (arms[1] * 0.002))
+		if skill != "": bonus = int(bonus + minf(2.0,1.0 + arms[1] * 0.001))
+		base += int(base * (arms[1] * 0.2 / 100.0))
 	return base + hit + bonus
 
 # The stage uses two dynamic ranks instead of the server's two fixed five-seat
@@ -108,11 +101,14 @@ static func targets(c, row: Dictionary, target: int) -> Array[int]:
 
 static func evasion(c, id: int) -> float:
 	var e: Dictionary = c.enemies[id]
-	var dodge: float = F.EnemyStats.dodge(e.level,F.target_stats(e))
+	return modified_evasion(c,e.key,F.EnemyStats.dodge(e.level,F.target_stats(e)))
+
+# SkillUtils.GetEvasionOnEffects preserves fractions until EvasionIncrease.
+static func modified_evasion(c, key: String, dodge: float) -> float:
 	if dodge < 1.0: return 1.0
-	dodge += c.status(e.key,"counter")
-	dodge /= F.factor(c,e.key,"exposed")
-	if c.status(e.key,"evasion"): dodge = int(dodge * F.factor(c,e.key,"evasion"))
+	dodge += c.status(key,"counter")
+	dodge /= F.factor(c,key,"exposed")
+	if c.status(key,"evasion"): dodge = int(dodge * F.factor(c,key,"evasion"))
 	return dodge
 
 static func accuracy(c, actor: String, hit: float) -> float:
@@ -152,8 +148,7 @@ static func _lands(c, effect: String, primary: int, id: int, hit: int) -> bool:
 		"phoenix": return F.chance(c.rng,clampf(h * 1.7 / (h + dodge) + 0.3,0.05,1.0))
 	return F.chance(c.rng,F.physical_hit(h,dodge,coefficient))
 
-static func _defended(c, e: Dictionary, amount: int) -> int:
-	var defense := F.EnemyStats.defense(F.target_stats(e))
+static func subtract_defense(c, defense: int, amount: int) -> int:
 	return int(amount - (defense + 5) * (c.rng.randi_range(1000,2000) * 0.0001))
 
 static func outgoing(c, actor: String, amount: int) -> int:
@@ -161,6 +156,14 @@ static func outgoing(c, actor: String, amount: int) -> int:
 	amount += c.status(actor,"crit_hit")
 	if c.status(actor,"weakened"): return int(amount / F.factor(c,actor,"weakened"))
 	return int(amount * F.factor(c,actor,"attack") * F.factor(c,actor,"morale"))
+
+# SkillUtils.GetReceivedDamageOnEffects applies each modifier to the
+# previously truncated value. Defend is 0.5 in Battle.cs:5082,8353.
+static func received(c, key: String, amount: int) -> int:
+	if amount < 1: return 1
+	amount = int(amount / F.factor(c,key,"defense"))
+	if c.status(key,"defend"): amount = int(amount * 0.5)
+	return int(amount * F.factor(c,key,"sundered"))
 
 # Unleash is a separate attack by each combat pet. The other ordinary
 # techniques use the traveler's equipped Arms pet, including at level one.
@@ -180,15 +183,10 @@ static func damage(c, p, id: int, amount: int, actor := "hero", effect := "") ->
 	if not bypass and not qi and e.level > 50:
 		amount = int(amount * (0.6 if e.level > 100 else 0.8))
 	var subtract: bool = not bypass and not c.status(actor,"counter")
-	if qi and subtract: amount = _defended(c,e,amount)
-	amount = outgoing(c,actor,amount)
-	if amount < 1:
-		amount = 1
-	else:
-		amount = int(amount / F.factor(c,e.key,"defense"))
-		if c.status(e.key,"defend"): amount = int(amount * 0.5)
-		amount = int(amount * F.factor(c,e.key,"sundered"))
-	if not qi and subtract: amount = _defended(c,e,amount)
+	var defense := F.EnemyStats.defense(F.target_stats(e)) if subtract else 0
+	if qi and subtract: amount = subtract_defense(c,defense,amount)
+	amount = received(c,e.key,outgoing(c,actor,amount))
+	if not qi and subtract: amount = subtract_defense(c,defense,amount)
 	return maxi(1,amount)
 
 static func _pet_damage(p) -> int:
@@ -230,7 +228,7 @@ static func _power(c, effect: String, d: int, id: int, primary: int) -> int:
 		"qi_fist": base *= 6
 		"cash","cash_flow","cash_rain":
 			var minimum: float = {"cash":3.5,"cash_flow":3.0,"cash_rain":2.5}[effect]
-			var k := minf(6.0,0.9 + 0.04 * F.rank(p)) + 0.01 * F.rank(p)
+			var k := minf(6.0,0.9 + 0.04 * F.rank(p,"coin_strike")) + 0.01 * F.rank(p,"accounting")
 			base = int((d + (2500 if effect == "cash" else 2000)) * maxf(minimum,k))
 		"merge","synchron":
 			base = int(4000 + (3.5 if effect == "merge" else 2.75) * d + 4 * _pet_damage(p) + 1.5 * p.stats()[3])
@@ -247,7 +245,7 @@ static func _defender(effect: String, id: int, primary: int) -> int:
 	return primary if effect == "smashing_fist" else id
 
 static func _after(c, effect: String, key: String, landed: bool) -> void:
-	var level := F.rank(c.profile)
+	var level := F.rank(c.profile,effect)
 	if effect == "axe_flash" and not c.status(key,"stun"):
 		c.grant(key,"stun",c.rng.randi_range(2,3))
 	if effect == "impact" and not c.status(key,"exposed"):
@@ -273,6 +271,7 @@ static func _combo(c, row: Dictionary, id: int, d: int, hit: int) -> void:
 	var count: int = COMBOS[row.effect]
 	var amount := damage(c,c.profile,id,d + 5)
 	var landed := _lands(c,row.effect,id,id,hit)
+	var trained := false
 	for i in count:
 		if not c.living(id): break
 		# A successful roll carries forward. Only misses reroll for the next hit.
@@ -283,6 +282,10 @@ static func _combo(c, row: Dictionary, id: int, d: int, hit: int) -> void:
 		else:
 			var power := amount
 			if count == 2 or i > 0: power = int(amount * (c.rng.randi_range(97,103) / 100.0))
+			# DoubleCombo.cs:82–111,128–155 grants once on the first hit.
+			if not trained:
+				Mastery.physical(c,row.id,[power],1)
+				trained = true
 			c.hurt("hero",id,power,row.name)
 		c.mark_melee(element(c.profile,row.effect),F.enemy_element(c.enemies[id]))
 
@@ -297,7 +300,8 @@ static func _unleash(c, row: Dictionary, hits: Array[int]) -> void:
 		var actor := "pet" if seat == 0 else "buddy%d" % (seat-1)
 		var id: int = hits[c.rng.randi_range(0,hits.size()-1)]
 		var hit: int = 4 * (sheet.attributes[1] + sheet.attributes[4])
-		if member.knows("strengthen"): hit += int(hit + F.rank(member) * 0.02)
+		# The first Animal Training technique unlocks Pet.cs:483–492.
+		if member.knows("whip"): hit += int(hit + F.rank(member,"animal_training") * 0.02)
 		var chance := F.physical_hit(accuracy(c,actor,hit),evasion(c,id),1.0)
 		if c.status(c.enemies[id].key,"mirage") or not F.chance(c.rng,chance):
 			_miss(c,row,id,actor)
@@ -313,6 +317,7 @@ static func strike(c, row: Dictionary, target: int, hits: Array[int]) -> void:
 	if hits.is_empty():
 		c.note("hero","hero",row.name + " found no target.","Miss","miss")
 		return
+	Mastery.cast(c,row)
 	if effect == "unleash":
 		_unleash(c,row,hits)
 		return
@@ -322,6 +327,7 @@ static func strike(c, row: Dictionary, target: int, hits: Array[int]) -> void:
 	if effect in COMBOS:
 		_combo(c,row,primary,d,hit)
 		return
+	var powers: Array[int] = []
 	for id in hits:
 		var landed := _lands(c,effect,primary,id,hit)
 		if landed and effect == "cash" and not p.testing_skills():
@@ -329,11 +335,14 @@ static func strike(c, row: Dictionary, target: int, hits: Array[int]) -> void:
 			landed = p.gion_coins >= coins
 			if landed: p.gion_coins -= coins
 		if landed:
-			c.hurt("hero",id,_power(c,effect,d,id,primary),row.name)
+			var power := _power(c,effect,d,id,primary)
+			powers.append(power)
+			c.hurt("hero",id,power,row.name)
 		else:
 			_miss(c,row,id)
 		c.mark_melee(element(p,effect),F.enemy_element(c.enemies[_defender(effect,id,primary)]))
 		_after(c,effect,c.enemies[id].key,landed)
+	Mastery.physical(c,row.id,powers,hits.size())
 	if effect == "merge" and not p.testing_skills() and c.pet_health.get(p.pet,0) > 1:
 		var cost := mini(500,c.pet_health[p.pet] - 1)
 		c.pet_health[p.pet] -= cost

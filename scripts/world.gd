@@ -21,10 +21,7 @@ var profile: Data
 var area: Areas
 var nav := Navigation.new()
 var path := PackedVector2Array()
-var trail := PackedVector2Array()
-const FOLLOW_GAP := 39.0
 var _field_zoom := 1.0
-var trail_length := 0.0
 var travel_time := 0.0
 var steering := false
 var hold_time := 0.0
@@ -37,9 +34,7 @@ var following := false
 var working := false
 var work_tag: Label
 var _fishing_line: Node2D
-var _pet_rest := Vector2.INF
 var hero := Actor.new()
-var ally := Actor.new()
 var camera := Camera2D.new()
 var depth := Node2D.new()
 var units := {}
@@ -89,25 +84,28 @@ func _ready() -> void:
 		if prop.height > 112: large.append(prop)
 	for key in area.points:
 		var t: Dictionary = area.points[key]
+		# Habitats are quest destinations only, never actors or clickable targets.
+		if t.kind == "wild": continue
 		match t.kind:
-			"npc","wild":
+			"npc":
 				if key=="tree":
 					var oak:=GionProp.new("old_oak",t.pos,282)
 					units[key]=oak
 					depth.add_child(oak)
 					large.append(oak)
+				elif key=="bobo":
+					var notice := GionProp.new("sign",t.pos,60)
+					units[key] = notice
+					depth.add_child(notice)
 				else:
 					var unit := Actor.new()
 					depth.add_child(unit)
 					units[key] = unit
 					unit.position = t.pos
 					unit.phase = unit.position.x
-					if t.kind == "npc":
-						var n: Array = Areas.npc_for(key,profile)
-						unit.persona = n[4]
-						unit.setup(n[5],Actor.field_height(n[5]),n[6])
-					else:
-						unit.setup(key,Actor.field_height(key))
+					var n: Array = Areas.npc_for(key,profile)
+					unit.persona = n[4]
+					unit.setup(n[5],Actor.field_height(n[5]),n[6])
 					unit.facing = 7 if unit.position.x>profile.spot.x else 1
 			"site":
 				if key==area.id:
@@ -130,9 +128,10 @@ func _ready() -> void:
 				if key in ["up","stairs"]:
 					var stair := Prop.new("stairs",t.pos,126)
 					depth.add_child(stair)
-		var above: int = {"npc":82,"wild":38,"chest":52,"door":55,"site":57,"work":78}[t.kind]
+		var above: int = {"npc":82,"chest":52,"door":55,"site":57,"work":78}[t.kind]
 		if key=="tree": above=248
-		elif t.kind in ["npc","wild"]: above = roundi(units[key]._height) + 9
+		elif key=="bobo": above=roundi(units[key].height)+9
+		elif t.kind == "npc": above = roundi(units[key]._height) + 9
 		if key==area.id: above=87
 		if key == "street": above = 44
 		if key.begins_with("portal_"):
@@ -145,8 +144,7 @@ func _ready() -> void:
 		label.z_index = 4
 		label.add_theme_constant_override("outline_size",4)
 		signs[key] = label
-	for unit in [hero,ally]: depth.add_child(unit)
-	hero.show_magic_orb = true
+	depth.add_child(hero)
 	hero.facing = 1 if profile.area == "town" else 2
 	var name_tag := S.label(hero, Rect2(-90,-94,180,19),profile.hero_name,12,Color("#fff492"),true,true)
 	name_tag.add_theme_constant_override("outline_size",4)
@@ -197,15 +195,12 @@ func refresh() -> void:
 	hero.setup(model,Actor.field_height(model),profile.dye,profile)
 	signs["hero"].position.y = -roundi(hero.overhead_height())-22
 	work_tag.position.y = signs["hero"].position.y - 23
-	ally.visible = not profile.pet.is_empty()
-	if ally.visible:
-		var species := profile.pet_species(profile.pet)
-		ally.setup(species,Actor.field_height(species))
 	for key in chests:
 		chests[key].set_kind("open" if key in profile.claimed else "closed")
 	var target := Areas.objective(profile)
 	for key in area.points:
 		var t: Dictionary = area.points[key]
+		if t.kind == "wild": continue
 		var label: Label = signs[key]
 		if key == "head":
 			var host := Areas.npc_for(key,profile)
@@ -249,7 +244,6 @@ func show_tags(value: bool) -> void:
 func battle_view(value: bool) -> void:
 	_in_battle = value
 	hero.visible = not value
-	ally.visible = not value and not profile.pet.is_empty()
 	for unit in units.values(): unit.visible = not value
 	show_tags(_names)
 
@@ -262,10 +256,6 @@ func relocate(point: Vector2) -> void:
 		start = Areas.HOME[area.id]
 	hero.position = start
 	profile.spot = start
-	var behind := start+Vector2(-34,15)
-	ally.position = behind if walkable(behind) and clear_segment(behind,start) else start
-	trail_length = start.distance_to(ally.position)
-	trail = PackedVector2Array([ally.position,start]) if trail_length>0 else PackedVector2Array([start])
 	camera.position = start
 	camera.force_update_scroll()
 	_fade_scenery(1.0)
@@ -340,10 +330,10 @@ func _at(p: Vector2) -> String:
 		var info: Dictionary=area.points[id]
 		if info.kind=="npc" and info.hit.has_point(p): return id
 	for key in area.points:
-		if area.points[key].hit.has_point(p): return key
+		if area.points[key].kind != "wild" and area.points[key].hit.has_point(p): return key
 	# Only the visible text is clickable, not the entire label layout.
 	for key in area.points:
-		if area.points[key].kind not in ["wild","work","npc","site"] and not key.begins_with("portal_"): continue
+		if area.points[key].kind not in ["work","npc","site"] and not key.begins_with("portal_"): continue
 		var label: Label = signs[key]
 		if not label.visible or label.modulate.a < .5: continue
 		var size := label.get_minimum_size()
@@ -379,14 +369,7 @@ func set_working(skill: String, index := 0) -> void:
 	hero.work_skill = skill
 	hero.work_recipe = index
 	hero.work_time = 0.
-	# A follower can stop directly in front of a workbench on arrival.
 	hero.z_index = 1
-	if ally.visible and ally.position.distance_to(hero.position+Vector2(-23,9)) < 44.:
-		for offset in [Vector2(36,14),Vector2(36,-14),Vector2(21,-32)]:
-			var rest: Vector2 = hero.position+offset
-			if walkable(rest) and clear_segment(ally.position,rest) and clear_segment(rest,hero.position):
-				_pet_rest = rest
-				break
 	# Open the work surface toward the camera instead of hiding it behind
 	# the traveler when a workshop door faces south.
 	hero.facing = 7
@@ -403,12 +386,6 @@ func put_away_tools() -> void:
 	hero.work_recipe = 0
 	hero.work_time = 0.
 	hero.z_index = 0
-	if _pet_rest.is_finite():
-		# Stop can arrive partway through the pet's step. Follow from there.
-		_pet_rest = Vector2.INF
-		ally.walk = false
-		trail = PackedVector2Array([ally.position,hero.position])
-		trail_length = ally.position.distance_to(hero.position)
 	if _fishing_line:
 		_fishing_line.hide()
 		_fishing_line.queue_free()
@@ -426,7 +403,6 @@ func freeze(value: bool) -> void:
 		path.clear()
 		arrival = ""
 		hero.walk = false
-		ally.walk = false
 		queue_redraw()
 
 func _aimed_at_door(key: String, point: Vector2) -> bool:
@@ -443,11 +419,6 @@ func steer_to(ground: Vector2) -> void:
 		navigate(ground)
 
 func _physics_process(delta: float) -> void:
-	if _pet_rest.is_finite() and ally.position != _pet_rest:
-		ally.step_direction(_pet_rest-ally.position)
-		ally.position = ally.position.move_toward(_pet_rest,SPEED*delta)
-		ally.walk = ally.position != _pet_rest
-		if not ally.walk: ally.step_direction(hero.position-ally.position)
 	if blocked: return
 	if steering:
 		if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or get_viewport().gui_get_hovered_control():
@@ -460,7 +431,6 @@ func _physics_process(delta: float) -> void:
 	camera.position = camera.position.lerp(hero.position,1.0-exp(-delta*11))
 	hero.walk = not path.is_empty()
 	if not hero.walk:
-		ally.walk = false
 		return
 	var previous := hero.position
 	var step := SPEED*delta*(1.12 if following else 1.)
@@ -469,7 +439,6 @@ func _physics_process(delta: float) -> void:
 		var diff := target-hero.position
 		var distance := (diff/Vector2(1,0.67)).length()
 		hero.position = target if distance<=step else hero.position+diff*step/distance
-		_record_step(hero.position)
 		step-=distance
 		if hero.position == target: path.remove_at(0)
 	hero.step_direction(hero.position-previous)
@@ -477,11 +446,10 @@ func _physics_process(delta: float) -> void:
 	var walked := hero.position.distance_to(previous)
 	var message := profile.walk_pet(walked)
 	if message != "":
-		ally.perform("Heart")
 		pet_bond.emit(message)
 	travel_time += delta
 	queue_redraw()
-	# Explicit pet challenges, quests and service routes keep their destination.
+	# Tracked hunts, quests and service routes keep their destination.
 	# A wilderness map pin counts just like clicking the ground.
 	if following: return
 	if arrival.is_empty():
@@ -497,13 +465,15 @@ func _physics_process(delta: float) -> void:
 			while picking_distance >= CELL:
 				picking_distance -= CELL
 				picking_steps += 1
-				var rate := Data.Formulas.picking_rate(profile.level,picking_steps)
+				var rate := Data.Formulas.picking_rate(profile.skill_rank("picking"),picking_steps)
 				if randi_range(1,rate) == 1 and profile.add_stack("herb") > 0:
 					found_herb.emit()
 		if profile.charm_until > profile.minutes:
 			walked *= 1.5 if profile.encounter_charm == "magnet" else 0.5
-		roaming -= walked
-		if roaming<=0:
+		# Scale progress, preserving the current roll when the player changes rates.
+		var percent := profile.encounter_percent("dungeon_percent" if area.id=="dungeon" else "outdoor_percent")
+		roaming -= walked * percent / 100.0
+		if percent > 0 and roaming<=0:
 			if area.id=="dungeon":
 				_start(Areas.DUNGEON_PETS.keys().pick_random())
 			elif area.id=="gion":
@@ -524,24 +494,6 @@ func _physics_process(delta: float) -> void:
 		if info.kind=="wild": _start(key)
 		elif callback.is_valid(): callback.call()
 		else: interact.emit(key)
-
-# Follow actual foot positions, including corners. A fixed frame delay makes
-# pets jitter when moving diagonally or changing direction on a shallow slope.
-func _record_step(at: Vector2) -> void:
-	var length := trail[-1].distance_to(at)
-	if length < 0.0001: return
-	trail.append(at)
-	trail_length += length
-	if trail_length <= FOLLOW_GAP: return
-	while trail.size() > 1:
-		var span := trail[0].distance_to(trail[1])
-		if trail_length - span < FOLLOW_GAP: break
-		trail.remove_at(0)
-		trail_length -= span
-	var next := trail[0].move_toward(trail[1],trail_length-FOLLOW_GAP) if trail.size()>1 else trail[0]
-	ally.step_direction(next-ally.position)
-	ally.position = next
-	ally.walk = true
 
 func _encounter_distance(first: bool) -> float:
 	if area.id=="dungeon": return randf_range(680.,980.)
@@ -565,15 +517,11 @@ func _process(delta: float) -> void:
 		var name_size: Vector2 = signs.hero.get_minimum_size()
 		var title_bounds := Rect2(signs.hero.get_global_rect().get_center() - name_size*.5,name_size)
 		if working: title_bounds = title_bounds.merge(work_tag.get_global_rect())
-		if hero.magic_orb:
-			var orb := hero.magic_orb
-			var extent := Vector2.ONE * orb.radius
-			title_bounds = title_bounds.merge(Rect2(orb.global_position-extent,extent*2.))
 		for label: Label in signs.values():
 			var center := label.get_global_transform_with_canvas() * (label.size*.5)
 			var ink := label.get_minimum_size()
 			var caption := Rect2(label.get_global_rect().get_center()-ink*.5,ink)
-			if (working or hero.magic_orb) and label != signs.hero and title_bounds.intersects(caption):
+			if working and label != signs.hero and title_bounds.intersects(caption):
 				label.modulate.a = 0
 				continue
 			var margin := center.min(screen-center) - ink*camera.zoom*.5

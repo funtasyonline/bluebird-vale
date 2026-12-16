@@ -37,6 +37,8 @@ func _ratings() -> void:
 	_check(is_equal_approx(F.effect_hit(p,e),21.2 / 28.1),"School and INT against target INT and LUK")
 	_check(is_equal_approx(F.resistance(100,e),41.0 / 540.0),"Raw resistance before handler cap")
 	_check(is_equal_approx(F.physical_hit(50,50),0.69),"Melee accuracy")
+	_check(is_equal_approx(F.physical_hit(0.5,2),0.276),"Sub-unit accuracy survives blinding")
+	_check(is_equal_approx(F.physical_hit(1,0.5),0.92),"Sub-unit evasion survives exposure")
 	_check(F.physical_hit(1,1000) == 0.05 and F.physical_hit(1000,1) == 0.95,"Melee hit limits")
 	_check(F.pet_multiplier(100,false) == 1.25 and F.pet_multiplier(100,true) == 1.265625,"Matching magic pet")
 	_check(F.wand_bonus(p,200) == 1,"Empty weapon slot")
@@ -45,6 +47,13 @@ func _ratings() -> void:
 	_check(F.tunneling(p,[e]) == 0.95,"Tunneling normal cap")
 	p.growth[1] += 200 - p.stats()[1]
 	_check(F.tunneling(p,[e]) == 1.0,"200 DEX guarantees escape")
+	var novice := _player("Diviner","Mage",10)
+	novice.race = "Dwarf"
+	novice.feminine = false
+	novice.random_growth.fill(0)
+	novice.mastery_seed = 1
+	var bull := {"species":"light_bull","level":1}
+	_check(is_equal_approx(F.effect_hit(novice,bull),0.65 / 0.84),"INT 3 and rank 1 against a level-one cow")
 
 func _resources() -> void:
 	var p := _player("Diviner","Mage",30)

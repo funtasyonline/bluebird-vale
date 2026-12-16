@@ -2,6 +2,7 @@ extends RefCounted
 ## Player spells against ordinary mobs. Sources and MP costs are indexed in
 ## docs/foe-formulas/spell-formulas.csv. The caller supplies ordered targets.
 const F = preload("res://scripts/foe_formulas.gd")
+const Mastery = preload("res://scripts/foe_mastery.gd")
 
 # Faith divisor by effect. Zero identifies spells based on the target's HP.
 const EFFECTS = {
@@ -111,20 +112,15 @@ static func _damage(c, row: Dictionary, school: Dictionary, target: int, e: Dict
 		"life_draw": damage += c.rng.randi_range(0,int(0.15 * damage))
 		_: damage += int(damage * 0.1)
 	if effect == "flame_blast": _flame_blast(c,school,e.key,target)
-	if c.status("hero","spell_power"):
-		damage = int(damage * F.factor(c,"hero","spell_power"))
-	elif c.status("hero","spell_weakened"):
-		damage = int(damage / F.factor(c,"hero","spell_weakened"))
+	damage = F.spell_attack(c,"hero",damage)
 	# Only Fireball subtracts the mob penalty after percentage resistance.
 	var penalty: int = 200 + (e.level - 50) * 5 if e.level > 50 else 0
 	if effect != "fireball": damage -= penalty
 	var resisted := minf(0.12,F.resistance(school.intel,e))
 	damage = int(damage - damage * resisted)
 	if effect == "fireball": damage -= penalty
-	if c.status(e.key,"magic_defense"):
-		damage = int(damage / F.factor(c,e.key,"magic_defense"))
-	elif c.status(e.key,"spell_exposed"):
-		damage = int(damage * F.factor(c,e.key,"spell_exposed"))
+	var focus: String = c.enemies[target].key if effect == "holy_blast" else e.key
+	damage = F.spell_defense(c,e.key,damage,focus)
 	if effect in LIMITS: damage = mini(damage,LIMITS[effect])
 	return maxi(1,damage)
 
@@ -146,6 +142,7 @@ static func _rain_of_grace(c, base: int, title: String) -> void:
 
 static func cast(c, row: Dictionary, target: int, hits: Array[int]) -> void:
 	var p = c.profile
+	Mastery.cast(c,row)
 	var school := F.school(p,row)
 	var base := base_damage(row,school,p.current_class())
 	if EFFECTS[row.effect] != 0: base += F.wand_bonus(p,base)

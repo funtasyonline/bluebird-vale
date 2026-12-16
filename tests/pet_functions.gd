@@ -1,5 +1,6 @@
 extends "res://tests/playtest.gd"
 ## Run against disposable saves. Include -- --shots=<directory> for a visual check.
+const Actor = preload("res://scripts/actor.gd")
 
 func _traveler() -> Data:
 	var p := Data.new()
@@ -128,6 +129,12 @@ func _button(panel: Node, title: String) -> Button:
 	check(false,"Missing button " + title)
 	return null
 
+func _field_has_pet() -> bool:
+	var w = game.world
+	for node in w.depth.get_children():
+		if node is Actor and node.model in Data.PETS and node not in w.units.values(): return true
+	return false
+
 func _windows() -> void:
 	var p := _traveler()
 	var slime := p.first_pet("slime")
@@ -148,17 +155,17 @@ func _windows() -> void:
 	await tap(KEY_P)
 	var panels = game.hud.panels
 	var book: Panel = panels.windows.book
-	check(panels.inspected_pet==slime and game.world.ally.visible,"Pet stats open on the follower")
+	check(panels.inspected_pet==slime and p.active_pet("combat")==slime and not _field_has_pet(),"Pet stats open on the active Combat pet without a field model")
 	await shot("pet-stats")
 	await click_control(_button(book.find_child("Inspect_"+fox,true,false).get_parent(),"Stats"))
-	check(panels.inspected_pet==fox and p.pet==slime,"Inspecting leaves the follower alone")
+	check(panels.inspected_pet==fox and p.pet==slime,"Inspecting keeps the Combat pet selected")
 	await click_control(_button(book,"Stats"))
 	check(panels.inspected_pet==slime,"Select the original pet")
 	await click_control(_button(book,"Functions"))
 	check(panels.showing_functions,"Open Functions")
 	await shot("pet-functions")
 	await click_control(_button(book,"Magic"))
-	check(p.pet=="" and p.pet_role(slime)=="magic" and not game.world.ally.visible,"Support removes the follower")
+	check(p.pet=="" and p.active_pet("magic")==slime and not game.world.hero.magic_orb,"Magic stays active without a field orb")
 	await tap(KEY_ESCAPE)
 	game.encounter_size = 1
 	await game.start_battle("fox")
@@ -188,7 +195,7 @@ func _windows() -> void:
 	check(saved.load_profile(0) and saved.pet=="" and saved.pet_roles==p.pet_roles and saved.pet_progress[slime].level==6,"Progress and functions save on return")
 	await tap(KEY_P)
 	await click_control(_button(panels.windows.book,"Call"))
-	check(p.pet==slime and game.world.ally.visible and p.pet_for_role("magic")=="","Call restores the follower")
+	check(p.active_pet("combat")==slime and p.pet_for_role("magic")=="" and not _field_has_pet(),"Call restores Combat without adding a field model")
 
 func run() -> void:
 	test_dir = OS.get_temp_dir().path_join("funtasy-pets-%d-%d" % [OS.get_process_id(),Time.get_ticks_usec()])

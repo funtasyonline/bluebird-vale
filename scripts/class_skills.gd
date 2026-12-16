@@ -105,7 +105,7 @@ func _soldier() -> void:
 	_course("Soldier","Shield")
 	_passive("block","Block","A shield can stop an incoming hit.")
 	_add("protection","Protection",15,5,"ally","Try to intercept a physical attack on another traveler.")
-	_passive("shield_strike","Shield Strike","A successful shield block hurts the attacker.",30)
+	_passive("shield_strike","Shield Strike","At Shield rank 30, a normal block hurts the attacker.",30)
 
 	_course("Axeman","Axe")
 	_passive("axe_skill","Axe Skill","Deal more damage with an axe.")

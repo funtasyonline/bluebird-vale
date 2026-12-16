@@ -49,7 +49,7 @@ func open(key: String) -> void:
 	close()
 	current = key
 	move_to_front()
-	var height: int = {"channel":176,"mask":260,"motions":145,"emotes":145,"settings":278,"mail":313,"write":298,"letter":283,"album":294,"friends":241}.get(key,210)
+	var height: int = {"channel":176,"mask":260,"motions":145,"emotes":145,"settings":366,"mail":313,"write":298,"letter":283,"album":294,"friends":241}.get(key,210)
 	var at := Vector2((size.x-364)*.5,(size.y-height)*.5)
 	if key in ["channel","mask","motions","emotes"]: at = Vector2(6,size.y-72-height)
 	var parent: Control = self if in_battle else hud.panels
@@ -82,11 +82,14 @@ func _options(key: String) -> void:
 	elif key=="settings":
 		_option("names","Character names",34)
 		_option("objective","Quest shortcut",66)
-		S.button(frame,Rect2(17,106,330,29),"NPC guide",_act.bind("guide"))
-		S.button(frame,Rect2(17,139,330,29),"Chat mask & filters",open.bind("mask"))
-		S.button(frame,Rect2(17,172,330,29),"Display",_act.bind("display"),true)
-		S.button(frame,Rect2(17,205,330,29),"Save and switch traveler",_act.bind("switch"))
-		_line(242,"Alt+Enter toggles fullscreen. F2 hides the interface.")
+		_encounter_option("outdoor_percent","Outdoor encounters",98)
+		_encounter_option("dungeon_percent","Dungeon encounters",130)
+		_line(161,"100% is the original rate. Off keeps quest battles.")
+		S.button(frame,Rect2(17,194,330,29),"NPC guide",_act.bind("guide"))
+		S.button(frame,Rect2(17,227,330,29),"Chat mask & filters",open.bind("mask"))
+		S.button(frame,Rect2(17,260,330,29),"Display",_act.bind("display"),true)
+		S.button(frame,Rect2(17,293,330,29),"Save and switch traveler",_act.bind("switch"))
+		_line(330,"Alt+Enter toggles fullscreen. F2 hides the interface.")
 	else:
 		_option("mask","Shaded background",32)
 		for i in 5:
@@ -104,6 +107,22 @@ func _option(key: String,caption: String,y: int) -> void:
 	S.label(frame,Rect2(22,y,200,28),caption,13)
 	var enabled: bool = profile.preferences[key]
 	S.button(frame,Rect2(244,y,99,26),"On" if enabled else "Off",_toggle.bind(key),enabled)
+
+func _encounter_option(key: String, caption: String, y: int) -> void:
+	var rate := profile.encounter_percent(key)
+	S.label(frame,Rect2(22,y,154,28),caption,13)
+	var less := S.button(frame,Rect2(176,y,30,26),"−",_set_rate.bind(key,maxi(0,rate-10)))
+	less.disabled = in_battle or rate == 0
+	S.label(frame,Rect2(207,y,46,26),"Off" if rate == 0 else str(rate)+"%",13,S.CREAM,true)
+	var more := S.button(frame,Rect2(254,y,30,26),"+",_set_rate.bind(key,mini(Data.MAX_ENCOUNTER_PERCENT,rate+10)))
+	more.disabled = in_battle or rate == Data.MAX_ENCOUNTER_PERCENT
+	var reset := S.button(frame,Rect2(288,y,57,26),"Reset",_set_rate.bind(key,-1))
+	reset.disabled = in_battle or not profile.preferences.has(key)
+
+func _set_rate(key: String, percent: int) -> void:
+	if in_battle: return
+	hud.panels.changed.emit("" if profile.set_encounter_percent(key,percent) else profile.error_message)
+	open(current)
 
 func _toggle(key: String) -> void:
 	if in_battle:

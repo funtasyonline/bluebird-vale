@@ -3,6 +3,9 @@ extends RefCounted
 ## Each impact carries its own vitals so the view never shows future damage.
 const Data = preload("res://scripts/profile.gd")
 const Techniques = preload("res://scripts/battle_techniques.gd")
+const Rewards = preload("res://scripts/foe_rewards.gd")
+const Mastery = preload("res://scripts/foe_mastery.gd")
+const Progression = preload("res://scripts/foe_progression.gd")
 const F = preload("res://scripts/foe_formulas.gd")
 const EnemyCombat = preload("res://scripts/enemy_combat.gd")
 const EnemyStats = preload("res://scripts/enemy_stats.gd")
@@ -27,9 +30,13 @@ var bull_trial := false
 var events: Array[Dictionary] = []
 var rng: RandomNumberGenerator
 var xp_awarded := 0
+var pending_mastery := {}
+var mastery_xp := {}
+var mastery_levels := {}
 var coins_awarded := 0
 var start_level: int
 var player_xp := 0
+var level_gains: Array[Dictionary] = []
 var growth_awarded := {}
 var free_awarded := 0
 var drops: Array[Dictionary] = []
@@ -51,6 +58,7 @@ var enemy_hp: int:
 func _init(traveler: Data, opponent: String, count := 1, allies: Array = [], extra_levels := 0, rolls: RandomNumberGenerator = null):
 	rng = rolls if rolls != null else RandomNumberGenerator.new()
 	profile = traveler
+	profile.expire_buffs()
 	start_level = traveler.level
 	for other in allies.slice(0,2):
 		party.append(other)
@@ -87,6 +95,7 @@ func _init(traveler: Data, opponent: String, count := 1, allies: Array = [], ext
 			"scale":1.0 if i == 0 else rng.randf_range(.83,1.12),
 			"sealed":false,"fled":false,"boss":false})
 		enemies.append(enemy)
+	Mastery.collect(self)
 
 func _prepare_pet(id: String) -> void:
 	var sheet := profile.pet_stats(id)
@@ -356,7 +365,9 @@ func basic_power(owner: Data) -> int:
 
 func _dodged(actor: String, target: int) -> bool:
 	var e := enemies[target]
-	if status(e.key,"stun"): return false
+	if status(e.key,"mirage"):
+		note(actor,e.key,name_of(target)+" evaded the attack.","Mirage","miss")
+		return true
 	if e.level >= 10 or status(actor,"accuracy") or status(e.key,"exposed") or status(actor,"blinded"):
 		var owner := profile
 		if actor.begins_with("ally"): owner = party[int(actor.trim_prefix("ally"))]
@@ -388,16 +399,21 @@ func _traveler_hit(owner: Data, actor: String, target: int, power: int, verb: St
 			power = Physical.outgoing(self,actor,power)
 			power = int(power * F.factor(self,e.key,"sundered"))
 		else:
-			power = int(power * F.factor(self,actor,"spell_power"))
+			power = F.spell_attack(self,actor,power)
 		if not status(actor,"counter"): power = maxi(1,power - maxi(0,floori((e.level-9)/6.0)))
+		if effect != "": power = F.spell_defense(self,e.key,power)
 	var boost := support_bonus(owner,role,target)
 	if boost > 0:
 		verb += " (+%d %s)" % [boost,role.capitalize()]
+	if actor == "hero" and effect == "" and not spare: Mastery.attack(self,power+boost)
 	hurt(actor,target,power+boost,verb,spare,effect)
 	if effect == "": mark_melee(attack,F.enemy_element(e))
 	return true
 
 func resolve(action: String, pet_action := "", target := 0, pet_target := 0) -> bool:
+	# A player can leave the action menu open past a doll's deadline.
+	profile.expire_buffs()
+	for member in party: member.expire_buffs()
 	# Validate both orders before charging items or mana. A timeout throws out both.
 	if action == "skill" and profile.job == "Soldier": action = "cast:impact"
 	var aimed := target_mode(action) != "auto"
@@ -441,8 +457,10 @@ func resolve(action: String, pet_action := "", target := 0, pet_target := 0) -> 
 			note("hero","hero","Could not escape this round.","Run failed","miss")
 		"seal","capsule_2","capsule_3":
 			var e := enemies[target]
-			if F.chance(rng,capture_chance(target)):
-				if not profile.recruit(e.species): return false
+			var success := F.chance(rng,capture_chance(target))
+			if success and not profile.recruit(e.species): return false
+			Mastery.capture(self,e.level,success)
+			if success:
 				profile._take_stack(CAPSULE_ORDERS[action])
 				var captured: String = profile.roster.back()
 				_prepare_pet(captured)
@@ -457,7 +475,8 @@ func resolve(action: String, pet_action := "", target := 0, pet_target := 0) -> 
 			var heal := profile.use_herb()
 			note("hero","hero","Field herb restored %d HP."%heal,"+%d"%heal)
 		"guard":
-			protection = 4 + floori(stats[1]/6.0)
+			# Battle.cs:5082 uses a one-round, 50% physical reduction.
+			grant("hero","defend",1)
 			note("hero","hero","You defended.","Defend","guard")
 		"attack": _traveler_hit(profile,"hero",target,basic_power(profile),profile.hero_name)
 		"magic":
@@ -517,6 +536,7 @@ func _pet_attack(owner: Data, actor: String, target: int, action: String) -> voi
 	if rng.randi_range(1,100) <= sheet.crit:
 		power = roundi(power * 1.5)
 		verb += " (critical)"
+	if actor == "pet" and action != "magic": Mastery.pet_hit(self,power)
 	hurt(actor,target,power,verb,false,"magic" if action=="magic" else "")
 	if action in ["skill","magic"]: _pet_fx(owner.pet_species(owner.pet),action=="magic")
 
@@ -565,26 +585,35 @@ func _tick_effects() -> void:
 					if state.original_turns - state.turns >= state.break_after and F.chance(rng,state.break_chance):
 						active.erase(effect)
 
-func _avoided(e: Dictionary, owner: Data, key: String, protecting: bool) -> bool:
+func _evaded(e: Dictionary, owner: Data, key: String) -> bool:
+	if status(e.key,"sure_hit"): return false
 	if status(key,"mirage"):
+		if key == "hero": Mastery.dodge(self,e.level)
 		note(e.key,key,"Mirage absorbed the hit.","Mirage","guard")
 		return true
 	var evade := EnemyCombat.evasion(self,owner,key)
 	var hit := Physical.accuracy(self,e.key,e.hit)
 	if not F.chance(rng,F.physical_hit(hit,evade)):
+		if key == "hero": Mastery.dodge(self,e.level)
 		note(e.key,key,owner.hero_name + " evaded the attack.","Miss","miss")
 		return true
-	if status(key,"off_balance") or not owner.knows("block") or owner.equipment_error("block") != "":
+	return false
+
+func _blocked(e: Dictionary, owner: Data, key: String, protecting: bool) -> bool:
+	if not owner.knows("block") or owner.equipment_error("block") != "":
 		return false
-	var shield := F.rank(owner)
-	if e.level - shield > 40: return false
+	var shield := owner.skill_rank("block")
+	if not protecting and (status(key,"off_balance") or e.level - shield > 40): return false
 	var block := minf(0.9,shield / float(shield + e.level))
 	if protecting: block = minf(0.6,0.5 + 0.003 * shield)
 	if not F.chance(rng,block): return false
 	note(e.key,key,owner.hero_name + " blocked with a shield.","Block","guard")
-	if not protecting and owner.knows("shield_strike"):
-		# Vale shields have no separate FOE shield-strike attribute.
-		hurt(key,e.id,8 * (20 + 3 * shield),"Shield Strike")
+	var countered := not protecting and shield >= 30
+	if key == "hero": Mastery.block(self,e.level,protecting,countered)
+	if countered:
+		# Battle.cs Shield Strike uses the equipped shield level and shield mastery.
+		var item := Data.gear_item(owner.equipment.get("offhand",""),owner.job)
+		hurt(key,e.id,8 * (20 + 2 * int(item.get("equip_level",0)) + 3 * shield),"Shield Strike")
 	return true
 
 func _counter(protection: int, intercept: int) -> void:
@@ -609,20 +638,27 @@ func _counter(protection: int, intercept: int) -> void:
 			continue
 		var index: int = recipients[(round_no+e.id-1)%recipients.size()]
 		var spell := wild_casts(e.id)
-		var protected_ally := status(Techniques.friend_key(index+1),"protected") > 0
-		var protecting := not spell and protected_ally and F.chance(rng,minf(0.4,0.22 + 0.009 * F.rank(profile)))
-		if protecting: index = -1
 		var recipient := profile if index<0 else party[index]
 		var key := Techniques.friend_key(index+1)
+		# Battle.cs checks accuracy and computes damage against the original
+		# target before a successful Protection sends half to the shield user.
+		var base := 0
 		if not spell:
-			if _avoided(e,recipient,key,protecting): continue
-			if status(key,"thorns"):
+			if _evaded(e,recipient,key): continue
+			var protecting := index >= 0 and status(key,"protected") > 0 and profile.knows("block") \
+				and profile.equipment_error("block") == "" and F.chance(rng,minf(0.4,0.22 + 0.009 * profile.skill_rank("block")))
+			if protecting:
+				base = maxi(1,int(EnemyCombat.incoming(self,e,recipient,key,false) / 2.0))
+				index = -1
+				recipient = profile
+				key = "hero"
+			if _blocked(e,recipient,key,protecting): continue
+			if not protecting and status(key,"thorns"):
 				hurt(key,e.id,status(key,"thorns"),"Flame Shield",false,"fire")
 				events[-1].element = "Fire"
 				continue
 		var role := "soul" if spell else "armor"
-		var base := EnemyCombat.incoming(self,e,recipient,key,spell)
-		if protecting: base = maxi(1,int(base / 2.0))
+		if base == 0: base = EnemyCombat.incoming(self,e,recipient,key,spell)
 		var unblocked := maxi(1,base-(protection if index<0 else 0))
 		var reduced := mini(unblocked-1,support_bonus(recipient,role,e.id))
 		var damage := unblocked - reduced
@@ -664,35 +700,28 @@ func _reward() -> void:
 	var before_growth := profile.random_growth.duplicate()
 	var before_points := profile.unspent_points()
 	var counts := Data.Quests.battle_counts(profile)
-	var coins := 0
+	# Collecting uses the rank that applied to this fight. Pet XP stays
+	# on its own progression curve regardless of the player multiplier.
+	var payout := Rewards.calculate(self,Progression.character_rate(),Progression.coin_rate())
+	xp_awarded = payout.xp
+	profile.gion_coins += payout.coins
+	var collector: Data = Rewards.collector(self)
+	var pet_award := 0
 	for e in enemies:
 		if e.fled: continue
 		if not e.sealed and e.species not in profile.dolls:
 			profile.dolls.append(e.species)
 			discoveries.append(Data.PETS[e.species].name)
 			note("hero","hero",Data.PETS[e.species].name+" doll added to your album.")
-		xp_awarded += 12 if e.level < 10 else e.level*6
-		coins += e.level*12
-	if xp_awarded == 0:
-		note("hero","hero","The pack fled. No rewards.")
-		return
+		pet_award += 12 if e.level < 10 else e.level*6
 	for title in Data.Profession.complete_trials(profile,moves_used):
 		quest_updates.append("Learned "+title)
 		note("hero","hero","Class quest complete · Learned " + title)
-	# Party.cs selects the highest ranked collector. The collector receives
-	# up to three extra shares, other party members receive up to one.
-	var collector: Data = null
-	for member in [profile] + party:
-		if member.knows("fortuna") and (collector == null or member.level > collector.level):
-			collector = member
-	if collector != null:
-		coins += coins * mini(3 if collector == profile else 1,F.rank(collector))
-	profile.gion_coins += coins
 	var previous_xp := profile.xp
-	profile.reward(xp_awarded)
+	profile.reward(xp_awarded,null,level_gains)
 	# At the level cap the traveler can absorb less XP than a training pet.
 	player_xp = profile.xp - previous_xp
-	for lv in range(start_level,profile.level): player_xp += lv*24
+	for lv in range(start_level,profile.level): player_xp += Progression.character_cost(lv)
 	free_awarded = profile.unspent_points() - before_points
 	for i in Data.ATTRIBUTES.size():
 		var increase: int = profile.random_growth[i] - before_growth[i]
@@ -700,14 +729,13 @@ func _reward() -> void:
 	drops = Data.Loot.award(profile,enemies,rng)
 	drops.append_array(Data.Loot.regional(profile,enemies,rng))
 	var luck: int = profile.stats()[4]
-	var loot := collector != null and collector.knows("looting")
-	if not drops.is_empty() and (luck >= 8 or (loot and F.chance(rng,F.looting_chance(0.5,luck,F.rank(collector))))):
+	if not drops.is_empty() and Data.Loot.herb_roll(rng,luck,collector):
 		drops.append(Data.Loot.grant(profile,"herb"))
 		note("hero","hero","Found a field herb in the clover.")
 	coins_awarded = profile.gion_coins - before_coins
 	var journal := Data.Quests.cleared(profile,enemies,counts,participants,captured_ids)
 	quest_updates.append_array(journal.lines)
-	note("hero","hero","Gained %d XP and %d coins."%[player_xp,coins_awarded] + (" Level %d reached!"%profile.level if profile.level>start_level else ""))
+	note("hero","hero","Gained %d XP and %d coins."%[player_xp,coins_awarded])
 	if profile.apprentice and start_level < 10 and profile.level >= 10:
 		quest_updates.append("Class advancement · Meet Orin in Bluebird")
 		note("hero","hero","Visit Orin near Bluebird Town Center to choose your class.")
@@ -716,15 +744,23 @@ func _reward() -> void:
 			quest_updates.append("Class advancement available  ·  Ctrl+X")
 			note("hero","hero","Class advancement ready · Press Ctrl+X in the field.")
 			break
-	_reward_pets(journal.pet_credit)
+	_reward_pets(journal.pet_credit,pet_award)
+	var before_ranks := {}
+	for key in pending_mastery: before_ranks[key] = profile.skill_rank(key)
+	mastery_xp = Mastery.award(profile,pending_mastery,Progression.skill_rate())
+	for key in mastery_xp:
+		var rank := profile.skill_rank(key)
+		if rank > before_ranks[key]:
+			mastery_levels[key] = rank
+			note("hero","hero","%s reached rank %d." % [str(key).capitalize(),rank])
 
-func _reward_pets(quest_credit: Dictionary) -> void:
+func _reward_pets(quest_credit: Dictionary, amount: int) -> void:
 	var recipients := participants.duplicate()
 	for id in quest_credit:
 		if id not in recipients: recipients.append(id)
 	for id in recipients:
 		var old: Dictionary = profile.pet_progress[id].duplicate()
-		var leveled: bool = id in participants and profile.reward_pet(id,xp_awarded)
+		var leveled: bool = id in participants and profile.reward_pet(id,amount)
 		var trained: Dictionary = profile.pet_progress[id]
 		var sources := PackedStringArray()
 		if id in trained_pets and Data.PetStats.add_bond(trained,1,"Training") > 0:

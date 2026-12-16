@@ -71,12 +71,12 @@ static func _act(id: String, game, key: String, page: int, offers: Dictionary) -
 		game.close_modal()
 		return
 	var row: Dictionary = offers[id]
-	var level: int = p.level
+	var level_gains: Array[Dictionary] = []
 	var receipt := ""
 	if row.state == "Available":
 		if p.Quests.accept(p,id,key): receipt = "Accepted   ·   " + row.title
 	elif row.ready:
-		if not p.Quests.turn_in(p,id,key).is_empty(): receipt = "Received   ·   " + row.reward
+		if not p.Quests.turn_in(p,id,key,level_gains).is_empty(): receipt = "Received   ·   " + row.reward
 	elif row.action == "Shop":
 		Store.open(game,"",0,key,_quests.bind(game,key,page))
 		return
@@ -88,5 +88,5 @@ static func _act(id: String, game, key: String, page: int, offers: Dictionary) -
 		return
 	game._changed(receipt)
 	game.hud.panels.refresh()
-	if p.level > level: game.notify_level(level)
+	game.notify_level(level_gains)
 	talk(game,key,page,receipt)
