@@ -5,11 +5,25 @@ Save version 14 gives each companion its own growth rolls, current HP, learned a
 ## Playing with a companion
 
 1. Hatch the Beast Egg. Its single roll chooses Earth Slime, Wood Rat, Water Spider, Fire Beetle or Metal Slug. Light Bull and Dark Sheep are available through capture. A saved egg keeps its roll.
-2. Open **P → Skills** for the selected pet. The list shows level requirements, cost in owner MP and the number of slots. Each new chain fills a slot. Each upgrade replaces the previous rank. Choose **Use** for a field ability. **Accessories** equips a stored carpet or cart or buys one for the displayed price.
+2. Open **P → Skills** for the selected pet. The guide shows which abilities its species can learn, the required pet level, the teacher, the cost in owner MP and the available slots. Visit the [teacher](#pet-teachers) to learn or upgrade. Choose **Use** for a learned field ability. **Accessories** equips a stored carpet or cart or buys one for the displayed price.
 3. In battle, choose a traveler command and then an action for the Combat pet. Both actors share one MP balance. Pet skills and spells use the MP left after the traveler’s order. A rejected plan spends nothing. A pet cannot spend MP after a finishing blow, a successful escape or an expired turn.
 4. Use **Defend** to halve physical damage to the actor who chose it. Enemies can attack pets directly. At defeat the pet returns to Rest with 1 HP. You can call it again after battle. **Stats → Heal** spends up to one traveler MP per five missing HP. Resting at a healer restores the roster.
 
 The [action catalog](../../scripts/foe_pet_actions.gd) maps 42 active battle abilities, five field actions and the Sacrifice passive. Transfer HP works in both contexts. Teaching uses the species permissions and slots in the [template table](pets-species.csv) and the [trainer requirements](pets-teaching.csv). The skill testing mode previews species-eligible battle moves for free. Ordinary play requires training.
+
+## Pet teachers
+
+Talk to the teacher, choose **Teach pet a skill**, select a pet and confirm the lesson. You can choose any companion on the roster. Use **Next page** if you have more than five pets. The teacher checks the selected pet’s species and level. A high-level traveler with a level 4 Light Bull still needs to raise that pet one level before Ravel will teach it Boost.
+
+| Where to go | Who teaches there | Examples |
+| --- | --- | --- |
+| Gion, Ravel’s House (building 13) | Ravel | Boost at pet level 5, Super Boost at 15 and Berserk at 30 |
+| Bluebird, Modrey’s House (southwest cottage) | Modrey | Combo at pet level 1 for eligible species such as Wood Rat |
+| Ravel’s House → **Visiting teachers** | 23 teachers from regions outside the playable map | Wilf teaches Timber Strike to a level 10 Wood Rat. Ninja Little Peach teaches La La Dance to a level 75 Cinder Fox. |
+
+The visitor list initially shows teachers for the species in your roster. Use **Show all visitors** to browse the rest. Each visitor teaches only their own abilities. The [teacher list](../../scripts/foe_pet_trainers.gd) records their original locations.
+
+Learning is free. The MP shown is for using the ability. The first rank occupies one slot. Each upgrade requires the previous rank and replaces it, even if the pet has no free slots. To free a slot, return to the same teacher and choose **Erase a pet skill**. Confirming removes the entire skill line for that pet. Relearning starts at the first rank.
 
 ## Acquisition and growth
 
@@ -50,6 +64,8 @@ The [balance simulation](../../tests/enemy_balance.gd) runs 112 seeded Gion enco
 | Diviner | 112/112 | 4.05 | 12.16 | 1 |
 | Journeyman | 111/112 | 5.84 | 17.30 | 5 |
 
-Vale keeps its traveler-first turn order, encounter settings, pack-level loot, legacy enemy spell selection and apprentice attacks. Pet training is available through the roster. The four starter carts use the coin portion of the FOE price. Field Heal caps at maximum HP. Sacrifice uses the active Combat pet. The field clock supplies upkeep and Soul timers. The current game has no Circulation timer, Pet Patter, Pet Staff or faith-earning quest line.
+Vale keeps its traveler-first turn order, encounter settings, pack-level loot, legacy enemy spell selection and apprentice attacks. The four starter carts use the coin portion of the FOE price. Field Heal caps at maximum HP. Sacrifice uses the active Combat pet. The field clock supplies upkeep and Soul timers. The current game has no Circulation timer, Pet Patter, Pet Staff or faith-earning quest line.
+
+The [trainer tests](../../tests/foe_pet_trainers.gd) compare all ten playable species with the FOE tables. The [NPC test](../../tests/pet_teaching.gd) covers both houses, a visiting teacher, cancellation, upgrades, erasure and save failure. The source rules are in `Scripts/NPC/PetSkillTeachingNPCs.cs` and `LittleNinjaPeach.cs`. The [local Ironwolves snapshot](../fl1/README.md) also lists pet skills and teachers under `Skill_Pages/petskills.php`.
 
 For source comparisons, see `Pet.cs` lines 448–655 and 780–794, `Pets.cs` lines 64–134 and 1131–1203, `Battles/Battle.cs` lines 2062–2146, 6602–6668, 7922–8023 and 8451–8584, and the handlers under `Scripts/Skills/PetSkills` and `Scripts/Skills/PetSpells` in the local FOE source.

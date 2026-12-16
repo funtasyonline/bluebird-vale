@@ -33,7 +33,7 @@ Open **Ctrl+X** in the field. Select a class on the left to see its skills on th
 
 Every class can use an inventory capsule after hatching the starter egg. [Capsule levels](https://wmomusic.org/fl1/Ironwolves2020/Guides/oldbeastmasterguide.php) set the highest eligible pet level at 20, 40 and 60. Any class can call and train pets. Beastmaster and Beastlord retain their taming skills and optional quest.
 
-Leave one eligible creature alive. Select **F9** and hover over the target for a preview. At equal CHA and half HP, a Beastmaster with the minimum Beast Lore factor has a 30% chance, compared with 0.25% for an ordinary traveler. Entrap lowers the target’s CHA. Tame stuns it for three turns. Choose Defend for the pet to avoid an attack if the attempt fails. A successful catch consumes one capsule and keeps the wild level. [Pet training](foe-formulas/vale-pets.md) is available from **P → Skills**.
+Leave one eligible creature alive. Select **F9** and hover over the target for a preview. At equal CHA and half HP, a Beastmaster with the minimum Beast Lore factor has a 30% chance, compared with 0.25% for an ordinary traveler. Entrap lowers the target’s CHA. Tame stuns it for three turns. Choose Defend for the pet to avoid an attack if the attempt fails. A successful catch consumes one capsule and keeps the wild level. Use **P → Skills** to find the [pet teacher](foe-formulas/vale-pets.md#pet-teachers) and the level your pet needs for each lesson.
 
 ## Using a technique
 

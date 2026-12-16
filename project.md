@@ -100,7 +100,7 @@ The seven reference images informed the shapes and materials. The editable sculp
 
 ### Starter roster
 
-[See the seven miniature models](docs/funtasy/gion-review/companions.png). [Pet records](scripts/pet_stats.gd) store species, attributes, health, learned skills and gear for each individual. Each new Beast Egg rolls once among five species. Saved eggs keep their result. Train through **P → Skills**. Each pet has a limited number of slots. Upgrading a skill uses its existing slot.
+[See the seven miniature models](docs/funtasy/gion-review/companions.png). [Pet records](scripts/pet_stats.gd) store species, attributes, health, learned skills and gear for each individual. Each new Beast Egg rolls once among five species. Saved eggs keep their result. Open **P → Skills** to find an eligible lesson. Visit [the named teacher](docs/foe-formulas/vale-pets.md#pet-teachers) to learn, upgrade or forget a skill. Each pet has a limited number of slots. Upgrading a skill uses its existing slot.
 
 | Species | Habitat in Gion | Example training options | Slots |
 | --- | --- | --- | ---: |
@@ -372,7 +372,7 @@ Press **P**. Click a portrait for the [close view](docs/funtasy/field/close-view
 
 Hatches and normal captures begin at 30 Bond. Walking, victories and upkeep contribute fractional Bond. The active pets at the end of the battle receive training XP. **Care** offers naming, favorites and feeding. **Compare** shows actual attributes and the probability of each result on seven independent rolls per level. See [pet formulas and battle measurements](docs/foe-formulas/vale-pets.md).
 
-**P → Skills** lists learned moves first, followed by available lessons and future ranks. Equipment and skills belong to one individual. **Stats → Heal** spends the owner’s MP. The **Accessories** tab lets you buy, equip and remove carpets and carts.
+**P → Skills** lists learned moves first, followed by available lessons and future ranks. It shows the required pet level and the teacher’s location. Equipment and skills belong to one individual. **Stats → Heal** spends the owner’s MP. The **Accessories** tab lets you buy, equip and remove carpets and carts.
 
 ### Battles
 

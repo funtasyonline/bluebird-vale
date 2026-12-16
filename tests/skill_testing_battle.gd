@@ -94,7 +94,7 @@ func _limits() -> void:
 	_check(c.profile.set_pet_role(hare,"magic",false) and c.resolve("magic","guard") and c.profile.mp == 0,"Free borrowed spell")
 	c = _fight(false)
 	_check(not c.allowed("skill") and not c.allowed("cast:fireball") and c.pet_error(c.profile.pet,"pet:1051") != "","Normal costs and class locks")
-	_check(Combat.PetActions.learn(c.profile,c.profile.pet,1051) == "","Learn a level-one pet skill")
+	_check(Combat.PetActions.teach(c.profile,c.profile.pet,1051,"Corea") == "","Learn a level-one pet skill")
 	c.profile.mp = 24
 	_check(not c.resolve("skill","pet:1051") and c.profile.mp == 24 and c.round_no == 1,"Reject the combined bill atomically")
 	c.profile.mp = 25

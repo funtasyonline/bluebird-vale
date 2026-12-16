@@ -151,7 +151,7 @@ func _strikes() -> void:
 			_check(fight.resolve("guard","attack") and fight.enemy_max - fight.enemy_hp == expected,"%s basic vs %s" % [id,target])
 	var owner := _owner("wood_rat")
 	var c := Combat.new(owner,"hare")
-	_check(not c.resolve("guard","pet:1041") and owner.learn_pet_skill(owner.pet,1041),"A trained move replaces generic pet actions")
+	_check(not c.resolve("guard","pet:1041") and Data.PetActions.teach(owner,owner.pet,1041,"Modrey")=="","A trained move replaces generic pet actions")
 	owner.mp = 14
 	_check(not c.resolve("guard","pet:1041") and owner.mp == 14 and c.round_no == 1,"Reject unaffordable owner MP cost")
 	owner.mp = 15
@@ -283,7 +283,7 @@ func _pack() -> void:
 	for id in [slime,second]:
 		_check(p.pet_progress[id].xp == 0 and p.pet_progress[id].bond_fraction == 0.0,p.pet_name(id) + " earns nothing on the bench")
 	_check(not c.resolve("attack","attack") and p.pet_progress[hare].xp == 194,"Finished combat cannot pay again")
-	_check(p.learn_pet_skill(hare,1041),"Prepare an unused move")
+	_check(Data.PetActions.teach(p,hare,1041,"Modrey")=="","Prepare an unused move")
 	var fresh := Combat.new(p,"fox")
 	fresh.grant("hero","sure_hit",2)
 	fresh.enemy_hp = 1

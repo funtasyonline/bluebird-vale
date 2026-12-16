@@ -153,7 +153,7 @@ func _field() -> void:
 	p.recruit("light_bull","Captured",10)
 	var id := p.pet
 	var base := p.pet_stats(id)
-	check(p.learn_pet_skill(id,1111) and not p.use_pet_skill(id,1111),"A learned cart action needs equipment")
+	check(Data.PetActions.teach(p,id,1111,"Argen the Strong")=="" and not p.use_pet_skill(id,1111),"A learned cart action needs equipment")
 	p.gion_coins = 257990
 	check(not p.set_pet_accessory(id,"Advanced Carpet") and p.set_pet_accessory(id,"Volks Carpet")
 		and p.gion_coins == 250000 and p.pet_stats(id).hit == base.hit + 8,"Enforce accessory level and apply +2 DEX")
@@ -172,6 +172,6 @@ func _field() -> void:
 	var slime := p.roster[1]
 	var luck: int = p.stats()[4]
 	var mana := p.mp
-	check(p.learn_pet_skill(slime,1071) and p.use_pet_skill(slime,1071) and p.load_profile(0)
+	check(Data.PetActions.teach(p,slime,1071,"Fordo")=="" and p.use_pet_skill(slime,1071) and p.load_profile(0)
 		and p.mp == mana - 10 and p.stats()[4] == luck + 25,"Goodwill spends owner MP and persists +10 plus a third of pet INT")
 	check(not p.goodwill.is_empty() and p.expire_buffs(p.goodwill.until) and p.stats()[4] == luck,"Goodwill expires at its recorded end")

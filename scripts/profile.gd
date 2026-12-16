@@ -202,6 +202,8 @@ var local_profile := "Guest"
 # Only readable characters displayed on the selection screen can be removed.
 var _selected_path := ""
 var _selected_hash := ""
+# Only an active NPC conversation can grant or erase training. Never save it.
+var _pet_teacher := ""
 var test_preview := false
 # Keep player allocations, rolled gains and character creation bonuses separate.
 var growth := [0,0,0,0,0,0]
@@ -1358,11 +1360,42 @@ func heal_pet(id: String) -> bool:
 	record.hp += missing
 	return _commit(previous)
 
+func _near_pet_teacher(teacher: String) -> bool:
+	if area != PetActions.Trainers.area(teacher): return false
+	if area == "south_cottage": return at_trainer("modrey")
+	if area != "gion_13": return false
+	var counter: Vector2 = Areas.Rooms.ROOMS[area][6]
+	return spot.distance_to(counter + Areas.Rooms.APPROACH) <= 15
+
+func begin_pet_lesson(teacher: String) -> bool:
+	end_pet_lesson()
+	if not _near_pet_teacher(teacher): return _reject("Speak to the teacher in person.")
+	_pet_teacher = teacher
+	return true
+
+func end_pet_lesson() -> void:
+	_pet_teacher = ""
+
+func pet_lesson_error(id: String, skill: int, erase := false) -> String:
+	if not _near_pet_teacher(_pet_teacher): return "Speak to the pet teacher first."
+	if erase: return PetActions.erase_error(self,id,skill,_pet_teacher)
+	return PetActions.teach_error(self,id,skill,_pet_teacher)
+
 func learn_pet_skill(id: String, skill: int) -> bool:
+	return _change_pet_skill(id,skill,false)
+
+func erase_pet_skill(id: String, skill: int) -> bool:
+	return _change_pet_skill(id,skill,true)
+
+func _change_pet_skill(id: String, skill: int, erase: bool) -> bool:
+	if not _near_pet_teacher(_pet_teacher): return _reject("Speak to the pet teacher first.")
 	var previous := _snapshot()
-	var reason := PetActions.learn(self,id,skill)
+	var reason: String
+	if erase: reason = PetActions.erase(self,id,skill,_pet_teacher)
+	else: reason = PetActions.teach(self,id,skill,_pet_teacher)
 	if not reason.is_empty(): return _reject(reason)
-	return _commit(previous)
+	if not _commit(previous): return _reject("Could not save. Your pet’s skills are unchanged. Try again.")
+	return true
 
 func use_pet_skill(id: String, skill: int) -> bool:
 	var previous := _snapshot()
@@ -1659,6 +1692,7 @@ func delete_character() -> bool:
 	return true
 
 func load_profile(which: int) -> bool:
+	end_pet_lesson()
 	var previous_slot := slot
 	slot = which
 	error_message = ""

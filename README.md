@@ -54,7 +54,7 @@ Each tier adds one more point to the item’s stat. Weapons and chest pieces cos
 
 ## Milestone 2 quests and loot
 
-Press **J** or click the book beside the objective to see active and completed quests. After Jeff opens Gion, speak to Mika for **Trouble in the Orchard**. Accept the quest, follow the objective to the Wood Rats, then report back to Mika. Taro offers companion training and Lio needs silk for fishing nets.
+Press **J** or click the book beside the objective to see active and completed quests. After Jeff opens Gion, speak to Mika for **Trouble in the Orchard**. Accept the quest, follow the objective to the Wood Rats, then report back to Mika. Taro offers companion quests and Lio needs silk for fishing nets.
 
 When the field reappears after a fight, review XP, coins, loot, quest progress and companion gains. Choose **Continue** to walk again. Open [Inventory](docs/funtasy/field/inventory-roster.webp) with **I** to find materials alongside equipment, supplies and crafted goods. Stackable goods fill slots in groups of 40. Each piece of gear gets its own slot, including duplicates. [See the quests and drop rules](project.md#milestone-2-quests-and-loot).
 
@@ -128,7 +128,7 @@ Press **F6** in battle to see your learned actions. [Drag a skill or spell](docs
 
 Each hatch and successful catch adds an individual companion. In **Pet List**, click a portrait to turn the pet, preview its walk or watch it strike. Use the five small icons beside a name for Arms, Armor, Magic, Soul and Rest. **Call** makes that pet your combat companion. Choose **Stats** for growth and **Functions** for Bond requirements. **Care** lets you rename, favorite or feed a pet. **Compare** shows two pets side by side.
 
-Press **P → Skills** to teach species-specific abilities, upgrade a learned skill or use a field ability. Open **Stats** to heal an injured companion with your MP. The **Accessories** tab sells carpets and carts and lets you equip stored gear. See [pet growth, training and costs](docs/foe-formulas/vale-pets.md).
+Open **P → Skills** to find a pet’s teachers, check level requirements or use a learned field ability. Visit **Modrey’s House** in southwest Bluebird for Combo. Visit **Ravel’s House** in Gion (building 13) for Boost or select **Visiting teachers** there for other abilities. Open **Stats** to heal an injured companion with your MP. The **Accessories** tab sells carpets and carts and lets you equip stored gear. See [pet growth, training and costs](docs/foe-formulas/vale-pets.md).
 
 Assign a role in **Functions**. Each activation costs one traveler MP per pet level. **Rest** clears an assignment for free. Bond unlocks Arms at 30, Armor at 50, Magic at 60 and Soul at 80.
 

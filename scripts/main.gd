@@ -8,6 +8,7 @@ const Hud = preload("res://scripts/field_hud.gd")
 const Arena = preload("res://scripts/arena.gd")
 const Combat = preload("res://scripts/combat.gd")
 const Actor = preload("res://scripts/actor.gd")
+const PetTutor = preload("res://scripts/pet_tutor.gd")
 const PrayerCast = preload("res://scripts/prayer_cast.gd")
 const Work = preload("res://scripts/work_skills.gd")
 const Technique = preload("res://scripts/technique_fx.gd")
@@ -339,6 +340,9 @@ func interact(key: String) -> void:
 			var resource: String={"rice":"Rice","wool":"Sheep Wool"}.get(key,"")
 			_work_book(info.get("trade",key),0 if resource=="" else Work.find_item(resource)[1])
 		"site":
+			if key=="gion_13" and profile.area==key:
+				_pet_lesson("Ravel")
+				return
 			if info.number==12:
 				profile.rest()
 				cue.cue("heal")
@@ -373,6 +377,9 @@ func interact(key: String) -> void:
 		"chest": _chest(key)
 		"npc":
 			if world.units[key] is Actor: world.units[key].step_direction(world.hero.position-info.pos)
+			if key == "modrey":
+				_pet_lesson("Modrey")
+				return
 			if key == "mentor":
 				_mentor()
 				return
@@ -420,6 +427,16 @@ func interact(key: String) -> void:
 				hud.panels.refresh()
 				if save(): dialog(info.title,"You and your companion are ready for the road. I’ve packed meals, herbs and capsules, too.","Thanks",close_modal,"keeper")
 			else: dialog(info.title,Areas.TALK[key],"Continue",close_modal,key if world.units[key] is Actor else "")
+
+func _pet_lesson(teacher: String) -> void:
+	hud.panels.close_all()
+	_open_modal()
+	var tutor := PetTutor.new()
+	S.place(modal,tutor,Rect2(((modal.size-PetTutor.WINDOW)*0.5).round(),PetTutor.WINDOW))
+	tutor.set_anchors_preset(Control.PRESET_CENTER)
+	tutor.closed.connect(close_modal)
+	tutor.updated.connect(_changed)
+	tutor.setup(profile,teacher)
 
 func _mentor() -> void:
 	if profile.job != "":
@@ -840,6 +857,7 @@ func dialog(title: String, message: String, caption := "Continue", confirm: Call
 
 func close_modal() -> void:
 	if is_instance_valid(modal):
+		if profile: profile.end_pet_lesson()
 		modal.hide()
 		modal.queue_free()
 		modal=null

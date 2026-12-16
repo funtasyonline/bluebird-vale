@@ -58,7 +58,7 @@ func run() -> void:
 		var first:=p.pet
 		check(p.assign_slot(1,i,first),"Bind "+id)
 		for skill in ORDERS[id]:
-			check(p.learn_pet_skill(first,skill),"Learn %d on %s" % [skill,id])
+			check(Data.PetActions.teach(p,first,skill,Data.PetActions.Trainers.teacher(skill))=="","Learn %d on %s" % [skill,id])
 			p.rest()
 			var fight:=Combat.new(p,id,8)
 			fight.rng.seed=0

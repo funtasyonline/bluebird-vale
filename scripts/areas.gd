@@ -16,7 +16,7 @@ const VILLAGE_DOOR_OFFSET := {"inn":.03, "cottage":.11, "forge":.25}
 const VILLAGE_RETURN := Vector2(0,60)
 const VILLAGE_ROOMS := {
 	"west_inn": {"title":"West Inn", "model":"inn", "base":Vector2(967,1284), "width":457, "footprint":Vector2(404,223), "rug":"945135", "plan":"tavern"},
-	"south_cottage": {"title":"South Cottage", "model":"cottage", "base":Vector2(487,1488), "width":382, "footprint":Vector2(348,214), "rug":"85638c", "plan":"cottage"},
+	"south_cottage": {"title":"Modrey's House", "model":"cottage", "base":Vector2(487,1488), "width":382, "footprint":Vector2(348,214), "rug":"85638c", "plan":"cottage"},
 	"north_cottage": {"title":"North Cottage", "model":"cottage", "base":Vector2(456,404), "width":366, "footprint":Vector2(318,104), "rug":"597c55", "plan":"orchard"},
 	"pond_cottage": {"title":"Pond Cottage", "model":"cottage", "base":Vector2(1668,702), "width":354, "footprint":Vector2(310,155), "rug":"377687", "plan":"study"},
 	"pottery": {"title":"Pottery Studio", "model":"forge", "base":Vector2(1980,486), "width":463, "footprint":Vector2(396,185), "rug":"a75035", "plan":"forge"},
@@ -53,7 +53,7 @@ const ORIGINAL_NPCS = {
 	"guildmaster":["Orin", "Class master", "village", Vector2(840,852), "head", "dwarf", 2],
 	"host":["Mika", "Town guide", "gion", Vector2(41,192)*Gion.TILE, "guide", "human", 2],
 	"angler":["Lio", "Angler", "gion", Vector2(63,288)*Gion.TILE, "merchant", "dwarf", 0],
-	"ranger":["Taro", "Pet trainer", "gion", Vector2(35,322)*Gion.TILE, "resident", "elf", 1],
+	"ranger":["Taro", "Companion guide", "gion", Vector2(35,322)*Gion.TILE, "resident", "elf", 1],
 	"head":["Jeff", "Village Head", "town", Vector2(864,480), "head", "human", 1],
 	"clerk":["Garbon", "Archivist", "town", Vector2(1050,420), "merchant", "elf", 0],
 	"porter":["Oren", "Porter", "town", Vector2(1056,672), "resident", "dwarf", 2],
@@ -63,7 +63,8 @@ const ORIGINAL_NPCS = {
 	"gardener":["Ren", "Gardener", "village", Vector2(480,864), "resident", "human", 1],
 	"keeper":["Ivo", "Keeper", "village", Vector2(1536,816), "keeper", "dwarf", 0],
 	"market":["Sora", "Potter", "village", Vector2(1596,396), "merchant", "human", 0],
-	"trainer":["Kai", "Pet trainer", "village", Vector2(2136,862), "resident", "elf", 2]
+	"modrey":["Modrey", "Combo teacher", "south_cottage", Vector2(768,438), "guide", "elf", 1],
+	"trainer":["Kai", "Pet guide", "village", Vector2(2136,862), "resident", "elf", 2]
 }
 static var NPCS := ORIGINAL_NPCS.duplicate()
 const LINKS = {
@@ -94,16 +95,16 @@ const TALK = {
 	"bobo":"A small collar hangs below a notice about a missing puppy.",
 	"melanie":"Have you seen a puppy on the eastern lane?",
 	"bernard":"Once your Farming reaches 40, I can use your help.",
-	"host":"Welcome to Gion! Follow the road east to the fountain and healer. The pasture is northwest. Taro trains pets in the tall grass southwest of town.",
+	"host":"Welcome to Gion! Follow the road east to the fountain and healer. The pasture is northwest. Meet Taro in the southwest meadow for companion quests or visit Ravel at house #13 for pet skills.",
 	"angler":"You can see the fish market from here. They hang lanterns over the water for the last boats home.",
-	"ranger":"Walk through golden grass outside town to find wild pets. Roads and shops are safe. Use a capsule from your bag on a weakened pet.",
+	"ranger":"Walk through golden grass outside town to find wild pets. Roads and shops are safe. For pet lessons visit Ravel at house #13. Modrey teaches Combo in Bluebird.",
 	"clerk":"New arrivals sign the ledger with the Village Head. Look for the gold diamond beside the reception desk.",
 	"porter":"The stairwell is through the east passage. The red carpet leads outside once the elder has your report.",
 	"inn":"Walk east and you’ll find the lily pond. The lane turns north beyond it, all the way to the workshop.",
 	"wayfinder":"The fountain marks the crossroads. North for the market, south for the inn, east over the bridge for wild pets.",
 	"gardener":"That green roof belongs to Town Center. Cross its threshold to visit Jeff again.",
 	"market":"I fire these pots in the workshop east of here. The back lane loops around to the inn.",
-	"trainer":"Look for golden flowers across the bridge. Check a pet’s level before using a capsule. A failed catch leaves it in your bag."
+	"trainer":"Modrey teaches Combo at the southwest cottage. For other lessons, visit Ravel’s House in Gion. Look for wild pets across the bridge."
 }
 
 var id: String

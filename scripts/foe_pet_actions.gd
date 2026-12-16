@@ -5,6 +5,7 @@ const F = preload("res://scripts/foe_formulas.gd")
 const Physical = preload("res://scripts/foe_physical.gd")
 const Mastery = preload("res://scripts/foe_mastery.gd")
 const PetStats = preload("res://scripts/pet_stats.gd")
+const Trainers = preload("res://scripts/foe_pet_trainers.gd")
 
 # mob_data.Pet_Skill_Slots and mob_petskill_map, joined by MobID.
 const SLOTS := {"earth_slime":4,"wood_rat":3,"water_spider":3,"fire_beetle":3,
@@ -128,12 +129,36 @@ static func learn_error(p, id: String, skill: int) -> String:
 	if skill % 10 == 1 and skills.size() >= slots(record.species): return "No free learning slots."
 	return ""
 
-static func learn(p, id: String, skill: int) -> String:
-	var error := learn_error(p,id,skill)
-	if not error.is_empty(): return error
+# Recheck the teacher and pet at confirmation. Upgrades still work with
+# no empty slots. The profile owns saving and rollback of these mutations.
+static func teach_error(p, id: String, skill: int, teacher: String) -> String:
+	if id not in p.pet_progress: return "Select a companion."
+	if skill not in Trainers.skills(teacher): return "This trainer cannot teach that skill."
+	var reason := learn_error(p,id,skill)
+	if not reason.is_empty(): return reason
+	if skill != Trainers.next_skill(p.pet_progress[id],teacher): return "Choose the next rank."
+	return ""
+
+static func teach(p, id: String, skill: int, teacher: String) -> String:
+	var reason := teach_error(p,id,skill,teacher)
+	if not reason.is_empty(): return reason
 	var skills: Array = p.pet_progress[id].skills
 	if skill % 10 == 1: skills.append(skill)
 	else: skills[skills.find(skill-1)] = skill
+	return ""
+
+# PetSkillTeachingNPCs.cs:889–1028 removes the current rank entirely.
+static func erase_error(p, id: String, skill: int, teacher: String) -> String:
+	if id not in p.pet_progress: return "Select a companion."
+	if skill not in Trainers.skills(teacher): return "This trainer cannot erase that skill."
+	if skill != Trainers.current_skill(p.pet_progress[id],teacher): return "This pet hasn't learned that skill."
+	return ""
+
+static func erase(p, id: String, skill: int, teacher: String) -> String:
+	var reason := erase_error(p,id,skill,teacher)
+	if not reason.is_empty(): return reason
+	p.pet_progress[id].skills.erase(skill)
+	if skill == 1111 and p.cart_pet == id: p.cart_pet = ""
 	return ""
 
 static func field_error(p, id: String, skill: int) -> String:

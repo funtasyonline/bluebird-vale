@@ -32,7 +32,7 @@ func setup(id:String,level:int, title := "") -> void:
 	story.text=info.description
 	var slots := preload("res://scripts/foe_pet_actions.gd").slots(id)
 	S.label(self,Rect2(289,157,198,21),"%d skill slots" % slots,13,S.INK,true,true)
-	S.label(self,Rect2(289,179,198,21),"Pets · Skills to train",12,S.INK,true)
+	S.label(self,Rect2(289,179,198,21),"Find teachers in Pets → Skills",12,S.INK,true)
 	S.button(self,Rect2(287,207,202,28),"Back to list",closed.emit,true)
 	for i in 2:
 		var d:=i*2-1

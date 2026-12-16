@@ -108,7 +108,7 @@ func rules_for_packs(p: Data) -> void:
 	var tired:=Combat.new(p,"fox")
 	var mana := p.mp
 	p.mp=0
-	check(Combat.PetActions.learn(p,p.pet,1051) == "","Slime can learn Mischief")
+	check(Combat.PetActions.teach(p,p.pet,1051,"Corea") == "","Slime can learn Mischief")
 	check(not tired.resolve("guard","pet:1051") and tired.round_no==1,"Exhausted owner cannot pay for a pet spell")
 	p.mp=mana
 	p.hp=p.max_hp()
@@ -189,7 +189,7 @@ func run() -> void:
 	p.recruit("slime","Captured",5)
 	var fox := p.first_pet("fox")
 	var slime := p.first_pet("slime")
-	check(Combat.PetActions.learn(p,slime,1181)=="" and Combat.PetActions.learn(p,slime,1051)=="","Teach the reserve pet a spell and skill")
+	check(Combat.PetActions.teach(p,slime,1181,"Weia")=="" and Combat.PetActions.teach(p,slime,1051,"Corea")=="","Teach the reserve pet a spell and skill")
 	p.save_profile()
 	var elf:=traveler(1,"hare")
 	var dwarf:=traveler(2,"slime")

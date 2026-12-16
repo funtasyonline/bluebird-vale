@@ -58,23 +58,32 @@ func _teaching() -> void:
 	var id := p.pet
 	var pet: Dictionary = p.pet_progress[id]
 	check(A.slots("light_bull") == 2 and A.slots("fox") == 4,"Species have distinct limits")
-	check(A.learn(p,id,1023) != "" and A.learn(p,id,1151) != "" and pet.skills.is_empty(),"Cannot skip ranks or cross species")
-	check(A.learn(p,id,1021) == "" and A.learn(p,id,1121) == "","Learn a basic and a passive")
-	check(A.learn(p,id,1031) != "" and A.learn(p,id,1022) == "","Full books permit upgrades only")
+	check(A.teach(p,id,1023,"Ravel") != "" and A.teach(p,id,1151,"Encron") != "" and pet.skills.is_empty(),"Cannot skip ranks or cross species")
+	check(A.teach(p,id,1021,"Ravel") == "" and A.teach(p,id,1121,"Puzka") == "","Learn a basic and a passive")
+	check(A.teach(p,id,1031,"Lans") != "" and A.teach(p,id,1022,"Ravel") == "","Full books permit upgrades only")
 	check(pet.skills == [1022,1121] and A.valid(pet),"Upgrading replaces the earlier action")
-	check(A.learn(p,id,1021) != "" and A.learn(p,id,1022) != "","No downgrade or duplicate")
+	check(A.teach(p,id,1021,"Ravel") != "" and A.teach(p,id,1022,"Ravel") != "","No downgrade or duplicate")
 	var path := p.file_path()
+	check(not p.learn_pet_skill(id,1023) and not p.begin_pet_lesson("Ravel"),"Cannot learn from the ordinary field")
+	p.area = "gion_13"
+	p.spot = Data.Areas.new(p.area).points.gion_13.landing
+	check(not p.learn_pet_skill(id,1023) and p.begin_pet_lesson("Ravel"),"Being near the teacher still requires talking")
+	var counter := p.spot
+	p.spot = Data.Areas.Rooms.SPAWN
+	check(not p.learn_pet_skill(id,1023) and not p.erase_pet_skill(id,1022),"Leaving the counter blocks teaching and erasure")
+	p.spot = counter
 	check(p.learn_pet_skill(id,1023) and FileAccess.file_exists(path),"Persist max-rank upgrade")
 	var loaded := Data.new()
 	check(loaded.load_profile(0) and loaded.pet_progress[id].skills == [1023,1121],"Pet skills survive save/load")
+	check(not loaded.erase_pet_skill(id,1023),"A save does not reopen the NPC conversation")
 	for bad in [[1021,1022],[1121,1121],[1022,1121,1111],[1231],[1024],["1021"],[1021.0],null]:
 		var altered := pet.duplicate(true)
 		altered.skills = bad
 		check(not A.valid(altered),"Reject invalid learned skill set %s"%[bad])
 	p = traveler("fox",false,74)
-	check(1301 in A.offered(p,p.pet) and A.learn(p,p.pet,1301) != "","La La Dance is visible before level 75")
+	check(1301 in A.offered(p,p.pet) and A.teach(p,p.pet,1301,"Ninja Little Peach") != "","La La Dance is visible before level 75")
 	p = traveler("fox",false,75)
-	check(A.learn(p,p.pet,1301) == "","La La Dance level 75")
+	check(A.teach(p,p.pet,1301,"Ninja Little Peach") == "","La La Dance level 75")
 
 func _field() -> void:
 	var p := traveler("metal_slug")
@@ -90,7 +99,7 @@ func _field() -> void:
 	check(A.field(p,id,1031) != "" and p.mp == 75,"No cost at full HP")
 	pet.hp = 49
 	check(A.field(p,id,1031) == "" and pet.hp == 99,"One point gap stays unfilled")
-	check(A.learn(p,id,1032) == "" and A.field(p,id,1032) == "" and pet.hp == 100 and p.mp == 20,"Full Heal")
+	check(A.teach(p,id,1032,"Lans") == "" and A.field(p,id,1032) == "" and pet.hp == 100 and p.mp == 20,"Full Heal")
 	p.hp = 1
 	pet.bond = 65
 	check(A.field(p,id,1091) == "" and p.hp == 66 and pet.hp == 1 and p.mp == 20,"Field transfer")
@@ -123,7 +132,7 @@ func _catalog() -> void:
 			record.skills.clear()
 			var first: int = skill - skill % 10 + 1
 			for rank in range(first,skill + 1):
-				check(A.learn(p,id,rank) == "","Learn %d for %s" % [rank,species])
+				check(A.teach(p,id,rank,A.Trainers.teacher(rank)) == "","Learn %d for %s" % [rank,species])
 			check(A.valid(record) and record.skills == [skill],"One chain slot for %d"%skill)
 			if move.field: field[skill] = true
 			if move.kind == "passive": passive[skill] = true

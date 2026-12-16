@@ -3,6 +3,7 @@ extends RefCounted
 ## doorway and furniture plans. Gion attendants keep their numbered sites.
 const SPAWN := Vector2(768,622)
 const DOOR := "courtyard"
+const APPROACH := Vector2(0,65)
 # Name, persona, race, outfit, carpet, furniture plan, position at the counter.
 const ROOMS := {
 	"orchard_cottage":["Orchard keeper","resident","dwarf",1,"94522f","orchard",Vector2(815,445)],
@@ -30,7 +31,7 @@ static func build(a) -> void:
 	var data:Array=ROOMS[a.id]
 	furnish(a,"Gion",data[4],data[5])
 	var pos:Vector2=data[6]
-	a._point(a.id,data[0],pos,Vector2(57,90),Vector2(0,65),"site")
+	a._point(a.id,data[0],pos,Vector2(57,90),APPROACH,"site")
 	a.points[a.id].number=a.id.right(2).to_int()
 	a._block(pos,Vector2(39,25))
 
@@ -75,7 +76,7 @@ static func greeting(key:String) -> String:
 		"gion_07": return "The old tree behind Lars keeps whispering to me. I wonder if the archivist knows why."
 		"gion_08": return "Find a seat by the fire. For a brewing lesson, bring ten measures of rice."
 		"gion_11": return "Today's first tray is for the orchard workers. Ken is always looking for help with lunch."
-		"gion_13": return "If you follow the shoreline to the pond, bring back a carp for supper."
+		"gion_13": return "I teach Boost, Super Boost and Berserk. Other pet teachers visit me here."
 		"gion_14": return "I carve wands and staves for Diviners. My wooden rings and pendants fit anyone."
 		"gion_16": return "I outfit Soldiers with swords, axes, blades and armor. Once you choose a specialty, match your weapon to your skills."
 		"gion_17": return "Deeca and Agnes used to meet by the lilies. They still ask after each other."

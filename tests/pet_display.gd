@@ -39,16 +39,25 @@ func run() -> void:
 	var book: Panel = panels.windows.book
 	await click_control(_button(book,"Skills"))
 	await process_frame
-	var hide_skill := book.find_child("Action1061",true,false) as Button
-	if not check(hide_skill != null and not hide_skill.disabled,"Open species-specific training"):
+	var guide := book.get_node_or_null("PetLessons")
+	if not check(guide != null,"Open the field guide for the selected pet"):
 		finish()
 		return
-	await click_control(hide_skill)
-	check(p.pet_progress[first].skills == [1061],"Train Play Dead through the pet window")
-	check(book.find_child("Action1061",true,false).disabled,"Already learned skills cannot consume a second slot")
+	var play_dead := guide.find_child("Lesson1061",true,false) as Panel
+	var combo := guide.find_child("Lesson1041",true,false) as Panel
+	var hide_skill := guide.find_child("Lesson1062",true,false) as Panel
+	check(combo and "Modrey" in combo.tooltip_text and "Bluebird" in combo.tooltip_text,"Combo has a teacher in Bluebird")
+	check(hide_skill and "Pet Lv. 25" in hide_skill.tooltip_text and "Learn Play Dead first." in hide_skill.tooltip_text,"Future ranks show both level and prerequisite")
+	check(guide.find_child("Lesson1031",true,false)==null,"Wood Rats cannot study Heal")
+	check(guide.find_child("Action1061",true,false)==null,"No field button can teach a new move")
+	if check(play_dead and "Audrey" in play_dead.tooltip_text and "Gion #13" in play_dead.tooltip_text,"Show the visiting teacher and playable location"):
+		await click_control(play_dead)
+		check(p.pet_progress[first].skills.is_empty(),"Clicking an eligible lesson cannot teach it")
 	await tap(KEY_ESCAPE)
-	check(not book.has_node("PetLessons") and panels.inspected_pet==first,"Return from training to the same pet")
+	check(not book.has_node("PetLessons") and panels.inspected_pet==first,"Return from the guide to the same pet")
 	p.reward_pet(first,2000000)
+	# Simulate a returning pet with one known field skill and no free slots.
+	p.pet_progress[first].skills.assign([1061,1091,1041])
 	p.gion_coins = 8000
 	p.set_pet_hp(first,p.pet_stats(first).max_hp-10)
 	panels.refresh()
@@ -63,14 +72,18 @@ func run() -> void:
 	check(p.bag_count("Volks Carpet")==1 and p.pet_stats(first).accessory=="","Store the previous accessory")
 	await click_control(_button(book,"Equip"))
 	check(p.pet_stats(first).accessory=="Volks Carpet" and p.bag_count("Volks Carpet")==0 and p.gion_coins==10,"Equip stored gear without paying twice")
+	p.hp = p.max_hp() - 1
 	await click_control(_button(book,"Skills"))
 	await process_frame
-	var upgrade := book.find_child("Action1062",true,false) as Button
-	if not check(upgrade != null and not upgrade.disabled,"Offer the next rank after training"):
-		finish()
-		return
-	await click_control(upgrade)
-	check(p.pet_progress[first].skills == [1062],"Replace Play Dead in its existing slot")
+	var upgrade := book.find_child("Lesson1062",true,false) as Panel
+	var timber := book.find_child("Lesson1161",true,false) as Panel
+	var known := book.find_child("Known1041",true,false) as Panel
+	check(known and "Modrey's House" in known.tooltip_text,"Known single ranks retain their teacher location")
+	check(upgrade and "Replaces Play Dead" in upgrade.tooltip_text and not book.find_child("Action1062",true,false),"An eligible upgrade stays read-only in the field")
+	check(timber and "No free learning slots." in timber.tooltip_text,"Full slots prevent a new chain")
+	await click_control(_button(book,"Use"))
+	check(p.hp == p.max_hp() and p.pet_stats(first).hp == 1,"Use a previously learned Transfer HP in the field")
+	check(p.pet_progress[first].skills == [1061,1091,1041],"Using a field ability leaves all ranks intact")
 	await click_control(_button(book,"Back"))
 	await click_control(_button(book,"Care"))
 	await click_control(_button(book,"Favorite"))

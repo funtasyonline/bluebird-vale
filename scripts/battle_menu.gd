@@ -93,13 +93,18 @@ func show_list(key: String, fight: Combat, pet: String, hero_order := "") -> voi
 
 func _pet_list(key: String, fight: Combat, pet: String, order: String) -> void:
 	var p := fight.profile
-	var moves := fight.pet_choices(pet,"magic" if key == "magic" else "skill")
+	var kind := "magic" if key == "magic" else "skill"
+	var moves := fight.pet_choices(pet,kind)
 	var mana := maxi(0,p.mp - fight.order_cost(order))
 	var height := mini(maxi(1,moves.size()),MAX_ROWS)*ROW_HEIGHT
 	_open("%s   ·   %d MP left"%[TITLES[key],mana],LIST_WIDTH,height+106)
 	if moves.is_empty():
-		hint(35,"No learned %ss here."%TITLES[key].to_lower(),S.GOLD)
-		hint(76,"Open Pets (P) in the field and choose Skills to train your pet.")
+		var eligible := Combat.PetActions.offered(p,pet).any(func(skill):
+			var move := Combat.PetActions.row(skill)
+			return move.battle and move.kind == kind)
+		var heading := "No learned %ss here." if eligible else "This species cannot learn battle %ss."
+		hint(35,heading%TITLES[key].to_lower(),S.GOLD)
+		hint(76,"Find the teacher and required pet level in Pets (P) → Skills." if eligible else "Open Pets → Skills to see which abilities this pet can learn.")
 		return
 	var scroll := ScrollContainer.new()
 	S.place(self,scroll,Rect2(9,32,LIST_WIDTH-18,height))
@@ -238,7 +243,7 @@ func show_targets(fight: Combat, action: String, pet := "") -> void:
 	_focus_first()
 
 func hint(y: int,message: String,tone: Color=S.CREAM) -> void:
-	var label := S.label(self,Rect2(11,y,WIDTH-22,35),"",12,tone,true)
+	var label := S.label(self,Rect2(11,y,size.x-22,35),"",12,tone,true)
 	label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	label.text=message
 
