@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 128 128">
+<defs>
+ <linearGradient id="gold" x1="0.26" y1="0" x2="0.64" y2="1">
+  <stop stop-color="#fff5a8"/><stop offset=".26" stop-color="#ffdb5a"/><stop offset=".52" stop-color="#eca02a"/><stop offset=".66" stop-color="#ffcf4a"/><stop offset="1" stop-color="#d87c12"/>
+ </linearGradient>
+ <linearGradient id="rim" x1=".15" y1=".06" x2=".87" y2=".9">
+  <stop stop-color="#fffddf"/><stop offset=".35" stop-color="#ffe582"/><stop offset=".68" stop-color="#ffc33f"/><stop offset="1" stop-color="#ffd663"/>
+ </linearGradient>
+ <linearGradient id="light" x1=".12" y1=".2" x2=".94" y2=".74">
+  <stop stop-color="#fffde2"/><stop offset="1" stop-color="#fff3a1" stop-opacity="0"/>
+ </linearGradient>
+
+ <linearGradient id="flag" x2=".1" y2="1"><stop stop-color="#ff9a55"/><stop offset=".47" stop-color="#ff4941"/><stop offset="1" stop-color="#bc1835"/></linearGradient>
+ <linearGradient id="silver" x2="0" y2="1"><stop stop-color="#ffffff"/><stop offset=".48" stop-color="#d1ecff"/><stop offset="1" stop-color="#7597c9"/></linearGradient>
+</defs>
+<g stroke="#321626" stroke-width="5" stroke-linejoin="round">
+ <rect x="27" y="12" width="9" height="81" rx="4" fill="url(#gold)"/>
+ <path d="M34 17Q55 6 73 15Q92 22 114 13L99 32L114 48Q94 54 74 47Q56 39 34 51Z" fill="url(#flag)"/>
+ <path d="M36 20Q56 10 74 18Q91 25 108 18" stroke="#ffdb6b" fill="none" stroke-width="4"/>
+ <path d="M39 43Q61 34 74 42T105 45" stroke="#b22636" fill="none" stroke-width="4"/>
+ <circle cx="31.5" cy="12" r="9" fill="url(#gold)" stroke-width="4"/>
+ <path id="person" fill="url(#silver)" d="M7 108Q4 91 21 85C6 68 17 55 31 55C45 55 56 68 41 85Q58 92 55 108Q31 115 7 108Z"/>
+ <path fill="url(#silver)" transform="translate(66 0)" d="M7 108Q4 91 21 85C6 68 17 55 31 55C45 55 56 68 41 85Q58 92 55 108Q31 115 7 108Z"/>
+ <path d="M31 117Q29 99 52 91C33 75 42 50 64 50C86 50 95 75 76 91Q99 99 97 117Q64 125 31 117Z" fill="url(#gold)"/>
+ <path d="M49 71Q50 56 66 56M40 110Q41 104 51 100" fill="none" stroke="#fffcbe" stroke-linecap="round" stroke-width="5"/>
+</g>
+</svg>

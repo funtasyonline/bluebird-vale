@@ -6,10 +6,10 @@ FUNTASY ONLINE is a 2.5D, class-based pet RPG in Godot 4.8. This offline prototy
 
 ## Skill buttons and quest signs
 
-- Press **Ctrl+X** and drag a learned active skill by its icon, row or detail card to a traveler slot. Press **1–8** or click the button to use it. Right-click to change or clear it. The field and battle bars share the same bindings. Dropping a spell never casts it. Passive skills and the separate pet bar keep their existing rules.
+- Press **Ctrl+X** and drag a learned active skill by its icon, row or detail card to a traveler slot. Press **1–8** or click the button to use it. Right-click to clear it. The field and battle bars share the same bindings. Dropping a spell never casts it. Passive skills and the separate pet bar keep their existing rules.
 - The [180 class icons](docs/funtasy/skill-tiles.png) use distinct silhouettes, element colors and small accents. The [class book and drag preview](docs/funtasy/skill-drag.png), picker and [battle menu](docs/funtasy/mage-hotbar.png) use the same icons. The colored brass frames belong to the buttons. Existing characters keep their saved skill IDs and new bars start empty.
 - A gold **!** over a name means there is a new quest. A mint **?** means a quest can be handed in. Click the sign to approach the giver. Turn-ins take priority. A quest in progress keeps its journal objective. Spending a required item removes its turn-in sign until you replace it. **F2** hides or restores the HUD, including visible names and their markers.
-- The toolbar uses the village illustrations with a slime for Pets, a satchel for Inventory and a sealed scroll for the quest journal. The collection album keeps its red book. The [icon guide](docs/skill-icons.md) covers new artwork and how to run the visual check.
+- The toolbar uses the village illustrations with a slime for Pets, a satchel for Inventory and a scroll with a red exclamation mark for the quest journal. The collection album keeps its red book. The [icon guide](docs/skill-icons.md) covers new artwork and how to run the visual check.
 - Reference material included the supplied skill and HUD photos and the [Ironwolves tables](https://wmomusic.org/fl1/Ironwolves2020/). The symbols are original drawings. Class eligibility, costs and effects are unchanged, including the existing Priest and Pontifex paths.
 
 [Earlier plaza view](docs/funtasy/gion-review/plaza.png)
@@ -100,7 +100,7 @@ The seven reference images informed the shapes and materials. The editable sculp
 
 ### Starter roster
 
-[See the seven miniature models](docs/funtasy/gion-review/companions.png). [Pet records](scripts/pet_stats.gd) store species, attributes, health, learned skills and gear for each individual. Each new Beast Egg rolls once among five species. Saved eggs keep their result. Open **P → Skills** to find an eligible lesson. Visit [the named teacher](docs/foe-formulas/vale-pets.md#pet-teachers) to learn, upgrade or forget a skill. Each pet has a limited number of slots. Upgrading a skill uses its existing slot.
+[See the seven miniature models](docs/funtasy/gion-review/companions.png). [Pet records](scripts/pet_stats.gd) store species, attributes, health, learned skills and gear for each individual. Each new Beast Egg rolls once among five species. Saved eggs keep their result. Open **P → portrait → Skills** to find an eligible lesson. Visit [the named teacher](docs/foe-formulas/vale-pets.md#pet-teachers) to learn, upgrade or forget a skill. Each pet has a limited number of slots. Upgrading a skill uses its existing slot.
 
 | Species | Habitat in Gion | Example training options | Slots |
 | --- | --- | --- | ---: |
@@ -126,7 +126,7 @@ When adding a technique, assign its effect to an animation family and run [the r
 - **Start directly** with Play Gion.cmd or F6 on scenes/Gion.tscn. A new Rowan starts with a random Gion companion and uses the gion_preview subfolder of the project save directory. The preview resumes separately from normal slots. Saving and switching travelers restores access to the regular slots. Use F5 for the complete character and quest flow.
 - **Navigate** with the existing field controls. Ctrl+N opens the [numbered overview](docs/funtasy/Gion-guide.webp). Click a pin or its entry in the legend. Use the NPC Guide for the nine residents. The gold objective appears when you have an active quest. F2 hides the HUD.
 - **Test the field** at the healer (12), in the southwest meadow and on the grassy outskirts in every direction. Press **Ctrl+N** and click gold grass to walk there, or select an orange pet marker for a direct challenge. Cows and sheep are scenery. Defeat returns the traveler to the Town Center steps.
-- **Try the errands** by speaking to Stein, Angie or Katz. Deliver the message to Kirk, trade fruit with Mark or take rice to Lars. Return to the giver. These three optional routes pay 500 XP and 10 reputation, 300 XP and 10 reputation, or 500 XP and 100 coins respectively. These amounts use the default quest XP rate. Mika reports balances. Spend coins on Trader techniques or herbs at Sora’s stall in Bluebird Village. Each step and reward saves atomically in an optional Gion section. Older saves start with empty errands.
+- **Try the errands** by speaking to Stein, Angie or Katz. Deliver the message to Kirk, trade fruit with Mark or take rice to Lars. Return to the giver. These three optional routes pay 500 XP and 10 reputation, 300 XP and 10 reputation, or 500 XP and 100 coins respectively. These amounts use the default quest XP rate. Mika reports balances. Spend coins on Trader techniques or Wild Apples at Sora’s stall in Bluebird Village. Each step and reward saves atomically in an optional Gion section. Older saves start with empty errands.
 - **Scope** includes all 19 building interiors, the Newbie Dungeon and the existing Bluebird Village route. The five regional roads and Rainbow City service remain closed. Pin 23 still links to Bluebird for testing.
 
 ### Milestone 2 quests and loot
@@ -138,7 +138,7 @@ Open the [Quest Journal](docs/funtasy/milestone2/journal.png) with **J** or the 
 | Mika | Trouble in the Orchard | Defeat 2 Wood Rats | 36 XP, 45 coins, Orchard Ring |
 | Mika | Sparks in the Meadow | After the orchard, defeat 3 Fire Beetles | 54 XP, 60 coins, Clover Loop |
 | Lio | Thread for the Nets | Deliver 2 Silk Cocoons | 32 XP, 35 coins, Tide Charm |
-| Taro | Better Together | Clear a Gion encounter with a participating pet | 24 XP, 25 coins, 3 herbs |
+| Taro | Better Together | Clear a Gion encounter with a participating pet | 24 XP, 25 coins, 3 Wild Apples |
 | Taro | A Second Companion | After training, catch a pet and finish the battle as a Beastmaster or Beastlord | 24 XP, 25 coins, 3 × Capsule 1 |
 | Mika | A Lantern for Home | After Sparks, Nets and Better Together, deliver 2 Coal | 72 XP, 100 coins, Moon Charm |
 
@@ -159,7 +159,7 @@ Bring materials already in your inventory or follow the journal to their source.
 | Cinder Fox | Meat | Ember Signet | 3% |
 | Clover Hare | Peach | Clover Loop | 15% |
 
-Any class can wear the rings and necklaces in the [loot table](scripts/loot.gd). Every copy goes into inventory. Select an item to check its base price. **Gion Store #9**, **Mark in Gion** and **Sora in Bluebird Village** buy tradeable goods. Sora pays more for Field Herbs if you know Bargaining.
+Any class can wear the rings and necklaces in the [loot table](scripts/loot.gd). Every copy goes into inventory. Select an item to check its base price. **Gion Store #9**, **Mark in Gion** and **Sora in Bluebird Village** buy tradeable goods. Sora pays more for Wild Apples if you know Bargaining.
 
 The [vendor](scripts/vendor.gd) lists base prices of 1 to 1,000 coins per item. Vendors pay 12 coins for an Uncommon accessory, 30 for Rare, 75 for Epic or 180 for Legendary. Crafted goods use the value of their ingredients plus a bonus based on recipe level, up to the cap. Custom items and capsules sell for half the purchase price, rounded down and limited to the same range.
 
@@ -196,7 +196,7 @@ Every four seconds, a successful cycle turns the listed materials into one item.
 
 Press **I** to search Inventory. Gathered materials, battle drops and crafted items share the same bag as equipment and supplies. The bag starts with four pages of 15 slots and gains another page when needed. Each stack holds up to 40 units of the same item. The 41st goes into another slot. Each piece of gear, including a second copy of a crafted item, occupies a separate slot.
 
-Recipes count ingredients across all slots. Choose **Inventory** on a recipe to find the finished item or the first ingredient you have. Select a slot to eat cooked meals for HP and food, use remedies for HP or drink brews for MP. Stat tonics and special foods grant timed effects. Vinegar is a crafting ingredient. Some recipes can roll extra maximum HP or MP. Compare individual pieces in Inventory and equip crafted gear directly from its slot. Unequipping returns it to inventory.
+Recipes count ingredients across all slots. Choose **Inventory** on a recipe to find the finished item or the first ingredient you have. Right-click apples, peaches or cooked meals for HP and food, use remedies for HP or drink brews for MP. Stat tonics and special foods grant timed effects. Vinegar is a crafting ingredient. Some recipes can roll extra maximum HP or MP. Compare individual pieces in Inventory and equip crafted gear directly from its slot. Unequipping returns it to inventory.
 
 ### Layout and verification
 
@@ -277,7 +277,7 @@ On smaller displays the menu explains when available space limits a choice. The 
 - **Minimap** shows the area, current coordinates, facing, route and objective. Select Map to enlarge it and click a pin to walk there.
 - **Chat** sits above the nine shortcuts. The sliders button opens the background mask and separate filters for Local, Whisper, Party, Guild and System messages. Use the channel selector beside it. For a whisper, type the name in the lower field and press Enter, then type the message above.
 - **Bottom left** opens Attributes, Work Skills, Pets, Friends, Inventory, Map, Emotes, Motions and Settings in that order. Settings includes encounter rates, Display, nameplates, the objective shortcut, NPC guide, chat options and traveler switching.
-- **Bottom right** has eight initially empty slots per bar. The blue book opens Class Skills. Use the two portraits next to it to switch between traveler and pet. Click an empty slot to assign a command. Click a filled slot or press **1–8** to use it. Right-click to change or clear it. The bars carry into battle. Attacks still need a target. The active actor’s bar appears automatically during combat. Pet and traveler actions are chosen afresh each round. Changes made during battle save when you return to the field.
+- **Bottom right** has eight initially empty slots per bar. Open Class Skills from the bottom of Attributes or press **Ctrl+X**. Use the smile and paw above the bar to switch between traveler and pet. Click an empty slot to assign a command. Click a filled slot or press **1–8** to use it. Right-click to clear it. The bars carry into battle. Attacks still need a target. The active actor’s bar appears automatically during combat. Pet and traveler actions are chosen afresh each round. Changes made during battle save when you return to the field.
 
 ### Testing local delivery
 
@@ -354,13 +354,13 @@ The two answer columns are independent. The random outfit is chosen once when th
 | Esc | Close the current dialog or panel, then open the traveler switcher. |
 | Alt+Enter | Toggle fullscreen and restore the previous window. |
 | F2 | Hide or restore the field HUD and nameplates. The Working title and Stop button stay visible during work. |
-| F5 through F12 | Inventory, Pet List, map, herb, egg, local chat, wave and status. |
+| F5 through F12 | Inventory, Pet List, map, inventory, egg, local chat, wave and status. |
 | Drag a title bar | Reposition a window. Click to bring it forward. Esc closes the front window. |
 | Enter | Focus chat or send to the selected channel. Text editing takes priority over game shortcuts. |
 
 ### Pet growth and functions
 
-Press **P**. Click a portrait for the [close view](docs/funtasy/field/close-view.webp). Use the icons on a row to assign Arms, Armor, Magic, Soul or Rest directly. **Stats** opens a detail sheet and **Functions** explains each requirement. One pet can hold each role. Replacing the holder lets it rest. **Call** returns that pet to Combat.
+Press **P** and select a portrait for stats, naming, favorites, skills and equipment. Use the magnifier for a [close view](docs/funtasy/field/close-view.webp). Pick a role icon to review requirements, then choose Combat, Arms, Armor, Magic, Soul or Rest. Each role has one holder.
 
 | Function | Bond required | Effect |
 | --- | ---: | --- |
@@ -370,9 +370,9 @@ Press **P**. Click a portrait for the [close view](docs/funtasy/field/close-view
 | Magic | 60 | Boost spell power using pet INT and the spell element. |
 | Soul | 80 | Add INT-based spell resistance and field MP recovery. The timer runs for up to 3,600 field seconds. |
 
-Hatches and normal captures begin at 30 Bond. Walking, victories and upkeep contribute fractional Bond. The active pets at the end of the battle receive training XP. **Care** offers naming, favorites and feeding. **Compare** shows actual attributes and the probability of each result on seven independent rolls per level. See [pet formulas and battle measurements](docs/foe-formulas/vale-pets.md).
+Hatches and normal captures begin at 30 Bond. Walking, victories and upkeep contribute fractional Bond. The active pets at the end of the battle receive training XP. **Compare** shows actual attributes and the probability of each result on seven independent rolls per level. See [pet formulas and battle measurements](docs/foe-formulas/vale-pets.md).
 
-**P → Skills** lists learned moves first, followed by available lessons and future ranks. It shows the required pet level and the teacher’s location. Equipment and skills belong to one individual. **Stats → Heal** spends the owner’s MP. The **Accessories** tab lets you buy, equip and remove carpets and carts.
+**P → portrait → Skills** lists learned moves first, followed by available lessons and future ranks. It shows the required pet level and the teacher’s location. Equipment and skills belong to one individual. **Portrait → Heal** spends the owner’s MP. The **Accessories** tab lets you buy, equip and remove carpets and carts.
 
 ### Battles
 
@@ -384,9 +384,9 @@ One 25-second clock covers both actions. It sits above the traveler’s green HP
 | Defend · F7 | Halve incoming physical damage before armor for one round. Defending protects the actor who chose it. Use twice to hold back both actors. |
 | Spell | Diviners choose from Fire Bolt and learned battle spells. Other travelers can borrow an elemental spell through Magic. A Combat pet can cast its own spell on its turn. |
 | Skill | Choose a learned technique. F6 opens Skill for Soldiers, Journeymen and pets, or Spell for Diviners. |
-| Item | F8 uses a field herb for up to 18 HP. F9 selects Capsule 1. All carried capsule tiers can be selected from the inventory or bound to shortcuts. |
+| Item | F8 opens your battle inventory. F9 selects Capsule 1. All carried capsule tiers can be selected from the inventory or bound to shortcuts. |
 | Pet · F10 | Use the traveler’s action to call a different collected pet, then choose that pet’s move. Calling ends its support function once confirmed. Calling costs the pet’s level in traveler MP. Switching preserves current pet HP. |
-| Run · F11 | Queue an escape attempt, then choose the pet’s action if present. Success ends the fight immediately. Failure spends the traveler’s action and the pet and remaining units act normally. |
+| Run · F11 | Queue an escape attempt, then choose the pet’s action if present. On success, the runners disappear and the scene fades back to the field without a reward window. A failed attempt makes the traveler stumble and uses the traveler’s action and the pet and remaining units act normally. |
 
 **Esc** closes the active menu, cancels a targeting mode or undoes the traveler’s queued order. Each press backs up one step. **F12** focuses the same chat box used in the field. The log contains combat messages and chat, with the same channel and filter settings. The inventory and pet shortcuts open the battle versions. Field-only menus are unavailable in combat.
 

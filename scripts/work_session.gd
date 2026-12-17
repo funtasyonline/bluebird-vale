@@ -19,42 +19,52 @@ var detail: Label
 var progress: ProgressBar
 var stop_button: Button
 
-func setup(field, id: String, recipe: int) -> void:
+var timer_label: Label
+var history_label: Label
+var log_lines := PackedStringArray()
+
+func setup(field, id: String, recipe: int, icon := Callable()) -> void:
 	world = field
 	skill = id
 	index = recipe
 	item = Work.RECIPES[skill][index][0]
-	add_theme_stylebox_override("panel",S.frame("rim"))
-	size = Vector2(312,81)
+	add_theme_stylebox_override("panel",S.bevel("azure"))
+	size = Vector2(280,222)
 	get_viewport().size_changed.connect(_fit)
 	_fit()
-	heading = S.label(self,Rect2(10,3,212,22),"",14,S.GOLD,false,true)
-	tool_label = S.label(self,Rect2(10,24,216,18),Work.tool(skill,index),12,Color("#93efd0"))
-	detail = S.label(self,Rect2(10,42,216,18),"",12,S.CREAM)
+	S.titlebar(self,"Work in progress",stopped.emit)
+	var badge := S.plate(self,Rect2(11,34,49,49),"paper")
+	if icon.is_valid(): S.tex(badge,Rect2(4,4,41,41),icon.call(item))
+	heading = S.label(self,Rect2(67,33,202,22),"",14,S.GOLD,false,true)
+	tool_label = S.label(self,Rect2(67,57,202,20),Work.tool(skill,index),12,Color("#93efd0"))
+	var paper := S.plate(self,Rect2(10,90,260,80),"paper")
+	detail = S.label(paper,Rect2(10,3,240,23),"",13,S.INK,false,true)
 	detail.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	stop_button = S.button(self,Rect2(230,15,74,33),"Stop",stopped.emit,true)
+	history_label = S.label(paper,Rect2(10,26,240,48),"",11,S.INK)
+	timer_label = S.label(self,Rect2(12,174,168,18),"",12,S.CREAM)
+	stop_button = S.button(self,Rect2(189,177,80,34),"Stop",stopped.emit,true)
 	stop_button.tooltip_text = "Stop working and move again"
-	progress = Art.meter(self,Rect2(9,64,294,9),"green")
+	progress = Art.meter(self,Rect2(12,196,165,11),"green")
 	progress.step = 0
 	progress.max_value = Work.SECONDS
 	progress.value = 0
 	_status()
 
 func _fit() -> void:
-	# Leave the inventory tabs exposed at 800 × 600.
-	var width := get_viewport_rect().size.x
-	var x := minf(roundf((width-size.x)*.5),width-282-size.x)
-	position = Vector2(x,72 if width<880 else 66)
+	position = Vector2(18,clampf(get_viewport_rect().size.y*.32,82,236))
 
 func _status() -> void:
 	heading.text = "%s  ·  Lv. %d" % [Work.NAMES[skill],Work.level(world.profile,skill)]
-	if heading.get_minimum_size().x > 212: heading.add_theme_font_size_override("font_size",12)
+	if heading.get_minimum_size().x > 202: heading.add_theme_font_size_override("font_size",12)
 	detail.text = "+%d   %s" % [completed,item] if completed else item
+	history_label.text = "\n".join(log_lines) if completed else "Items go into your inventory."
+	timer_label.text = "Working…"
 	tooltip_text = "%s  ·  %d in inventory" % [item,world.profile.bag_count(item)]
 
 func _pause(reason: String) -> void:
 	# The traveler stays put until Stop even after running out of materials.
 	paused = true
+	timer_label.text = "Paused"
 	world.put_away_tools()
 	progress.value = 0
 	heading.text = "Paused  ·  Stop to move"
@@ -70,6 +80,7 @@ func advance(delta: float) -> void:
 		_complete_cycle()
 	if not paused:
 		progress.value = elapsed
+		timer_label.text = "Working%s   %d s" % [".".repeat(1+int(elapsed*3)%3),ceili(Work.SECONDS-elapsed)]
 		world.hero.work_time = elapsed
 
 func _complete_cycle() -> void:
@@ -80,6 +91,8 @@ func _complete_cycle() -> void:
 		updated.emit(p.error_message)
 		return
 	completed += 1
+	log_lines.insert(0,"+1 %s    ·    +%d XP" % [item,Work.gain(skill)])
+	if log_lines.size() > 3: log_lines.resize(3)
 	_status()
 	var message := "%s  × 1   ·   %d in inventory" % [item,p.bag_count(item)]
 	var level := Work.level(p,skill)

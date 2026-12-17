@@ -146,7 +146,8 @@ const ROAD_MARGIN := 3.0
 const LANDING_RADIUS := 8.0
 static var _wild: Image
 static var wild_overlay: ImageTexture
-const MIRRORED := [1,6,7,13,14,19]
+# Doors face the approach from the square, including the eastern shops.
+const MIRRORED := [3,5,6,11,12,13,17,18,19]
 const DOOR_OFFSET_RATIO := {
 	"leaf":.22, "rose":.22, "moss":.21, "acorn":.23, "willow":.22,
 	"butcher":.03, "farm":-.03, "tailor":.02, "tavern":.05,
@@ -156,9 +157,9 @@ const DOOR_OFFSET_RATIO := {
 # Offset the building, collision and click area together. Keep the map pin
 # and arrival coordinates fixed, including on the return trip from a room.
 const FRONT_OFFSETS := {
-	1:Vector2(6,0), 2:Vector2(-4,0), 7:Vector2(5,0), 8:Vector2(0,-4),
-	10:Vector2(-2,0), 11:Vector2(-4,0), 12:Vector2(-4,0), 13:Vector2(5,0),
-	17:Vector2(-6,0), 18:Vector2(1,0), 19:Vector2(5,0)
+	1:Vector2(-6,0), 2:Vector2(-6,0), 6:Vector2(6,0), 7:Vector2(-6,0), 8:Vector2(0,-4),
+	10:Vector2(-2,0), 11:Vector2(5,0), 12:Vector2(5,0), 13:Vector2(6,0),
+	17:Vector2(6,0), 18:Vector2(6,0), 19:Vector2(6,0)
 }
 # Trunks stand on the verge, with room for the canopy above each one.
 const CANOPIES := [

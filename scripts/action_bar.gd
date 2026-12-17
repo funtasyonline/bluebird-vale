@@ -8,7 +8,7 @@ const SkillBook = preload("res://scripts/skill_book.gd")
 const SkillIcons = preload("res://scripts/skill_icons.gd")
 const SkillDrag = preload("res://scripts/skill_drag.gd")
 const SEAL_LOCKED := "Hatch your Beast Egg first."
-const NAMES = {"pet_skill":"Pet skill","pet_spell":"Pet spell","Assist":"Attack","Guard":"Defend","herb":"Field herb","bag":"Inventory","book":"Pet list"}
+const NAMES = {"pet_skill":"Pet skill","pet_spell":"Pet spell","Assist":"Attack","Guard":"Defend","bag":"Inventory","book":"Pet list"}
 const ICONS = {"pet_skill":"skills","pet_spell":"magic","wave":"motions","Assist":"strike","Guard":"guard"}
 var profile: Data
 var bar := 0
@@ -33,11 +33,15 @@ func build(p: Data,in_battle := false) -> void:
 		b.gui_input.connect(func(event):
 			if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_RIGHT:
 				b.accept_event()
-				configure(i)
+				if locked: return
+				if profile.bindings[bar][i] == "":
+					close_picker()
+				else:
+					assign("",i)
 		)
 		slots.append(b)
 	for i in 2:
-		tabs.append(Art.keycap(self,Rect2(293+i*38,-32,35,30),["status","book"][i],["Traveler skills","Pet skills"][i],switch.bind(i)))
+		tabs.append(Art.keycap(self,Rect2(277+i*26,-26,25,24),["traveler_face","paw"][i],["Traveler skills","Pet skills"][i],switch.bind(i)))
 	refresh()
 
 func _accept_skill(_position: Vector2, data: Variant) -> bool:
@@ -74,7 +78,7 @@ func _face(b: Button, id: String) -> void:
 
 func refresh() -> void:
 	for i in 2:
-		tabs[i].add_theme_stylebox_override("normal",Art.face("gold" if i==bar else "rim"))
+		tabs[i].add_theme_stylebox_override("normal",S.box(Color("2264a0"),Color("82deff"),8,2) if i==bar else Art.face("rim"))
 		tabs[i].self_modulate = Color.WHITE if i==bar else Color("#d0b388")
 	for i in 8:
 		var b := slots[i]
@@ -99,7 +103,7 @@ func refresh() -> void:
 		b.accessibility_name = "%s %d · %s" % [side,i+1,description]
 		b.accessibility_description = _details(id) if id.begins_with("cast:") else ""
 		if blocked: b.accessibility_description = SEAL_LOCKED
-		b.tooltip_text = b.accessibility_name + ("\n"+b.accessibility_description if b.accessibility_description else "") + ("\nRight-click to reassign or clear." if id else "")
+		b.tooltip_text = b.accessibility_name + ("\n"+b.accessibility_description if b.accessibility_description else "") + ("\nRight-click to clear." if id else "")
 
 func _details(id: String) -> String:
 	var row := Data.Skills.get_skill(id.substr(5))
@@ -173,7 +177,7 @@ func configure(index: int) -> void:
 	if bar == 0 and (profile.testing_skills() or not (battle and profile.job == "Diviner" and profile.specialization == "")):
 		commands.append("Class skills")
 	var rows := ceili(commands.size()/2.0)
-	var height := 63 + 27 * mini(rows,10)
+	var height := 35 + 27 * mini(rows,10)
 	picker = S.plate(self,Rect2(59,-height-41,304,height),"indigo")
 	picker.z_index = 3
 	S.titlebar(picker,"%s slot %d" % ["Pet" if bar else "Traveler",index+1],close_picker,false)
@@ -202,7 +206,6 @@ func configure(index: int) -> void:
 		if id == "skill": SkillDrag.attach(b,profile,{"action":id,"name":_name(id)})
 		if id in ["skill","guard","strike"]: b.tooltip_text = "Battle command"
 		if id in Data.CAPSULES: b.tooltip_text = profile.item_note(id)
-	S.button(picker,Rect2(83,height-30,138,24),"Clear slot",assign.bind(""),true)
 
 func _class_picker(page := 0) -> void:
 	var rows := []
@@ -224,10 +227,9 @@ func _class_picker(page := 0) -> void:
 		_picker_row(picker,Rect2(8,29+29*(i%8),288,27),rows[i])
 	S.button(picker,Rect2(8,height-30,54,24),"‹",_class_picker.bind(page-1)).disabled = page == 0
 	S.button(picker,Rect2(242,height-30,54,24),"›",_class_picker.bind(page+1)).disabled = page == pages-1
-	S.button(picker,Rect2(71,height-30,162,24),"Clear slot",assign.bind(""),true)
 
 func _testing_picker(rows: Array) -> void:
-	picker.size.y = 326
+	picker.size.y = 298
 	picker.position.y = -picker.size.y-41
 	S.titlebar(picker,"Class skills   ·   Test mode",close_picker,false)
 	var scroll := ScrollContainer.new()
@@ -245,7 +247,6 @@ func _testing_picker(rows: Array) -> void:
 		b.focus_mode = Control.FOCUS_ALL
 		buttons.append(b)
 	SkillBook.add_search(picker,scroll,rows,buttons)
-	S.button(picker,Rect2(71,296,162,24),"Clear slot",assign.bind(""),true)
 
 func _picker_row(parent: Control, rect: Rect2, row: Dictionary) -> Button:
 	var id: String = "cast:"+row.id
@@ -262,7 +263,7 @@ func assign(id: String, destination := -1) -> void:
 	var index := editing if destination == -1 else destination
 	if not profile.assign_slot(bar,index,id,not battle):
 		notice.emit(profile.error_message)
-	elif destination != -1:
+	elif destination != -1 and id != "":
 		notice.emit("Traveler slot %d  ·  %s" % [index+1,_name(id)])
 	close_picker()
 	refresh()

@@ -185,20 +185,7 @@ const RECIPES := {
 	"regeneratex": "gold soul plus",
 	"regen_party": "red soul soul"
 }
-const ENAMEL := {
-	"Water":["f9fdff","b8ddf6","7190da"],
-	"Wood":["fcffce","b9dc85","668b55"],
-	"Earth":["fff3d0","e8c39c","ad7450"],
-	"Fire":["fffbcb","ffb780","d45239"],
-	"Light":["ffffed","ffebac","d8984c"],
-	"Dark":["ffe0db","ce96c7","774579"],
-	"Metal":["fff6b9","ffda50","cd8322"],
-	"Study":["cbe8ff","89b4dc","4464ab"],
-	"Rose":["ffce91","f86b5c","a62a49"],
-	"":["fff2ba","e4bc73","995037"]
-}
 static var textures := {}
-static var faces := {}
 
 static func texture(id: String) -> Texture2D:
 	if id not in RECIPES: return null
@@ -210,29 +197,8 @@ static func place(parent: Control, rect: Rect2, id: String) -> TextureRect:
 	var icon := texture(id)
 	return S.tex(parent,rect,icon) if icon else null
 
-static func button_face(row: Dictionary, state: String) -> StyleBox:
-	var school: String = row.get("element","")
-	if row.get("kind","") == "passive": school = "Study"
-	if row.get("id","") in ["prayer","innocent"]: school = "Rose"
-	var key := school + "/" + state
-	if not faces.has(key):
-		var colors: Array = ENAMEL.get(school,ENAMEL[""])
-		var pressed := state == "pressed"
-		var defs := Art.gradient("plate",colors[0],colors[1],colors[2])
-		defs += Art.gradient("brass","ffefb8","ecaf58","955029")
-		var face := '<rect x="1" y="1" width="62" height="62" rx="7" fill="url(#brass)" stroke="#422337" stroke-width="2"/>'
-		face += '<rect x="5" y="5" width="54" height="54" rx="4" fill="url(#plate)" stroke="#633423" stroke-width="2"/>'
-		if pressed:
-			face += '<rect x="5" y="5" width="54" height="54" rx="4" fill="#42142b" fill-opacity=".26" stroke="#4f2726" stroke-width="4"/>'
-		else:
-			face += '<path d="M8 44V9H56" fill="none" stroke="#fff9da" stroke-width="3" stroke-opacity=".75"/>'
-		if state == "hover":
-			face += '<rect x="3" y="3" width="58" height="58" rx="5" fill="#fff3ac" fill-opacity=".3" stroke="#fffad3" stroke-width="4"/>'
-		var box := StyleBoxTexture.new()
-		box.texture = Art.raster(defs,face)
-		box.set_content_margin_all(0)
-		faces[key] = box
-	return faces[key]
+static func button_face(_row: Dictionary, state: String) -> StyleBox:
+	return S.frame({"hover":"sky","pressed":"amber"}.get(state,"slot"))
 
 static func mount(b: Button, row: Dictionary) -> void:
 	for state in ["normal","hover","pressed"]:

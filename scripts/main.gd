@@ -18,7 +18,7 @@ const Store = preload("res://scripts/gion_store.gd")
 const Vendor = preload("res://scripts/vendor.gd")
 const Journal = preload("res://scripts/quest_journal.gd")
 const NpcInteraction = preload("res://scripts/npc_interaction.gd")
-const FIELD_KEYS = ["bag","book","map","herb","egg","chat","smile","money"]
+const FIELD_KEYS = ["bag","book","map","bag","egg","chat","smile","money"]
 const CTRL_KEYS = {KEY_Z:"status",KEY_X:"work",KEY_C:"book",KEY_B:"bag",KEY_N:"map"}
 var ui := CanvasLayer.new()
 var battle_fade := preload("res://scripts/battle_fade.gd").new()
@@ -139,7 +139,7 @@ func _build_area() -> void:
 		log_line(message)
 		hud.panels.refresh())
 	world.found_herb.connect(func():
-		_changed("Picking · Found a field herb.")
+		_changed("Picking · Found a Wild Apple.")
 		hud.panels.refresh())
 	world.invalid_ground.connect(log_line.bind("Choose open ground."))
 	hud=Hud.new()
@@ -235,7 +235,7 @@ func _process(delta: float) -> void:
 			if praying and not profile.prayer_ticks: log_line("Prayer complete · %d MP" % profile.mp)
 		if profile.satiety!=before or profile.hp != previous_hp:
 			hud.refresh()
-			if profile.satiety!=before and profile.satiety in [20,0]: log_line("Eat food from your inventory to recover HP over time.")
+			if profile.satiety!=before and profile.satiety in [20,0]: log_line("Right-click food in your inventory to recover HP over time.")
 		if profile.minutes%60<tick: save()
 	_elapsed+=delta
 	if _elapsed>=0.24:
@@ -266,8 +266,11 @@ func _work_book(skill := "", index := 0) -> void:
 	_open_modal()
 	var book := WorkBook.new()
 	book.item_icon = hud.panels.item_icon
-	S.place(modal,book,Rect2(((modal.size-WorkBook.WINDOW)*.5).round(),WorkBook.WINDOW))
-	book.set_anchors_preset(Control.PRESET_CENTER)
+	S.place(modal,book,Rect2(Vector2.ZERO,WorkBook.WINDOW))
+	var fit_book := func():
+		book.position = Vector2(minf(34.,maxf(0.,modal.size.x-WorkBook.SPAN)),roundf((modal.size.y-book.size.y)*.42))
+	modal.resized.connect(fit_book)
+	fit_book.call()
 	book.closed.connect(close_modal)
 	book.walk.connect(_walk_to_work)
 	book.start.connect(_start_work)
@@ -315,7 +318,7 @@ func _start_work(skill: String, index: int) -> void:
 		log_line(message)
 		hud.panels.refresh_inventory()
 	)
-	work_session.setup(world,skill,index)
+	work_session.setup(world,skill,index,hud.panels.item_icon)
 	log_line("%s   ·   %s   ·   Press Stop to move." % [Work.NAMES[skill],work_session.item])
 
 func _stop_work() -> void:
@@ -423,9 +426,9 @@ func interact(key: String) -> void:
 			elif key=="keeper":
 				profile.rest()
 				cue.cue("heal")
-				_changed("Ivo restored your HP, MP, meals, herbs and capsules.")
+				_changed("Ivo restored your HP, MP, Wild Apples and capsules.")
 				hud.panels.refresh()
-				if save(): dialog(info.title,"You and your companion are ready for the road. I’ve packed meals, herbs and capsules, too.","Thanks",close_modal,"keeper")
+				if save(): dialog(info.title,"You and your companion are ready for the road. I’ve packed Wild Apples and capsules, too.","Thanks",close_modal,"keeper")
 			else: dialog(info.title,Areas.TALK[key],"Continue",close_modal,key if world.units[key] is Actor else "")
 
 func _pet_lesson(teacher: String) -> void:
@@ -571,7 +574,7 @@ func _vendor(key: String) -> void:
 	)
 
 func _herb_shop() -> void:
-	dialog("Sora   ·   Field herbs", "%d coins    •    %d herbs\nKeep three herbs for the road. I’ll buy any extras." % [profile.gion_coins,profile.herbs], "Close", close_modal)
+	dialog("Sora   ·   Wild Apples", "%d coins    •    %d Wild Apples\nKeep three apples for the road. I’ll buy any extras." % [profile.gion_coins,profile.herbs], "Close", close_modal)
 	var card := modal.get_child(0)
 	card.get_node("Dialogue").size.y = 60
 	S.button(card, Rect2(25,127,212,31),"Sell items",_vendor.bind("market"))
@@ -581,7 +584,7 @@ func _herb_shop() -> void:
 
 func _trade(buying: bool) -> void:
 	if not profile.trade_herb(buying,world.area):
-		dialog("Field herbs",profile.error_message,"Return to Sora",_herb_shop)
+		dialog("Wild Apples",profile.error_message,"Return to Sora",_herb_shop)
 		return
 	_changed()
 	hud.panels.refresh()
@@ -891,9 +894,6 @@ func dispatch(key: String) -> void:
 	match key:
 		"display": _open_display()
 		"work_skills": _work_book()
-		"eat":
-			if profile.eat(): _changed("Ate a meal. Satiety is now %d%%." % profile.satiety)
-			else: log_line(profile.error_message)
 		"map": hud.set_map((hud.mode+1)%3)
 		"quick_map": hud.set_map(0 if hud.mode==2 else 2)
 		"guide": hud.toggle_guide()
@@ -905,7 +905,7 @@ func dispatch(key: String) -> void:
 		"bag","book","work","status","collection":
 			hud.close_guide()
 			hud.panels.toggle(key)
-		"egg","herb","stone","capsule_2","capsule_3": hud.panels.show_item(key)
+		"egg","stone","capsule_2","capsule_3": hud.panels.show_item(key)
 		"money": hud.panels.toggle("status")
 		"smile","wave": dispatch("show:Wave")
 		"strike","skill","guard": log_line("Use this command in a battle.")
@@ -952,7 +952,7 @@ func _show_battle(species: String, extra_levels := 0) -> void:
 func return_from_battle() -> void:
 	if battle_fade.visible or not arena or arena.busy or arena.fight.outcome.is_empty(): return
 	var result:=arena.fight
-	var show_receipt:=arena.returning
+	var show_receipt:=arena.returning and result.outcome!="Escaped"
 	await battle_fade.play(_show_field,0.,false)
 	if not show_receipt:
 		world.freeze(false)

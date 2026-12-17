@@ -74,6 +74,7 @@ func run() -> void:
 		var im:=root.get_texture().get_image()
 		check(im.save_webp(shots.path_join("Gion-guide.webp"),true,.91)==OK,"Map guide")
 	var overview=game.hud.map_view
+	check(not overview._show_pin("host") and overview._show_pin("gion_12"),"Hide NPC dots but keep numbered building routes")
 	for i in 25:
 		var click:=InputEventMouseButton.new()
 		click.pressed=true

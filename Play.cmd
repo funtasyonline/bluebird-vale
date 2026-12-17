@@ -2,6 +2,10 @@
 setlocal
 set "ENGINE=%GODOT_BIN%"
 if defined ENGINE if exist "%ENGINE%" goto play
+if exist "%APPDATA%\Microsoft\Windows\Start Menu\Programs\GODOT.exe" (
+    set "ENGINE=%APPDATA%\Microsoft\Windows\Start Menu\Programs\GODOT.exe"
+    goto play
+)
 for %%G in (godot.exe godot4.exe) do (
     if not "%%~$PATH:G"=="" (
         set "ENGINE=%%~$PATH:G"

@@ -356,8 +356,13 @@ func _dungeon() -> void:
 	for pos in [Vector2(27,24),Vector2(112,45),Vector2(177,19),Vector2(40,76),Vector2(86,121),Vector2(106,207)]:
 		_add("lamp",pos.x*12,pos.y*12,44,Vector2(28,24))
 
+static func _village_mirrored(room: Dictionary) -> bool:
+	# Face the cottages and workshops on the east bank toward the square.
+	return room.base.x > 1350
+
 static func _village_door(room: Dictionary) -> Vector2:
-	return room.base + Vector2(roundf(room.width*VILLAGE_DOOR_OFFSET[room.model]),0)
+	var side := -1 if _village_mirrored(room) else 1
+	return room.base + Vector2(roundf(room.width*VILLAGE_DOOR_OFFSET[room.model])*side,0)
 
 func _village() -> void:
 	bounds = Vector2(4176,1800)
@@ -369,7 +374,7 @@ func _village() -> void:
 		var room: Dictionary = VILLAGE_ROOMS[key]
 		var door := _village_door(room)
 		_point(key,room.title,door,Vector2(112,120),VILLAGE_RETURN,"door")
-		_building(key,room.model,room.base,room.width,room.footprint,door)
+		_building(key,room.model,room.base,room.width,room.footprint,door,_village_mirrored(room))
 	_point("fox","Cinder Fox",Vector2(3264,876),Vector2(56,45),Vector2(-48,0),"wild")
 	_point("hare","Clover Hare",Vector2(3648,1032),Vector2(48,43),Vector2(-48,0),"wild")
 	_add("fountain",1344,888,156,Vector2(142,76))
@@ -387,7 +392,7 @@ func _village() -> void:
 	for i in 3:
 		_add("fence",298+84*i,1092,92,Vector2(83,26))
 		_add("fence",1710+84*i,1032,92,Vector2(83,26))
-	for x in [430,783,1600,1800,2050,2160]:
+	for x in [430,783,1508,1800,2050,2312]:
 		_add("bush",x,757 if x<800 else 730,80,Vector2(57,24))
 	for pos in [Vector2(293,723),Vector2(317,1140),Vector2(708,1300),Vector2(946,550),Vector2(1216,708),Vector2(1860,748),Vector2(1940,1354),Vector2(1480,1439),Vector2(2304,1197),Vector2(2904,684),Vector2(2796,1248),Vector2(3096,1404),Vector2(3840,1404),Vector2(3696,552),Vector2(3960,816)]:
 		_add("cherry" if int(pos.x)%3 else "oak",pos.x,pos.y,230,Vector2(63,50))

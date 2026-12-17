@@ -40,13 +40,15 @@ func run() -> void:
 		for gear in panels._gear_buttons.values():
 			check(not gear.get_global_rect().intersects(button.get_global_rect()),"No overlap with equipment")
 	var herb: Button = panels.bag_grid.get_child(p.bag_slots.herb)
-	check("Base price  10 coins" in herb.tooltip_text and "reserve" in herb.tooltip_text,"Show herb value and healer reserve")
+	check("Base price  10 coins" in herb.tooltip_text and "reserve" in herb.tooltip_text,"Show Wild Apple value and healer reserve")
 	var weapon: Button = panels._gear_buttons.weapon
 	check("Base price" in weapon.tooltip_text and "Bound" in weapon.tooltip_text,"Price the equipped starter weapon without offering to sell it")
 	var second := p.roster[1]
 	var first := p.pet
 	var portrait: Button = book.find_child("Inspect_"+second,true,false)
 	await click_control(portrait.get_parent().get_node("Role_arms"))
+	check(panels.showing_functions and p.pet==first,"Preview roles without spending MP")
+	press(book,"Arms")
 	check(p.active_pet("arms")==second and p.pet==first,"Equip from roster with one click")
 	panels.select_item("capsule_2")
 	var capsule: Button = panels.bag_grid.get_child(p.bag_slots.capsule_2)
@@ -55,12 +57,14 @@ func run() -> void:
 	for label in bag.find_children("*","Label",true,false):
 		if label.text == "Base price  125 coins" and label.is_visible_in_tree(): price = label
 	check(price != null and not price.get_global_rect().intersects(panels.item_action.get_global_rect()),"Show base price beside the item action at 800 × 600")
+	await click_control(book.find_child("Inspect_"+second,true,false))
 	await shot("inventory-roster")
-	await click_control(book.find_child("Inspect_"+first,true,false))
+	await click_control(book.find_child("Closeup_"+first,true,false))
 	check(book.has_node("PetCloseup"),"Open close view")
 	await shot("close-view")
 	await tap(KEY_ESCAPE)
 	await click_control(book.find_child("Inspect_"+second,true,false).get_parent().get_node("Role_magic"))
+	press(book,"Magic")
 	check(p.active_pet("magic")==second and p.active_pet("arms")=="","Change roles directly")
 	await shot("inventory-orb")
 	await tap(KEY_P)
@@ -95,7 +99,7 @@ func run() -> void:
 			fx.free()
 	a.fight.enemy_hp = 1
 	await click_control(a.commands[4])
-	check(a.command_menu.choices.size() == 4,"Three capsules in inventory alongside herb")
+	check(a.command_menu.choices.size() == 3,"Only carried capsules in battle inventory")
 	await shot("items")
 	await tap(KEY_ESCAPE)
 	a.fight.rng.seed = 13

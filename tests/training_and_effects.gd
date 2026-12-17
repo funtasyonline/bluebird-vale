@@ -49,7 +49,7 @@ func run() -> void:
 	mouse.position = game.world.get_global_transform_with_canvas()*game.world.area.points.mentor.pos
 	game.world._unhandled_input(mouse)
 	check(game.world.hero.facing==2 and game.world.path.is_empty() and not game.modal,"Turn toward NPC without interacting")
-	check(game.hud.conversation.icons.size()==9 and game.hud.skills.visible,"Nine field controls plus class book")
+	check(game.hud.conversation.icons.size()==9 and game.hud.bar.tabs.size()==2,"Nine field controls and two shortcut bars")
 	game.world.relocate(game.world.area.points.earth_slime.landing)
 	game.encounter_size = 3
 	await game.start_battle("earth_slime")

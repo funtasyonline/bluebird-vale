@@ -332,9 +332,6 @@ func unavailable(action: String, target := -1) -> String:
 		"skill","magic":
 			if action == "magic" and borrowed_spell() == "": return "Assign a pet to Magic first."
 			if profile.mp<_basic_cost(): return "Need %d MP. You have %d." % [SKILL_COST,profile.mp]
-		"herb":
-			if profile.herbs<=0: return "No field herbs left."
-			if profile.hp>=profile.max_hp(): return "Your HP is already full."
 		"seal","capsule_2","capsule_3": return capsule_error(action,target)
 		"attack","guard","flee","timeout": pass
 		_: return "Unknown command."
@@ -498,9 +495,9 @@ func resolve(action: String, pet_action := "", target := 0, pet_target := 0) -> 
 			last_roll = rng.randi_range(1,100)
 			if last_roll<=escape_chance():
 				outcome = "Escaped"
-				note("hero","hero","You escaped safely.","Escaped")
+				note("hero","hero","You escaped safely.","Escaped","escape")
 				return true
-			note("hero","hero","Could not escape this round.","Run failed","miss")
+			note("hero","hero","Could not escape this round.","Run failed","stumble")
 		"seal","capsule_2","capsule_3":
 			var e := enemies[target]
 			var success := F.chance(rng,capture_chance(target))
@@ -517,9 +514,6 @@ func resolve(action: String, pet_action := "", target := 0, pet_target := 0) -> 
 				note("hero",e.key,"Captured %s."%name_of(target),"Sealed","seal")
 			else:
 				note("hero",e.key,name_of(target) + " broke free.","Resisted","miss")
-		"herb":
-			var heal := profile.use_herb()
-			note("hero","hero","Field herb restored %d HP."%heal,"+%d"%heal)
 		"guard":
 			# Battle.cs:5082 uses a one-round, 50% physical reduction.
 			grant("hero","defend",1)
@@ -820,7 +814,7 @@ func _reward() -> void:
 	var luck: int = profile.stats()[4]
 	if not drops.is_empty() and Data.Loot.herb_roll(rng,luck,collector):
 		drops.append(Data.Loot.grant(profile,"herb"))
-		note("hero","hero","Found a field herb in the clover.")
+		note("hero","hero","Found a Wild Apple in the clover.")
 	coins_awarded = profile.gion_coins - before_coins
 	var journal := Data.Quests.cleared(profile,enemies,counts,participants,captured_ids)
 	quest_updates.append_array(journal.lines)

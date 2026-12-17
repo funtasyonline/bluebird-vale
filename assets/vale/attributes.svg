@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 128 128">
+<defs>
+ <linearGradient id="gold" x1="0.26" y1="0" x2="0.64" y2="1">
+  <stop stop-color="#fff5a8"/><stop offset=".26" stop-color="#ffdb5a"/><stop offset=".52" stop-color="#eca02a"/><stop offset=".66" stop-color="#ffcf4a"/><stop offset="1" stop-color="#d87c12"/>
+ </linearGradient>
+ <linearGradient id="rim" x1=".15" y1=".06" x2=".87" y2=".9">
+  <stop stop-color="#fffddf"/><stop offset=".35" stop-color="#ffe582"/><stop offset=".68" stop-color="#ffc33f"/><stop offset="1" stop-color="#ffd663"/>
+ </linearGradient>
+ <linearGradient id="light" x1=".12" y1=".2" x2=".94" y2=".74">
+  <stop stop-color="#fffde2"/><stop offset="1" stop-color="#fff3a1" stop-opacity="0"/>
+ </linearGradient>
+<linearGradient id="yellow" x1=".27" y1="0" x2=".63" y2="1">
+ <stop stop-color="#fffacf"/><stop offset=".26" stop-color="#fff56c"/><stop offset=".53" stop-color="#ffdf17"/><stop offset=".85" stop-color="#ffb40e"/><stop offset="1" stop-color="#f0920b"/>
+</linearGradient>
+<linearGradient id="bevel" x1="0" y1=".28" x2=".5" y2="1">
+ <stop stop-color="#fffaaf"/><stop offset=".45" stop-color="#ffdb51"/><stop offset=".8" stop-color="#d3781c"/><stop offset="1" stop-color="#ffb42d"/>
+</linearGradient></defs>
+<g stroke-linejoin="round" stroke-linecap="round">
+ <path fill="url(#bevel)" stroke="#331927" stroke-width="5" d="M49 6H79Q86 6 86 13V42H115Q122 42 122 49V79Q122 86 115 86H86V115Q86 122 79 122H49Q42 122 42 115V86H13Q6 86 6 79V49Q6 42 13 42H42V13Q42 6 49 6Z"/>
+ <path fill="url(#yellow)" stroke="#a35b16" stroke-width="3" d="M50 14H78V49H114V77H78V113H50V77H14V49H50Z"/>
+ <path d="M15 51H51L56 56H21Z M52 50V16H76L70 22H58V44Z" fill="#ffffc2"/>
+ <path d="M76 49V16L70 23V55L105 55L111 51H76Z" fill="#f6aa10"/>
+ <path fill="#dc7611" opacity=".75" d="M14 76L21 69H56L51 76Z M51 112L58 105H70V69H106L113 76H77V112Z"/>
+ <path d="M55 34V20H67M19 55H32" stroke="#fffef1" stroke-width="4" fill="none"/>
+</g></svg>

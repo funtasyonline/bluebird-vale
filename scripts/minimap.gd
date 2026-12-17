@@ -12,6 +12,12 @@ var overview := false
 var work_labels := {}
 var dungeon_rows := {}
 
+func _show_pin(key: String) -> bool:
+	# The dungeon's numbered healer is a milestone in its own legend.
+	var kind: String = world.area.points[key].kind
+	if kind == "npc": return overview and world.area.id == "dungeon" and key == "naco"
+	return kind != "wild"
+
 func _draw() -> void:
 	if not is_instance_valid(world): return
 	var area: Areas = world.area
@@ -47,7 +53,7 @@ func _draw() -> void:
 	if overview and area.id == "dungeon": _dungeon_key(goal)
 	for key in area.points:
 		var point: Dictionary = area.points[key]
-		if point.kind == "wild": continue
+		if not _show_pin(key): continue
 		var at: Vector2 = origin+point.pos*scale_factor
 		if overview and area.id == "dungeon":
 			_dungeon_pin(at,key,key==goal)
@@ -197,7 +203,7 @@ func _gui_input(event: InputEvent) -> void:
 	var best := 15.0
 	var key := ""
 	for id in world.area.points:
-		if world.area.points[id].kind == "wild": continue
+		if not _show_pin(id): continue
 		var distance: float = (origin+world.area.points[id].pos*scale_factor).distance_to(event.position)
 		if distance<best:
 			key=id

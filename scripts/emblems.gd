@@ -1,6 +1,10 @@
 extends RefCounted
 ## Original 64-unit silhouettes. Each layer is the body, an optional inset and a glint.
 const SHAPES := {
+	"fish": ["M17 29Q28 10 42 17L48 10 51 21Q61 26 59 34Q53 46 35 46L24 53 24 44Q19 42 15 37L5 44 8 32 5 21Z","M19 36Q38 43 57 32Q50 48 24 42ZM26 27L38 32 28 37ZM47 26a3 3 0 1 0 .1 0Z","M25 24Q32 18 39 21L33 24ZM46 26h2v2h-2Z"],
+	"roast": ["M12 43Q4 40 4 49Q5 55 10 54Q9 61 16 60Q23 59 19 52L30 41C43 47 59 37 58 21C57 4 35 2 23 14Q15 21 21 34Z","M12 42L21 33 31 42 19 53Q21 60 15 59 10 59 11 53Q5 55 5 49 5 42 12 42ZM32 38Q51 34 54 19Q59 41 32 38Z","M25 23Q29 10 43 12Q34 15 31 23ZM36 21L44 14 45 18 39 24Z"],
+	"flask": ["M23 6H41V15H38V24C63 32 58 58 36 59H28C6 58 1 32 26 24V15H23Z","M14 37Q24 31 32 36T51 36C56 61 9 62 14 37ZM24 8H40V14H24Z","M18 38Q22 27 31 28L25 33 22 41ZM24 45A3 3 0 1 1 23.9 45Z"],
+	"grain": ["M9 53Q12 43 23 41Q9 37 11 22Q26 24 28 36Q24 18 35 12L38 23Q39 12 54 6Q59 21 46 29Q53 28 59 34Q53 45 34 42Q43 46 41 55Q29 60 21 48L13 58Z","M15 50L46 19 31 39 53 35 28 44 36 52 22 46ZM17 29L23 35 21 38Z","M43 19L51 11 48 18ZM29 27L31 19 32 25Z"],
 	"cut": ["M6 42L44 7L57 8L53 21L15 49Z M14 57L18 50L47 32L27 55Z","M13 41L51 12L20 43Z"],
 	"claw": ["M6 47Q9 23 34 9Q17 26 16 48Z M22 54Q22 28 48 10Q32 30 32 54Z M40 55Q38 35 57 22Q48 40 50 53Z","M11 39L18 26L14 39Z M27 44L34 29L30 44Z"],
 	"slash": ["M7 52Q10 24 53 7Q22 30 23 56L16 48Z","M14 44Q21 26 42 16Q24 32 20 47Z"],
@@ -138,6 +142,64 @@ static func _shape(key: String, front: String, facet: String, transform: String)
 	if layers.size() > 2:
 		s += '<path d="%s" fill="#fffced"/>' % layers[2]
 	return s+'</g>'
+
+static var expressions := {}
+
+# Keep the same illustrated reaction on the key and over the character.
+static func reaction(id: String) -> Texture2D:
+	if expressions.has(id): return expressions[id]
+	var colors := gradient("sunny","fffbc8","ffdb4b","ec821f")
+	if id=="Angry": colors = gradient("sunny","ffe385","ff7956","ce3846")
+	if id in ["Sad","Shock"]: colors = gradient("sunny","e0f5ff","71dce6","6172c7")
+	var body := '<circle cx="32" cy="32" r="28" fill="url(#sunny)" stroke="#482033" stroke-width="4"/>'
+	body += '<path d="M12 24Q17 11 30 10" stroke="#fff9d8" stroke-width="4" fill="none"/>'
+	body += '<g fill="#492236" stroke="#492236" stroke-width="3.6">'
+	var eyes := "M21 25V31M43 25V31"
+	var mouth := "M23 41Q32 50 41 41"
+	match id:
+		"Joy","Laugh","Kiss","Music":
+			eyes = "M15 30Q20 19 25 30M39 30Q44 19 49 30"
+		"Wink": eyes="M21 25V31M48 24L39 29 48 31"
+		"Heart":
+			eyes=""
+			for x in [20,44]:
+				body += '<path transform="translate(%d 26)" d="M0 9C-24 -5 -6 -15 0 -6C6 -15 24 -5 0 9Z" fill="#f34353" stroke-width="2"/>'%x
+		"Angry": eyes="M14 21L25 27M50 21L39 27M22 27V31M42 27V31"
+		"Sad": eyes="M12 26L24 21M52 26L40 21M21 29V32M43 29V32"
+		"Confused","Curious": eyes="M15 20L24 17M42 23H50M20 26V32M44 30V33"
+		"Sleepy": eyes="M14 30Q20 35 26 30M38 30Q44 35 50 30"
+		"Cool":
+			eyes="M10 24H54"
+			body += '<path d="M12 25H29Q27 44 14 33ZM35 25H52L50 33Q37 44 35 25Z"/>'
+		"Lucky":
+			eyes=""
+			for x in [20,44]:
+				body += '<path transform="translate(%d 27)" d="M0 -10L3 -4 10 -3 5 2 6 9 0 5 -6 9 -5 2 -10 -3 -3 -4Z" fill="#fff6c5" stroke-width="2"/>'%x
+		"Shock","Surprise":
+			for x in [20,44]:
+				body += '<circle cx="%d" cy="27" r="8" fill="white" stroke-width="2"/>'%x
+	if id in ["Joy","Wink","Blush","Kiss"]:
+		for x in [16,48]:
+			body += '<ellipse cx="%d" cy="37" rx="6" ry="3.5" fill="#f07552" stroke="none"/>'%x
+	match id:
+		"Sad","Angry":
+			mouth="M23 46Q32 36 41 46"
+			if id=="Sad": body+='<path d="M16 32Q4 47 16 47Q27 47 16 32Z" fill="#4ebaff" stroke-width="2"/>'
+		"Surprise","Shock","Sleepy":
+			mouth=""
+			body+='<ellipse cx="32" cy="43" rx="5" ry="6"/>'
+		"Confused": mouth="M23 44L29 40 35 44 41 40"
+		"Curious": mouth="M27 45L39 41"
+		"Laugh","Lucky":
+			mouth=""
+			body+='<path d="M18 37H46Q32 64 18 37Z" fill="#b13c49"/><path d="M25 46Q32 42 39 46Q32 53 25 46Z" fill="#ffac94" stroke="none"/>'
+		"Kiss": mouth="M29 38L37 41 29 44 37 47 29 50"
+	if id=="Music": body+='<path d="M47 20V5L60 3V16M44 20H47M57 16H60" stroke="#563a96" stroke-width="5" fill="none"/>'
+	if id=="Sleepy": body+='<path d="M41 9H55L42 22H56" fill="none"/>'
+	if eyes!="": body+='<path d="'+eyes+'" fill="none" stroke-width="5"/>'
+	if mouth!="": body+='<path d="'+mouth+'" fill="none"/>'
+	expressions[id] = raster(colors,body+'</g>')
+	return expressions[id]
 
 static func paint(recipe: String) -> Texture2D:
 	var parts := recipe.split(" ")

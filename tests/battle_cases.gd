@@ -28,7 +28,7 @@ func run(t) -> void:
 	t.check(a.target_button.visible and a.pending.is_empty(),"Direct attack is available on entry")
 	await t.shot("18-battle")
 	await t.click_control(a.commands[4])
-	t.check(a.panel_key=="bag" and a.command_menu.choices.size()==2,"Diviner can see carried capsules")
+	t.check(a.panel_key=="bag" and a.command_menu.choices.size()==1,"Diviner can see carried capsules")
 	await t.shot("19-items-before-damage")
 	seconds+=3.
 	await t.click_control(a.commands[3])
@@ -60,20 +60,21 @@ func run(t) -> void:
 	await t.until_acted()
 	t.check(c.round_no==2 and c.enemy_hp==c.enemy_max and p.hp<p.max_hp(),"Both defenders hold back")
 	await t.click_control(a.commands[4])
-	var stale_herb: Button=a.command_menu.choices[0]
+	var stale_capsule: Button=a.command_menu.choices[0]
 	seconds+=26.
 	await t.process_frame
 	await t.process_frame
 	t.check(a.busy and a.current_action=="timeout" and c.round_no==3,"Expiry while item list open")
 	await t.until_acted()
-	stale_herb.pressed.emit()
+	stale_capsule.pressed.emit()
 	t.check(not a.busy and a.hero_order=="" and p.herbs==herbs,"Stale callback cannot spend supplies")
 	await t.click_control(a.commands[4])
-	t.press(a.command_menu,"Field herb")
-	t.check(p.herbs==herbs and a.companion==p.pet,"Queued item is not consumed early")
+	t.check(a.command_menu.choices.size()==1,"Only a capsule is listed")
+	await t.tap(KEY_ESCAPE)
+	await t.tap(KEY_F7)
 	await t.tap(KEY_F7)
 	await t.until_acted()
-	t.check(p.herbs==herbs-1 and c.round_no==4,"Field herb consumes one charge")
+	t.check(p.herbs==herbs and c.round_no==4,"Battle cannot spend food")
 	var turn := c.round_no
 	var initial_hp := c.enemy_hp
 	seconds+=24.75
@@ -109,7 +110,7 @@ func run(t) -> void:
 	await t.tap(KEY_F9)
 	t.check(a.pending=="seal" and p.stones==stones and c.captured_ids.is_empty(),"F9 selects a capsule without spending it")
 	await t.click_control(a.commands[4])
-	t.check(a.command_menu.choices.size()==2,"Diviner sees herb and capsule")
+	t.check(a.command_menu.choices.size()==1,"Diviner sees a capsule")
 	await t.tap(KEY_ESCAPE)
 	await t.tap(KEY_F6)
 	t.press(a.command_menu,"Fire Bolt")
@@ -143,7 +144,7 @@ func capture(t) -> void:
 	a.use_clock(func(): return seconds)
 	a.pace=.1 if t.shots.is_empty() else .5
 	await t.click_control(a.commands[4])
-	t.check(a.panel_key=="bag" and not a.command_menu.choices[1].disabled,"Beastmaster can try to seal a healthy fox")
+	t.check(a.panel_key=="bag" and not a.command_menu.choices[0].disabled,"Beastmaster can try to seal a healthy fox")
 	await t.tap(KEY_ESCAPE)
 	# Keep the level-one hare alive for the timeout and seal checks.
 	for i in 2:
@@ -162,7 +163,7 @@ func capture(t) -> void:
 	await t.tap(KEY_F10)
 	t.check(a.panel_key=="pets","F10 opens roster")
 	await t.click_control(a.commands[4])
-	t.check(not a.command_menu.choices[1].disabled,"Stone enabled on weakened fox")
+	t.check(not a.command_menu.choices[0].disabled,"Stone enabled on weakened fox")
 	await t.shot("24-items-after-damage")
 	t.press(a.command_menu,"Capsule 1")
 	seconds+=23.

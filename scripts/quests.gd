@@ -20,7 +20,7 @@ const JOBS := {
 		"description":"Call a companion from your Pet List and win a battle in Gion. Each participating pet gains 2 extra Bond for this quest.",
 		"kind":"train","species":"earth_slime","total":1,"goal":"Win with a pet",
 		"xp":24,"coins":25,"item":"herb","amount":3,
-		"thanks":"Your companion knows it can trust you. Take these herbs for the next stretch of road."
+		"thanks":"Your companion knows it can trust you. Take these Wild Apples for the next stretch of road."
 	},
 	"beastlore":{
 		"title":"A Second Companion","category":"Beastlore","giver":"ranger","requires":["companion"],

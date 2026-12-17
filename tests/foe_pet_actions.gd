@@ -286,10 +286,8 @@ func _costs() -> void:
 	var c := arena(p)
 	check(not c.resolve("guard","pet:1091",0,-2),"Block transfers to a healthy traveler")
 	p.hp -= 1
-	p.herbs = 1
-	var active := p.pet
-	check(c.resolve("herb","pet:1091",0,-2) and p.hp == p.max_hp() and p.pet == active and pet.hp == pet.max_hp,
-		"Cancel a queued transfer if the hero heals first")
+	check(not c.resolve("herb","pet:1091",0,-2) and p.hp == p.max_hp()-1,"Retired action cannot queue a transfer")
+	p.hp = p.max_hp()
 	check(not c.resolve("guard","pet:1131"),"Desperate Strike requires 80 Bond")
 	pet.bond = 80
 	p.mp = 9

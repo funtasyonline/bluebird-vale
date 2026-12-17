@@ -23,27 +23,36 @@ static func place(parent: Node, node: Control, r: Rect2) -> void:
 	node.position = r.position
 	node.size = r.size
 
-const CELLS = ["dove", "map", "bag", "book", "sun", "moon", "strike", "guard", "skill", "egg", "herb", "stone", "chat", "smile", "money", "flee"]
+const Emblems = preload("res://scripts/emblems.gd")
+const GLYPHS = {
+	"dove":"steel wing", "map":"jade scroll", "bag":"earth pouch", "book":"orange paw",
+	"sun":"gold sun", "moon":"sky moon", "strike":"steel sword", "guard":"sky shield",
+	"skill":"orange fist", "skills":"orange fist", "magic":"red flame", "egg":"pink orb star",
+	"herb":"green leaf", "stone":"sky orb", "chat":"gold speak", "log":"gold speak",
+	"smile":"gold heart", "money":"gold pouch coin", "flee":"earth boot wing"
+}
+static var glyph_cache := {}
 static var frames := {}
 
 # Shared surfaces for the field, menus and the battle dock. These are drawn
 # at the output resolution so the one-pixel outlines survive display changes.
 const FINISHES = {
-	"indigo":["402517fc","dda963",9],
-	"azure":["50311ffb","d4a467",7],
-	"paper":["f5e3bf","b8874d",7],
-	"key":["71462d","b58353",5],
+	"indigo":["563126","ffd283",9],
+	"azure":["623d2b","fac47f",7],
+	"ivory":["f3d49a","bd864c",5],
+	"paper":["ffe6ae","cc8640",7],
+	"key":["78472f","da9657",5],
 	"sky":["91562b","ffda93",5],
 	"amber":["8b481e","f7c574",5],
 	"ruby":["702e24","ce8854",5],
-	"jade":["46503a","b4a76a",5],
-	"inset":["301b13","875b37",4],
-	"slot":["3a2116","b58250",5],
+	"jade":["285954","d6b77c",5],
+	"inset":["34202a","a56740",4],
+	"slot":["46291e","ab7044",5],
 	"rim":["492b1cf6","dda464",7],
 	"glass":["603d26","ab7a49",5],
 	"well":["301d15","815735",4],
-	"gold":["996126","ffdb94",5],
-	"pearl":["653d29","c68b51",4]
+	"gold":["a35220","ffdb94",5],
+	"pearl":["75442a","e7b068",4]
 }
 static var display_face: SystemFont
 
@@ -60,9 +69,40 @@ static func frame(key: String) -> StyleBoxFlat:
 		frames[key] = style
 	return frames[key]
 
+# Stretch only the middle of each edge. The painted corners and double
+# brass lip stay the same size on both the compact HUD and tall windows.
+static var bevels := {}
+static func bevel(key: String) -> StyleBoxTexture:
+	if bevels.has(key): return bevels[key]
+	var spec: Array = FINISHES[key]
+	var fill := Color(spec[0])
+	var edge := Color(spec[1])
+	var radius := float(spec[2])
+	var outer := key in ["indigo","azure","rim","paper"]
+	var image := Image.create_empty(32,32,false,Image.FORMAT_RGBA8)
+	for y in 32:
+		for x in 32:
+			var q := (Vector2(x,y)-Vector2(15.5,15.5)).abs()-Vector2.ONE*(16.-radius)
+			var inset := radius-q.max(Vector2.ZERO).length()-minf(0.,maxf(q.x,q.y))
+			var t := float(y)/31.
+			var c := fill.lightened(.13*(1.-t)).darkened(.19*t)
+			if inset < 1.: c = Color("532833")
+			elif inset < 2.: c = edge.lightened(.42*(1.-t)).darkened(.16*t)
+			elif outer and inset < 3.: c = edge.darkened(.34)
+			elif y < 5: c = c.lightened(.10)
+			c.a *= clampf(inset+.45,0.,1.)
+			image.set_pixel(x,y,c)
+	image.fix_alpha_edges()
+	var result := StyleBoxTexture.new()
+	result.texture = ImageTexture.create_from_image(image)
+	result.set_texture_margin_all(8 if outer else 5)
+	result.set_content_margin_all(0)
+	bevels[key] = result
+	return result
+
 static func plate(parent: Node, r: Rect2, key: String) -> Panel:
 	var tile := Panel.new()
-	tile.add_theme_stylebox_override("panel", frame(key))
+	tile.add_theme_stylebox_override("panel", bevel(key) if key in ["indigo","azure","paper","rim"] else frame(key))
 	place(parent, tile, r)
 	if key in ["azure","indigo","paper","rim"]:
 		tile.draw.connect(_binding.bind(tile,key=="paper"))
@@ -113,7 +153,7 @@ static func button(parent: Node, r: Rect2, title: String, callback: Callable, go
 	b.add_theme_constant_override("outline_size", 1)
 	b.add_theme_color_override("font_outline_color", Color("#291305"))
 	for state in ["normal", "hover", "pressed", "disabled"]:
-		b.add_theme_stylebox_override(state, frame("inset" if state in ["pressed", "disabled"] else "sky" if state == "hover" else "amber" if gold else "key"))
+		b.add_theme_stylebox_override(state, frame("inset") if state in ["pressed", "disabled"] else bevel("sky" if state == "hover" else "amber" if gold else "key"))
 	b.add_theme_color_override("font_color", CREAM)
 	b.add_theme_color_override("font_disabled_color", Color("#c5a789"))
 	b.add_theme_color_override("font_hover_color", Color.WHITE)
@@ -135,15 +175,12 @@ static func tex(parent: Node, r: Rect2, image: Texture2D, fill: bool = false) ->
 	place(parent, t, r)
 	return t
 
+static func emblem(recipe: String) -> Texture2D:
+	if not glyph_cache.has(recipe): glyph_cache[recipe] = Emblems.paint(recipe)
+	return glyph_cache[recipe]
+
 static func texture(key: String) -> Texture2D:
-	key = {"magic":"skill", "skills":"sun", "log":"chat"}.get(key,key)
-	if key in CELLS:
-		var i := CELLS.find(key)
-		var t := AtlasTexture.new()
-		t.atlas = preload("res://assets/vale/icons.png")
-		t.region = Rect2((i % 4) * 313.5, floori(i / 4.0) * 313.5, 313.5, 313.5)
-		t.filter_clip = true
-		return t
+	if key in GLYPHS: return emblem(GLYPHS[key])
 	return load("res://assets/%s.png" % key)
 
 static func bar(parent: Node, r: Rect2, current: int, cap: int, color: Color) -> ProgressBar:
@@ -184,10 +221,11 @@ static func icon(parent: Node, r: Rect2, key: String, tip: String, callback: Cal
 	return b
 
 static func titlebar(parent: Control, title: String, close: Callable, drag: bool = true) -> Label:
-	var top := plate(parent, Rect2(2, 2, parent.size.x - 4, 22), "key")
+	var top := plate(parent, Rect2(3, 3, parent.size.x - 6, 22), "key")
+	top.add_theme_stylebox_override("panel",bevel("gold"))
 	var caption := label(top, Rect2(5, 0, top.size.x - 27, 22), title, 13, CREAM, true, true)
-	var x := button(top, Rect2(top.size.x - 22, 1, 21, 20), "×", close, true)
-	x.add_theme_stylebox_override("normal", frame("ruby"))
+	var x := button(top, Rect2(top.size.x - 23, 1, 21, 20), "×", close, true)
+	x.add_theme_stylebox_override("normal", bevel("ruby"))
 	if drag:
 		top.mouse_default_cursor_shape = Control.CURSOR_MOVE
 		top.gui_input.connect(func(e):

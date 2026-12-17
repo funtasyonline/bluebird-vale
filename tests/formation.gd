@@ -248,6 +248,9 @@ func run() -> void:
 		check(a.stage.hovered==i and a.stage.rings["foe%d"%i].width>3.,"Hover ring %d"%i)
 	await click_control(a.commands[0])
 	check(a.pending=="attack" and a.mouse_default_cursor_shape==Control.CURSOR_CROSS,"Sword cursor")
+	check(a.stage.hovered==c.first_alive() and a.stage.rings.foe0.width>3. and a.actors.foe0.modulate.r>1.,"Attack immediately highlights its selected enemy")
+	await point(stage_point(a,a.stage.home.foe2+Vector2(29,3)))
+	check(a.stage.hovered==2 and a.stage.rings.foe2.width>3. and a.actors.foe0.modulate==Color.WHITE,"Attack follows the pointer to the next enemy")
 	await point(stage_point(a,Vector2(420,124)),true)
 	check(a.pending=="" and a.hero_order=="" and a.mouse_default_cursor_shape==Control.CURSOR_ARROW,"Click ground to put the sword away")
 	await point(stage_point(a,a.stage.home.foe1),true)
@@ -280,13 +283,20 @@ func run() -> void:
 	check(p.mp==initial_mp-30,"Pet physical skill")
 	await until_acted()
 	check(a.fight.outcome=="","Pack still active")
+	a.pace = .45
+	var start_hero: Vector2 = a.actors.hero.position
+	var start_pet: Vector2 = a.actors.pet.position
 	run_roll(c,true)
 	await tap(KEY_F11)
 	await tap(KEY_F7)
+	for frame in 8: await process_frame
+	check(a.actors.hero.walk and a.actors.pet.walk and a.actors.hero.position.x>start_hero.x and a.actors.pet.position.x>start_pet.x,"Traveler and companion turn and run together")
+	await shot("escape")
 	await until_acted()
+	check(a.actors.hero.modulate.a==0. and a.actors.pet.modulate.a==0.,"Both runners disappear before the fade")
 	check(c.outcome=="Escaped","Run with companion action")
 	await until_revealed()
-	press(game.receipt,"Continue")
+	check(game.receipt==null and not game.world.blocked,"Skip rewards after escape")
 	var saved:=Data.new()
 	check(saved.load_profile(0) and saved.pet==slime and h.conversation.get_parent()==h,"Store chosen pet and restore dock")
 	check(h.conversation.get_index()==chat_index and h.conversation.get_index()<h.panels.get_index(),"Returning chat is behind field windows")
@@ -302,11 +312,23 @@ func run() -> void:
 	await click_control(a.target_button)
 	check(a.busy and a.companion=="" and a.fight.round_no==2,"Only one click for a traveler without a pet")
 	await until_acted()
+	var home: Vector2 = a.actors.hero.position
+	var heading: int = a.actors.hero.facing
+	a.pace = .65
+	run_roll(a.fight,false)
+	await tap(KEY_F11)
+	for frame in 60:
+		if a.actors.hero.trip > .96: break
+		await process_frame
+	check(a.actors.hero.trip > .96 and a.actors.hero.position.x>home.x,"Trip mid-stride on failed Run")
+	await shot("stumble")
+	await until_acted()
+	check(a.actors.hero.trip==0. and a.actors.hero.facing==heading and a.actors.hero.position==home and a.stage.pads.hero.visible,"Recover the fighting stance and ring")
 	run_roll(a.fight,true)
 	await tap(KEY_F11)
 	await until_acted()
 	check(a.fight.outcome=="Escaped","Petless Run acts immediately")
 	await until_revealed()
-	press(game.receipt,"Continue")
+	check(game.receipt==null and not game.world.blocked,"Skip rewards after escape")
 	await capture_in_pack()
 	finish()

@@ -52,19 +52,24 @@ void fragment() {
 	if (complexion) {
 		// Side bounce describes the cheeks while preserving the painted blush.
 		float bounce = smoothstep(-.44,.94,dot(n,normalize(vec3(-.36,.43,.81))));
-		vec3 skin_fill = mix(vec3(.668,.498,.437),vec3(1.095,1.095,1.12),bounce);
+		bounce = mix(bounce,smoothstep(.32,.48,bounce),.36);
+		vec3 skin_fill = mix(vec3(.79,.57,.58),vec3(1.10,1.092,1.11),bounce);
 		paint = base*skin_fill+vec3(.068,.049,.037)*glimmer;
-		occ = mix(.19,1.,occ);
+		occ = mix(.35,1.,occ);
 	} else if (hair) {
 		// Painted strokes follow the locks. Fade them on the underside and at the roots.
 		float silk = smoothstep(.14,.97,dot(n,normalize(vec3(-.39,.78,.54))));
-		paint = base*mix(vec3(.51,.37,.35),vec3(1.17,1.065,1.01),lift);
+		float cel = .32*smoothstep(.19,.27,lift) + .36*smoothstep(.63,.73,lift) + .32*lift;
+		paint = base*mix(vec3(.49,.37,.49),vec3(1.13,1.065,1.06),cel);
+		float sheen = smoothstep(.77,.87,silk)*(1.-smoothstep(.87,.96,silk));
+		paint += vec3(.087,.066,.053)*sheen*occ;
 		paint += vec3(.18,.093,.047)*silk*silk + vec3(.07,.029,.016)*glimmer;
 		float flick = stroke * (.19 + .81*lift) * occ;
 		paint += (vec3(.345,.216,.086) + .19*base)*flick;
 		paint += warm*.065*grazing;
 	} else if (cloth) {
-		paint *= .984+.031*grain;
+		paint = mix(paint,base*mix(vec3(.62,.50,.62),vec3(1.14,1.08,1.02),smoothstep(.34,.53,lift)),.38);
+		paint *= .991+.018*grain;
 		paint += warm*(.025*pow(half_dot,4.)+.086*grazing);
 	} else if (leather) {
 		paint *= .975+.043*grain;

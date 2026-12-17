@@ -78,7 +78,7 @@ func _introduction(p: Data) -> void:
 	await _visit("courtyard")
 
 func _rename(book: Panel, id: String, nickname: String) -> void:
-	await _click(book,"Care")
+	await click_control(book.find_child("Inspect_"+id,true,false))
 	var edit := book.find_child("PetNickname",true,false) as LineEdit
 	if not check(edit != null,"Open individual name editor"): return
 	await click_control(edit)
@@ -96,8 +96,7 @@ func _train(p: Data) -> void:
 	if errors: return
 	await _click(book,"Favorite")
 	check(p.pet_progress[starter].favorite,"Mark Maple as a favorite")
-	await _click(book,"Stats")
-	await click_control(book.find_child("Inspect_"+starter,true,false))
+	await click_control(book.find_child("Closeup_"+starter,true,false))
 	var detail := book.get_node_or_null("PetCloseup")
 	if not check(detail != null,"Open close-up from portrait"): return
 	var yaw: float = detail.model.preview_yaw
@@ -118,20 +117,13 @@ func _train(p: Data) -> void:
 	await tap(KEY_P)
 	book = game.hud.panels.windows.book
 	await shot("pet-growth")
-	await _click(book,"Care")
-	await shot("pet-care")
-	var meals := p.meals
-	await _click(book,"Feed")
-	check(p.meals == meals-1 and p.pet_stats(starter).bond == trained.bond+2 and p.pet_role_error(starter,"arms").is_empty(),"Feed one meal with Arms unlocked")
-	await shot("pet-fed")
-	await _click(book,"Stats")
-	await _click(book,"Functions")
+	await click_control(book.find_child("Inspect_"+starter,true,false).get_parent().get_node("Role_arms"))
 	await _click(book,"Arms")
 	check(p.pet.is_empty() and p.active_pet("arms") == starter and p.pet_element("arms") == "Wood","Assign Arms to equipped weapon")
 	await shot("pet-functions")
 	await _click(book,"Rest")
 	check(p.pet_role(starter) == "rest" and p.pet_element("arms").is_empty(),"Remove Arms")
-	await _click(book,"Call")
+	await _click(book,"Combat")
 	check(p.pet == starter,"Call Maple again")
 	await tap(KEY_ESCAPE)
 
@@ -243,12 +235,13 @@ func _family(p: Data) -> void:
 		await tap(KEY_P)
 		var book: Panel = game.hud.panels.windows.book
 		var old := p.pet
-		await _click(book.find_child("Inspect_"+id,true,false).get_parent(),"Stats")
+		await click_control(book.find_child("Inspect_"+id,true,false))
 		await _rename(book,id,nickname)
 		check(p.pet == old,"Inspection and naming leave the follower unchanged")
 		if errors: return
 		if nickname == "Oak":
-			await _click(book.find_child("Inspect_"+id,true,false).get_parent(),"Call")
+			await click_control(book.find_child("Inspect_"+id,true,false).get_parent().get_node("Role_combat"))
+			await _click(book,"Combat")
 			check(p.pet == id,"Call Oak for the second capture")
 		await tap(KEY_ESCAPE)
 	var oak := p.roster[1]
@@ -257,7 +250,7 @@ func _family(p: Data) -> void:
 	check(p.pet == oak and p.pet_stats(oak).xp == 5 and p.pet_stats(willow).xp == 0,"Only the called rat earns the second seal")
 	await tap(KEY_P)
 	var list: Panel = game.hud.panels.windows.book
-	await _click(list.find_child("Inspect_"+maple,true,false).get_parent(),"Stats")
+	await click_control(list.find_child("Inspect_"+maple,true,false))
 	await shot("pet-list")
 	await _click(list,"Compare")
 	if not check(list.has_node("PetCompare"),"Compare the starter and the first capture"): return

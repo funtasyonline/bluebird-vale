@@ -207,7 +207,7 @@ func _inventory() -> void:
 	check(panels._gear_buttons.ember_ring.tooltip_text.contains("Fire Beetle"),"Tooltip indicates its source")
 	await shot("loot-inventory")
 	panels.show_item("Apple")
-	check(panels._item_name.text=="Apple" and not panels.item_action.visible,"Material uses the regular grid and has no remote sale button")
+	check(panels._item_name.text=="Apple" and panels.item_action.text=="Eat","Fruit can be eaten from the inventory")
 	await shot("loot-materials")
 	panels.close_all()
 	await _vendors(p)

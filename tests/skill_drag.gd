@@ -112,6 +112,8 @@ func _shortcuts(p: Data) -> void:
 	check(p.bindings[0].slice(2,5) == ["cast:fireball","cast:blizzard","cast:fireball"],"Assign battle preview, available and unavailable spell rows")
 	check(arena.pending == "" and arena.hero_order == "" and p.mp == 25,"Battle drops don't stage or cast spells")
 	check(_resume().bindings[0][2] == "","Battle drops preserve the encounter checkpoint")
+	await click_control(arena.quick.slots[3],MOUSE_BUTTON_RIGHT)
+	check(arena.quick.picker==null and p.bindings[0][3]=="" and p.bindings[0][4]=="cast:fireball","Right-click clears an unaffordable spell without opening the picker")
 	await tap(KEY_1)
 	check(arena.pending == "cast:fireball" and p.mp == 25,"Saved battle shortcut starts targeting")
 	await tap(KEY_2)
@@ -125,7 +127,7 @@ func _shortcuts(p: Data) -> void:
 	await tap(KEY_F7)
 	await until_acted()
 	await until_revealed()
-	press(game.receipt,"Continue")
+	check(game.receipt==null and not game.world.blocked,"Skip rewards after escape")
 	check(_resume().bindings[0] == p.bindings[0],"Battle drops persist after returning to the field")
 	check(game.hud.bar.slots[1].modulate == Color.WHITE,"The saved Prayer slot returns to normal in the field")
 	game._process(5.)
@@ -152,7 +154,7 @@ func run() -> void:
 	p.rest()
 	p.hp -= 5
 	p.mp = 25
-	check(p.assign_slot(0,1,"herb"),"Start with a usable shortcut")
+	check(p.assign_slot(0,1,"bag"),"Start with a usable shortcut")
 	game.enter_world(p)
 	await process_frame
 	await _field_drops(p)

@@ -205,6 +205,8 @@ static func gear(item: String, templates: Dictionary, outfits: Dictionary, job: 
 	return outfit
 
 static func effect(item: String) -> Dictionary:
+	if item in ["Apple","Peach","herb"]:
+		return {"food":20,"hp":12,"note":"Right-click · +20 Food, +12 HP over time"}
 	if item in Buffs.ITEMS: return {"buff":item,"note":Buffs.description(item)}
 	var where := find_item(item)
 	if where.is_empty(): return {}
