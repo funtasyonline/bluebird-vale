@@ -9,13 +9,13 @@ const Art = preload("res://scripts/hud_art.gd")
 const QuickBar = preload("res://scripts/action_bar.gd")
 const Formation = preload("res://scripts/battle_stage.gd")
 const Sword = preload("res://assets/vale/attack_cursor.svg")
-const SHORTCUTS = ["strike","skill","guard","herb","stone","pets","flee","chat"]
+const SHORTCUTS = ["strike","skill","guard","bag","stone","pets","flee","chat"]
 const COMMANDS = [
 	["strike","strike","Attack  ·  F5"],
 	["guard","guard","Defend  ·  F7"],
 	["magic","magic","Spell"],
 	["skills","skills","Skill"],
-	["bag","bag","Item  ·  Herb F8  /  Capsule 1 F9"],
+	["bag","bag","Item  ·  F8  /  Capsule 1 F9"],
 	["pets","book","Change pet  ·  F10"],
 	["flee","flee","Run  ·  F11"]
 ]
@@ -132,13 +132,8 @@ func _build_commands() -> void:
 		var data: Array = COMMANDS[i]
 		var b := Art.keycap(strip,Rect2(4,4+i*42,40,40),data[1],data[2],dispatch.bind(data[0]),"gold")
 		if i == 4 and not fight.profile.can_capture():
-			b.tooltip_text = "Item  ·  Herb F8"
+			b.tooltip_text = "Item  ·  F8"
 			b.accessibility_name = b.tooltip_text
-		var inset := ColorRect.new()
-		inset.color=Color("#08132a")
-		inset.mouse_filter=MOUSE_FILTER_IGNORE
-		S.place(b,inset,Rect2(2,2,36,36))
-		b.move_child(inset,0)
 		b.mouse_entered.connect(_hint.bind(i))
 		b.mouse_exited.connect(_hint.bind(-1))
 		b.focus_mode=Control.FOCUS_ALL
@@ -157,9 +152,9 @@ func _hint(index: int) -> void:
 	elif index==6:
 		prompt.text="Run   ·   %d%% escape chance"%fight.escape_chance()
 	elif index==4 and not fight.profile.can_capture():
-		prompt.text="Item   ·   Use a field herb"
+		prompt.text="Item   ·   Hatch your Beast Egg to capture pets"
 	else:
-		prompt.text=["Attack   ·   Choose a target","Defend   ·   Skip your attack","Spell   ·   Use magic","Skill   ·   Use a technique","Item   ·   Heal or capture","Pet   ·   Switch companion"][index]
+		prompt.text=["Attack   ·   Choose a target","Defend   ·   Skip your attack","Spell   ·   Use magic","Skill   ·   Use a technique","Item   ·   Choose a capsule","Pet   ·   Switch companion"][index]
 
 func _build_dock() -> void:
 	# Reuse the exact conversation, recipient, channel and scrollback in the field.
@@ -206,7 +201,7 @@ func _shortcut(key: String) -> void:
 		"pet_skill": show_panel("skills")
 		"pet_spell": show_panel("magic")
 		"skill": select_action("skill")
-		"eat","wave","map": message.emit("Use that shortcut in the field.")
+		"wave","map": message.emit("Use that shortcut in the field.")
 		_: dispatch(key)
 
 func _on_cast_changed(id: String) -> void:
@@ -453,12 +448,12 @@ func dispatch(key: String) -> void:
 	if not _accepts_input(): return
 	quick.close_picker()
 	hud.tools.close()
-	if companion!="" and (key in Data.CAPSULES or key in ["bag","herb","pets","book","flee"]):
+	if companion!="" and (key in Data.CAPSULES or key in ["bag","pets","book","flee"]):
 		message.emit("Choose a pet action or press Esc to change your own.")
 		return
 	match key:
 		"strike": select_action("attack")
-		"guard","herb","flee": select_action(key)
+		"guard","flee": select_action(key)
 		"stone": select_action("seal")
 		"capsule_2","capsule_3": select_action(key)
 		"skill": show_panel("magic" if companion=="" and fight.profile.job=="Diviner" else "skills")
@@ -514,6 +509,8 @@ func select_action(action: String) -> void:
 					focus=e.id
 					break
 		stage.targets[focus].grab_focus()
+		# A repeated Attack command can retain focus without a new focus_entered event.
+		if action == "attack": stage.highlight(focus)
 	_show_plan()
 
 func _cancel_target() -> void:

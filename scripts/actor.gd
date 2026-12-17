@@ -24,6 +24,10 @@ const WALK_BLEND_SECONDS := 0.15
 const WALK_RATE := TAU * 2.1
 
 var walk := false
+var trip := 0.:
+	set(value):
+		trip = value
+		_frame = -1
 var work_skill := ""
 var work_recipe := 0
 var work_time := 0.0
@@ -59,7 +63,7 @@ var _frame := -1
 var _heading := -1
 var _gesture := ""
 var _gesture_time := 0.0
-var _bubble: Label
+var _bubble: TextureRect
 static var _outline: ShaderMaterial
 static var _shade: ShaderMaterial
 static var _contact: GradientTexture2D
@@ -93,11 +97,18 @@ func _stage() -> void:
 			varying vec4 tint;
 			void vertex(){ tint = COLOR; }
 			void fragment() {
-				vec2 d = TEXTURE_PIXEL_SIZE * 1.63;
+				vec2 step_uv = fwidth(UV);
+				vec2 d = max(TEXTURE_PIXEL_SIZE * 1.42, step_uv * .68);
 				vec4 p = texture(TEXTURE, UV);
 				float rim = texture(TEXTURE, UV + vec2(d.x, 0.0)).a + texture(TEXTURE, UV - vec2(d.x, 0.0)).a
 					+ texture(TEXTURE, UV + vec2(0.0, d.y)).a + texture(TEXTURE, UV - vec2(0.0, d.y)).a;
-				float a = p.a + (1.0-p.a) * min(0.94, rim * 0.61);
+				// A small coverage filter keeps fine hair and ribbons from
+				// flickering when a high-resolution portrait is reduced.
+				vec2 tap = step_uv * .24;
+				vec4 samples = texture(TEXTURE,UV + tap) + texture(TEXTURE,UV - tap)
+					+ texture(TEXTURE,UV + vec2(tap.x,-tap.y)) + texture(TEXTURE,UV + vec2(-tap.x,tap.y));
+				p = mix(p,samples*.25,.62);
+				float a = p.a + (1.0-p.a) * min(0.94, rim * 0.58);
 				COLOR = vec4(mix(vec3(0.128,0.069,0.102), p.rgb, p.a), a) * tint;
 			}
 		""")
@@ -143,7 +154,14 @@ func _resize_portrait() -> void:
 	var big := _height > 115 or get_viewport().get_window().size.y >= 1000
 	# A fox at full extension needs another tail's width at headings 2/6.
 	var width := 384 if work_skill != "" else 336 if model == "fox" or model in Figure.LocalPets.IDS else 256
-	portrait.size = Vector2i(roundi(width * 1.5), 432) if big else Vector2i(width, 288)
+	var samples := 1.5 if big else 1.
+	var player := model in Figure.Models.LOOKS and persona.is_empty()
+	if player:
+		var screen_height := get_viewport().get_window().size.y
+		var target := maxf(_height/118.,screen_height/850.)
+		samples = clampf(ceilf(target*2.)*.5,1.5,3.)
+	portrait.msaa_3d = Viewport.MSAA_4X if player else Viewport.MSAA_2X
+	portrait.size = Vector2i(roundi(width*samples),roundi(288*samples))
 	# Lift the crop for taller silhouettes, including a geared elf's plume.
 	# Offset the sprite by the same projected amount so the soles stay put.
 	var focus := 1.43 if model=="elf" else (1.29 if model=="human" else FOCUS)
@@ -287,11 +305,14 @@ func recoil() -> void:
 	_hit = -1.0
 	_pose()
 
+const REACTIONS := ["Joy","Heart","Surprise","Sad","Laugh","Wink","Angry","Confused","Blush","Sleepy","Music","Lucky","Shock","Curious","Cool","Kiss"]
+const MOTIONS := ["Wave","Bow","Cheer","Spin","Dance","Salute","Jump","Nod","Shake","Shrug","Stretch","Sway","Point","Think","Twirl","Victory"]
+
 func perform(expression: String) -> void:
 	if is_instance_valid(_bubble): _bubble.queue_free()
-	if expression in ["Joy","Sad","Surprise","Heart"]:
-		var text: String = {"Joy":"^‿^","Sad":"T_T","Surprise":"!","Heart":"♥"}[expression]
-		_bubble = preload("res://scripts/skin.gd").label(self,Rect2(-34,-overhead_height()-58,68,34),text,24,Color("#ff98ae") if expression=="Heart" else Color("#ffe578"),true)
+	if expression in REACTIONS:
+		var icon := preload("res://scripts/emblems.gd").reaction(expression)
+		_bubble = preload("res://scripts/skin.gd").tex(self,Rect2(-20,-overhead_height()-58,40,40),icon)
 		_bubble.z_index = 6
 		var fx := _bubble.create_tween()
 		fx.tween_property(_bubble,"position:y",-overhead_height()-67,0.28)
@@ -335,6 +356,7 @@ func _pose() -> void:
 	_heading = facing
 	figure.rotation.y = facing * PI / 4 + preview_yaw
 	var time := (_age + phase) * (1.35 if preview and not figure.traveler else 1.0)
+	if figure.traveler: figure.body.rotation.x = 0.
 	figure.pose(_stride, walk, time, _hit, _walk_progress)
 	if work_motion:
 		work_motion.pose(work_time)
@@ -361,11 +383,55 @@ func _pose() -> void:
 			arm.rotation.x-=amount*(1.58 if i==figure.carry_hand else .92)
 			arm.rotation.z+=amount*side*(.22 if cast_melee else .74)
 			figure.elbows[i].rotation.x-=amount*.45
+	elif trip>0. and figure.traveler:
+		figure.body.rotation.x = trip*1.37
+		figure.body.position.y += trip*.13
+		figure.head.rotation.x -= trip*.24
+		for i in 2: figure.arms[i].rotation.x -= trip*1.5
 	elif _gesture_time>0:
 		var t := 1.0-_gesture_time/1.35
 		var amount := sin(t*PI)
 		match _gesture:
 			"Spin": figure.rotation.y += TAU*t
+			"Nod": figure.head.rotation.x += amount*.43*sin(t*TAU*2.)
+			"Shake": figure.head.rotation.y += amount*.68*sin(t*TAU*2.)
+			"Jump","Twirl":
+				var lift := maxf(0.,1.-pow((t-.5)/.34,2.))
+				figure.body.position.y += lift*.39
+				if _gesture == "Twirl": figure.rotation.y += TAU*smoothstep(.16,.84,t)
+				for i in 2:
+					figure.arms[i].rotation.z += (2*i-1)*1.22*amount
+					figure.knees[i].rotation.x += lift*.65
+			"Dance","Sway":
+				var beat := amount*sin(t*TAU*2.)
+				figure.chest.rotation.z += .34*beat
+				figure.head.rotation.z -= .2*beat
+				figure.body.position.y += .085*absf(beat)
+				if _gesture=="Dance":
+					for i in 2: figure.arms[i].rotation.z += (2*i-1)*1.55*amount+beat*.84
+			"Point","Think","Salute","Victory":
+				var i := 1-figure.carry_hand
+				var side := i*2-1
+				figure.head.rotation.z += side*.15*amount
+				match _gesture:
+					"Point": figure.arms[i].rotation.x -= 1.55*amount
+					"Salute":
+						figure.arms[i].rotation.z += side*1.72*amount
+						figure.elbows[i].rotation.z += side*1.88*amount
+						figure.arms[i].rotation.x -= .65*amount
+					"Think":
+						figure.head.rotation.x += .31*amount
+						figure.arms[i].rotation.x -= .79*amount
+						figure.elbows[i].rotation.x -= 1.68*amount
+						figure.chest.rotation.y += .22*amount
+					"Victory": figure.arms[i].rotation.z += side*2.58*amount
+			"Stretch","Shrug":
+				var stretch := _gesture=="Stretch"
+				figure.chest.rotation.x -= .23*amount
+				figure.head.rotation.x -= .16*amount
+				for i in 2:
+					figure.arms[i].rotation.z += (2*i-1)*(2.64 if stretch else .84)*amount
+					if not stretch: figure.elbows[i].rotation.x -= 1.37*amount
 			"Bow": figure.chest.rotation.x += amount*.84
 			"Wave":
 				var free_hand := 1 - figure.carry_hand

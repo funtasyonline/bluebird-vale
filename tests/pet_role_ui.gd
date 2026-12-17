@@ -16,7 +16,7 @@ func _gear(p: Data) -> void:
 	check("Hero XP 60%" in forecast.text and "MP/hour" in forecast.text
 		and forecast.get_rect().end.x <= book.size.x and forecast.get_rect().end.y <= book.size.y,
 		"Fit the hourly MP budget and four-pet hero XP share in the compact roster")
-	await click_control(_button(book,"Functions"))
+	await click_control(book.find_child("Inspect_"+slime,true,false).get_parent().get_node("Role_magic"))
 	forecast = book.get_node("PetUpkeep")
 	check("upkeep" in forecast.text and "resting" in forecast.text and "24 combined levels" in forecast.tooltip_text
 		and forecast.get_rect().end.x <= book.size.x,"Show the upkeep breakdown in the expanded roster")

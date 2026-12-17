@@ -409,7 +409,50 @@ func _play_cast(hits: Array[Dictionary], pace: float) -> void:
 	caster.facing = facing
 	cast_changed.emit("")
 
+func _run(event: Dictionary, pace: float) -> void:
+	var escaped: bool = event.effect == "escape"
+	var hero: Actor = actors.hero
+	var start := hero.position
+	var facing := hero.facing
+	var run := create_tween().set_parallel()
+	for key in ["hero","pet"]:
+		if key == "pet" and (not escaped or not actors.has(key) or not actors.pet.visible or event.pet_hp <= 0): continue
+		var runner: Actor = actors[key]
+		var motion := Vector2(214,123) if escaped else Vector2(52,30)
+		runner.step_direction(motion)
+		runner.walk = true
+		pads[key].hide()
+		run.tween_property(runner,"position",runner.position+motion,(.72 if escaped else .31)*pace).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		if escaped:
+			run.tween_property(runner,"modulate:a",0.,.31*pace).set_delay(.41*pace)
+	if escaped: sound.cue("escape",pace)
+	await run.finished
+	hero.walk = false
+	if escaped:
+		if actors.has("pet"): actors.pet.walk = false
+		impact.emit(event)
+		return
+	# Rotate the rig forward about its feet, then push up and retreat.
+	var fall := create_tween()
+	fall.tween_property(hero,"trip",1.,.15*pace).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	await fall.finished
+	sound.cue("miss",pace)
+	impact.emit(event)
+	var recover := create_tween()
+	recover.tween_property(hero,"trip",0.,.25*pace).set_delay(.23*pace)
+	await recover.finished
+	hero.facing = facing
+	hero.walk = true
+	var back := create_tween()
+	back.tween_property(hero,"position",start,.3*pace)
+	await back.finished
+	hero.walk = false
+	pads.hero.show()
+
 func play_event(event: Dictionary, pace: float) -> void:
+	if event.effect in ["escape","stumble"]:
+		await _run(event,pace)
+		return
 	var unit: Actor = actors[event.actor]
 	var target: Actor = actors[event.target]
 	var start := unit.position

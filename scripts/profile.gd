@@ -89,8 +89,10 @@ const REQUESTS = ["Party","Trade","PvP"]
 const CAPSULES := {"stone":20, "capsule_2":40, "capsule_3":60}
 const CAPSULE_PRICES := {"stone":50, "capsule_2":250, "capsule_3":750}
 const HERB_PRICE := 20
+# Legacy saves use "herb" for the healer's supply slot. Keep that ID and
+# its stack positions while treating the supply as an edible Wild Apple.
 const HEALER_RESERVE := {"herb":3, "stone":5}
-const HERO_ACTIONS = ["skill","strike","guard","herb","stone","capsule_2","capsule_3","eat","wave","map","bag"]
+const HERO_ACTIONS = ["skill","strike","guard","stone","capsule_2","capsule_3","wave","map","bag"]
 const PET_ACTIONS = ["Assist","Guard","pet_skill","pet_spell","book"]
 const BAG_SIZE = 60
 const BAG_PAGE_SIZE := 15
@@ -209,7 +211,7 @@ var test_preview := false
 var growth := [0,0,0,0,0,0]
 var random_growth := [0,0,0,0,0,0]
 var satiety := 100
-var meals := 3
+var meals := 0 # Retained only to load older save files.
 var minutes := 8*60
 var preferences := {
 	"Party":true,"Trade":true,"PvP":true,"mask":true,"names":true,"objective":true,
@@ -351,9 +353,9 @@ func trade_herb(buying: bool, area_data) -> bool:
 			or spot.distance_to(area_data.points.market.landing) > 15:
 		return _reject("Visit Sora at the Bluebird Village market.")
 	var price := herb_price(buying)
-	if buying and herbs >= Work.MAX_ITEM_COUNT: return _reject("You cannot carry any more herbs.")
+	if buying and herbs >= Work.MAX_ITEM_COUNT: return _reject("You cannot carry any more Wild Apples.")
 	if buying and gion_coins < price: return _reject("Not enough coins.")
-	if not buying and herbs <= HEALER_RESERVE.herb: return _reject("Keep the three herbs supplied by the healer.")
+	if not buying and herbs <= HEALER_RESERVE.herb: return _reject("Keep the three Wild Apples supplied by the healer.")
 	var previous := _snapshot()
 	herbs += 1 if buying else -1
 	gion_coins += -price if buying else price
@@ -585,14 +587,6 @@ func _hourly_recovery(rng: RandomNumberGenerator) -> void:
 			PetStats.reduce_bond(record,1,"Hungry")
 			if record.bond < PET_ROLES[pet_role(id)]: _assign_pet(id,"rest")
 
-func eat() -> bool:
-	if satiety>=100: return _reject("Already full.")
-	if meals<=0: return _reject("Visit Ivo at the fountain for more food.")
-	var previous := _snapshot()
-	meals -= 1
-	_digest(mini(100-satiety,30),15)
-	return _commit(previous)
-
 func toggle_friend(index: int) -> bool:
 	if index==slot or index not in range(3): return false
 	var previous := _snapshot()
@@ -669,7 +663,6 @@ func rest() -> void:
 	food_healing = 0
 	food_rate = 0.
 	satiety = 100
-	meals = maxi(meals,3)
 	hp = max_hp()
 	mp = max_mp()
 	for record in pet_progress.values(): record.hp = record.max_hp
@@ -923,7 +916,7 @@ func item_name(key: String) -> String:
 	if id == "weapon" and specialization in Profession.WEAPONS: return Profession.WEAPONS[specialization]
 	var item := gear_item(id,job)
 	if not item.is_empty(): return item.name
-	return {"egg":"Beast Egg", "herb":"Field Herb"}.get(id, id.capitalize())
+	return {"egg":"Beast Egg", "herb":"Wild Apple"}.get(id, id.capitalize())
 
 func item_note(key: String, worn := false) -> String:
 	var id := base_id(key)
@@ -948,8 +941,6 @@ func item_note(key: String, worn := false) -> String:
 	if item.has("attribute"):
 		return (job + "  " if id == "weapon" else "") + "+%d %s" % [item.bonus, ATTRIBUTES[item.attribute]] + pools
 	if pools: return pools.trim_prefix("  ·  ")
-	match id:
-		"herb": return "Restores 18 HP"
 	if id in CustomItems.items and CustomItems.items[id].kind == "material":
 		var description: String = CustomItems.items[id].description
 		return description if not description.is_empty() else "Material"
@@ -1276,12 +1267,6 @@ func set_pet_role(id: String, role: String, persist := true) -> bool:
 	_assign_pet(id,role)
 	return _commit(previous)
 
-func field_herb(key := "herb") -> bool:
-	var previous := _snapshot()
-	if use_herb(key) == 0:
-		return _reject("You need a field herb and missing HP.")
-	return _commit(previous)
-
 func can_recruit() -> bool:
 	return legacy or not hatched_species.is_empty()
 
@@ -1508,44 +1493,6 @@ func bond_message(id: String, before: int) -> String:
 	if roles != "": message += " Unlocked %s." % roles
 	if bond == PetStats.MAX_BOND: message += " Inseparable!"
 	return message
-
-func pet_foods() -> Array[String]:
-	var foods: Array[String] = ["meal"]
-	for key in bag_slots:
-		if item_effect(base_id(key)).get("food",0) > 0: foods.append(key)
-	return foods
-
-func feeding(id: String, key: String) -> Dictionary:
-	var meal := key == "meal"
-	var count := meals if meal else stack_count(key)
-	var reason := ""
-	var bonus := 2 if meal else 3
-	if id not in pet_progress: reason = "Select a companion."
-	elif not meal and item_effect(base_id(key)).get("food",0) <= 0: reason = "Choose a meal or cooked food."
-	elif count < 1: reason = "No servings left."
-	elif pet_progress[id].bond >= PetStats.MAX_BOND: reason = "Bond is at maximum."
-	elif pet_progress[id].fed: reason = "Full until a win or a long walk."
-	else: bonus = mini(bonus,PetStats.MAX_BOND - pet_progress[id].bond)
-	return {"name":"Packed meal" if meal else item_name(key),"count":count,"gain":bonus if reason.is_empty() else 0,"reason":reason}
-
-func feed_pet(id: String, key: String) -> bool:
-	var plan := feeding(id,key)
-	if plan.reason != "": return _reject(plan.reason)
-	var previous := _snapshot()
-	if key == "meal": meals -= 1
-	else: _take_stack(key)
-	var record: Dictionary = pet_progress[id]
-	record.fed = true
-	PetStats.add_bond(record,plan.gain,"Food")
-	return _commit(previous)
-
-func use_herb(key := "herb") -> int:
-	if base_id(key) != "herb" or stack_count(key) <= 0 or hp >= max_hp():
-		return 0
-	_take_stack(key)
-	var before := hp
-	hp = mini(max_hp(), hp + 18)
-	return hp - before
 
 func xp_needed() -> int:
 	return Progression.character_cost(level)
@@ -2190,6 +2137,9 @@ func _load_hud(cfg: ConfigFile,version: int) -> bool:
 		for i in 8:
 			var id = bindings[bar][i]
 			if not id is String: return false
+			if bar == 0 and id in ["herb","eat"]:
+				bindings[bar][i] = ""
+				continue
 			if version < 9 and bar == 1 and id in PETS:
 				id = first_pet(id)
 				bindings[bar][i] = id

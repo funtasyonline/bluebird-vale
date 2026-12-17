@@ -177,11 +177,11 @@ func _windows() -> void:
 	var book: Panel = panels.windows.book
 	check(panels.inspected_pet==slime and p.active_pet("combat")==slime and not _field_has_pet(),"Pet stats open on the active Combat pet without a field model")
 	await shot("pet-stats")
-	await click_control(_button(book.find_child("Inspect_"+fox,true,false).get_parent(),"Stats"))
+	await click_control(book.find_child("Inspect_"+fox,true,false))
 	check(panels.inspected_pet==fox and p.pet==slime,"Inspecting keeps the Combat pet selected")
-	await click_control(_button(book,"Stats"))
+	await click_control(book.find_child("Inspect_"+slime,true,false))
 	check(panels.inspected_pet==slime,"Select the original pet")
-	await click_control(_button(book,"Functions"))
+	await click_control(book.find_child("Inspect_"+slime,true,false).get_parent().get_node("Role_magic"))
 	check(panels.showing_functions,"Open Functions")
 	await shot("pet-functions")
 	await click_control(_button(book,"Magic"))
@@ -214,7 +214,8 @@ func _windows() -> void:
 	var saved := Data.new()
 	check(saved.load_profile(0) and saved.pet=="" and saved.pet_roles==p.pet_roles and saved.pet_progress[slime].level==2,"Progress and functions save on return")
 	await tap(KEY_P)
-	await click_control(_button(panels.windows.book,"Call"))
+	await click_control(panels.windows.book.find_child("Inspect_"+slime,true,false).get_parent().get_node("Role_combat"))
+	await click_control(_button(panels.windows.book,"Combat"))
 	check(p.active_pet("combat")==slime and p.pet_for_role("magic")=="" and not _field_has_pet(),"Call restores Combat without adding a field model")
 
 func run() -> void:

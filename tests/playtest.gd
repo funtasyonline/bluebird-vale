@@ -83,7 +83,7 @@ func _check_fade(entering: bool) -> void:
 		await process_frame
 	check(cover.color.a>0 and cover.color.a<1 and game.world.blocked,"New view fades in before movement resumes")
 	await until_revealed()
-	check(cover.color.a==0 and game.world.blocked and (entering or game.receipt!=null),"Fade clears and restores the correct movement state")
+	check(cover.color.a==0 and game.world.blocked == (entering or game.receipt!=null),"Fade clears and restores the correct movement state")
 	if entering: check(game.arena.time_left()>0,"First decision clock runs after reveal")
 
 func until_acted() -> void:
@@ -146,7 +146,7 @@ func rules() -> void:
 	p.rest()
 	var battle := Combat.new(p,"fox")
 	check(not battle.resolve("seal","guard"),"An unhatched traveler cannot capture")
-	check(not battle.resolve("herb","guard"),"Full HP cannot waste a herb")
+	check(not battle.resolve("herb","guard"),"Retired command is unavailable")
 	p.hp = 1
 	battle.rng.seed = 13 # Guard reduces damage, but the fox connects.
 	check(battle.resolve("guard","guard") and battle.outcome=="Defeated","Defeat")
@@ -157,7 +157,7 @@ func rules() -> void:
 	battle = Combat.new(p,"hare")
 	battle.rng.seed = 24
 	p.hp -= 10
-	check(battle.resolve("herb","guard") and p.herbs == 2,"Battle herb")
+	check(not battle.resolve("herb","guard") and p.herbs == 3,"Food is field-only")
 	while battle.outcome.is_empty():
 		battle.resolve("attack","attack")
 	# A level-one hare pays floor(53 × 5 × 0.9) + 5. The first 80 XP
@@ -525,8 +525,8 @@ func _village(p: Data) -> void:
 	await until_acted()
 	check(game.arena.fight.outcome=="Escaped","Escape")
 	await _check_fade(false)
-	press(game.receipt,"Continue")
-	check(not game.world.blocked,"Continue restores field input")
+	check(game.receipt==null and not game.world.blocked,"Skip rewards after escape")
+	check(not game.world.blocked,"Escape restores field input")
 	p.hp=1
 	await _visit("hare")
 	game.arena.pace=0.08

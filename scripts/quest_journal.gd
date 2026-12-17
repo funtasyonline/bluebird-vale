@@ -80,7 +80,7 @@ func _build() -> void:
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.add_theme_font_size_override("font_size",11 if width<115 else 13)
 		for state in ["normal","hover","pressed"]:
-			var style := b.get_theme_stylebox(state).duplicate() as StyleBoxFlat
+			var style := b.get_theme_stylebox(state).duplicate() as StyleBox
 			style.content_margin_left = 5 if width<115 else 9
 			b.add_theme_stylebox_override(state,style)
 		var badge := S.plate(b,Rect2(width-41,6,28,22),"inset")

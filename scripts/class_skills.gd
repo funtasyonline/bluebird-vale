@@ -243,7 +243,7 @@ func _journeyman() -> void:
 	_passive("bargaining","Bargaining","Buy for less and sell for more.",30)
 	_course("Trader","Collecting")
 	_passive("fortuna","Fortuna","Gain 5% more battle coins plus 1% per rank, up to 50%.")
-	_passive("looting","Looting","Roll for a field herb after battle based on luck and rank.",15)
+	_passive("looting","Looting","Roll for a Wild Apple after battle based on luck and rank.",15)
 	_passive("picking","Picking","Sometimes find supplies while traveling.",30)
 	_course("Merchant Prince","Coin Strike")
 	_add("cash","Cash",1,20,"enemy","Hurl 100 coins at one foe. Pay only on a hit.",{"coins":100})

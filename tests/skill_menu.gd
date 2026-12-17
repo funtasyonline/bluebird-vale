@@ -77,7 +77,7 @@ func _leave(a: Arena) -> void:
 	await tap(KEY_F7)
 	await until_acted()
 	await until_revealed()
-	press(game.receipt,"Continue")
+	check(game.receipt == null and not game.world.blocked,"Escapes return directly to the field")
 
 func _spell_list() -> void:
 	var a := await _battle("Diviner","Priest")

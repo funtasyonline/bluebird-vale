@@ -42,7 +42,7 @@ func run() -> void:
 	player.rest()
 	player.hp -= 8
 	game.hud.refresh()
-	check(game.hud.skills.tooltip_text.contains("Class change"),"Toolbar offers class advancement")
+	check(game.hud.class_hint.contains("Class change"),"Attributes offers class advancement")
 	panels.refresh()
 	await _click("Acolyte of Light")
 	await _click("Choose this class")
@@ -51,7 +51,7 @@ func run() -> void:
 	await _click("Choose this class")
 	await _click("Confirm")
 	check(player.current_class() == "Acolyte of Light" and _button("Mage") == null,"Commit one branch")
-	check(not game.hud.skills.tooltip_text.contains("Class change"),"Clear promotion cue")
+	check(not game.hud.class_hint.contains("Class change"),"Clear promotion cue")
 	var saved := Data.new()
 	check(saved.load_profile(0) and saved.current_class() == "Acolyte of Light","Class choice saved")
 	var revive := _button("Revive")

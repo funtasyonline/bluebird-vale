@@ -5,6 +5,8 @@ const Art = preload("res://scripts/hud_art.gd")
 const S = preload("res://scripts/skin.gd")
 const Data = preload("res://scripts/profile.gd")
 const MENU = ["status","work_skills","book","friends","bag","map","emotes","motions","settings"]
+const HISTORY_HEIGHT := 147
+const RAIL_TOP := HISTORY_HEIGHT + 3
 const TIPS = ["Attributes · Ctrl+Z","Work Skills · W","Pets · P","Friends","Inventory · I","Map · Ctrl+N","Emotes","Motions","Settings"]
 const COLORS = {"Local":"fff0ce","Party":"89f8df","Whisper":"ffb4de","Guild":"b4d0ff","System":"ffdc86"}
 var profile: Data
@@ -20,9 +22,9 @@ var icons: Array[Button] = []
 func build(p: Data) -> void:
 	profile = p
 	mouse_filter = MOUSE_FILTER_IGNORE
-	size = Vector2(419,161)
+	size = Vector2(419,RAIL_TOP+67)
 	mask = Panel.new()
-	S.place(self,mask,Rect2(0,0,419,91))
+	S.place(self,mask,Rect2(0,0,419,HISTORY_HEIGHT))
 	mask.mouse_filter = MOUSE_FILTER_IGNORE
 	history = RichTextLabel.new()
 	history.scroll_following = true
@@ -33,9 +35,9 @@ func build(p: Data) -> void:
 	history.add_theme_constant_override("outline_size",3)
 	history.add_theme_constant_override("line_separation",2)
 	history.mouse_filter = MOUSE_FILTER_IGNORE
-	S.place(mask,history,Rect2(10,7,400,78))
+	S.place(mask,history,Rect2(10,7,400,HISTORY_HEIGHT-13))
 	history.get_v_scroll_bar().custom_minimum_size.x = 7
-	var rail := Art.plate(self,Rect2(0,94,419,67))
+	var rail := Art.plate(self,Rect2(0,RAIL_TOP,419,67))
 	var filters := Art.keycap(rail,Rect2(5,4,28,27),"","Chat mask and filters",action.emit.bind("mask"))
 	filters.draw.connect(func():
 		for i in 3:
@@ -59,8 +61,8 @@ func build(p: Data) -> void:
 func fit_history(view: Vector2, panel_bottom: float) -> void:
 	# Keep the center path visible beside chat in 4:3 windows.
 	var width := minf(419,floorf(view.x*.5)-95)
-	var height := clampf(view.y-80-panel_bottom,30,91)
-	mask.position.y = 91-height
+	var height := clampf(view.y-80-panel_bottom,30,HISTORY_HEIGHT)
+	mask.position.y = HISTORY_HEIGHT-height
 	mask.size = Vector2(width,height)
 	history.size = mask.size-Vector2(19,13)
 
@@ -76,7 +78,7 @@ func select(value: String) -> void:
 	channel = value
 	selector.tooltip_text = value + " · Select channel"
 	selector.accessibility_name = selector.tooltip_text
-	badge.texture = Art.texture({"Local":"chat","Whisper":"mail","Party":"Party","Guild":"friends"}[channel])
+	badge.texture = Art.texture({"Local":"chat","Whisper":"mail","Party":"Party","Guild":"Guild"}[channel])
 	edit.placeholder_text = "Message %s…" % value.to_lower() if value!="Local" else "Local message…"
 
 func whisper(traveler: String) -> void:

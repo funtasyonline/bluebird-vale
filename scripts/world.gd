@@ -106,7 +106,7 @@ func _ready() -> void:
 					var n: Array = Areas.npc_for(key,profile)
 					unit.persona = n[4]
 					unit.setup(n[5],Actor.field_height(n[5]),n[6])
-					unit.facing = 7 if unit.position.x>profile.spot.x else 1
+					unit.step_direction(t.landing-t.pos)
 			"site":
 				if key==area.id:
 					var host:=Actor.new()
@@ -115,7 +115,7 @@ func _ready() -> void:
 					depth.add_child(host)
 					host.position=t.pos
 					host.setup(details[2],Actor.field_height(details[2]),details[3])
-					host.facing=1 if host.position.x<768 else 7
+					host.step_direction(t.landing-t.pos)
 					units[key]=host
 			"chest":
 				chests[key] = Prop.new("closed",t.pos,46)

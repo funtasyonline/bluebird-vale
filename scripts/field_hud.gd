@@ -29,7 +29,8 @@ var crosses := {}
 var unread: Label
 var satiety_hint: Control
 var effects_button: Button
-var skills: Button
+var class_hint := ""
+var level_phase := 0
 var gauges: Array[ProgressBar] = []
 var gauge_text: Array[Label] = []
 var quest: Button
@@ -50,7 +51,7 @@ func _ready() -> void:
 	_top()
 	add_child(conversation)
 	conversation.build(world.profile)
-	conversation.position = Vector2(6,size.y-167)
+	conversation.position = Vector2(6,size.y-conversation.size.y-6)
 	conversation.set_anchors_preset(PRESET_BOTTOM_LEFT)
 	conversation.action.connect(action.emit)
 	chat = conversation.edit
@@ -58,7 +59,6 @@ func _ready() -> void:
 	S.place(self,bar,Rect2(size.x-374,size.y-52,368,46))
 	bar.set_anchors_preset(PRESET_BOTTOM_RIGHT)
 	bar.build(world.profile)
-	skills = Art.keycap(bar,Rect2(255,-32,35,30),"skill","Class skills · Ctrl+X",action.emit.bind("work"))
 	bar.chosen.connect(action.emit)
 	bar.notice.connect(panels.changed.emit)
 	_create_map()
@@ -94,8 +94,11 @@ func _top() -> void:
 		gauge_text.append(value)
 	satiety_hint = Control.new()
 	S.place(top,satiety_hint,Rect2(59,40,160,19))
-	level_button = S.button(top,Rect2(227,4,52,53),"Level\nUp",action.emit.bind("status"),true)
-	level_button.add_theme_font_size_override("font_size",13)
+	level_button = S.button(top,Rect2(227,4,52,53),"",action.emit.bind("status"),true)
+	for state in ["normal","hover","pressed"]:
+		var color := Color("2360ac") if state=="normal" else Color("338acc")
+		level_button.add_theme_stylebox_override(state,S.box(color, Color("ffda82"),8,2))
+	level_button.draw.connect(_draw_level)
 	level_button.hide()
 	effects_button = S.button(self,Rect2(0,98,139,25),"",action.emit.bind("status"))
 	effects_button.add_theme_font_size_override("font_size",12)
@@ -134,6 +137,22 @@ func _top() -> void:
 	quest.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	quest.tooltip_text = "Walk to the current objective"
 
+func _draw_level() -> void:
+	var b := level_button
+	b.draw_rect(Rect2(4,4,44,21),Color("58c3ff65"))
+	var font := b.get_theme_font("font")
+	for i in 2:
+		var text := "LEVEL" if i==0 else "UP"
+		var origin := Vector2(4,21+i*18)
+		var px := 11 if i==0 else 17
+		b.draw_string(font,origin+Vector2.DOWN,text,HORIZONTAL_ALIGNMENT_CENTER,34,px,Color("14244d"))
+		b.draw_string(font,origin,text,HORIZONTAL_ALIGNMENT_CENTER,34,px,Color.WHITE if level_phase%2==0 else Color("ffed7d"))
+	for i in 3:
+		var v := Vector2(43,32-i*9)
+		var arrow := PackedVector2Array([v+Vector2(-5,5),v,v+Vector2(5,5)])
+		b.draw_polyline(arrow,Color("282148"),6.)
+		b.draw_polyline(arrow,Color("fff46e") if level_phase%3==i else Color("ff6240"),3.)
+
 func _request_input(event: InputEvent,key: String) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_RIGHT:
 		requests[key].accept_event()
@@ -152,6 +171,8 @@ func show_tool(key: String) -> void:
 		if window.current == key or (key=="mail" and window.current in ["letter","write"]):
 			window.close()
 			return
+		if key in ["channel","mask"] and window.current in ["channel","mask"]:
+			window.close()
 		if window.current.is_empty(): available = window
 	if not available:
 		available = Tools.new()
@@ -211,21 +232,18 @@ func refresh() -> void:
 	title.add_theme_constant_override("outline_size",0 if available else 2)
 	var next_classes: Dictionary = p.class_options()
 	var can_advance: bool = not next_classes.is_empty() and p.level >= next_classes.values()[0]
-	skills.tooltip_text = "Class change available · Ctrl+X" if can_advance else "Class skills · Ctrl+X"
+	class_hint = "Class change available · Ctrl+X" if can_advance else "Class skills · Ctrl+X"
 	level_button.visible = available > 0
-	skills.accessibility_name = skills.tooltip_text
-	skills.add_theme_stylebox_override("normal",Art.face("gold" if can_advance else "pearl"))
-	level_button.tooltip_text = "%s · %s · Lv %d\nAttributes · %d points available\nEach level grants three random stat points and three to spend.\nCON increases HP growth. INT increases MP growth.\n%s" % [p.hero_name,p.current_class(),p.level,available,skills.tooltip_text]
+	level_button.tooltip_text = "%s · %s · Lv %d\nAttributes · %d points available\nEach level grants three random stat points and three to spend.\nCON increases HP growth. INT increases MP growth.\n%s" % [p.hero_name,p.current_class(),p.level,available,class_hint]
 	if available>0 and not glow:
-		level_button.add_theme_stylebox_override("normal",Art.face("gold"))
 		glow = level_button.create_tween().set_loops()
-		glow.tween_property(level_button,"self_modulate",Color(1.6,1.36,.78),.42)
-		glow.tween_property(level_button,"self_modulate",Color(.78,.65,.46),.42)
+		glow.tween_callback(func():
+			level_phase = (level_phase+1)%6
+			level_button.queue_redraw())
+		glow.tween_interval(.38)
 	elif available==0 and glow:
 		glow.kill()
 		glow = null
-		level_button.self_modulate = Color.WHITE
-		level_button.add_theme_stylebox_override("normal",Art.face("glass"))
 	quest.text = "◆   "+p.objective()
 	quest.tooltip_text = p.objective()+"\nWalk to the current objective"
 	quest.visible = p.preferences.objective and not world.working and p.Quests.active(p)!=""
@@ -248,7 +266,7 @@ func refresh() -> void:
 		gauges[i].max_value=cap
 		gauges[i].value=val
 		gauge_text[i].text = "%d / %d" % [val,cap]
-	satiety_hint.tooltip_text = "Full" if p.satiety == 100 else "Eat food from your inventory to recover HP."
+	satiety_hint.tooltip_text = "Full" if p.satiety == 100 else "Right-click food in your inventory to recover HP."
 	if p.food_ticks > 0: satiety_hint.tooltip_text += "\nRecovering %d HP over %d seconds" % [p.food_healing,p.food_ticks*5-p.minutes%5]
 	panels.refresh_pet_upkeep()
 	refresh_effects(int(Time.get_unix_time_from_system()))

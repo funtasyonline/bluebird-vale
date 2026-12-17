@@ -7,7 +7,7 @@ const Actor = preload("res://scripts/actor.gd")
 const TITLES = {
 	"mail":"Pigeon mail","write":"Write a letter","letter":"Read letter","album":"Cards & dolls",
 	"friends":"Friends",
-	"mask":"Chat mask","channel":"Choose channel","emotes":"Emotes","motions":"Motions","settings":"Settings"
+	"mask":"Channel filter","channel":"Choose channel","emotes":"Emotes","motions":"Motions","settings":"Settings"
 }
 var current := ""
 var in_battle := false
@@ -49,15 +49,17 @@ func open(key: String) -> void:
 	close()
 	current = key
 	move_to_front()
-	var height: int = {"channel":176,"mask":260,"motions":145,"emotes":145,"settings":366,"mail":313,"write":298,"letter":283,"album":294,"friends":241}.get(key,210)
-	var at := Vector2((size.x-364)*.5,(size.y-height)*.5)
-	if key in ["channel","mask","motions","emotes"]: at = Vector2(6,size.y-72-height)
+	var height: int = {"channel":148,"mask":209,"motions":285,"emotes":285,"settings":366,"mail":313,"write":298,"letter":283,"album":294,"friends":241}.get(key,210)
+	var width: int = {"channel":154,"mask":171,"friends":312}.get(key,364)
+	var bounds := Vector2(width,height)
+	var at := (size-bounds)*.5
+	if key in ["channel","mask","motions","emotes"]: at = Vector2(6,size.y-76-height)
 	var parent: Control = self if in_battle else hud.panels
 	if not in_battle:
 		if previous.is_finite(): at = previous
-		else: at += Vector2(22,18)*(parent.get_child_count()%4)
-		at = at.clamp(Vector2.ZERO,size-Vector2(364,height))
-	frame = S.plate(parent,Rect2(at.round(),Vector2(364,height)),"indigo")
+		elif key not in ["channel","mask"]: at += Vector2(22,18)*(parent.get_child_count()%4)
+	at = at.clamp(Vector2.ZERO,size-bounds)
+	frame = S.plate(parent,Rect2(at.round(),bounds),"indigo")
 	if not in_battle: frame.set_meta("close_tool",close)
 	S.titlebar(frame,TITLES[key],close)
 	match key:
@@ -77,7 +79,9 @@ func _options(key: String) -> void:
 	if key=="channel":
 		for i in Data.CHANNELS.size():
 			var channel: String = Data.CHANNELS[i]
-			var b := S.button(frame,Rect2(15,33+i*33,334,29),channel,_set_channel.bind(channel),hud.conversation.channel==channel)
+			var b := S.button(frame,Rect2(7,29+i*29,frame.size.x-14,26),channel,_set_channel.bind(channel),hud.conversation.channel==channel)
+			b.add_theme_color_override("font_color",Color(hud.conversation.COLORS[channel]))
+			if channel in ["Guild","Party"]: S.tex(b,Rect2(5,2,22,22),Art.texture(channel))
 			b.tooltip_text = "Local preview only" if channel in ["Party","Guild"] else "Choose "+channel
 	elif key=="settings":
 		_option("names","Character names",34)
@@ -91,11 +95,10 @@ func _options(key: String) -> void:
 		S.button(frame,Rect2(17,293,330,29),"Save and switch traveler",_act.bind("switch"))
 		_line(330,"Alt+Enter toggles fullscreen. F2 hides the interface.")
 	else:
-		_option("mask","Shaded background",32)
+		_option("mask","Chat mask",29)
 		for i in 5:
 			var channel: String = ["Local","Whisper","Party","Guild","System"][i]
-			_option(channel+" chat",channel,64+31*i)
-		_line(224,"Choose the messages shown in your log.")
+			_option(channel+" chat",channel,61+29*i)
 
 func _set_channel(key: String) -> void:
 	close()
@@ -104,9 +107,16 @@ func _set_channel(key: String) -> void:
 	else: hud.chat.grab_focus()
 
 func _option(key: String,caption: String,y: int) -> void:
-	S.label(frame,Rect2(22,y,200,28),caption,13)
+	var compact := current=="mask"
+	var w := 47 if compact else 99
+	var left := 11 if compact else 22
+	var x := int(frame.size.x)-w-(8 if compact else 21)
+	var tint := Color(hud.conversation.COLORS.get(caption,"fff1c7"))
+	S.label(frame,Rect2(left,y,x-left-3,26),caption,13,tint)
 	var enabled: bool = profile.preferences[key]
-	S.button(frame,Rect2(244,y,99,26),"On" if enabled else "Off",_toggle.bind(key),enabled)
+	var button := S.button(frame,Rect2(x,y,w,26),"On" if enabled else "Off",_toggle.bind(key),enabled)
+	button.accessibility_name = caption+" · "+button.text
+	if compact: button.add_theme_stylebox_override("normal",S.frame("jade" if enabled else "inset"))
 
 func _encounter_option(key: String, caption: String, y: int) -> void:
 	var rate := profile.encounter_percent(key)
@@ -137,13 +147,16 @@ func _act(key: String) -> void:
 	hud.action.emit(key)
 
 func _expression(key: String) -> void:
-	var items := ["Joy","Heart","Surprise","Sad"] if key=="emotes" else ["Wave","Bow","Cheer","Spin"]
+	var items: Array = Actor.REACTIONS if key=="emotes" else Actor.MOTIONS
 	for i in items.size():
 		var id: String = items[i]
-		var b := S.button(frame,Rect2(13+85*i,42,82,81),"",_act.bind("show:"+id))
-		if key=="motions": S.tex(b,Rect2(25,7,33,33),Art.texture("motions"))
-		else: S.label(b,Rect2(2,4,78,39),["^‿^","♥","!","T_T"][i],23,S.GOLD,true)
-		S.label(b,Rect2(2,46,78,22),id,13,S.CREAM,true)
+		var b := S.button(frame,Rect2(12+85*(i%4),33+61*floori(i/4.),83,58),"",_act.bind("show:"+id))
+		b.accessibility_name = id
+		if key=="motions":
+			var symbol: String = ["wing","hood","star","spiral","spark","shield","boot","plus","wave","scale","sun","leaf","dash","question","vortex","crown"][i]
+			S.tex(b,Rect2(26,4,30,30),S.emblem("gold "+symbol))
+		else: S.tex(b,Rect2(25,2,33,33),S.Emblems.reaction(id))
+		S.label(b,Rect2(2,33,79,22),id,12,S.CREAM,true)
 
 func _album() -> void:
 	var found := profile.dolls if album_dolls else profile.owned_species()
@@ -185,18 +198,24 @@ func _album_tab(dolls: bool) -> void:
 
 func _friends() -> void:
 	var contacts := post.directory()
-	_line(32,"Travelers on this local profile",S.GOLD)
-	for i in contacts.size():
-		var p := contacts[i]
-		var row := S.plate(frame,Rect2(11,62+54*i,342,51),"inset")
-		S.label(row,Rect2(9,2,148,23),p.hero_name,14,S.CREAM,false,true).clip_text = true
-		S.label(row,Rect2(9,24,148,20),"Lv %d · %s" % [p.level,p.current_class()],11,S.GOLD).clip_text=true
-		S.button(row,Rect2(157,10,72,30),"Remove" if p.slot in profile.friends else "Add",_friend.bind(p.slot),p.slot in profile.friends)
-		S.button(row,Rect2(233,10,49,30),"Mail",compose.bind(p.hero_name))
-		S.button(row,Rect2(285,10,52,30),"Tell",_tell.bind(p.hero_name))
-	if contacts.is_empty(): _line(88,"Create a second traveler to try mail and whispers.")
-	_line(178,"Friends are saved per traveler. Mail waits for sign-in.")
-	S.button(frame,Rect2(103,206,158,25),"Pigeon mail",open.bind("mail"))
+	var y := 32
+	for saved in [true,false]:
+		var group := contacts.filter(func(t): return (t.slot in profile.friends)==saved)
+		S.label(frame,Rect2(15,y,280,23),("Friends" if saved else "Other travelers")+"   ·   "+str(group.size()),13,S.GOLD,false,true)
+		y += 24
+		for p in group:
+			var row := S.plate(frame,Rect2(10,y,292,59),"inset")
+			var teamed: bool = hud.world.party != null and hud.world.party.peers.has(p.slot)
+			var dot := S.label(row,Rect2(5,4,19,24),"●",12,Color("86eaac") if teamed else Color("b8a99f"),true)
+			dot.mouse_filter = Control.MOUSE_FILTER_PASS
+			dot.tooltip_text = "Online" if teamed else "Offline"
+			S.label(row,Rect2(25,4,125,24),p.hero_name,14,S.CREAM,false,true).clip_text = true
+			S.label(row,Rect2(25,28,125,22),"Lv %d · %s" % [p.level,p.current_class()],12,S.PALE).clip_text=true
+			S.button(row,Rect2(150,14,74,30),"Whisper",_tell.bind(p.hero_name),true)
+			S.button(row,Rect2(227,14,61,30),"Remove" if saved else "Add",_friend.bind(p.slot))
+			y += 62
+	if contacts.is_empty(): S.label(frame,Rect2(12,105,288,48),"Other travelers on this profile\nwill appear here.",13,S.PALE,true)
+	S.label(frame,Rect2(11,211,290,21),"Whispers reach offline friends at sign-in.",12,S.PALE,true)
 
 func _friend(slot: int) -> void:
 	if not profile.toggle_friend(slot): hud.panels.changed.emit(profile.error_message)

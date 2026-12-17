@@ -12,6 +12,7 @@ const CUES := {
 	"heal": [523, 784, 0.24, 0.0],
 	"guard": [330, 212, 0.13, 0.13],
 	"miss": [620, 260, 0.14, 0.65],
+	"escape": [840, 165, .62, .015],
 	"timeout": [262, 196, 0.25, 0.0]
 }
 static var samples := {}
@@ -34,10 +35,14 @@ func synthesize(shape: Array) -> AudioStreamWAV:
 	var phase := 0.0
 	for i in count:
 		var t := float(i) / count
-		phase += TAU * lerpf(shape[0], shape[1], t) / RATE
+		var frequency := lerpf(shape[0], shape[1], t)
+		if shape == CUES.escape:
+			frequency += 255.*sin(TAU*3.*t) + 90.*sin(TAU*8.*t)
+		phase += TAU * frequency / RATE
 		var wave := 0.75 * sin(phase) + 0.25 * sin(2.01 * phase)
 		var sample := lerpf(wave, noise.randf_range(-1.0, 1.0), shape[3])
 		var envelope := minf(1.0, t * 60.0) * pow(1.0 - t, 2)
+		if shape == CUES.escape: envelope = sin(PI*pow(t,.66))
 		bytes.encode_s16(i * 2, int(32760 * sample * envelope))
 	return _wav(bytes)
 

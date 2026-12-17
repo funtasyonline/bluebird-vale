@@ -128,7 +128,7 @@ func _roster_ui(p: Data) -> void:
 	var panel=game.hud.panels.windows.book
 	var initial:=p.pet
 	var before:=p._snapshot()
-	await click_control(panel.find_child("Inspect_"+initial,true,false))
+	await click_control(panel.find_child("Closeup_"+initial,true,false))
 	await _settle()
 	var detail=panel.get_node_or_null("PetCloseup")
 	if check(detail!=null,"Open a collected miniature"):

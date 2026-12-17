@@ -38,7 +38,7 @@ static func fit(body: Node3D, head: Node3D, kind: String, feminine: bool, id: St
 	match kind:
 		"human":
 			body.scale = Vector3(.865 * (.87 if feminine else 1.),1.02,.92)
-			head.scale = Vector3(.897,1.02,.897) / body.scale
+			head.scale = Vector3(.983,1.037,.975) / body.scale
 			_fit_human_head(head,id)
 			return
 		"elf":
@@ -56,7 +56,7 @@ static func _species_head(head: Node3D, kind: String, id: String) -> void:
 	var elf := kind == "elf"
 	part.scale = Vector3(.986,1.,1.) if elf else Vector3(1.035,1.,1.)
 	var eyes := head.get_node("Eyes/Eyes_Art") as MeshInstance3D
-	eyes.scale = Vector3(1.045,.79,1.) if elf else Vector3(.99,.84,1.)
+	eyes.scale = Vector3(1.055,.984,1.04) if elf else Vector3(1.025,1.,1.035)
 	if not clean_heads.has(id):
 		var mesh := ArrayMesh.new()
 		for i in part.mesh.get_surface_count():
@@ -73,14 +73,14 @@ static func _species_head(head: Node3D, kind: String, id: String) -> void:
 					# Sweep the ear tips above the hair and taper the elven jaw.
 					var reach := smoothstep(.335,.58 if elf else .445,absf(p.x))
 					if elf:
-						p.x += side*.236*reach
-						p.y += .177*reach
+						p.x += side*.172*reach
+						p.y += .147*reach
 						p.z -= .082*reach
-						p.x *= 1. - .20*(1.-smoothstep(-.05,.15,p.y))
+						p.x *= 1. - .12*(1.-smoothstep(-.05,.15,p.y))
 					else:
 						p.x += side*.046*reach
 						p.y -= .038*reach
-						p.x *= 1. + .10*(1.-smoothstep(.02,.155,p.y))
+						p.x *= 1. + .065*(1.-smoothstep(.02,.155,p.y))
 				elif tag == "HairDeep":
 					p.y += (.042 if elf else .019)*smoothstep(.05,.2,absf(p.x))
 				elif tag.begins_with("Hair"):
@@ -103,7 +103,7 @@ static func _features(f, hair: Color, skin: Color, id: String) -> void:
 	var dwarf: bool = f.kind == "dwarf"
 	var masculine := id in ["Kilroy","Teddy"]
 	if dwarf:
-		var size := .158 if masculine else .121
+		var size := .116 if masculine else .078
 		f.oval(f.head,0,.105,.375,size,size*.78,size*.92,skin.lerp(Color("#b45033"),.17))
 		for s in [-1.,1.]:
 			f.stripe(f.head,Vector3(s*.047,.26,.365),Vector3(s*.206,.293,.31),.054 if masculine else .031,hair.darkened(.45))
@@ -140,7 +140,7 @@ static func _fit_human_head(head: Node3D, id: String) -> void:
 				if tag in ["Pigment_713029","SkinLip"]:
 					var curve:=clampf(absf(point.x)/.065,0.,1.)
 					var stern:=id in ["Kale","Tobi","Rose"]
-					point.y-=(.024 if stern else .014)*curve
+					point.y+=(.004 if stern else .012)*curve
 					point.z+=.006*curve
 				elif tag.begins_with("Hair"):
 					# Character-specific fall, volume and parting in head space.
@@ -259,18 +259,27 @@ static func tailor(f,look:Array,dye:Color,skin:Color,gear:Dictionary,hair:Color)
 	if f.kind in ["elf","dwarf"]: _features(f,hair,skin,id)
 	if f.kind == "human" and id!="Rowan":
 		var iris:=f.eyes.get_node("Eyes_Art") as MeshInstance3D
-		var hazel:=Color("936236") if id=="Tobi" else Color("69493b")
+		var hazel: Color = {"Tobi":Color("c1732c"),"Kale":Color("407688"),"Rose":Color("9d547c"),"Faith":Color("578b69")}[id]
+		iris.scale = Vector3(1.03,1.035,1.04)
 		if id in ["Tobi","Kale","Rose"]:
-			iris.scale.y=.875
 			for side in [-1.,1.]:
 				var brow:=hair.darkened(.47)
 				var arch:=.309 if id=="Rose" else .332
 				f.stripe(f.head,Vector3(side*.058,.276,.361),Vector3(side*.202,arch,.314),.024,brow)
 		if iris.mesh.get_surface_count()>=4:
-			iris.set_surface_override_material(2,f._brush(hazel.darkened(.46),.4))
-			iris.set_surface_override_material(3,f._brush(hazel,.33))
+			iris.set_surface_override_material(2,f._brush(hazel.darkened(.59),.32))
+			iris.set_surface_override_material(3,f._brush(hazel,.27))
 		if id in ["Tobi","Kale"] and not gear.has("head"): _hairline(f,id,hair)
-	# The new base clothes have no plated trims, pouches or accessories.
+	# The split collar and woven trim sit on the base layer only. Armor
+	# replaces this entire surface without changing the equipment sockets.
+	var accent: Color = {
+		"Tobi":Color("227871"),"Kale":Color("405985"),"Rose":Color("a33852"),"Faith":Color("87558a"),
+		"Tarano":Color("317557"),"Elias":Color("32688b"),"Lucee":Color("478886"),"Hazel":Color("ab542d"),
+		"Kilroy":Color("872f33"),"Teddy":Color("365d68"),"Faye":Color("a64662"),"Ariel":Color("565389")
+	}.get(id,Color("38698c"))
+	if dye!=Color("31549d"): accent=accent.lerp(dye,.56)
+	var piping := Color("e9b44e")
+	binding = accent
 	if plain:
 		f.chest.get_node("Shirt/Shirt_Art").hide()
 		var length:=.112 if id in ["Ariel","Faith","Lucee","Hazel","Teddy"] else .208
@@ -279,14 +288,29 @@ static func tailor(f,look:Array,dye:Color,skin:Color,gear:Dictionary,hair:Color)
 			Vector3(.142,.281 if short_legs else .315,.225),
 			Vector3(.317,.351,.259),Vector3(.419,.337,.228),
 			Vector3(.484,.183,.162),Vector3(.49,.133,.128)],linen)
+		_cloth(f,f.chest,[Vector3(.373,.374,.257),Vector3(.411,.362,.248),
+			Vector3(.467,.272,.212),Vector3(.495,.176,.166)],accent,.017)
+		_cloth(f,f.chest,[Vector3(.363,.371,.261),Vector3(.382,.376,.262)],piping,0.,"Gold")
+		for side in [-1.,1.]:
+			var under := Vector3(side*.17,.414,.225)
+			var tip := Vector3(side*.036,.298,.281)
+			f.stripe(f.chest,under,tip,.062,accent)
+			f.stripe(f.chest,under+Vector3(0,.014,.024),tip+Vector3(0,0,.02),.012,piping)
+		f.oval(f.chest,0,.348,.285,.137,.128,.056,piping)
+		f.oval(f.chest,0,.353,.312,.087,.089,.037,accent.lightened(.16))
+		f.oval(f.chest,-.014,.373,.334,.024,.025,.012,white)
+		if f.kind=="human" and id!="Faith":
+			_cloth(f,f.chest,[Vector3(-.058,.382,.284),Vector3(.023,.362,.269)],cocoa,0.,"Hide")
+		if not skirt:
+			_cloth(f,f.chest,[Vector3(-length-.002,hip+.008,.313 if id=="Rose" else .28),
+				Vector3(-length+.039,hip,.303 if id=="Rose" else .271)],accent)
+		f.oval(f.chest,0,-.009,.302,.164,.114,.058,piping)
+		f.oval(f.chest,0,-.009,.324,.105,.062,.027,boots)
 		if id=="Tobi" or f.kind=="dwarf":
 			var lace:=white if id in ["Teddy","Faye"] else cocoa
-			for y in [.387,.331]:
+			for y in [.245,.194]:
 				for x in [-1.,1.]:
 					f.stripe(f.chest,Vector3(-x*.046,y-.032,.258),Vector3(x*.046,y+.023,.241),.013,lace)
-		if id in ["Kale","Rose"]:
-			for side in [-1.,1.]:
-				f.stripe(f.chest,Vector3(side*.081,.449,.214),Vector3(0,.343,.26),.036,skin)
 		if f.kind=="human":
 			_cloth(f,f.chest,[Vector3(.458,.255,.206),Vector3(.469,.230,.196)],linen.lerp(dye,.23))
 		else:
@@ -302,8 +326,7 @@ static func tailor(f,look:Array,dye:Color,skin:Color,gear:Dictionary,hair:Color)
 			var folds:=.064 if id=="Faith" else (.029 if id=="Lucee" else .008)
 			_cloth(f,f.chest,[Vector3(-k,r,.385),Vector3(-k+.04,r-.006,.38),
 				Vector3(-k*.33,.408,.296),Vector3(.028,.359,.262)],shade,folds)
-			if f.kind!="human":
-				_cloth(f,f.chest,[Vector3(-k,r+.006,.392),Vector3(-k+.025,r+.004,.389)],binding,folds)
+			_cloth(f,f.chest,[Vector3(-k,r+.006,.392),Vector3(-k+.038,r+.004,.389)],binding,folds)
 		if id=="Faith":
 			_cloth(f,f.chest,[Vector3(-.043,.38,.282),Vector3(.027,.36,.266)],fabric)
 		elif f.kind!="human":
@@ -340,8 +363,8 @@ static func tailor(f,look:Array,dye:Color,skin:Color,gear:Dictionary,hair:Color)
 						cuff=.111
 					else:
 						_cloth(f,lower,[Vector3(-end,cuff,.97*cuff),Vector3(-end*.7,cuff*.97,cuff),Vector3(.055,.125,.137)],sleeves)
-					if f.kind!="human":
-						_cloth(f,lower,[Vector3(-end,cuff+.009,cuff+.008),Vector3(-end+.046,cuff+.014,cuff+.012)],binding)
+					_cloth(f,lower,[Vector3(-end,cuff+.009,cuff+.008),Vector3(-end+.046,cuff+.014,cuff+.012)],binding)
+					_cloth(f,lower,[Vector3(-end+.043,cuff+.015,cuff+.013),Vector3(-end+.058,cuff+.014,cuff+.012)],piping,0.,"Gold")
 		if short_legs and plain:
 			leg.get_node("Leg"+suffix+"_Art").hide()
 			shin.get_node("Knee"+suffix+"_Art").hide()

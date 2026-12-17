@@ -173,12 +173,12 @@ func _shop(path: String, buy: int, sell: int) -> void:
 	var purchase := "Buy  ·  %d coins" % buy
 	var sale := "Sell  ·  %d coins" % sell
 	await _click(game.modal,purchase)
-	check(p.herbs == 4 and p.gion_coins == 0,"Buy one herb at the " + path + " price")
+	check(p.herbs == 4 and p.gion_coins == 0,"Buy one Wild Apple at the " + path + " price")
 	await _click(game.modal,purchase)
 	check(p.herbs == 4 and p.gion_coins == 0,"No overdraft")
 	await _click(game.modal,"Return to Sora")
 	await _click(game.modal,sale)
-	check(p.herbs == 3 and p.gion_coins == sell,"Sell one herb at the " + path + " price")
+	check(p.herbs == 3 and p.gion_coins == sell,"Sell one Wild Apple at the " + path + " price")
 	await _click(game.modal,sale)
 	await _click(game.modal,"Return to Sora")
 	await _click(game.modal,"Close")
@@ -212,7 +212,7 @@ func _ritual() -> void:
 	await until_acted()
 	check(fight.outcome == "Escaped","Leave the summoned battle")
 	await until_revealed()
-	press(game.receipt,"Continue")
+	check(game.receipt == null and not game.world.blocked,"Escapes return directly to the field")
 	check(game.arena == null and not game.world.blocked and p.mp == mana-10,"Return to the field with no second charge")
 
 func run() -> void:

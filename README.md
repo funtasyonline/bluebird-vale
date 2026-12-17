@@ -60,7 +60,7 @@ When the field reappears after a fight, review XP, coins, loot, quest progress a
 
 Select an item in **Inventory** to see its **Base price**. A normal store pays that amount for one item, between 1 and 1,000 coins. Visit **Gion Store #9**, **Mark in Gion** or **Sora in Bluebird Village** to sell. Choose one item or the available stack and confirm the total.
 
-Unequip gear before selling it. Bound gifts and the Beast Egg stay with you. Vendors buy herbs beyond the first three and basic capsules beyond the first five.
+Unequip gear before selling it. Bound gifts and the Beast Egg stay with you. Vendors buy Wild Apples beyond the first three and basic capsules beyond the first five.
 
 ## Gion through the day
 
@@ -76,9 +76,9 @@ The Beast Egg rolls once from Wood Rat, Metal Slug, Water Spider, Fire Beetle an
 
 ![Seven Gion companions and their elemental spells](docs/funtasy/gion-review/companions.png)
 
-**Inspect a pet** by clicking its portrait in Pets or Collection. Drag horizontally to turn it. The arrow buttons turn it 45 degrees. Try **Walk** and **Strike** without leaving town. Only collected Gion pets have [a close-up view](docs/funtasy/gion-closeup.webp).
+**Inspect a pet** with the magnifier in Pets or by clicking a portrait in Collection. Drag horizontally to turn it. The arrow buttons turn it 45 degrees. Try **Walk** and **Strike** without leaving town. Only collected Gion pets have [a close-up view](docs/funtasy/gion-closeup.webp).
 
-The skill book covers all 23 classes. Cast an active technique in the field or in battle to see it in motion. Select a passive in the book to preview its effect. [See the project notes](project.md#gion-companions-and-abilities) for training options and habitats.
+Open **Attributes → Class skills** or press **Ctrl+X**. The skill book covers all 23 classes. Cast an active technique in the field or in battle to see it in motion. Select a passive in the book to preview its effect. [See the project notes](project.md#gion-companions-and-abilities) for training options and habitats.
 
 ## Play
 
@@ -126,11 +126,11 @@ Press **F6** in battle to see your learned actions. [Drag a skill or spell](docs
 
 ## Train a companion
 
-Each hatch and successful catch adds an individual companion. In **Pet List**, click a portrait to turn the pet, preview its walk or watch it strike. Use the five small icons beside a name for Arms, Armor, Magic, Soul and Rest. **Call** makes that pet your combat companion. Choose **Stats** for growth and **Functions** for Bond requirements. **Care** lets you rename, favorite or feed a pet. **Compare** shows two pets side by side. The pet list shows hourly MP recovery, pet upkeep and your share of enemy XP. Hover over the figures to see how active and resting pets contribute.
+Each hatch and successful catch adds an individual companion. In **Pet List**, click a portrait to see stats, open Skills, change a name or mark a favorite. Click the magnifier for a close view. Use the role icons to review Bond requirements and assign a function. **Compare** shows two pets side by side. The pet list shows hourly MP recovery, pet upkeep and your share of enemy XP. Hover over the figures to see how active and resting pets contribute.
 
-Open **P → Skills** to find a pet’s teachers, check level requirements or use a learned field ability. Visit **Modrey’s House** in southwest Bluebird for Combo. Visit **Ravel’s House** in Gion (building 13) for Boost or select **Visiting teachers** there for other abilities. Open **Stats** to heal an injured companion with your MP. The **Accessories** tab sells carpets and carts and lets you equip stored gear. See [pet growth, training and costs](docs/foe-formulas/vale-pets.md).
+Open **P → portrait → Skills** to find a pet’s teachers, check level requirements or use a learned field ability. Visit **Modrey’s House** in southwest Bluebird for Combo. Visit **Ravel’s House** in Gion (building 13) for Boost or select **Visiting teachers** there for other abilities. Click the portrait to heal an injured companion with your MP. The **Accessories** tab sells carpets and carts and lets you equip stored gear. See [pet growth, training and costs](docs/foe-formulas/vale-pets.md).
 
-Assign a role in **Functions**. Each activation costs one traveler MP per pet level. **Rest** clears an assignment for free. Bond unlocks Arms at 30, Armor at 50, Magic at 60 and Soul at 80.
+Click a role icon, then choose Combat, Arms, Armor, Magic, Soul or Rest. Each activation costs one traveler MP per pet level. **Rest** clears an assignment for free. Bond unlocks Arms at 30, Armor at 50, Magic at 60 and Soul at 80.
 
 | Function | What changes when you assign a pet |
 | --- | --- |
@@ -174,7 +174,7 @@ Run **[Play Party.cmd](Play%20Party.cmd)** on Windows for a two-window Gion prev
 
 Every level after the first gives **three random attribute rolls** and **three points to assign**. An attribute can win more than once. Chat shows each roll’s result and the HP and MP gained from CON and INT. Choose **Spend attribute points** after battle, click the flashing **Level Up** button or press **F12** in the field. You can put all three points in one stat or save them for later.
 
-Click an empty slot to assign an action, use **1–8** to trigger it and right-click to reassign it. The two portraits above the bar switch between your traveler and pet.
+Click an empty slot to assign an action, use **1–8** to trigger it and right-click a slot to clear it. The smile and paw above the bar switch between your traveler and pet.
 
 Create two characters on one local profile to try pigeon mail. Right-click the party, trade or PvP icon to decline that kind of invitation. Online services are still in development.
 

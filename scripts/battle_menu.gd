@@ -50,18 +50,17 @@ func show_list(key: String, fight: Combat, pet: String, hero_order := "") -> voi
 		return
 	var p := fight.profile
 	var capsules := Combat.CAPSULE_ORDERS.keys().filter(func(order): return p.bag_count(Combat.CAPSULE_ORDERS[order]) > 0)
-	_open(TITLES[key],WIDTH,{"magic":150,"skills":150,"pets":min(345,90+32*p.roster.size()),"bag":139 + 67*capsules.size()}[key])
+	_open(TITLES[key],WIDTH,{"magic":150,"skills":150,"pets":min(345,90+32*p.roster.size()),"bag":maxi(96,76 + 67*capsules.size())}[key])
 	match key:
 		"bag":
-			row(32,"herb","Field herb","× %d"%p.herbs,"Restore up to 18 HP.",fight.unavailable("herb"))
 			for i in capsules.size():
 				var order: String = capsules[i]
 				var item: String = Combat.CAPSULE_ORDERS[order]
-				row(99+67*i,order,p.item_name(item),"× %d"%p.bag_count(item),"Wild pets Lv. 1–%d" % Data.CAPSULES[item],fight.unavailable(order))
+				row(32+67*i,order,p.item_name(item),"× %d"%p.bag_count(item),"Wild pets Lv. 1–%d" % Data.CAPSULES[item],fight.unavailable(order))
 				var button: Button = choices.back()
 				S.tex(button,Rect2(5,2,27,27),preload("res://scripts/hud_art.gd").texture(item))
 				button.tooltip_text = p.item_note(item) + "\n" + choices.back().tooltip_text
-			hint(int(size.y)-42,"Usable items from your inventory",S.GOLD)
+			hint(int(size.y)-42,"No capsules in your inventory" if capsules.is_empty() else "Choose a capture capsule",S.GOLD)
 		"pets":
 			if p.roster.is_empty():
 				hint(63,"You have no companions yet.",S.GOLD)
@@ -197,7 +196,7 @@ func _traveler_list(key: String, fight: Combat) -> void:
 		var icon := SkillIcons.place(b,Rect2(6,3,26,26),move.get("id",""))
 		SkillDrag.attach(b,p,move)
 		for state in ["normal","hover","pressed","disabled"]:
-			var style := b.get_theme_stylebox(state).duplicate() as StyleBoxFlat
+			var style := b.get_theme_stylebox(state).duplicate() as StyleBox
 			style.content_margin_left = 39 if icon else 9
 			style.content_margin_right = 51 if testing else 87
 			b.add_theme_stylebox_override(state,style)

@@ -46,7 +46,7 @@ func _check_live_battle() -> void:
 	await until_acted()
 	check(fight.outcome == "Escaped","Finish the test battle")
 	await until_revealed()
-	press(game.receipt,"Continue")
+	check(game.receipt == null and not game.world.blocked,"Escapes return directly to the field")
 
 func _check_fork() -> void:
 	var original := _seed(0,"Rowan")
