@@ -61,7 +61,7 @@ const NAME_LIMIT := 12
 const WALK_DISTANCE := 1060.0 # A five-second field tick at 212 px/s.
 const MAX_BOND := 100
 const RELATIONSHIPS := {0:"New friend",10:"Friendly",30:"Trusting",50:"Devoted",60:"Loyal",80:"Kindred",100:"Inseparable"}
-const ROLES = {"combat":0, "arms":30, "armor":50, "magic":60, "soul":80, "rest":0}
+const ROLES = {"combat":0, "arms":30, "armor":50, "magic":60, "soul":80, "walk":0, "rest":0}
 const SOUL_SECONDS := 3600
 # Database/Scripts/foe.sql:3336–3341; Scripts/NPC/Sole.cs:19–22,238–246.
 # Keep FOE requirements and stats. Vale prices the first carpets for

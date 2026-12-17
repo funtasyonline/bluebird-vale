@@ -48,6 +48,8 @@ var _elapsed := 0.0
 var _previous_mode := 0
 
 func _ready() -> void:
+	for shape in [Input.CURSOR_ARROW,Input.CURSOR_POINTING_HAND]:
+		Input.set_custom_mouse_cursor(preload("res://assets/vale/pointer.svg"),shape,Vector2(2,2))
 	add_child(party)
 	get_tree().auto_accept_quit = false
 	add_child(ui)
@@ -103,9 +105,7 @@ func enter_world(traveler: Data) -> void:
 	if is_instance_valid(entry):
 		test_all_skills = entry.test_all_skills
 		signed_in_as = entry.local_profile if entry.authenticated else ""
-		entry.hide()
-		entry.queue_free()
-		entry = null
+		entry.advance_loading(2)
 	profile = traveler
 	profile.expire_buffs()
 	_effect_second = -1
@@ -119,7 +119,12 @@ func enter_world(traveler: Data) -> void:
 	_clock_elapsed = 0.0
 	_previous_mode=0
 	_build_area()
-	log_line("Welcome, %s.   %s." % [profile.hero_name,profile.objective()])
+	if is_instance_valid(entry):
+		entry.advance_loading(4)
+		entry.hide()
+		entry.queue_free()
+		entry = null
+	log_line("Welcome, %s." % profile.hero_name)
 	if profile.testing_skills():
 		log_line("Test save · Ctrl+X for all skills. Use Dark Ritual beyond the village gates.")
 
@@ -131,6 +136,7 @@ func _build_area() -> void:
 	world = World.new()
 	world.profile=profile
 	add_child(world)
+	if is_instance_valid(entry): entry.advance_loading(3)
 	move_child(display,-1)
 	_apply_display()
 	world.interact.connect(interact)
@@ -263,23 +269,26 @@ func _route(key: String) -> void:
 
 func _work_book(skill := "", index := 0) -> void:
 	if work_session or arena or battle_fade.visible or display.is_open(): return
-	_open_modal()
+	close_modal()
+	hud.show()
+	world.show_tags(profile.preferences.names)
+	var desk := hud.panels
+	var old := desk.get_node_or_null("WorkSkills")
+	if old:
+		old.get_meta("close_tool").call()
+		if skill.is_empty(): return
 	var book := WorkBook.new()
-	book.item_icon = hud.panels.item_icon
-	S.place(modal,book,Rect2(Vector2.ZERO,WorkBook.WINDOW))
-	var fit_book := func():
-		book.position = Vector2(minf(34.,maxf(0.,modal.size.x-WorkBook.SPAN)),roundf((modal.size.y-book.size.y)*.42))
-	modal.resized.connect(fit_book)
-	fit_book.call()
-	book.closed.connect(close_modal)
+	book.name = "WorkSkills"
+	book.item_icon = desk.item_icon
+	S.place(desk,book,Rect2(30,roundf((desk.size.y-WorkBook.WINDOW.y)*.42),WorkBook.WINDOW.x,WorkBook.WINDOW.y))
+	desk.resized.connect(book._contain)
+	var dismiss := func():
+		desk.remove_child(book)
+		book.queue_free()
+	book.set_meta("close_tool",dismiss)
+	book.closed.connect(dismiss)
 	book.walk.connect(_walk_to_work)
 	book.start.connect(_start_work)
-	book.inventory.connect(func(item: String):
-		close_modal()
-		hud.show()
-		world.show_tags(profile.preferences.names)
-		hud.panels.show_item(item)
-	)
 	book.setup(profile,world.area,skill,index)
 
 func _walk_to_work(skill: String, index: int) -> void:
@@ -445,13 +454,13 @@ func _mentor() -> void:
 	if profile.job != "":
 		dialog("Mae · Class trainer","Your path is %s. Orin trains level 10 apprentices near Bluebird Town Center." % profile.current_class(),"Thanks",close_modal,"mentor")
 		return
-	dialog("Mae · Class trainer","Choose your first technique. At level 10, visit Orin in Bluebird to specialize.","Close",close_modal,"mentor")
+	dialog("Mae · Class trainer","Choose your apprenticeship. At level 10, visit Orin in Bluebird to specialize.","Close",close_modal,"mentor")
 	var card := modal.get_child(0)
 	card.get_node("Dialogue").size.y = 53
 	for i in Data.JOBS.size():
 		var path: String = Data.JOBS[i]
 		var choice := S.button(card,Rect2(91+i*127,85,124,34),Data.job_title(path),_offer_path.bind(path))
-		choice.tooltip_text = Data.SKILL[path]
+		choice.tooltip_text = Data.DESCRIPTIONS[path]
 
 func _offer_path(path: String) -> void:
 	dialog("Apprentice "+Data.job_title(path),"%s At level 10, choose from these paths.\n%s\nThis choice is permanent." % [Data.DESCRIPTIONS[path],", ".join(Data.Skills.PATHS[path].keys())],"Begin apprenticeship",_train.bind(path),"mentor")
@@ -463,7 +472,7 @@ func _train(path: String) -> void:
 	close_modal()
 	hud.panels.refresh()
 	hud.bar.refresh()
-	_changed("%s   ·   Learned %s" % [profile.current_class(),Data.SKILL[path]])
+	_changed("%s   ·   Learned %s" % [profile.current_class(),Data.Profession.apprentice_lessons(path)])
 
 func add_local_advice(key: String) -> void:
 	# The original directions and reputation balance are still available
@@ -826,7 +835,6 @@ func _open_modal() -> void:
 	world.freeze(true)
 	hud.chat.release_focus()
 	hud.close_tools()
-	hud.bar.close_picker()
 	hud.close_guide()
 	if hud.mode==1: hud.set_map(0)
 	modal=S.shade(ui,0.13,true)
@@ -879,6 +887,9 @@ func dispatch(key: String) -> void:
 	if work_session and (key in ["work_skills","switch","objective","journal"] or key.begins_with("show:")):
 		log_line("Press Stop to finish working first.")
 		return
+	if key.begins_with("pet:"):
+		log_line("Use this during your pet’s action in battle.")
+		return
 	if key.begins_with("cast:"):
 		_field_skill(key.substr(5))
 		return
@@ -890,7 +901,6 @@ func dispatch(key: String) -> void:
 	if key in ["friends","settings","motions","emotes","mail","album","mask","channel"]:
 		hud.show_tool(key)
 		return
-	hud.bar.close_picker()
 	match key:
 		"display": _open_display()
 		"work_skills": _work_book()
@@ -902,7 +912,7 @@ func dispatch(key: String) -> void:
 			var next := Areas.objective(profile)
 			if next.is_empty(): hud.panels.show_item("egg")
 			else: _route(next)
-		"bag","book","work","status","collection":
+		"bag","book","work","status","level","collection":
 			hud.close_guide()
 			hud.panels.toggle(key)
 		"egg","stone","capsule_2","capsule_3": hud.panels.show_item(key)
@@ -937,7 +947,6 @@ func _show_battle(species: String, extra_levels := 0) -> void:
 		cue.stop()
 	hud.panels.close_all()
 	hud.close_tools()
-	hud.bar.close_picker()
 	hud.close_guide()
 	hud.chat.release_focus()
 	hud.hide()
@@ -966,7 +975,7 @@ func return_from_battle() -> void:
 func _dismiss_receipt(spend: bool) -> void:
 	receipt=null
 	close_modal()
-	if spend: dispatch("status")
+	if spend: dispatch("level")
 
 func _show_field() -> void:
 	var fight := arena.fight
@@ -995,13 +1004,11 @@ func _unhandled_key_input(e: InputEvent) -> void:
 	if e.keycode==KEY_ESCAPE:
 		if receipt: receipt._exit(false)
 		elif modal: close_modal()
-		elif hud.bar.close_picker(): pass
 		elif hud.close_guide(): pass
 		elif hud.mode==1: hud.set_map(0)
 		elif not hud.panels.close_top(): dispatch("switch")
 	elif modal:
-		if e.keycode==KEY_W and modal.get_child(0) is WorkBook: close_modal()
-		elif e.keycode==KEY_J and modal.get_child(0) is Journal: close_modal()
+		if e.keycode==KEY_J and modal.get_child(0) is Journal: close_modal()
 		else: return
 	elif e.keycode>=KEY_1 and e.keycode<=KEY_8: hud.bar.activate(e.keycode-KEY_1)
 	elif e.keycode == KEY_ENTER:

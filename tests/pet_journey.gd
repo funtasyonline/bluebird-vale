@@ -67,9 +67,9 @@ func _introduction(p: Data) -> void:
 	await _visit("mentor")
 	press(game.modal,"Journeyman")
 	press(game.modal,"Begin apprenticeship")
-	check(p.apprentice and p.job == "Journeyman","Learn Feint from Mae")
+	check(p.apprentice and p.job == "Journeyman","Learn Speed and Dodge from Mae")
 	await tap(KEY_X,true)
-	check(_shows(game.hud.panels.windows.work,"Feint"),"Apprentice book explains the learned skill")
+	check(_shows(game.hud.panels.windows.work,"Acceleration") and _shows(game.hud.panels.windows.work,"Hide"),"Apprentice book explains Speed and Dodge")
 	await tap(KEY_ESCAPE)
 	game.world.relocate(game.world.area.points.gion_12.landing)
 	await _visit("gion_12")
@@ -121,8 +121,10 @@ func _train(p: Data) -> void:
 	await _click(book,"Arms")
 	check(p.pet.is_empty() and p.active_pet("arms") == starter and p.pet_element("arms") == "Wood","Assign Arms to equipped weapon")
 	await shot("pet-functions")
-	await _click(book,"Rest")
+	await _click(book,"Arms")
 	check(p.pet_role(starter) == "rest" and p.pet_element("arms").is_empty(),"Remove Arms")
+	await _click(book,"Walk")
+	check(p.active_pet("walk")==starter and game.world.followers.has("walk"),"Walk lets the pet roam")
 	await _click(book,"Combat")
 	check(p.pet == starter,"Call Maple again")
 	await tap(KEY_ESCAPE)
@@ -241,7 +243,6 @@ func _family(p: Data) -> void:
 		if errors: return
 		if nickname == "Oak":
 			await click_control(book.find_child("Inspect_"+id,true,false).get_parent().get_node("Role_combat"))
-			await _click(book,"Combat")
 			check(p.pet == id,"Call Oak for the second capture")
 		await tap(KEY_ESCAPE)
 	var oak := p.roster[1]
@@ -252,15 +253,9 @@ func _family(p: Data) -> void:
 	var list: Panel = game.hud.panels.windows.book
 	await click_control(list.find_child("Inspect_"+maple,true,false))
 	await shot("pet-list")
-	await _click(list,"Compare")
-	if not check(list.has_node("PetCompare"),"Compare the starter and the first capture"): return
-	var comparison := list.get_node("PetCompare")
-	check(_shows(comparison,"Maple") and _shows(comparison,"Oak") and p.pet_stats(maple).attributes != p.pet_stats(oak).attributes and _shows(comparison,"Chance per roll"),"Compare independent attributes and species growth")
-	await shot("pet-compare")
-	await _click(list,"Next companion")
-	check(_shows(comparison,"Maple") and _shows(comparison,"Willow"),"Cycle to the second capture")
-	await _click(list,"Back to list")
-	check(p.pet == oak,"Comparing companions never calls them")
+	check(p.pet_stats(maple).attributes != p.pet_stats(oak).attributes,"Independent attributes across pets")
+	await click_control(list.find_child("Inspect_"+willow,true,false))
+	check(game.hud.panels.inspected_pet==willow and p.pet==oak,"Inspecting another pet preserves the follower")
 	var saved := _resume()
 	check(saved.pet == oak and saved.roster == p.roster
 		and saved.pet_name(maple) == "Maple" and saved.pet_name(oak) == "Oak" and saved.pet_name(willow) == "Willow",

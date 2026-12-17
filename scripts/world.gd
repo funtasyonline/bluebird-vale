@@ -38,6 +38,9 @@ var hero := Actor.new()
 var camera := Camera2D.new()
 var depth := Node2D.new()
 var units := {}
+var followers := {}
+var _roam_time := 0.0
+var _hover_tags := {}
 var signs := {}
 const QuestMark=preload("res://scripts/quest_marker.gd")
 var quest_marks:Dictionary={}
@@ -76,6 +79,9 @@ func _ready() -> void:
 		if s.kind=="spring":
 			var fountain:=preload("res://scripts/gion_square.gd").new()
 			fountain.position=s.pos
+			fountain.scale = Vector2.ONE*(s.width/fountain.width)
+			fountain.height *= fountain.scale.y
+			fountain.width = s.width
 			depth.add_child(fountain)
 			large.append(fountain)
 			continue
@@ -123,12 +129,13 @@ func _ready() -> void:
 			"work":
 				var post := preload("res://scripts/work_site.gd").new(t.get("trade",key))
 				post.position = t.pos
+				post.scale = Vector2.ONE*.58
 				depth.add_child(post)
 			"door":
 				if key in ["up","stairs"]:
 					var stair := Prop.new("stairs",t.pos,126)
 					depth.add_child(stair)
-		var above: int = {"npc":82,"chest":52,"door":55,"site":57,"work":78}[t.kind]
+		var above: int = {"npc":82,"chest":52,"door":55,"site":57,"work":49}[t.kind]
 		if key=="tree": above=248
 		elif key=="bobo": above=roundi(units[key].height)+9
 		elif t.kind == "npc": above = roundi(units[key]._height) + 9
@@ -144,6 +151,9 @@ func _ready() -> void:
 		label.z_index = 4
 		label.add_theme_constant_override("outline_size",4)
 		signs[key] = label
+		if t.kind=="work" or t.has("front") or key in area.thresholds and area.id=="village":
+			_hover_tags[key] = label
+			label.hide()
 	depth.add_child(hero)
 	hero.facing = 1 if profile.area == "town" else 2
 	var name_tag := S.label(hero, Rect2(-90,-94,180,19),profile.hero_name,12,Color("#fff492"),true,true)
@@ -190,7 +200,53 @@ func _fit_camera() -> void:
 	camera.zoom = Vector2.ONE * minf(view.x / 800.0, view.y / 600.0) * _field_zoom
 	camera.force_update_scroll()
 
+func _sync_pets() -> void:
+	for role in ["combat","walk"]:
+		var id := profile.active_pet(role)
+		var actor: Actor = followers.get(role)
+		if actor and actor.get_meta("owner_pet") != id:
+			actor.hide()
+			actor.queue_free()
+			followers.erase(role)
+			actor = null
+		if id.is_empty() or actor: continue
+		actor = Actor.new()
+		actor.set_meta("owner_pet",id)
+		actor.set_meta("arriving",true)
+		actor.position = hero.position
+		actor.visible = not _in_battle
+		depth.add_child(actor)
+		var species := profile.pet_species(id)
+		actor.setup(species,Actor.field_height(species))
+		followers[role] = actor
+
+func _follow_pets(delta: float) -> void:
+	if followers.is_empty() or _in_battle: return
+	_roam_time += delta
+	for role in followers:
+		var actor: Actor = followers[role]
+		var offset := Vector2(-51,23)
+		if role=="walk":
+			offset = Vector2(84+cos(_roam_time*1.2)*28,sin(_roam_time*.9)*57)
+		var goal := hero.position+offset
+		if not walkable(goal) or not clear_segment(hero.position,goal):
+			goal = hero.position
+			for side in [Vector2(50,25),Vector2(-50,25),Vector2(-44,-34),Vector2(44,-34)]:
+				if walkable(hero.position+side) and clear_segment(hero.position,hero.position+side):
+					goal = hero.position+side
+					break
+		if actor.get_meta("arriving",false) or actor.position.distance_to(hero.position)>250 or not clear_segment(actor.position,goal):
+			actor.set_meta("arriving",false)
+			actor.position = goal
+			actor.step_direction(hero.position-goal)
+		var diff := goal-actor.position
+		actor.walk = diff.length() > (5 if actor.walk else 16)
+		if actor.walk:
+			actor.step_direction(diff)
+			actor.position = actor.position.move_toward(goal,delta*clampf(diff.length()*5,58,330))
+
 func refresh() -> void:
+	_sync_pets()
 	var model := profile.race.to_lower()
 	hero.setup(model,Actor.field_height(model),profile.dye,profile)
 	signs["hero"].position.y = -roundi(hero.overhead_height())-22
@@ -239,12 +295,13 @@ func refresh_markers() -> void:
 
 func show_tags(value: bool) -> void:
 	_names = value
-	for label in signs.values(): label.visible = value and not _in_battle
+	for key in signs: signs[key].visible = value and not _in_battle and not _hover_tags.has(key)
 
 func battle_view(value: bool) -> void:
 	_in_battle = value
 	hero.visible = not value
 	for unit in units.values(): unit.visible = not value
+	for unit in followers.values(): unit.visible = not value
 	show_tags(_names)
 
 func relocate(point: Vector2) -> void:
@@ -513,6 +570,10 @@ func _start(species: String) -> void:
 	encounter.emit(species)
 
 func _process(delta: float) -> void:
+	_follow_pets(delta)
+	var over := "" if blocked or _in_battle or get_viewport().gui_get_hovered_control() else _at(get_local_mouse_position())
+	if _names:
+		for key in _hover_tags: _hover_tags[key].visible = key==over
 	if daylight: daylight.update_time(profile.minutes,delta,hero.position)
 	if _names and not _in_battle:
 		# Fade the entire caption before its first or last letter is clipped.
@@ -521,6 +582,7 @@ func _process(delta: float) -> void:
 		var title_bounds := Rect2(signs.hero.get_global_rect().get_center() - name_size*.5,name_size)
 		if working: title_bounds = title_bounds.merge(work_tag.get_global_rect())
 		for label: Label in signs.values():
+			if not label.visible: continue
 			var center := label.get_global_transform_with_canvas() * (label.size*.5)
 			var ink := label.get_minimum_size()
 			var caption := Rect2(label.get_global_rect().get_center()-ink*.5,ink)
@@ -530,7 +592,6 @@ func _process(delta: float) -> void:
 			var margin := center.min(screen-center) - ink*camera.zoom*.5
 			label.modulate.a = clampf(minf(margin.x,margin.y)/12.0,0.0,1.0)
 	if blocked: return
-	var over := _at(get_local_mouse_position()) if not get_viewport().gui_get_hovered_control() else ""
 	if _cursor != over:
 		_cursor = over
 		queue_redraw()

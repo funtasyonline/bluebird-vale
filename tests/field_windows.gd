@@ -35,7 +35,8 @@ func run() -> void:
 	var book: Panel = panels.windows.book
 	var bag: Panel = panels.windows.bag
 	check(not book.get_rect().intersects(bag.get_rect()),"Roster clears equipment")
-	for button in panels.bag_grid.get_children():
+	check(panels.bag_grid.get_child_count()==p.bag_capacity(),"One scrollable grid for every slot")
+	for button in panels.bag_grid.get_children().slice(0,16):
 		check(bag.get_global_rect().encloses(button.get_global_rect()),"Bag contains cell")
 		for gear in panels._gear_buttons.values():
 			check(not gear.get_global_rect().intersects(button.get_global_rect()),"No overlap with equipment")

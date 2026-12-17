@@ -196,7 +196,7 @@ func _journey() -> void:
 	press(game.receipt,"Spend attribute points")
 	await until_revealed()
 	await _settle()
-	if not check(game.hud.panels.windows.has("status"),"Spend shortcut opens the sheet"): return
+	if not check(game.hud.panels.windows.has("level"),"Spend shortcut opens Level Up"): return
 	# The receipt temporarily hides chat. Recheck after dismissal and retry.
 	_check_level_chat(p,previous_growth,previous_hp,previous_mp)
 	await shot("attributes")

@@ -139,7 +139,8 @@ func capture_in_pack() -> void:
 	await process_frame
 	await click_control(a.quick.tabs[1])
 	await click_control(a.quick.slots[0])
-	press(a.quick.picker,"Pet list")
+	check(a.quick.get_child_count()==3,"No shortcuts popup")
+	a.quick.assign("book",0)
 	await tap(KEY_1)
 	check(a.panel_key=="pets" and a.hero_order=="","Pet bar list shortcut opens Change pet during traveler choice")
 	await tap(KEY_ESCAPE)

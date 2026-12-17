@@ -4,7 +4,7 @@
 
 **Start with [Play.cmd](Play.cmd) or F5 in Godot 4.8.** Enter a local account name and a game-only password. The first login sets the password on this computer. To find previous characters, use the same local profile name as before. Choose **SnowWhite** on the server screen. An empty account goes straight to creation.
 
-The login, server and character screens use **Open Valley**. Compare [the 12 starters](docs/funtasy/training/travelers-front.webp) or [try Rowan and the Wayfarer kit](docs/cast/rowan/README.md#rowan-and-the-wayfarer-kit).
+Sign in over the illustrated kingdom map, choose a server and select a traveler at the castle. Compare [the 12 starters](docs/funtasy/training/travelers-front.webp) or [try Rowan and the Wayfarer kit](docs/cast/rowan/README.md#rowan-and-the-wayfarer-kit).
 
 **Jump straight into Gion** with [Play Gion.cmd](Play%20Gion.cmd) on Windows or open [Gion.tscn](scenes/Gion.tscn) in Godot 4.8 and press **F6**. This uses an isolated preview traveler. Press **Ctrl+N** to walk to a numbered pin or choose a destination from the map legend. [View all 25 landmarks](docs/funtasy/Gion-map.webp).
 
@@ -12,7 +12,7 @@ A playable, offline Godot 4.8 prototype. Create a traveler, answer the village h
 
 **Create maps, items and NPCs** with [Edit Content.cmd](Edit%20Content.cmd) or press **F6** on [ContentEditor.tscn](scenes/ContentEditor.tscn). Link maps with two-way portals, customize items and place characters who offer dialogue, quests and shops. Save each tab, then **Playtest** with a temporary traveler. [See the editor guide and screenshots](docs/content-editor.md).
 
-**Find a battle** by pressing **Ctrl+N** in Gion and clicking a gold patch on the outskirts. Walk through the yellow flowers until a battle starts. The minimap says **Wild grass** inside encounter territory. The fence has four gates, one on each main road. Everything inside is safe, including the pond. Wild pets appear in battle. **Settings → Outdoor encounters** adjusts the distance between fights. The default is 10% outdoors and 100% in the dungeon.
+**Find a battle** by pressing **Ctrl+N** in Gion and clicking a gold patch on the outskirts. Walk through the yellow flowers until a battle starts. The minimap says **Wild grass** inside encounter territory. The fence has four gates, one on each main road. Everything inside is safe, including the pond. Wild pets appear in battle.
 
 ## The village head’s first quest
 
@@ -98,7 +98,7 @@ Left-click to move or interact. Click the objective for directions. **I** opens 
 
 Use **Ctrl+N** to walk to **#18 Fish Market**. Inside, speak to the fishmonger and choose **Work Skills → Learn Fishing**. Open your book with **W** or click the second icon below chat. The lesson is free. The book only lists recipes your learned trades can make at their current levels. Choose **Fishing → Fish → Walk to site**. At Lily Pond, click **Start**. Each four-second cycle adds a fish to your inventory. The **Working** title stays above your traveler until you press **Stop** to move again.
 
-Bring ten Mutton to **#11 Deli** to learn **Cooking**. Try **Processing → Cooking → Fish Fillet** next. Walk to the Deli, then start cooking. Press **I** to search your inventory, eat a fillet or equip crafted gear. Eating fills the yellow Food meter and restores HP over time. A full traveler keeps the food for later. The **Inventory** button in a recipe takes you to the finished item or an ingredient you already have. Click an ingredient to open its recipe if you have learned it. The [town map](docs/funtasy/Gion-map.webp) covers seven gathering sites.
+Bring ten Mutton to **#11 Deli** to learn **Cooking**. Try **Processing → Cooking → Fish Fillet** next. Walk to the Deli, then start cooking. Press **I** to open your inventory. Drag items between slots to swap them or combine matching stacks. Scroll for more rows. Drag the traveler left or right to turn, and right-click a meal or gear to use it. Eating fills the yellow Food meter and restores HP over time. A full traveler keeps the food for later. You can drag Work Skills next to Inventory and keep both open. Click an ingredient to open its recipe if you have learned it. The [town map](docs/funtasy/Gion-map.webp) covers seven gathering sites.
 
 [Watch all 30 trades in action](docs/funtasy/work-animations.mp4). Each site provides the tool shown in the recipe. Pick apples with scissors or till rice with a hoe. Your usual gear reappears when work pauses or you press **Stop**.
 
@@ -110,15 +110,15 @@ Bring ten Mutton to **#11 Deli** to learn **Cooking**. Try **Processing → Cook
 
 Press **Ctrl+X** in the field to explore the [class paths and skills](docs/classes.md). New regular travelers start with an empty bag, race stats and no job. The village quest supplies the first gear and egg. After reporting back, step outside Town Center and speak to [Mae](docs/funtasy/training/mentor.webp).
 
-| Apprenticeship | First technique |
+| Apprenticeship | First skills |
 | --- | --- |
-| Warrior | Impact |
-| Diviner | Fire Bolt |
-| Journeyman | Feint |
+| Warrior | Impact and Shield (Block) |
+| Diviner | Prayer, Enchant Blade and Timber Strike |
+| Journeyman | Speed (Acceleration) and Dodge (Play Dead and Hide) |
 
-At level 10, meet [Orin in Bluebird](docs/funtasy/training/guild.webp), just east of Town Center, and confirm a specialization. Advance again at 60. Earlier skills stay available. The three errands from Stein, Angie and Katz in Gion give a new traveler enough XP for the first choice.
+At level 10, meet [Orin in Bluebird](docs/funtasy/training/guild.webp), just east of Town Center, and confirm a specialization. Advance again at 60. Your specialization determines which skills you keep. The three errands from Stein, Angie and Katz in Gion give a new traveler enough XP for the first choice.
 
-Press **F6** in battle to see your learned actions. [Drag a skill or spell](docs/funtasy/skill-drag.png) from the skill book or battle menu onto the bottom-right traveler bar to assign keys **1–8**. You can also click an empty slot and choose **Class skills**. [Prayer](docs/funtasy/prayer.mp4) is available only outside battle.
+Press **F6** in battle to see your learned actions. [Drag a skill or spell](docs/funtasy/skill-drag.png) from the skill book or battle menu onto the bottom-right traveler bar to assign keys **1–8**. In **Attributes**, the second button opens Normal Skills, the third opens Magical Skills and the fourth opens the class book. Drag a learned technique from its row to assign it. [Prayer](docs/funtasy/prayer.mp4) is available only outside battle.
 
 | [Preview a class](docs/funtasy/skills-preview.png) | [Cast a spell](docs/funtasy/advanced-spells.png) |
 | --- | --- |
@@ -126,14 +126,15 @@ Press **F6** in battle to see your learned actions. [Drag a skill or spell](docs
 
 ## Train a companion
 
-Each hatch and successful catch adds an individual companion. In **Pet List**, click a portrait to see stats, open Skills, change a name or mark a favorite. Click the magnifier for a close view. Use the role icons to review Bond requirements and assign a function. **Compare** shows two pets side by side. The pet list shows hourly MP recovery, pet upkeep and your share of enemy XP. Hover over the figures to see how active and resting pets contribute.
+Each hatch and successful catch adds an individual companion. In **Pet List**, click a portrait to see stats, open Skills, change a name or mark a favorite. Click the magnifier for a close view. Use the role icons to review Bond requirements and assign a function. The pet list shows hourly MP recovery, pet upkeep and your share of enemy XP. Hover over the figures to see how active and resting pets contribute.
 
 Open **P → portrait → Skills** to find a pet’s teachers, check level requirements or use a learned field ability. Visit **Modrey’s House** in southwest Bluebird for Combo. Visit **Ravel’s House** in Gion (building 13) for Boost or select **Visiting teachers** there for other abilities. Click the portrait to heal an injured companion with your MP. The **Accessories** tab sells carpets and carts and lets you equip stored gear. See [pet growth, training and costs](docs/foe-formulas/vale-pets.md).
 
-Click a role icon, then choose Combat, Arms, Armor, Magic, Soul or Rest. Each activation costs one traveler MP per pet level. **Rest** clears an assignment for free. Bond unlocks Arms at 30, Armor at 50, Magic at 60 and Soul at 80.
+Click **Combat** to have a pet follow you and join battles. **Walk** lets a pet roam beside you and gain Bond for free. Click an active function again to turn it off. Combat and support roles cost one traveler MP per pet level to activate. Bond unlocks Arms at 30, Armor at 50, Magic at 60 and Soul at 80.
 
 | Function | What changes when you assign a pet |
 | --- | --- |
+| Walk | Roam beside the traveler and gain Bond without taking a battle slot. |
 | Combat | Your pet joins battles. It has its own HP and shares your MP. Enemies can target it directly. |
 | Arms | Your weapon takes the pet’s element. A Fire Beetle turns a sword blade red. Ordinary hits and most physical techniques now deal Fire damage. Hover over a foe in battle to see the matchup. |
 | Armor | The chest piece takes the pet’s defensive element. A Wood Rat turns a Mage’s robe green and changes how incoming physical attacks are resisted. |
@@ -172,9 +173,9 @@ Run **[Play Party.cmd](Play%20Party.cmd)** on Windows for a two-window Gion prev
 
 ## Try the new controls
 
-Every level after the first gives **three random attribute rolls** and **three points to assign**. An attribute can win more than once. Chat shows each roll’s result and the HP and MP gained from CON and INT. Choose **Spend attribute points** after battle, click the flashing **Level Up** button or press **F12** in the field. You can put all three points in one stat or save them for later.
+Every level after the first gives **three random attribute rolls** and **three points to assign**. An attribute can win more than once. Chat shows each roll’s result and the HP and MP gained from CON and INT. Choose **Spend attribute points** after battle, click the flashing **Level Up** button or open **Attributes → Level Up** in the field. You can put all three points in one stat or save them for later.
 
-Click an empty slot to assign an action, use **1–8** to trigger it and right-click a slot to clear it. The smile and paw above the bar switch between your traveler and pet.
+Drag a learned skill onto a slot, use **1–8** to trigger it and right-click a slot to clear it. The smile and paw above the bar switch between your traveler and pet.
 
 Create two characters on one local profile to try pigeon mail. Right-click the party, trade or PvP icon to decline that kind of invitation. Online services are still in development.
 

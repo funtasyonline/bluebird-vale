@@ -194,9 +194,9 @@ Use **Walk to site** from inside Gion or choose a symbol on the [overview](docs/
 
 Every four seconds, a successful cycle turns the listed materials into one item. Gathering gives 10 work XP and production gives 20. Each skill levels independently at 20 XP per level up to 200. A cycle saves the ingredients, new item and work XP together. **Stop** cancels an unfinished cycle without charging materials. Running out of materials or failing a save pauses production until you stop. Closing the game preserves completed cycles. Loading a traveler always starts idle.
 
-Press **I** to search Inventory. Gathered materials, battle drops and crafted items share the same bag as equipment and supplies. The bag starts with four pages of 15 slots and gains another page when needed. Each stack holds up to 40 units of the same item. The 41st goes into another slot. Each piece of gear, including a second copy of a crafted item, occupies a separate slot.
+Press **I** to open Inventory. Gathered materials, battle drops and crafted items share the same bag as equipment and supplies. The scrolling bag starts with 60 slots and grows as needed. Each stack holds up to 40 units of the same item. The 41st goes into another slot. Each piece of gear, including a second copy of a crafted item, occupies a separate slot.
 
-Recipes count ingredients across all slots. Choose **Inventory** on a recipe to find the finished item or the first ingredient you have. Right-click apples, peaches or cooked meals for HP and food, use remedies for HP or drink brews for MP. Stat tonics and special foods grant timed effects. Vinegar is a crafting ingredient. Some recipes can roll extra maximum HP or MP. Compare individual pieces in Inventory and equip crafted gear directly from its slot. Unequipping returns it to inventory.
+Recipes count ingredients across all slots. Open Work Skills and Inventory together to view your ingredients. Right-click apples, peaches or cooked meals for HP and food, use remedies for HP or drink brews for MP. Stat tonics and special foods grant timed effects. Vinegar is a crafting ingredient. Some recipes can roll extra maximum HP or MP. Compare individual pieces in Inventory and equip crafted gear directly from its slot. Unequipping returns it to inventory.
 
 ### Layout and verification
 
@@ -217,7 +217,7 @@ Use the same command without --headless and append the shots argument shown belo
 
 Gion uses [one territory map](scripts/gion.gd) for the overview, yellow wildflowers and walking encounters. Town, roads, shops, NPC landings and the pond itself are safe. Ground clicks and routes to outer signposts count distance in wild grass. Direct routes to NPCs, shops, doors and tracked hunts preserve their destinations. Standing still and walking on safe ground pause the counter.
 
-In **Settings**, adjust **Outdoor encounters** or **Dungeon encounters** for the current traveler. Outdoors defaults to **10%** and the dungeon to **100%**. The [field controller](scripts/world.gd) counts only distance walked in encounter territory. At 10% you can walk ten times as far between fights as at 100%. **Off** stops random battles. **Reset** restores the [project default](project.godot) for that area type. The [encounter test](tests/encounters.gd) checks saved preferences, walking distance, safe routes and quest encounters.
+The [field controller](scripts/world.gd) counts distance walked in encounter territory. Existing travelers retain their saved rates. The [encounter test](tests/encounters.gd) checks saved preferences, walking distance, safe routes and quest encounters.
 
 Pets appear on the battlefield. The overworld and maps have no pet targets. Use **J → Track & walk** to start a specific quest hunt, even when random encounters are off. Assign a combat pet with **P** to keep earning Bond as you walk.
 
@@ -276,8 +276,8 @@ On smaller displays the menu explains when available space limits a choice. The 
 - **Top right** holds pigeon mail, the quest journal, party, trade, PvP and the collection book. Right-click a nearby traveler and left-click Party, Trade or PvP. Right-click it to reject incoming requests of that kind by default. A red X marks each blocked type. Right-click again to allow it. Hatching unlocks a card and doll, sealing unlocks a card and victory unlocks a doll. Each set starts with seven Gion species and displays older discoveries on additional pages.
 - **Minimap** shows the area, current coordinates, facing, route and objective. Select Map to enlarge it and click a pin to walk there.
 - **Chat** sits above the nine shortcuts. The sliders button opens the background mask and separate filters for Local, Whisper, Party, Guild and System messages. Use the channel selector beside it. For a whisper, type the name in the lower field and press Enter, then type the message above.
-- **Bottom left** opens Attributes, Work Skills, Pets, Friends, Inventory, Map, Emotes, Motions and Settings in that order. Settings includes encounter rates, Display, nameplates, the objective shortcut, NPC guide, chat options and traveler switching.
-- **Bottom right** has eight initially empty slots per bar. Open Class Skills from the bottom of Attributes or press **Ctrl+X**. Use the smile and paw above the bar to switch between traveler and pet. Click an empty slot to assign a command. Click a filled slot or press **1–8** to use it. Right-click to clear it. The bars carry into battle. Attacks still need a target. The active actor’s bar appears automatically during combat. Pet and traveler actions are chosen afresh each round. Changes made during battle save when you return to the field.
+- **Bottom left** opens Attributes, Work Skills, Pets, Friends, Inventory, Map, Emotes, Motions and Settings in that order. Settings includes Display, nameplates, the objective shortcut, NPC guide, chat options and traveler switching.
+- **Bottom right** has eight initially empty slots per bar. Open Class Skills from the bottom of Attributes or press **Ctrl+X**. Use the smile and paw above the bar to switch between traveler and pet. Drag a learned skill onto a slot to assign it. Click a filled slot or press **1–8** to use it. Right-click to clear it. The bars carry into battle. Attacks still need a target. The active actor’s bar appears automatically during combat. Pet and traveler actions are chosen afresh each round. Changes made during battle save when you return to the field.
 
 ### Testing local delivery
 
@@ -347,7 +347,7 @@ The two answer columns are independent. The random outfit is chosen once when th
 | J | Open or close the Quest Journal. |
 | Level or Ctrl+Z | Open attributes to spend saved points. |
 | 1 through 8 | Activate the selected traveler or pet bar. |
-| I or Ctrl+B | Open Inventory on the right. Search by name or change pages. Left-click an item and another slot to move or swap. Right-click to use or equip. Right-click equipped gear to remove it. |
+| I or Ctrl+B | Open Inventory on the right. Scroll through the bag. Drag an item to move, swap or stack it. Drag your traveler to turn. Right-click to use or equip. Right-click equipped gear to remove it. |
 | Ctrl+Z, Ctrl+X, Ctrl+C or P | Independently toggle Attributes, Class skills and the Pet List. The album opens the species collection. |
 | W | Open learned trades, search unlocked recipes and walk to work sites in Gion. Press Stop to move again. |
 | M, Ctrl+N | M toggles map visibility. Ctrl+N cycles compact, overview and hidden. Select a pin in overview to walk there. Gold rings indicate objectives. Red doors are locked. |
@@ -360,7 +360,7 @@ The two answer columns are independent. The random outfit is chosen once when th
 
 ### Pet growth and functions
 
-Press **P** and select a portrait for stats, naming, favorites, skills and equipment. Use the magnifier for a [close view](docs/funtasy/field/close-view.webp). Pick a role icon to review requirements, then choose Combat, Arms, Armor, Magic, Soul or Rest. Each role has one holder.
+Press **P** and select a portrait for stats, naming, favorites, skills and equipment. Use the magnifier for a [close view](docs/funtasy/field/close-view.webp). Click Combat to follow and fight, or Walk to roam and build Bond. Select a support role to review its requirements. Click an active role again to turn it off. Each role has one holder.
 
 | Function | Bond required | Effect |
 | --- | ---: | --- |
@@ -382,7 +382,7 @@ One 25-second clock covers both actions. It sits above the traveler’s green HP
 | --- | --- |
 | Attack · F5 | Arm the sword cursor and click a creature. Clicking empty ground restores the regular cursor. A direct click works without selecting Attack. |
 | Defend · F7 | Halve incoming physical damage before armor for one round. Defending protects the actor who chose it. Use twice to hold back both actors. |
-| Spell | Diviners choose from Fire Bolt and learned battle spells. Other travelers can borrow an elemental spell through Magic. A Combat pet can cast its own spell on its turn. |
+| Spell | Apprentice Diviners start with Enchant Blade and Timber Strike. Other travelers can borrow an elemental spell through Magic. A Combat pet can cast its own spell on its turn. |
 | Skill | Choose a learned technique. F6 opens Skill for Soldiers, Journeymen and pets, or Spell for Diviners. |
 | Item | F8 opens your battle inventory. F9 selects Capsule 1. All carried capsule tiers can be selected from the inventory or bound to shortcuts. |
 | Pet · F10 | Use the traveler’s action to call a different collected pet, then choose that pet’s move. Calling ends its support function once confirmed. Calling costs the pet’s level in traveler MP. Switching preserves current pet HP. |

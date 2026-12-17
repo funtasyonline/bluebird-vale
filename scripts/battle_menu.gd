@@ -120,6 +120,7 @@ func _pet_list(key: String, fight: Combat, pet: String, order: String) -> void:
 		var cost := fight.order_cost(action)
 		var b := choice(Rect2(),"%s    ·    %d MP"%[move.name,cost],action)
 		b.reparent(list,false)
+		preload("res://scripts/skill_drag.gd").attach_pet(b,p,move,action.substr(4).to_int())
 		b.custom_minimum_size.y = ROW_HEIGHT-4
 		b.disabled = not reason.is_empty()
 		b.tooltip_text = reason if b.disabled else move.description
@@ -135,7 +136,7 @@ func _traveler_list(key: String, fight: Combat) -> void:
 	var spell := key=="magic"
 	var moves := fight.available_skills("spell" if spell else "skill")
 	# Apprentice attacks and borrowed spells still use their original commands.
-	var starter := (spell and p.job=="Diviner") or (not spell and p.job=="Journeyman")
+	var starter := not p.apprentice and ((spell and p.job=="Diviner") or (not spell and p.job=="Journeyman"))
 	if starter or (spell and fight.borrowed_spell()!=""):
 		var action := "skill" if starter else "magic"
 		var detail := "Leave at least 1 HP. Choose Defend for your pet to spare the target."

@@ -24,7 +24,7 @@ func run() -> void:
 	check(is_equal_approx(w.hero._height,w.units.host._height),"Guide and human traveler share the same field scale")
 	check(w.units.katz._height < w.hero._height,"Dwarf stands shorter than a human")
 	check(w.units.bobo.kind=="sign" and w._at(w.area.points.bobo.pos)=="bobo","The missing puppy notice keeps its quest interaction")
-	check(not w.area.scenery.any(func(prop): return prop.kind in ["cow","sheep"]),"No animal scenery in the pasture")
+	check(w.area.scenery.filter(func(prop): return prop.kind in ["cow","sheep"] and Rect2(106,106,32,23).has_point(prop.pos/Areas.Gion.UNIT)).size()==5,"Two cows and three sheep stay in their pen")
 	for species in Data.PetStats.GION:
 		check(w.area.wild_at(w.area.points[species].pos),"Wild habitat "+species)
 		check(species not in w.units and species not in w.signs,"No pet or nameplate in "+species+" habitat")

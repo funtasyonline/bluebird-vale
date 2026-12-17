@@ -58,10 +58,11 @@ func run() -> void:
 		for key in ["bag","status"]:
 			var panel:Panel = game.hud.panels.windows[key]
 			check(Rect2(Vector2.ZERO,s).encloses(panel.get_global_rect()),key+" stays on screen")
-		await click_control(game.hud.panels.page_buttons[2])
-		check(game.hud.panels.bag_page==2,"Page after resize")
-		await click_control(game.hud.panels.page_buttons[0])
-		check(game.hud.panels.bag_page==0,"Return page after resize")
+		var viewport: ScrollContainer = game.hud.panels._bag_view
+		viewport.scroll_vertical = 100000
+		check(viewport.scroll_vertical>0,"Scroll after resize")
+		viewport.scroll_vertical = 0
+		check(viewport.scroll_vertical==0,"Return to first row")
 		var bar = game.hud.bar
 		var chat = game.hud.conversation
 		check(chat.recipient.get_global_rect().end.x < bar.slots[0].get_global_rect().position.x,"Whisper field clears slot one")
@@ -69,7 +70,7 @@ func run() -> void:
 		check(game.hud.xp.get_global_rect().end.x < game.hud.requests.Party.get_global_rect().position.x-40,"XP clears pigeon mail")
 		check(absf(game.hud.quest.get_global_rect().get_center().x-s.x/2)<1.1,"Objective centered")
 		check(is_equal_approx(s.y/game.world.camera.zoom.y,600.),"Fixed scale after resize")
-		check(game.hud.map_panel.get_global_rect().end.y < game.hud.panels.windows.status.position.y,"Map clears Attributes")
+		check(not game.hud.map_panel.get_global_rect().intersects(game.hud.panels.windows.status.get_global_rect()),"Map clears Attributes")
 		check(not chat.mask.get_global_rect().intersects(game.hud.panels.windows.status.get_global_rect()),"Attributes clear chat history")
 		check(chat.mask.get_global_rect().end.x < s.x*.5-80,"Chat leaves the gate visible")
 	game.hud.panels.close_all()

@@ -175,7 +175,7 @@ func _windows() -> void:
 	await tap(KEY_P)
 	var panels = game.hud.panels
 	var book: Panel = panels.windows.book
-	check(panels.inspected_pet==slime and p.active_pet("combat")==slime and not _field_has_pet(),"Pet stats open on the active Combat pet without a field model")
+	check(panels.inspected_pet==slime and p.active_pet("combat")==slime and _field_has_pet(),"Pet stats open on the active Combat pet with a field model")
 	await shot("pet-stats")
 	await click_control(book.find_child("Inspect_"+fox,true,false))
 	check(panels.inspected_pet==fox and p.pet==slime,"Inspecting keeps the Combat pet selected")
@@ -215,8 +215,9 @@ func _windows() -> void:
 	check(saved.load_profile(0) and saved.pet=="" and saved.pet_roles==p.pet_roles and saved.pet_progress[slime].level==2,"Progress and functions save on return")
 	await tap(KEY_P)
 	await click_control(panels.windows.book.find_child("Inspect_"+slime,true,false).get_parent().get_node("Role_combat"))
-	await click_control(_button(panels.windows.book,"Combat"))
-	check(p.active_pet("combat")==slime and p.pet_for_role("magic")=="" and not _field_has_pet(),"Call restores Combat without adding a field model")
+	check(p.active_pet("combat")==slime and p.pet_for_role("magic")=="" and _field_has_pet(),"Combat restores the field follower")
+	await click_control(panels.windows.book.find_child("Inspect_"+slime,true,false).get_parent().get_node("Role_combat"))
+	check(p.pet=="" and game.world.followers.is_empty(),"Second click removes the combat follower")
 
 func run() -> void:
 	test_dir = OS.get_temp_dir().path_join("funtasy-pets-%d-%d" % [OS.get_process_id(),Time.get_ticks_usec()])

@@ -49,9 +49,8 @@ func _cast(caption: String) -> void:
 	await _click(book,"Use in field")
 
 func _bind_first_slot(caption: String) -> void:
-	await click_control(game.hud.bar.slots[0])
-	await _click(game.hud.bar.picker,"Class skills")
-	await _choose(game.hud.bar.picker,caption)
+	var id := caption.get_slice(" · ",0).to_snake_case()
+	await bind_from_status(id,0)
 
 func _prayer_casts() -> Array[PrayerCast]:
 	var casts: Array[PrayerCast] = []

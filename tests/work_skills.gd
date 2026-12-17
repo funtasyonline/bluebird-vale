@@ -10,8 +10,11 @@ func _button(parent: Node, title: String) -> Button:
 			return b
 	return null
 
+func _book() -> Book:
+	return game.hud.panels.get_node_or_null("WorkSkills")
+
 func _click(title: String) -> void:
-	var b := _button(game.modal,title)
+	var b := _button(game.modal if game.modal else _book(),title)
 	if check(b != null and not b.disabled,"Button available: " + title):
 		await click_control(b)
 
@@ -144,13 +147,8 @@ func _goods(p: Data) -> void:
 	check(spare!=slot and p.stack_count("Newbie Sword")==1 and p.stack_count("Newbie Sword#1")==1,"Crafted gear never stacks")
 	panels.show_item("Newbie Sword")
 	await process_frame
-	panels._search.text = "newbie sword"
-	panels._search.text_changed.emit("newbie sword")
-	var first: String = panels.item_key
-	panels._search.text_submitted.emit("newbie sword")
-	check(first!=panels.item_key and Data.base_id(first)=="Newbie Sword" and Data.base_id(panels.item_key)=="Newbie Sword",
-		"Search distinguishes identical pieces of crafted gear")
-	await click_control(panels.bag_grid.get_child(slot%Data.BAG_PAGE_SIZE))
+	check(panels.item_key=="Newbie Sword" and not panels.windows.bag.find_children("*","LineEdit",true,false),"Bag opens at the selected piece without a search field")
+	await click_control(panels.bag_grid.get_child(slot))
 	check(panels.item_action.text=="Swap","Inventory offers to swap the equipped weapon")
 	await click_control(panels.item_action)
 	check(p.bag_count("Newbie Sword")==1 and p.quantity("Newbie Sword")==2 and p.bag_slots.get("Newbie Sword")==spare
@@ -172,19 +170,11 @@ func _extra_pages(p: Data) -> void:
 	panels.show_item("Fish Fillet#2")
 	await process_frame
 	var slot: int = p.bag_slots["Fish Fillet#2"]
-	await click_control(panels.bag_grid.get_child(slot%Data.BAG_PAGE_SIZE))
-	for i in 4:
-		var next := _button(panels.windows.bag,"Next inventory page")
-		if not check(next!=null and not next.disabled,"Navigate beyond the first four pages"): return
-		await click_control(next)
-	await click_control(panels.bag_grid.get_child(0))
-	check(p.bag_slots["Fish Fillet#2"]==Data.BAG_SIZE and p.bag_count("Fish Fillet")==81,"Move only the partial stack to page five")
-	panels._search.text = "fillet"
-	panels._search.text_changed.emit("fillet")
-	check(panels.bag_page==0 and panels.item_key=="Fish Fillet","Search returns to the first matching slot")
-	for i in 2: panels._search.text_submitted.emit("fillet")
-	check(panels.bag_page==4 and panels.item_key=="Fish Fillet#2","Enter cycles to additional stacks across pages")
-	await click_control(panels.bag_grid.get_child(0),MOUSE_BUTTON_RIGHT)
+	check(p.move_item("Fish Fillet#2",Data.BAG_SIZE),"Move into expanded inventory")
+	panels.show_item("Fish Fillet#2")
+	await process_frame
+	check(panels._bag_view.scroll_vertical>0 and p.bag_slots["Fish Fillet#2"]==Data.BAG_SIZE and p.bag_count("Fish Fillet")==81,"Scroll to a partial stack in the extended bag")
+	await click_control(panels.bag_grid.get_child(Data.BAG_SIZE),MOUSE_BUTTON_RIGHT)
 	var loaded := _resume()
 	check(loaded.satiety==50 and loaded.bag_count("Fish Fillet")==80 and Data.BAG_SIZE not in loaded.bag_slots.values(),
 		"Using the last serving frees its own slot on the extended page")
@@ -212,20 +202,23 @@ func run() -> void:
 	game.enter_world(p)
 	await _settle()
 	await tap(KEY_W)
-	check(_button(game.modal,"Farmhouse")==null,"Cannot study or route from the hall")
+	check(_button(_book(),"Farmhouse")==null,"Cannot study or route from the hall")
 	await tap(KEY_W)
 	await tap(KEY_F2)
 	await tap(KEY_W)
-	await _click("Inventory")
-	check(game.hud.visible and game.world.signs.hero.visible and game.hud.panels.windows.has("bag"),"Opening Inventory from hidden HUD restores nameplates")
+	check(game.hud.visible and game.world.signs.hero.visible and _book()!=null and not game.modal,"W restores the HUD without freezing movement")
+	await _drag(_book())
 	await tap(KEY_I)
+	check(game.hud.panels.windows.has("bag") and _book()!=null,"Inventory and Work Skills stay open independently")
+	await tap(KEY_ESCAPE)
+	await tap(KEY_ESCAPE)
 	await _visit("street")
 	var w = game.world
 	_catalog(p)
 	_work_poses()
 	check(Work.level(p,"fishing")==0 and not p.study(w.area,"fishing"),"No remote lessons")
 	await tap(KEY_W)
-	check(game.modal.get_child(0).directory and game.modal.get_child(0).results.is_empty(),"Empty book hides unlearned trades")
+	check(_book().directory and _book().results.is_empty(),"Empty book hides unlearned trades")
 	await shot("work-teachers")
 	await tap(KEY_ESCAPE)
 	await _visit("gion_18")
@@ -235,14 +228,14 @@ func run() -> void:
 	await until_still()
 	await _settle()
 	check(not p.study(w.area,"mining"),"Wrong building cannot teach")
-	check(_button(game.modal,"Fish")==null,"No recipes before lesson")
+	check(_button(_book(),"Fish")==null,"No recipes before lesson")
 	await shot("work-learn")
 	await _click("Learn Fishing")
 	check(Work.level(p,"fishing")==1 and _resume().work_xp=={"fishing":0},"Learned at level one and saved")
 	check(not p.study(w.area,"fishing"),"Lesson can only be taken once")
 	await tap(KEY_ESCAPE)
 	await tap(KEY_W)
-	check(game.modal.get_child(0).lessons.is_empty(),"W stays personal even beside a teacher")
+	check(_book().lessons.is_empty(),"W stays personal even beside a teacher")
 	await tap(KEY_ESCAPE)
 	await _visit("courtyard")
 	await _visit("gion_11")
@@ -261,7 +254,7 @@ func run() -> void:
 	w=game.world
 	w.relocate(Areas.Gion.HOME)
 	await tap(KEY_W)
-	var book: Book = game.modal.get_child(0)
+	var book: Book = _book()
 	book.search.text = "fillet"
 	book.search.text_changed.emit("fillet")
 	check(book.skill=="cooking","Search finds distant products")
@@ -274,9 +267,9 @@ func run() -> void:
 	check(w.approach("fishing"),"Change route to pond")
 	await until_still()
 	await _settle()
-	check(game.modal.get_child(0).skill=="fishing","New route cancels earlier recipe")
-	check(_button(game.modal,"Carp")==null and not p.complete_work(w.area,"fishing",1),"Hide locked work levels")
-	var fresh: Book=game.modal.get_child(0)
+	check(_book().skill=="fishing","New route cancels earlier recipe")
+	check(_button(_book(),"Carp")==null and not p.complete_work(w.area,"fishing",1),"Hide locked work levels")
+	var fresh: Book=_book()
 	fresh.search.text="Carp"
 	fresh.search.text_changed.emit("Carp")
 	check(fresh.results.is_empty(),"Search hides higher levels")
@@ -322,19 +315,18 @@ func run() -> void:
 	check(loaded.stacks==p.stacks and loaded.work_xp==p.work_xp and loaded.bag_slots==p.bag_slots,"Save each cycle before Stop")
 	await click_control(game.work_session.stop_button)
 	await tap(KEY_W)
-	await _click("Inventory")
-	check(game.hud.panels.item_key=="Fish" and game.hud.panels.windows.has("bag"),"The fishing recipe opens its catch in Inventory")
-	await tap(KEY_I)
+	check(_button(_book(),"Inventory")==null,"No inventory button in work recipes")
+	await tap(KEY_ESCAPE)
 	await click_control(game.hud.conversation.icons[1])
 	await _click("Processing")
-	check(game.modal.get_child(0).find_child("AvailableMaterials",true,false)==null,"Wait for a trade before listing items")
+	check(_book().find_child("AvailableMaterials",true,false)==null,"Wait for a trade before listing items")
 	await _click("Cooking")
-	check(game.modal.get_child(0).find_child("AvailableMaterials",true,false)!=null,"Open unlocked materials alongside the trade")
+	check(_book().find_child("AvailableMaterials",true,false)!=null,"Open unlocked materials alongside the trade")
 	await _click("Walk to site")
 	await until_still()
 	await _settle()
 	w=game.world
-	check(game.modal.get_child(0).skill=="cooking" and not game.work_session,"Arrival keeps recipe and awaits Start")
+	check(_book().skill=="cooking" and not game.work_session,"Arrival keeps recipe and awaits Start")
 	_storage(p)
 	await shot("work-recipe")
 	await _click("Start")
@@ -348,7 +340,7 @@ func run() -> void:
 	var panels = game.hud.panels
 	check(_button(panels.windows.bag,"Work")==null,"Only regular inventory pages")
 	var slot: int = p.bag_slots["Fish Fillet"]
-	await click_control(panels.bag_grid.get_child(slot%Data.BAG_PAGE_SIZE))
+	await click_control(panels.bag_grid.get_child(slot))
 	check(panels.item_key=="Fish Fillet","Select a crafted meal directly from Inventory")
 	game.work_session.advance(Work.SECONDS)
 	game.work_session.advance(Work.SECONDS)
@@ -365,7 +357,7 @@ func run() -> void:
 	await shot("work-inventory")
 	await click_control(panels.item_action)
 	check(p.satiety==50 and p.bag_count("Fish Fillet")==1 and p.bag_slots["Fish Fillet"]==slot,"Eat one meal and keep the same inventory slot")
-	await click_control(panels.bag_grid.get_child(slot%Data.BAG_PAGE_SIZE),MOUSE_BUTTON_RIGHT)
+	await click_control(panels.bag_grid.get_child(slot),MOUSE_BUTTON_RIGHT)
 	loaded = _resume()
 	check(loaded.satiety==80 and _goods_in_bag(loaded).is_empty() and not loaded.bag_slots.has("Fish Fillet"),"Right-clicking the last meal saves an empty slot")
 	await tap(KEY_I)
@@ -375,7 +367,7 @@ func run() -> void:
 	await _click("Work Skills")
 	await _click("Sword Making")
 	await _click("Learn Sword Making")
-	check(_button(game.modal,"Start").disabled,"Missing materials at workshop")
+	check(_button(_book(),"Start").disabled,"Missing materials at workshop")
 	await shot("work-shop")
 	await tap(KEY_ESCAPE)
 	await _goods(p)

@@ -94,10 +94,8 @@ func _top() -> void:
 		gauge_text.append(value)
 	satiety_hint = Control.new()
 	S.place(top,satiety_hint,Rect2(59,40,160,19))
-	level_button = S.button(top,Rect2(227,4,52,53),"",action.emit.bind("status"),true)
-	for state in ["normal","hover","pressed"]:
-		var color := Color("2360ac") if state=="normal" else Color("338acc")
-		level_button.add_theme_stylebox_override(state,S.box(color, Color("ffda82"),8,2))
+	level_button = Art.keycap(top,Rect2(227,5,51,51),"","Level Up",action.emit.bind("level"),"gold")
+	level_button.accessibility_name = "Level Up"
 	level_button.draw.connect(_draw_level)
 	level_button.hide()
 	effects_button = S.button(self,Rect2(0,98,139,25),"",action.emit.bind("status"))
@@ -139,19 +137,13 @@ func _top() -> void:
 
 func _draw_level() -> void:
 	var b := level_button
-	b.draw_rect(Rect2(4,4,44,21),Color("58c3ff65"))
 	var font := b.get_theme_font("font")
-	for i in 2:
-		var text := "LEVEL" if i==0 else "UP"
-		var origin := Vector2(4,21+i*18)
-		var px := 11 if i==0 else 17
-		b.draw_string(font,origin+Vector2.DOWN,text,HORIZONTAL_ALIGNMENT_CENTER,34,px,Color("14244d"))
-		b.draw_string(font,origin,text,HORIZONTAL_ALIGNMENT_CENTER,34,px,Color.WHITE if level_phase%2==0 else Color("ffed7d"))
-	for i in 3:
-		var v := Vector2(43,32-i*9)
-		var arrow := PackedVector2Array([v+Vector2(-5,5),v,v+Vector2(5,5)])
-		b.draw_polyline(arrow,Color("282148"),6.)
-		b.draw_polyline(arrow,Color("fff46e") if level_phase%3==i else Color("ff6240"),3.)
+	var shine := Color("fff6bc") if level_phase%2==0 else Color("f4bf56")
+	b.draw_circle(Vector2(25.5,19),12,Color("603322"),true,-1,true)
+	b.draw_circle(Vector2(25.5,19),10,Color("1e6864"),true,-1,true)
+	b.draw_polyline(PackedVector2Array([Vector2(19,21),Vector2(25,14),Vector2(32,21)]),shine,3.5,true)
+	b.draw_string(font,Vector2(2,43),"LV UP",HORIZONTAL_ALIGNMENT_CENTER,47,11,Color("fff3bf"))
+	if level_phase%2==0: b.draw_arc(Vector2(25.5,19),12.5,0,TAU,36,shine,1.6,true)
 
 func _request_input(event: InputEvent,key: String) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_RIGHT:
@@ -164,7 +156,6 @@ func show_tool(key: String) -> void:
 		player_action.emit(key)
 		return
 	close_guide()
-	bar.close_picker()
 	if mode==1: set_map(0)
 	var available: Tools
 	for window in _tools:
@@ -300,10 +291,7 @@ func _update_map() -> void:
 	var pos: Vector2i = world.cell(world.hero.position)
 	if world.area.id=="gion": pos=Vector2i((world.hero.position/Areas.Gion.TILE).round())
 	coords.text = "%d, %d" % [pos.x,pos.y]
-	if world.area.id=="gion":
-		if mode==1: coords.text += "    •    Gold grass is wild terrain    •    W for Work Skills"
-		elif world.area.wild_at(world.hero.position): coords.text = "Wild grass  ·  "+coords.text
-	elif mode==1: coords.text += "     •     Select a pin to walk there     •     Gold marks your objective"
+	if mode==0 and world.area.id=="gion" and world.area.wild_at(world.hero.position): coords.text = "Wild grass  ·  "+coords.text
 	map_view.queue_redraw()
 
 func _create_map() -> void:
@@ -324,8 +312,9 @@ func _create_map() -> void:
 	map_view.overview=mode==1
 	map_view.selected.connect(_route)
 	map_view.grass_selected.connect(_walk_to_grass)
-	S.place(map_panel,map_view,Rect2(4,25,rect.size.x-8,rect.size.y-47))
+	S.place(map_panel,map_view,Rect2(4,25,rect.size.x-8,rect.size.y-(30 if mode==1 else 47)))
 	coords = S.label(map_panel,Rect2(3,rect.size.y-22,rect.size.x-6,20),"",12,S.GOLD,true)
+	coords.visible = mode==0
 	map_panel.visible=mode!=2
 	_update_map()
 

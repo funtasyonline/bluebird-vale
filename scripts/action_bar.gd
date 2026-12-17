@@ -14,8 +14,6 @@ var profile: Data
 var bar := 0
 var slots: Array[Button] = []
 var tabs: Array[Button] = []
-var picker: Panel
-var editing := -1
 var battle := false
 var locked := false
 var _dragging_skill := false
@@ -34,19 +32,17 @@ func build(p: Data,in_battle := false) -> void:
 			if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_RIGHT:
 				b.accept_event()
 				if locked: return
-				if profile.bindings[bar][i] == "":
-					close_picker()
-				else:
+				if profile.bindings[bar][i] != "":
 					assign("",i)
 		)
 		slots.append(b)
 	for i in 2:
-		tabs.append(Art.keycap(self,Rect2(277+i*26,-26,25,24),["traveler_face","paw"][i],["Traveler skills","Pet skills"][i],switch.bind(i)))
+		tabs.append(Art.keycap(self,Rect2(315+i*26,-26,25,24),["traveler_face","paw"][i],["Traveler skills","Pet skills"][i],switch.bind(i)))
 	refresh()
 
 func _accept_skill(_position: Vector2, data: Variant) -> bool:
-	return data is SkillDrag and data.profile == profile and bar == 0 and not locked \
-		and is_visible_in_tree() and profile.can_bind(0,data.action) and not _field_only(data.action)
+	return data is SkillDrag and data.profile == profile and bar == data.bar and not locked \
+		and is_visible_in_tree() and profile.can_bind(bar,data.action) and not _field_only(data.action)
 
 func _field_only(command: String) -> bool:
 	return battle and command.begins_with("cast:") and Data.Skills.get_skill(command.substr(5)).use == "field"
@@ -94,12 +90,15 @@ func refresh() -> void:
 		if id.begins_with("cast:"):
 			var row := Data.Skills.get_skill(id.substr(5))
 			icon = SkillIcons.place(b,Rect2(4,3,36,36),row.id)
+		elif id.begins_with("pet:"):
+			var move := Data.PetActions.row(id.substr(4).to_int())
+			icon = S.tex(b,Rect2(4,3,36,36),S.texture("magic" if move.kind=="magic" else "skills"))
 		elif id!="":
 			icon = S.tex(b,Rect2(4,3,36,36),Art.texture("book" if id in profile.pet_progress else ICONS.get(id,id)))
 		var number := S.label(b,Rect2(1,1,12,13),str(i+1),10,Color("#f7e2ae") if id else Color("#d4b986"))
 		if icon: number.add_theme_constant_override("outline_size",3)
 		var side := "Pet" if bar else "Traveler"
-		var description := _name(id) if id else "Empty · Click to assign"
+		var description := _name(id) if id else "Empty · Drag a skill here"
 		b.accessibility_name = "%s %d · %s" % [side,i+1,description]
 		b.accessibility_description = _details(id) if id.begins_with("cast:") else ""
 		if blocked: b.accessibility_description = SEAL_LOCKED
@@ -119,6 +118,7 @@ func _details(id: String) -> String:
 	return line
 
 func _name(id: String) -> String:
+	if id.begins_with("pet:"): return Data.PetActions.row(id.substr(4).to_int()).name
 	if id.begins_with("cast:"):
 		var row := Data.Skills.get_skill(id.substr(5))
 		if profile.testing_skills(): return "%s · Free" % row.name
@@ -130,7 +130,6 @@ func _name(id: String) -> String:
 	return NAMES.get(id,id.capitalize())
 
 func switch(index: int) -> void:
-	close_picker()
 	if bar==index: return
 	if battle: profile.preferences.pet_bar = bool(index)
 	elif not profile.toggle_preference("pet_bar"):
@@ -148,122 +147,13 @@ func activate(index: int) -> void:
 	if _field_only(command):
 		notice.emit("%s is only available outside battle." % Data.Skills.get_skill(command.substr(5)).name)
 		return
-	if command.is_empty(): configure(index)
-	else:
-		close_picker()
+	if not command.is_empty():
 		chosen.emit(command)
 
-func close_picker() -> bool:
-	if not is_instance_valid(picker): return false
-	picker.hide()
-	picker.queue_free()
-	picker = null
-	editing = -1
-	return true
-
-func configure(index: int) -> void:
-	if locked: return
-	if editing==index:
-		close_picker()
-		return
-	close_picker()
-	# Both drawing and hit testing must put the picker above open field windows.
-	move_to_front()
-	editing = index
-	var commands := Data.HERO_ACTIONS.duplicate() if bar==0 else Data.PET_ACTIONS + Array(profile.roster)
-	if profile.job == "": commands.erase("skill")
-	for item in Data.CAPSULES:
-		if profile.bag_count(item)==0: commands.erase(item)
-	if bar == 0 and (profile.testing_skills() or not (battle and profile.job == "Diviner" and profile.specialization == "")):
-		commands.append("Class skills")
-	var rows := ceili(commands.size()/2.0)
-	var height := 35 + 27 * mini(rows,10)
-	picker = S.plate(self,Rect2(59,-height-41,304,height),"indigo")
-	picker.z_index = 3
-	S.titlebar(picker,"%s slot %d" % ["Pet" if bar else "Traveler",index+1],close_picker,false)
-	var list: Control = picker
-	var offset := Vector2(8,29)
-	if rows > 10:
-		var scroll := ScrollContainer.new()
-		S.place(picker,scroll,Rect2(2,29,301,270))
-		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-		scroll.follow_focus = true
-		list = Control.new()
-		list.custom_minimum_size = Vector2(286,rows*27)
-		scroll.add_child(list)
-		offset = Vector2.ZERO
-	for i in commands.size():
-		var id: String = commands[i]
-		if id == "Class skills":
-			S.button(picker,Rect2(8+i%2*145,29+floori(i/2.)*27,142,25),id,_class_picker,true)
-			continue
-		var b := S.button(list,Rect2(offset.x+i%2*143,offset.y+floori(i/2.)*27,141,25),_name(id),assign.bind(id))
-		b.add_theme_font_size_override("font_size",12)
-		if id in profile.pet_progress:
-			b.clip_text = true
-			b.tooltip_text = b.text
-			b.focus_mode = FOCUS_ALL
-		if id == "skill": SkillDrag.attach(b,profile,{"action":id,"name":_name(id)})
-		if id in ["skill","guard","strike"]: b.tooltip_text = "Battle command"
-		if id in Data.CAPSULES: b.tooltip_text = profile.item_note(id)
-
-func _class_picker(page := 0) -> void:
-	var rows := []
-	for row in profile.skill_book():
-		if row.kind != "passive" and profile.knows(row.id) and (not battle or row.use != "field"):
-			rows.append(row)
-	for child in picker.get_children():
-		picker.remove_child(child)
-		child.queue_free()
-	if profile.testing_skills():
-		_testing_picker(rows)
-		return
-	var pages := maxi(1,ceili(rows.size()/8.0))
-	var height := 63 + 29 * mini(8,rows.size()-page*8)
-	picker.position.y = -height-41
-	picker.size.y = height
-	S.titlebar(picker,"Class skills   ·   %d / %d" % [page+1,pages],close_picker,false)
-	for i in range(page*8,mini(rows.size(),page*8+8)):
-		_picker_row(picker,Rect2(8,29+29*(i%8),288,27),rows[i])
-	S.button(picker,Rect2(8,height-30,54,24),"‹",_class_picker.bind(page-1)).disabled = page == 0
-	S.button(picker,Rect2(242,height-30,54,24),"›",_class_picker.bind(page+1)).disabled = page == pages-1
-
-func _testing_picker(rows: Array) -> void:
-	picker.size.y = 298
-	picker.position.y = -picker.size.y-41
-	S.titlebar(picker,"Class skills   ·   Test mode",close_picker,false)
-	var scroll := ScrollContainer.new()
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.follow_focus = true
-	S.place(picker,scroll,Rect2(8,60,288,232))
-	var list := VBoxContainer.new()
-	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	list.add_theme_constant_override("separation",2)
-	scroll.add_child(list)
-	var buttons: Array[Button] = []
-	for row in rows:
-		var b := _picker_row(list,Rect2(),row)
-		b.custom_minimum_size.y = 27
-		b.focus_mode = Control.FOCUS_ALL
-		buttons.append(b)
-	SkillBook.add_search(picker,scroll,rows,buttons)
-
-func _picker_row(parent: Control, rect: Rect2, row: Dictionary) -> Button:
-	var id: String = "cast:"+row.id
-	var b := S.button(parent,rect,_name(id),assign.bind(id))
-	SkillIcons.place(b,Rect2(6,2,23,23),row.id)
-	SkillIcons.align_row(b,36)
-	SkillDrag.attach(b,profile,row)
-	b.tooltip_text = _details(id)
-	b.accessibility_description = b.tooltip_text
-	return b
-
-func assign(id: String, destination := -1) -> void:
+func assign(id: String, index: int) -> void:
 	# Preserve the pre-battle checkpoint until the player returns to the field.
-	var index := editing if destination == -1 else destination
 	if not profile.assign_slot(bar,index,id,not battle):
 		notice.emit(profile.error_message)
-	elif destination != -1 and id != "":
-		notice.emit("Traveler slot %d  ·  %s" % [index+1,_name(id)])
-	close_picker()
+	elif id != "":
+		notice.emit("%s slot %d  ·  %s" % ["Pet" if bar else "Traveler",index+1,_name(id)])
 	refresh()

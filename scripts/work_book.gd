@@ -3,7 +3,6 @@ extends Panel
 signal closed
 signal walk(skill: String, index: int)
 signal start(skill: String, index: int)
-signal inventory(item: String)
 
 const Work = preload("res://scripts/work_skills.gd")
 const Gion = preload("res://scripts/gion.gd")
@@ -33,7 +32,7 @@ func setup(traveler, field, preferred := "", recipe := 0) -> void:
 	profile = traveler
 	area = field
 	add_theme_stylebox_override("panel",S.bevel("azure"))
-	S.titlebar(self,"Work Skills",closed.emit,false)
+	S.titlebar(self,"Work Skills",closed.emit)
 	search = Art.field(self,Rect2(9,32,234,26),"Search unlocked items",48)
 	search.clear_button_enabled = true
 	search.accessibility_name = "Search unlocked work items"
@@ -62,6 +61,11 @@ func _known(category: String) -> Array:
 	if category=="Here": return lessons
 	return Work.GROUPS[category].filter(func(id): return id in profile.work_xp and Work.local_trade(id))
 
+func _contain() -> void:
+	if is_inside_tree():
+		var limit := get_viewport_rect().size-Vector2(get_meta("drag_width",WINDOW.x),WINDOW.y)
+		position = position.clamp(Vector2.ZERO,limit.max(Vector2.ZERO))
+
 func _directory() -> void:
 	directory=true
 	results.clear()
@@ -70,9 +74,7 @@ func _directory() -> void:
 
 func _training_list() -> void:
 	var frame:=S.plate(body,Rect2(9,34,234,394),"inset")
-	S.label(frame,Rect2(4,98,226,32),"No work skills learned",20,S.GOLD,true,true)
-	S.label(frame,Rect2(4,139,226,62),"Speak to a teacher inside\na Gion workshop to take\nyour first lesson.",14,S.CREAM,true)
-	S.button(frame,Rect2(43,221,148,30),"Inventory",inventory.emit.bind(""))
+	S.label(frame,Rect2(2,177,230,40),"NO WORK SKILLS LEARNED",13,S.GOLD,true,true)
 
 func _learn() -> void:
 	if profile.study(area,skill):
@@ -153,6 +155,8 @@ func _back() -> void:
 	_select(previous[0],previous[1],previous[0] in nearby and nearby.size()>1)
 
 func _render() -> void:
+	set_meta("drag_width",SPAN if expanded or (not directory and skill in lessons) else WINDOW.x)
+	_contain()
 	for child in body.get_children():
 		body.remove_child(child)
 		child.queue_free()
@@ -284,7 +288,6 @@ func _details() -> void:
 		note = "May add " + ", ".join(possible)
 	if note.is_empty(): note = "%d sec each" % Work.SECONDS
 	var count: int = profile.bag_count(row[0])
-	var selected: String = row[0] if count > 0 else ""
 	var stock := S.label(item,Rect2(3,39,234,21),"Inventory × %d  ·  %s" % [count,note],12,S.PALE,true)
 	if stock.get_minimum_size().x > 234: stock.add_theme_font_size_override("font_size",10)
 	stock.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -299,7 +302,6 @@ func _details() -> void:
 		var y := 81
 		for input in row[2]:
 			var have: int = profile.bag_count(input)
-			if selected.is_empty() and have > 0: selected = input
 			var need: int = row[2][input]
 			var b := S.button(item,Rect2(6,y,228,24),"",_ingredient.bind(input))
 			b.accessibility_name = "Find " + input
@@ -326,9 +328,5 @@ func _details() -> void:
 	var action := S.button(panel,Rect2(9,277,236,33),"Start" if here else "Walk to site",
 		start.emit.bind(skill,index) if here else walk.emit.bind(skill,index),true)
 	action.disabled = (profile.area!="gion" and profile.area not in profile.Rooms.ROOMS) or (here and reason!="")
-	var left := 9
 	if not history.is_empty():
-		S.button(panel,Rect2(9,314,75,24),"‹ Back",_back)
-		left = 88
-	var bag := S.button(panel,Rect2(left,314,245-left,24),"Inventory",inventory.emit.bind(selected))
-	if not selected.is_empty(): bag.tooltip_text = "Show " + selected + " in Inventory"
+		S.button(panel,Rect2(9,314,236,24),"‹ Back",_back)

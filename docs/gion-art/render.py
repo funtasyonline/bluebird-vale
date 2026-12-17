@@ -9,10 +9,10 @@ import numpy as np
 
 # Four columns in each sheet. Angles show the side nearest the street.
 ROWS = {
-    "homes": [("leaf", 20), ("rose", 17), ("moss", 14), ("acorn", 23)],
-    "square": [("council", 10), ("deli", 19), ("healer", 17), ("wares", 6)],
-    "market": [("butcher", -24), ("farm", -34), ("tailor", -26), ("tavern", -20)],
-    "craft": [("carpenter", -31), ("armorer", -33), ("fish", 29), ("willow", 17)]
+    "homes": [("leaf", 0), ("rose", 0), ("moss", 0), ("acorn", 0)],
+    "square": [("council", 0), ("deli", 0), ("healer", 0), ("wares", 0)],
+    "market": [("butcher", -34), ("farm", -34), ("tailor", -34), ("tavern", 0)],
+    "craft": [("carpenter", 22), ("armorer", -33), ("fish", 29), ("willow", 0)]
 }
 ELEVATION = radians(23)
 

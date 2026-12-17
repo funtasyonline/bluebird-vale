@@ -192,7 +192,7 @@ func _shortcut(key: String) -> void:
 	if key in fight.profile.roster:
 		message.emit("Use that shortcut in the field.")
 		return
-	if key.begins_with("cast:"):
+	if key.begins_with("cast:") or key.begins_with("pet:"):
 		select_action(key)
 		return
 	match key:
@@ -318,7 +318,6 @@ func _cursor(sword: bool) -> void:
 
 func _set_controls(enabled: bool) -> void:
 	quick.locked=not enabled
-	if not enabled: quick.close_picker()
 	for b in quick.slots+quick.tabs: b.disabled=not enabled
 	for i in commands.size():
 		var b := commands[i]
@@ -357,7 +356,6 @@ func _plan(id: String) -> void:
 	pending=""
 	_cursor(false)
 	_set_controls(true)
-	quick.close_picker()
 	quick.bar=int(id!="")
 	quick.refresh()
 	var active := id if id!="" else fight.profile.pet
@@ -446,7 +444,6 @@ func dispatch(key: String) -> void:
 		if not busy: actors.hero.perform(key.trim_prefix("show:"))
 		return
 	if not _accepts_input(): return
-	quick.close_picker()
 	hud.tools.close()
 	if companion!="" and (key in Data.CAPSULES or key in ["bag","pets","book","flee"]):
 		message.emit("Choose a pet action or press Esc to change your own.")
@@ -529,12 +526,11 @@ func _gui_input(event: InputEvent) -> void:
 		elif event.button_index==MOUSE_BUTTON_LEFT:
 			close_panel()
 			_cancel_target()
-			quick.close_picker()
 			hud.tools.close()
 
 func _back() -> void:
 	if not _accepts_input(): return
-	if hud.tools.close() or quick.close_picker(): return
+	if hud.tools.close(): return
 	if panel_key!="": close_panel()
 	elif pending!="": _cancel_target()
 	elif companion!="":
@@ -552,7 +548,6 @@ func commit_target(id: int) -> void:
 		message.emit(reason)
 		return
 	close_panel()
-	quick.close_picker()
 	hud.tools.close()
 	_cancel_target()
 	_order(action,id)

@@ -317,6 +317,7 @@ func borrowed_spell() -> String:
 
 func unavailable(action: String, target := -1) -> String:
 	if outcome!="": return "The battle has ended."
+	if action == "skill" and profile.apprentice: return "Choose a learned skill from Attributes."
 	if action == "skill" and profile.job == "": return "Visit the class trainer in Gion."
 	if action == "skill" and profile.job == "Soldier": action = "cast:impact"
 	if action.begins_with("cast:"): return _cast_error(action,target)
@@ -539,6 +540,7 @@ func resolve(action: String, pet_action := "", target := 0, pet_target := 0) -> 
 	if action != "timeout":
 		if companion != "" and companion not in participants: participants.append(companion)
 		for role in profile.pet_roles:
+			if role=="walk": continue
 			var helper := active_support(profile,role)
 			if helper != "" and helper not in participants: participants.append(helper)
 	if action!="timeout" and companion!="" and live_count()>0:

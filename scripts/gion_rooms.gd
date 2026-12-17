@@ -7,7 +7,7 @@ const APPROACH := Vector2(0,65)
 # Name, persona, race, outfit, carpet, furniture plan, position at the counter.
 const ROOMS := {
 	"orchard_cottage":["Orchard keeper","resident","dwarf",1,"94522f","orchard",Vector2(815,445)],
-	"gion_01":["Ahmi","resident","dwarf",1,"925851","spinner",Vector2(753,435)],
+	"gion_01":["Ahmi","guide","dwarf",1,"925851","spinner",Vector2(753,435)],
 	"gion_02":["Cloudie","resident","elf",2,"61927d","orchard",Vector2(846,455)],
 	"gion_03":["Butcher","merchant","dwarf",0,"9c4d33","provisions",Vector2(702,419)],
 	"gion_04":["Farmer","resident","human",1,"68874b","orchard",Vector2(787,435)],
@@ -16,9 +16,9 @@ const ROOMS := {
 	"gion_07":["Kemmy","resident","human",0,"58618c","cottage",Vector2(712,493)],
 	"gion_08":["Deeca","merchant","human",0,"873f45","tavern",Vector2(787,437)],
 	"gion_09":["Shopkeeper","merchant","dwarf",2,"417482","market",Vector2(782,428)],
-	"gion_11":["Deli grandmother","keeper","dwarf",2,"a9523e","tavern",Vector2(729,453)],
+	"gion_11":["Deli grandmother","guide","dwarf",2,"a9523e","tavern",Vector2(729,453)],
 	"gion_12":["Healer","guide","elf",1,"c89136","infirmary",Vector2(818,474)],
-	"gion_13":["Ravel","resident","human",1,"407678","study",Vector2(737,427)],
+	"gion_13":["Ravel","keeper","human",1,"407678","study",Vector2(737,427)],
 	"gion_14":["Carpenter","keeper","dwarf",0,"896443","joinery",Vector2(750,452)],
 	"gion_15":["Armorer","merchant","human",0,"304978","forge",Vector2(826,441)],
 	"gion_16":["Blacksmith","keeper","dwarf",0,"863932","forge",Vector2(713,434)],

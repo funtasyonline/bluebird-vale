@@ -49,7 +49,7 @@ func open(key: String) -> void:
 	close()
 	current = key
 	move_to_front()
-	var height: int = {"channel":148,"mask":209,"motions":285,"emotes":285,"settings":366,"mail":313,"write":298,"letter":283,"album":294,"friends":241}.get(key,210)
+	var height: int = {"channel":148,"mask":209,"motions":285,"emotes":285,"settings":275,"mail":313,"write":298,"letter":283,"album":294,"friends":241}.get(key,210)
 	var width: int = {"channel":154,"mask":171,"friends":312}.get(key,364)
 	var bounds := Vector2(width,height)
 	var at := (size-bounds)*.5
@@ -81,19 +81,16 @@ func _options(key: String) -> void:
 			var channel: String = Data.CHANNELS[i]
 			var b := S.button(frame,Rect2(7,29+i*29,frame.size.x-14,26),channel,_set_channel.bind(channel),hud.conversation.channel==channel)
 			b.add_theme_color_override("font_color",Color(hud.conversation.COLORS[channel]))
-			if channel in ["Guild","Party"]: S.tex(b,Rect2(5,2,22,22),Art.texture(channel))
+			S.tex(b,Rect2(5,2,22,22),Art.texture({"Local":"chat","Whisper":"mail"}.get(channel,channel)))
 			b.tooltip_text = "Local preview only" if channel in ["Party","Guild"] else "Choose "+channel
 	elif key=="settings":
 		_option("names","Character names",34)
 		_option("objective","Quest shortcut",66)
-		_encounter_option("outdoor_percent","Outdoor encounters",98)
-		_encounter_option("dungeon_percent","Dungeon encounters",130)
-		_line(161,"100% is the original rate. Off keeps quest battles.")
-		S.button(frame,Rect2(17,194,330,29),"NPC guide",_act.bind("guide"))
-		S.button(frame,Rect2(17,227,330,29),"Chat mask & filters",open.bind("mask"))
-		S.button(frame,Rect2(17,260,330,29),"Display",_act.bind("display"),true)
-		S.button(frame,Rect2(17,293,330,29),"Save and switch traveler",_act.bind("switch"))
-		_line(330,"Alt+Enter toggles fullscreen. F2 hides the interface.")
+		S.button(frame,Rect2(17,103,330,29),"NPC guide",_act.bind("guide"))
+		S.button(frame,Rect2(17,136,330,29),"Chat mask & filters",open.bind("mask"))
+		S.button(frame,Rect2(17,169,330,29),"Display",_act.bind("display"),true)
+		S.button(frame,Rect2(17,202,330,29),"Save and switch traveler",_act.bind("switch"))
+		_line(239,"Alt+Enter toggles fullscreen. F2 hides the interface.")
 	else:
 		_option("mask","Chat mask",29)
 		for i in 5:
@@ -117,22 +114,6 @@ func _option(key: String,caption: String,y: int) -> void:
 	var button := S.button(frame,Rect2(x,y,w,26),"On" if enabled else "Off",_toggle.bind(key),enabled)
 	button.accessibility_name = caption+" · "+button.text
 	if compact: button.add_theme_stylebox_override("normal",S.frame("jade" if enabled else "inset"))
-
-func _encounter_option(key: String, caption: String, y: int) -> void:
-	var rate := profile.encounter_percent(key)
-	S.label(frame,Rect2(22,y,154,28),caption,13)
-	var less := S.button(frame,Rect2(176,y,30,26),"−",_set_rate.bind(key,maxi(0,rate-10)))
-	less.disabled = in_battle or rate == 0
-	S.label(frame,Rect2(207,y,46,26),"Off" if rate == 0 else str(rate)+"%",13,S.CREAM,true)
-	var more := S.button(frame,Rect2(254,y,30,26),"+",_set_rate.bind(key,mini(Data.MAX_ENCOUNTER_PERCENT,rate+10)))
-	more.disabled = in_battle or rate == Data.MAX_ENCOUNTER_PERCENT
-	var reset := S.button(frame,Rect2(288,y,57,26),"Reset",_set_rate.bind(key,-1))
-	reset.disabled = in_battle or not profile.preferences.has(key)
-
-func _set_rate(key: String, percent: int) -> void:
-	if in_battle: return
-	hud.panels.changed.emit("" if profile.set_encounter_percent(key,percent) else profile.error_message)
-	open(current)
 
 func _toggle(key: String) -> void:
 	if in_battle:
