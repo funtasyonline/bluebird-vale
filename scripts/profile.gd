@@ -27,9 +27,9 @@ const RACES = ["Human", "Elf", "Dwarf"]
 const DYES = ["Sapphire", "Juniper", "Cranberry"]
 const SKILL = {"Soldier":"Impact", "Diviner":"Fire Bolt", "Journeyman":"Feint"}
 const DESCRIPTIONS = {
-	"Soldier":"Impact is a close strike with an explosive finish.",
-	"Diviner":"Fire Bolt hurls a small flame at a single foe.",
-	"Journeyman":"Feint leaves at least 1 HP, useful when capturing pets."
+	"Soldier":"Take up Impact and learn to block with a shield.",
+	"Diviner":"Learn Prayer, Enchant Blade and Timber Strike.",
+	"Journeyman":"Learn Speed and Dodge with Acceleration, Play Dead and Hide."
 }
 const PetStats = preload("res://scripts/pet_stats.gd")
 const PetActions = preload("res://scripts/foe_pet_actions.gd")
@@ -282,6 +282,8 @@ func promote(path: String) -> bool:
 	if specialization.is_empty():
 		specialization = path
 		apprentice = false
+		for i in bindings[0].size():
+			if bindings[0][i].begins_with("cast:") and not can_bind(0,bindings[0][i]): bindings[0][i] = ""
 		# Some pre-tutorial travelers never received an Armory chest.
 		if legacy:
 			for id in rewards_for("armory"):
@@ -304,7 +306,7 @@ func skill_book() -> Array[Dictionary]:
 	else:
 		classes.append_array([specialization,paths[specialization]])
 	for row in Skills.all().values():
-		if row.job in classes and knows(row.id): entries.append(row)
+		if (apprentice or row.job in classes) and knows(row.id): entries.append(row)
 	return entries
 
 func skill_rank(id: String) -> int:
@@ -472,7 +474,10 @@ func toggle_preference(key: String) -> bool:
 
 func can_bind(bar: int, id: String) -> bool:
 	if id == "": return true
-	if id == "skill" and job == "": return false
+	if id == "skill" and (job == "" or apprentice): return false
+	if bar == 1 and id.begins_with("pet:"):
+		var skill := id.substr(4).to_int()
+		return id == "pet:%d"%skill and roster.any(func(pet_id): return skill in pet_progress[pet_id].skills) and PetActions.row(skill).get("battle",false)
 	if bar == 1: return id in PET_ACTIONS or id in pet_progress
 	if id.begins_with("cast:"):
 		var key := id.substr(5)
@@ -545,7 +550,7 @@ func pet_upkeep() -> Dictionary:
 	var active_mp := 0
 	var reserve_levels := 0
 	for id in roster:
-		if active_pet(pet_role(id)) == id:
+		if pet_role(id) != "walk" and active_pet(pet_role(id)) == id:
 			active[id] = floori(pet_progress[id].level / float(ACTIVE_LEVELS_PER_MP))
 			active_mp += active[id]
 		else:
@@ -1177,11 +1182,40 @@ func unequip(id: String) -> bool:
 	mp = mini(max_mp(), mp)
 	return _commit(previous)
 
+# Stack IDs stay dense for save compatibility. Only the last ID is renamed
+# when a stack empties, and that stack keeps its position in the bag.
+func _combine_stacks(source: String, target: String) -> void:
+	var id := base_id(source)
+	var sizes: Array = split_counts.get(id,[]).duplicate()
+	if sizes.is_empty():
+		for i in _stack_slots(id,bag_count(id)):
+			sizes.append(stack_count(_stack_key(id,i)))
+	var from := _stack_index(source)
+	var to := _stack_index(target)
+	var amount := mini(sizes[from],STACK_SIZE-sizes[to])
+	sizes[to] += amount
+	sizes[from] -= amount
+	if sizes[from] == 0:
+		var last := _stack_key(id,sizes.size()-1)
+		bag_slots[source] = bag_slots[last]
+		bag_slots.erase(last)
+		sizes[from] = sizes[-1]
+		sizes.pop_back()
+	split_counts.erase(id)
+	for i in range(sizes.size()-1):
+		if sizes[i] < STACK_SIZE:
+			split_counts[id] = sizes
+			break
+
 func move_item(id: String, index: int) -> bool:
 	if stack_count(id) <= 0 or index < 0 or index >= bag_size:
 		return _reject("That move is unavailable.")
-	var previous := _snapshot()
 	var other = bag_slots.find_key(index)
+	if other == id: return true
+	var previous := _snapshot()
+	if other != null and base_id(other) == base_id(id) and stack_limit(id)>1:
+		_combine_stacks(id,other)
+		return _commit(previous)
 	if other != null:
 		bag_slots[other] = bag_slots[id]
 	bag_slots[id] = index
@@ -1260,7 +1294,7 @@ func set_pet_role(id: String, role: String, persist := true) -> bool:
 		_assign_pet(id,role)
 		return true
 	# Pets.cs:125–135. Battle mode changes pay once in battle resolution.
-	var cost: int = 0 if role == "rest" or testing_skills() else pet_progress[id].level
+	var cost: int = 0 if role in ["rest","walk"] or testing_skills() else pet_progress[id].level
 	if mp < cost: return _reject("Requires %d owner MP." % cost)
 	var previous := _snapshot()
 	mp -= cost
@@ -1410,6 +1444,9 @@ func _change_pet_skill(id: String, skill: int, erase: bool) -> bool:
 	if erase: reason = PetActions.erase(self,id,skill,_pet_teacher)
 	else: reason = PetActions.teach(self,id,skill,_pet_teacher)
 	if not reason.is_empty(): return _reject(reason)
+	for i in bindings[1].size():
+		var command: String = bindings[1][i]
+		if command.begins_with("pet:") and not can_bind(1,command): bindings[1][i] = ""
 	if not _commit(previous): return _reject("Could not save. Your pet’s skills are unchanged. Try again.")
 	return true
 
@@ -1423,8 +1460,8 @@ func pet_battle_xp(id: String, enemies: Array, owner_level: int) -> int:
 	if id not in pet_progress: return 0
 	var equipped := 0
 	for role in PET_ROLES:
-		if role != "rest" and active_pet(role) != "": equipped += 1
-	if active_pet(pet_role(id)) != id: return 0
+		if role not in ["rest","walk"] and active_pet(role) != "": equipped += 1
+	if pet_role(id) == "walk" or active_pet(pet_role(id)) != id: return 0
 	return PetStats.Growth.battle_xp(pet_progress[id].level,owner_level,enemies,equipped,
 		Progression.pet_rate(),Formulas.extra(self,"combat_xp"))
 
@@ -1468,23 +1505,29 @@ func favorite_pet(id: String) -> bool:
 	return _commit(previous)
 
 func walk_pet(distance: float, rng: RandomNumberGenerator = null) -> String:
-	if pet.is_empty() or distance <= 0.0 or not is_finite(distance): return ""
-	var record: Dictionary = pet_progress[pet]
+	if distance <= 0.0 or not is_finite(distance): return ""
+	var gained := PackedStringArray()
+	for id in [pet,pet_for_role("walk")]:
+		if id == "": continue
+		var message := _travel_bond(id,distance,rng)
+		if message: gained.append(message)
+	return "  ·  ".join(gained)
+
+func _travel_bond(id: String, distance: float, rng: RandomNumberGenerator) -> String:
+	var record: Dictionary = pet_progress[id]
 	if record.bond >= PetStats.MAX_BOND: return ""
 	record.travel += distance
 	if record.travel < PetStats.WALK_DISTANCE: return ""
 	var checks := floori(record.travel / PetStats.WALK_DISTANCE)
 	record.travel = fmod(record.travel,PetStats.WALK_DISTANCE)
 	record.fed = false
-	# Pets.cs:892–905. Vale has no separate Walk slot. The active companion
-	# stays in range and rolls once per movement interval, independent of FPS.
 	var before: int = record.bond
 	if rng == null: rng = RandomNumberGenerator.new()
 	var factor := 1 + maxi(1,Formulas.extra(self,"bond_walking"))
 	for i in checks:
 		if record.bond >= 70: break
 		PetStats.intimacy(record,(0.01 if rng.randi_range(0,1) == 0 else 0.015) * factor,"Travel")
-	return bond_message(pet,before) if record.bond > before else ""
+	return bond_message(id,before) if record.bond > before else ""
 
 func bond_message(id: String, before: int) -> String:
 	var bond: int = pet_progress[id].bond
@@ -2137,12 +2180,18 @@ func _load_hud(cfg: ConfigFile,version: int) -> bool:
 		for i in 8:
 			var id = bindings[bar][i]
 			if not id is String: return false
+			if bar == 0 and id == "skill" and apprentice:
+				bindings[bar][i] = "cast:"+Profession.APPRENTICE_SKILLS[job][-1 if job=="Diviner" else 0]
+				continue
 			if bar == 0 and id in ["herb","eat"]:
 				bindings[bar][i] = ""
 				continue
 			if version < 9 and bar == 1 and id in PETS:
 				id = first_pet(id)
 				bindings[bar][i] = id
+			if bar==1 and id.begins_with("pet:") and not can_bind(bar,id):
+				bindings[bar][i] = ""
+				continue
 			if not can_bind(bar,id):
 				# An older slot could bind a spell by traveler level alone.
 				# Keep the save usable until its school reaches the required rank.

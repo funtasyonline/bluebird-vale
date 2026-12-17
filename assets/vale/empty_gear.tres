@@ -1,0 +1,11 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[sub_resource type="Shader" id="Shader_grey"]
+code = "shader_type canvas_item;
+void fragment() {
+	float value = dot(COLOR.rgb,vec3(.299,.587,.114));
+	COLOR.rgb = vec3(.24 + value * .76);
+}"
+
+[resource]
+shader = SubResource("Shader_grey")

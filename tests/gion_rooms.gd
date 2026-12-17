@@ -49,7 +49,7 @@ func run() -> void:
 		for id in Data.Work.lessons(key):
 			check(Data.Work.can_study(p,room,id),"Lesson in shop "+id)
 		p.area="gion"
-	var steps:Vector2=outside.points.gion_09.front+Vector2(0,22)
+	var steps:Vector2=outside.thresholds.gion_09.get_center()
 	game.world.relocate(steps-Vector2(72,0))
 	check(game.world.navigate(steps+Vector2(72,0)),"Walk across the shop front")
 	await until_still()
@@ -81,7 +81,7 @@ func run() -> void:
 		if check(game.modal!=null,"Talk inside "+key):
 			if key=="gion_04":
 				press(game.modal,"Work Skills")
-				press(game.modal,"Learn Farming")
+				press(game.hud.panels.get_node("WorkSkills"),"Learn Farming")
 				check("farming" in p.work_xp,"Learn at the indoor counter")
 			game.close_modal()
 		check(game.world.navigate(Vector2(779,722)),"Walk through the south exit "+key)

@@ -253,6 +253,42 @@ func _drag(f: Control) -> void:
 	await process_frame
 	check(f.position!=original and f.position.x>=0,"Panel drag within client")
 
+func bind_from_status(id: String, slot: int) -> void:
+	var panels = game.hud.panels
+	panels.close_all()
+	game.dispatch("status")
+	var status: Panel = panels.windows.status
+	var tab := 2 if Data.Skills.get_skill(id).kind=="spell" else 1
+	await click_control(status.find_child("StatusTab%d"%tab,true,false))
+	var row := status.find_child("Skill_"+id,true,false) as Control
+	if not check(row!=null,"Find learned skill "+id): return
+	var scroll: ScrollContainer = row.get_parent().get_parent()
+	scroll.ensure_control_visible(row)
+	await process_frame
+	await drag_item(row,game.hud.bar.slots[slot])
+	check(game.profile.bindings[0][slot]=="cast:"+id,"Drop "+id+" in slot "+str(slot))
+	panels.close_all()
+
+func drag_item(source: Control, target: Control) -> void:
+	var start := source.get_global_rect().get_center()
+	var end := target.get_global_rect().get_center()
+	for at: Vector2 in [start,start+Vector2(14,0),end]:
+		var motion := InputEventMouseMotion.new()
+		motion.position = at
+		motion.global_position = at
+		motion.relative = at-start
+		motion.button_mask = MOUSE_BUTTON_MASK_LEFT if at!=start else 0
+		root.push_input(motion,true)
+		if at==start or at==end:
+			var mouse := InputEventMouseButton.new()
+			mouse.position = at
+			mouse.global_position = at
+			mouse.button_index = MOUSE_BUTTON_LEFT
+			mouse.pressed = at==start
+			mouse.button_mask = MOUSE_BUTTON_MASK_LEFT if at==start else 0
+			root.push_input(mouse,true)
+		await process_frame
+
 func _controls() -> void:
 	await tap(KEY_M)
 	check(game.hud.mode==2,"M hides minimap")
@@ -271,11 +307,13 @@ func _controls() -> void:
 	await tap(KEY_C,true)
 	check(panels.windows.has_all(["book","bag"]),"Pet List and Inventory")
 	await _drag(panels.windows.bag)
-	await click_control(panels.bag_grid.get_child(0))
-	await click_control(panels.page_buttons[1])
-	await click_control(panels.bag_grid.get_child(2))
-	check(game.profile.bag_slots.herb==17 and game.world.path.is_empty(),"Page swap without click-through")
-	panels.change_page(0)
+	var scroller: ScrollContainer = panels._bag_view
+	check(panels.bag_grid.get_child(15).get_global_rect().end.y<=scroller.get_global_rect().end.y+1,"Bottom right slot is visible")
+	await drag_item(panels.bag_grid.get_child(0),panels.bag_grid.get_child(9))
+	scroller.scroll_vertical = panels._row_height*2
+	await process_frame
+	await drag_item(panels.bag_grid.get_child(9),panels.bag_grid.get_child(17))
+	check(game.profile.bag_slots.herb==17 and game.world.path.is_empty(),"Drag between slots without click-through")
 	panels.close_all()
 	await tap(KEY_B,true)
 	check(panels.windows.has("bag"),"Ctrl+B")
@@ -291,7 +329,7 @@ func login_for_test(account := "Guest", key := "local test fixture") -> void:
 	check(game.entry.stage=="login","Open with account and password")
 	game.entry.name_edit.text = account
 	game.entry.password.text = key
-	press(game.entry,"Sign in")
+	press(game.entry,"Start")
 	await wait_for_login()
 	check(game.entry.stage=="realm","Login opens server selection")
 
@@ -463,7 +501,7 @@ func run() -> void:
 	await _visit("mentor")
 	press(game.modal,"Diviner")
 	press(game.modal,"Begin apprenticeship")
-	check(_resume().apprentice and p.job == "Diviner" and not p.knows("prayer"),"Train as Diviner in Gion")
+	check(_resume().apprentice and p.job == "Diviner" and p.knows("prayer") and p.knows("timber_strike") and p.knows("enchant_blade"),"Train as Diviner in Gion")
 	await _visit("bluebird")
 	press(game.modal,"Visit Bluebird")
 	await _settle()
@@ -551,7 +589,8 @@ func _village(p: Data) -> void:
 	game.close_modal()
 	game.to_entry()
 	game.entry.slots()
-	press(game.entry,"Continue")
+	press(game.entry,"Start")
+	await process_frame
 	check(game.profile.hero_name=="Rowan" and game.profile.pet==p.pet and game.profile.pet_species(p.pet)=="hare" and game.profile.quest=="complete","Resume from traveler picker")
 	await process_frame
 

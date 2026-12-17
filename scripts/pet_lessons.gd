@@ -69,6 +69,7 @@ func _ability(skill: int, known: bool) -> void:
 		return
 	var row := _row("%s  ·  %s" % [move.name,detail],move.description,true)
 	row.name = "Known%d" % skill
+	if move.battle: preload("res://scripts/skill_drag.gd").attach_pet(row,profile,move,skill)
 	var teacher := Trainers.teacher(skill)
 	var place := "Teacher   ·   %s   ·   %s" % [teacher,Trainers.venue(teacher)]
 	row.custom_minimum_size.y = 82

@@ -86,10 +86,12 @@ func refresh() -> void:
 	# Battle and shortcut lists contain learned actions only. A traveler
 	# browsing an available class should also see the next rank and trial.
 	for row in Skills.all().values():
+		if profile.apprentice and not profile.testing_skills():
+			if profile.knows(row.id): by_class[profile.job].append(row)
+			continue
 		if not by_class.has(row.job):
 			if not profile.testing_skills(): continue
 			by_class[row.job] = []
-		if profile.apprentice and row.job == profile.job and not profile.knows(row.id): continue
 		by_class[row.job].append(row)
 	if not by_class.has(selected_class):
 		selected_class = profile.current_class()
@@ -112,7 +114,7 @@ func _paths(by_class: Dictionary) -> void:
 			_text(column,Rect2(10,34,174,114),"Meet Mae outside Gion Town Center to choose an apprenticeship.",S.CREAM)
 			return
 		var promotions := profile.class_options()
-		_text(column,Rect2(10,32,174,58),"Basic technique\n%s" % Data.SKILL[profile.job],S.CREAM)
+		_text(column,Rect2(10,32,174,58),Data.DESCRIPTIONS[profile.job],S.CREAM)
 		if profile.level >= 10 and not promotions.is_empty():
 			_text(column,Rect2(10,89,174,45),"Orin · Level 10 training",S.GOLD)
 			var row_y := 142
@@ -247,15 +249,6 @@ func _skills(rows: Array) -> void:
 		SkillDrag.attach(b,profile,row)
 		S.label(b,Rect2(230,1,54,24),state,11,S.GOLD if learned else CAUTION,true)
 	if rows.is_empty():
-		if profile.apprentice and selected_class==profile.current_class():
-			var title: String = Data.SKILL[profile.job]
-			var spell := profile.job=="Diviner"
-			var basic := S.button(column,Rect2(6,36,286,34),title,_preview.bind(selected_class))
-			S.tex(basic,Rect2(15,3,28,28),S.texture("magic" if spell else "skills"))
-			basic.tooltip_text = "Drag onto a traveler shortcut."
-			SkillDrag.attach(basic,profile,{"action":"skill","name":title})
-			_text(column,Rect2(25,92,248,102),Data.DESCRIPTIONS[profile.job]+"\n\nDrag the technique onto your shortcut bar.",S.CREAM)
-			return
 		var message := "Choose this class to learn its skills." if selected_class in profile.class_options() else "No skills learned yet."
 		S.label(column,Rect2(6,111,286,48),message,13,S.CREAM,true)
 	else:

@@ -9,7 +9,6 @@ var world
 var scale_factor: float
 var origin: Vector2
 var overview := false
-var work_labels := {}
 var dungeon_rows := {}
 
 func _show_pin(key: String) -> bool:
@@ -48,7 +47,6 @@ func _draw() -> void:
 		for rect in area.blocks:
 			if rect.size.x>60 or area.id in Areas.CustomMaps.exits: draw_rect(Rect2(origin+rect.position*scale_factor,rect.size*scale_factor),Color("#382b3d98"))
 	var goal := Areas.objective(world.profile)
-	work_labels.clear()
 	dungeon_rows.clear()
 	if overview and area.id == "dungeon": _dungeon_key(goal)
 	for key in area.points:
@@ -157,21 +155,13 @@ func _work_pin(key: String, at: Vector2) -> void:
 		draw_circle(at,3.8,Color("#143239"),true,-1,true)
 		draw_circle(at,2.7,Color("#95ffae"),true,-1,true)
 		return
-	WorkSite.badge(self,at,"farming" if key in ["wool","rice"] else key,.37)
-	var text := key.capitalize()
-	var font := get_theme_default_font()
-	var width := font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,10).x
-	var baseline := at+Vector2(-width*.5,21 if key=="fishing" else -12)
-	work_labels[key] = Rect2(baseline-Vector2(0,10),Vector2(width,13))
-	draw_string_outline(font,baseline,text,HORIZONTAL_ALIGNMENT_LEFT,-1,10,4,Color("#102436"))
-	draw_string(font,baseline,text,HORIZONTAL_ALIGNMENT_LEFT,-1,10,Color("#c1ffbd"))
+	WorkSite.badge(self,at,"farming" if key in ["wool","rice"] else key,.27)
 
 func _work_at(pos: Vector2) -> String:
 	if not is_instance_valid(world) or scale_factor<=0 or world.area.id != "gion": return ""
 	for key in Areas.Gion.WORK_SITES:
 		var pin: Vector2 = origin+world.area.points[key].pos*scale_factor
 		if pos.distance_to(pin)<(10 if overview else 5): return key
-		if work_labels.has(key) and work_labels[key].has_point(pos): return key
 	return ""
 
 func _get_tooltip(at: Vector2) -> String:

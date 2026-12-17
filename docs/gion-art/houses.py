@@ -5,6 +5,7 @@ import shops
 HOMES = ('leaf', 'moss', 'rose', 'acorn', 'willow')
 # Shingle glazes, limewash, lacquer, height of the ridge above the eaves
 STYLE = {
+    'wares': ('367b81 297582 3b8c91 447684', 'ffebbe', 'ac4931', 1.38),
     'leaf': ('67963b 548743 759d40 689638', 'ffe7bb', '357059', 1.64),
     'moss': ('467753 598956 628d4d 5c8845', 'eedcb7', 'a75532', 1.30),
     'rose': ('438569 588f65 42805b 51845c', 'ffe3c2', 'a54150', 1.86),
@@ -377,15 +378,13 @@ def market():
 
 
 def build(kind):
-    if kind=='wares':
-        market()
-        return
     tiles,plaster,accent,h = STYLE[kind]
     eave = 2.29 if kind!='tavern' else 2.83
     walls(kind, plaster, eave)
     with group('Door',(DOOR,WALL,0)):
         threshold(accent)
-    lamp(1.586,WALL-.1,1.441)
+    if kind in ('tavern','healer','rose','farm','wares','armorer'):
+        lamp(1.586,WALL-.1,1.441)
     with group('Front bay',(-.88,WALL-.075,0)):
         if kind in HOMES:
             window_box(kind)

@@ -63,13 +63,24 @@ static func _rank_lock(p, row: Dictionary) -> String:
 	elif p.level < row.rank: return "Requires level %d." % row.rank
 	return ""
 
+const APPRENTICE_SKILLS := {
+	"Soldier":["impact","block"],
+	"Journeyman":["acceleration","play_dead","hide"],
+	"Diviner":["prayer","enchant_blade","timber_strike"]
+}
+
+static func apprentice_lessons(job: String) -> String:
+	var names := PackedStringArray()
+	for id in APPRENTICE_SKILLS[job]: names.append(Skills.get_skill(id).name)
+	return ", ".join(names)
+
 static func skill_lock(p, id: String) -> String:
 	var row := Skills.get_skill(id)
 	if row.is_empty(): return "Unknown technique."
 	if p.testing_skills(): return ""
 	if p.job == "": return "Visit the class trainer in Gion."
-	if p.apprentice and not (p.job == "Soldier" and id == "impact"):
-		return "Choose your class in Bluebird at level 10."
+	if p.apprentice:
+		return "" if id in APPRENTICE_SKILLS[p.job] else "Choose your class in Bluebird at level 10."
 	if row.job not in [p.job, p.specialization, p.current_class()]:
 		return "Requires %s." % row.job
 	var locked := _rank_lock(p,row)

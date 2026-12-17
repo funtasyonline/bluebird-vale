@@ -230,6 +230,6 @@ static func titlebar(parent: Control, title: String, close: Callable, drag: bool
 		top.mouse_default_cursor_shape = Control.CURSOR_MOVE
 		top.gui_input.connect(func(e):
 			if e is InputEventMouseMotion and e.button_mask & MOUSE_BUTTON_MASK_LEFT:
-				parent.position = (parent.position + e.relative).clamp(Vector2.ZERO, parent.get_viewport().get_visible_rect().size - parent.size)
+				parent.position = (parent.position + e.relative).clamp(Vector2.ZERO, (parent.get_viewport().get_visible_rect().size - Vector2(parent.get_meta("drag_width",parent.size.x),parent.size.y)).max(Vector2.ZERO))
 		)
 	return caption

@@ -2,14 +2,14 @@ extends Node2D
 ## Scenery regions with origins at floor level.
 const RECT = {
 	# Each rendered building occupies a 768 × 896 cell with its floor at y=864.
-	"leaf":["homes",10,120,748,764],"rose":["homes",778,80,748,804],
-	"moss":["homes",1546,136,748,748],"acorn":["homes",2314,156,748,728],
-	"council":["square",10,160,748,724],"deli":["square",778,184,748,700],
-	"healer":["square",1546,136,748,748],"stall":["square",2314,236,748,648],
-	"butcher":["market",10,200,748,684],"farm":["market",778,164,748,720],
-	"tailor":["market",1546,136,748,748],"tavern":["market",2314,80,748,804],
-	"carpenter":["craft",10,208,748,676],"armorer":["craft",778,184,748,700],
-	"fish":["craft",1546,208,748,676],"willow":["craft",2314,112,748,772],
+	"leaf":["homes",10,12,748,872],"rose":["homes",778,12,748,872],
+	"moss":["homes",1546,12,748,872],"acorn":["homes",2314,12,748,872],
+	"council":["square",10,12,748,872],"deli":["square",778,12,748,872],
+	"healer":["square",1546,12,748,872],"store":["square",2314,12,748,872],
+	"butcher":["market",10,12,748,872],"farm":["market",778,12,748,872],
+	"tailor":["market",1546,12,748,872],"tavern":["market",2314,12,748,872],
+	"carpenter":["craft",10,12,748,872],"armorer":["craft",778,12,748,872],
+	"fish":["craft",1546,12,748,872],"willow":["craft",2314,12,748,872],
 	"smith":["smith",0,0,1280,1247],
 	"cow":["atlas",426,848,402,374],"sheep":["atlas",845,856,407,354],
 	"spring":["b",444,801,371,430],"portal":["b",843,803,402,433],

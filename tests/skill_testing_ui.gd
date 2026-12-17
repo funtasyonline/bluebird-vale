@@ -42,15 +42,8 @@ func _browse(p: Data) -> void:
 	check(p.bindings[0][0] == "cast:fireball" and bar.slots[0].tooltip_text.contains("Free"),"Drag a free off-class spell")
 	await tap(KEY_ESCAPE)
 	await click_control(bar.slots[1])
-	await _click(bar.picker,"Class skills")
-	await _search(bar.picker,"Mage")
-	check(_button(bar.picker,"Fireball · Free") != null and _button(bar.picker,"Impact · Free") == null,"Filter shortcuts by class")
-	await _search(bar.picker,"No such skill")
-	check(_button(bar.picker,"Fireball · Free") == null,"Empty search hides previous results")
-	await _search(bar.picker,"METEOR")
-	await shot("test-picker")
-	await _click(bar.picker,"Meteor Blast · Free")
-	check(p.bindings[0][1] == "cast:meteor_blast","Assign a high-rank spell through search")
+	check(bar.get_child_count()==3,"Clicking an empty slot has no popup")
+	await bind_from_status("meteor_blast",1)
 
 func _battle(p: Data) -> void:
 	game.encounter_size = 2

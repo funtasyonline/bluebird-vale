@@ -53,7 +53,7 @@ func run() -> void:
 	await process_frame
 	var e=game.entry
 	check(e.stage=="login" and e.password.secret,"Launch at masked sign-in")
-	press(e,"Sign in")
+	press(e,"Start")
 	check(e.stage=="login" and not e.working.is_started(),"Reject blanks")
 	e.sign_in()
 	e.name_edit.release_focus()
@@ -66,7 +66,7 @@ func run() -> void:
 	press(e,"Sign out")
 	e.name_edit.text="hearth"
 	e.password.text="an invalid test password"
-	press(e,"Sign in")
+	press(e,"Start")
 	await wait_for_login()
 	check(e.stage=="login" and FileAccess.get_sha256(file)==hash_before and e.password.text.is_empty(),"Wrong password cannot replace account")
 	await login_for_test("Hearth")

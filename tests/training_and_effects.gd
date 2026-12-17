@@ -84,8 +84,9 @@ func _training() -> void:
 		check(p.enroll(path) and p.apprentice and not p.enroll(path),"One apprentice path")
 		check(preview.load_profile(p.slot) and not preview.apprentice and p.apprentice,"All-skills preview of an apprentice")
 		var c := Combat.new(p,"fox")
-		check(c.allowed("skill") and c.action_name("skill")==Data.SKILL[path],"Learn basic "+path)
-		check(p.skill_book().size()==int(path=="Soldier"),"No higher skills during apprenticeship")
+		var basic: String = {"Soldier":"impact","Diviner":"timber_strike","Journeyman":"hide"}[path]
+		check(not c.allowed("skill") and c.allowed("cast:"+basic),"Use the first learned action for "+path)
+		check(p.skill_book().size()==(2 if path=="Soldier" else 3),"Only first lessons during apprenticeship")
 		var branch: String = Data.Skills.PATHS[path].keys()[0]
 		p.area="village"
 		p.spot=Areas.NPCS.guildmaster[3]+Vector2(0,48)

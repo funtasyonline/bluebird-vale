@@ -42,7 +42,8 @@ var focus_card: Control
 const Account = preload("res://scripts/local_account.gd")
 const MASCOT = preload("res://assets/arrival/mascot.webp")
 const WORD = preload("res://assets/arrival/word.webp")
-const LANDSCAPE = preload("res://assets/arrival/valley.webp")
+const LANDSCAPE = preload("res://assets/arrival/kingdom.png")
+const QUILT = preload("res://assets/quilt.webp")
 const OCEAN := Color("#5b3621")
 const SUN := Color("#f3be63")
 const MILK := Color("#fff9e6")
@@ -70,11 +71,11 @@ func _center() -> void:
 
 func _draw() -> void:
 	var center := size * .5
-	if stage in ["login","realm"]:
-		var art: Texture2D = LANDSCAPE
+	if stage in ["login","realm","loading"]:
+		var art: Texture2D = QUILT if stage=="realm" else LANDSCAPE
 		var extent := art.get_size() * (size.y / art.get_height())
 		# Keep both mascot groups visible on wider displays.
-		extent.x = maxf(extent.x,size.x)
+		if extent.x<size.x: extent *= size.x/extent.x
 		draw_texture_rect(art,Rect2(center - extent * .5,extent),false)
 		return
 	var cover := maxf(size.x / BASE.x, size.y / BASE.y)
@@ -82,6 +83,7 @@ func _draw() -> void:
 	var y := clampf(page.position.y + 428 * (1 - cover), size.y - art_size.y, 0)
 	var origin := Vector2((size.x - art_size.x) * 0.5, y)
 	draw_texture_rect(HILLS, Rect2(origin, art_size), false, Color("#a69fcf") if layout==2 and stage=="slots" else Color.WHITE)
+	if stage=="slots" and layout==0: return
 	for side in [-1, 1]:
 		_rule(page.position + Vector2(400 + 193 * side, 40), 50)
 
@@ -151,14 +153,14 @@ func _logo(mascot: bool) -> void:
 	logo.texture = MASCOT if mascot else WORD
 	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var extent := 285 if mascot else 330
-	S.place(page,logo,Rect2(400 - extent * .5, -6 if mascot else -42, extent,extent))
+	var extent := 220 if mascot else 260
+	S.place(left_wing,logo,Rect2(24,-42 if mascot else -62,extent,extent))
 
 func _utilities() -> void:
 	_button(right_wing,Rect2(686,548,96,36),"Display",display_requested.emit)
 
 func _field(panel: Panel, y: float, hint: String) -> LineEdit:
-	var field := input_box(panel,Rect2(22,y,264,42),"",32 if hint=="Account" else 128)
+	var field := input_box(panel,Rect2(14,y,264,46),"",32 if hint=="Account" else 128)
 	field.placeholder_text = hint
 	field.accessibility_name = hint
 	field.add_theme_color_override("font_placeholder_color",Color("#7e6345"))
@@ -176,21 +178,18 @@ func sign_in() -> void:
 	authenticated = false
 	stage = "login"
 	backdrop()
-	var fill: Color = [Color("#492b1af6"),Color("#ffe5aced"),Color("#3c2012d6")][layout]
-	var border: Color = [Color("#e3b368"),Color("#925022"),Color("#c89251")][layout]
-	var panel := _surface(page,Rect2(246,194 if layout==1 else 216,308,269),fill,border,22)
-	if layout==0:
-		panel.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
-		_surface(panel,Rect2(12,211,284,47),Color("#391f0ed9"),Color.TRANSPARENT,15)
-	_logo(layout!=1)
-	name_edit = _field(panel,53,"Account")
+	_logo(false)
+	var panel := _surface(page,Rect2(198,227,404,132),Color("#432718f5"),SUN,16)
+	name_edit = _field(panel,14,"Account")
 	name_edit.text = local_profile
-	password = _field(panel,104,"Password")
+	password = _field(panel,72,"Password")
 	password.secret = true
 	name_edit.text_submitted.connect(func(_s): password.grab_focus())
 	password.text_submitted.connect(func(_s): accept_profile())
-	sign_button = _button(panel,Rect2(46,159,216,46),"Sign in",accept_profile,true)
-	slot_note = S.label(panel,Rect2(9,208,290,50),"",13,S.INK if layout==1 else MILK,true)
+	sign_button = _button(panel,Rect2(289,14,102,46),"Start",accept_profile,true)
+	_button(panel,Rect2(289,72,102,46),"Exit",get_tree().quit)
+	var note := _surface(page,Rect2(209,369,382,47),Color("#351f13dc"),Color("#c7924b"),12)
+	slot_note = S.label(note,Rect2(4,0,374,47),"",13,MILK,true)
 	slot_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	slot_note.text = "First login sets a local password.\nUse a game-only password."
 	_utilities()
@@ -236,39 +235,34 @@ func realm() -> void:
 	stage = "realm"
 	backdrop()
 	_logo(false)
-	var width: int = [378,394,306][layout]
-	var pale := layout==1
-	var ink := S.INK if pale else MILK
-	var accent := OCEAN if pale else S.GOLD
-	var fill: Color = [Color("#452817f2"),Color("#ffedc9f7"),Color("#3c2012e8")][layout]
-	var border: Color = [Color("#dbad6d"),Color("#a35b30"),Color("#c89251")][layout]
-	var f := _surface(page,Rect2(400-width*.5,207,width,271),fill,border)
-	S.label(f,Rect2(0,10,width,34),"Choose a server",21,ink,true,true)
-	var row := _surface(f,Rect2(18,53,width-36,79),OCEAN if pale else Color("#fff3d7"),SUN,16)
-	if layout==0:
-		var pet := Actor.new()
-		row.add_child(pet)
-		pet.preview = true
-		pet.position = Vector2(38,59)
-		pet.setup("light_bull",43)
-		_button(row,Rect2(68,17,134,44),"SnowWhite",_open_server,true)
-		S.label(row,Rect2(204,12,129,27),"Gion",16,S.INK,true,true)
-		S.label(row,Rect2(204,38,129,24),"Local play",13,S.INK,true)
-	elif pale:
-		S.label(row,Rect2(12,10,149,27),"Gion",18,S.GOLD,true,true)
-		S.label(row,Rect2(12,39,149,24),"Local play",14,MILK,true)
-		_button(row,Rect2(170,16,167,47),"SnowWhite",_open_server,true)
-	else:
-		row.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
-		_button(row,Rect2(15,0,240,44),"SnowWhite",_open_server,true)
-		S.label(row,Rect2(0,45,270,28),"Gion    ·    Local play",14,MILK,true)
-	S.label(f,Rect2(24,146,width-120,26),"Test all skills",16,accent,false,true)
-	S.label(f,Rect2(24,171,width-120,24),"Separate test saves" if test_all_skills else "Regular characters",13,ink)
-	_button(f,Rect2(width-98,151,72,37),"On" if test_all_skills else "Off",_toggle_testing)
-	var account_label := S.label(f,Rect2(24,211,width-162,37),"",14,ink)
+	var desk := _surface(page,Rect2(62,181,675,317),Color("#492817ef"),Color("#e3b368"),18)
+	S.label(desk,Rect2(21,14,380,37),"Choose a server",24,S.GOLD,false,true)
+	var server := _button(desk,Rect2(18,66,396,61),"SnowWhite",_open_server,true)
+	server.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	for state in ["normal","hover","pressed","disabled"]:
+		server.get_theme_stylebox(state).content_margin_left = 18
+	S.tex(server,Rect2(142,11,37,37),S.texture("sun"))
+	S.label(server,Rect2(204,12,169,36),"Gion    ·    Local play",15,S.INK,true,true)
+	S.label(desk,Rect2(23,149,210,26),"Test all skills",17,S.CREAM,false,true)
+	S.label(desk,Rect2(23,175,291,25),"Separate test saves" if test_all_skills else "Regular characters",13,S.PALE)
+	_button(desk,Rect2(321,153,90,40),"On" if test_all_skills else "Off",_toggle_testing,test_all_skills)
+	var rule := ColorRect.new()
+	rule.color = Color("#cea56c7e")
+	S.place(desk,rule,Rect2(24,223,385,1))
+	var account_label := S.label(desk,Rect2(23,247,255,39),local_profile,15,MILK)
 	account_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	account_label.text = local_profile
-	_button(f,Rect2(width-126,211,105,37),"Sign out",sign_in)
+	_button(desk,Rect2(292,248,120,39),"Sign out",sign_in)
+	var detail := _surface(desk,Rect2(433,12,230,293),Color("#ffe6ae"),Color("#b3783e"),14)
+	S.label(detail,Rect2(6,12,218,36),"SnowWhite",21,S.INK,true,true)
+	var pet := Actor.new()
+	detail.add_child(pet)
+	pet.preview = true
+	pet.facing = 1
+	pet.position = Vector2(115,184)
+	pet.setup("light_bull",116)
+	var note := S.label(detail,Rect2(12,203,206,72),"",14,S.INK,true)
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.text = "Try every skill on a separate copy of your traveler." if test_all_skills else "Your journey begins in Gion. Choose a traveler to enter the valley."
 	_utilities()
 
 func _toggle_testing() -> void:
@@ -302,13 +296,13 @@ func _focus_slot(i: int) -> void:
 	S.place(page,focus_card,Rect2(Vector2.ZERO,BASE))
 	var side := layout == 2
 	var x := 529 if side else 400
-	var selector := _surface(focus_card,Rect2(26,173,237,235) if side else Rect2(39,87,192,96),OCEAN,Color("#ce9659"),17)
-	S.label(selector,Rect2(5,6,227 if side else 182,33),"SnowWhite",17,S.GOLD,true,true)
+	var selector := _surface(focus_card,Rect2(26,173,237,235) if side else Rect2(42,38,235,108),OCEAN,Color("#ce9659"),17)
+	S.label(selector,Rect2(5,6,227,33),"Choose traveler" if not test_all_skills else "Test traveler",17,S.GOLD,true,true)
 	for j in 3:
 		var caption := str(j+1) if pages[j] else "?"
 		var label: String = pages[j].hero_name if pages[j] else ("Unavailable" if j in blocked_slots else "Create")
 		if side: caption = "%d    %s" % [j+1,label]
-		var rect := Rect2(14,46+j*58,209,48) if side else Rect2(14+56*j,43,49,41)
+		var rect := Rect2(14,46+j*58,209,48) if side else Rect2(16+71*j,45,60,48)
 		var tab := _button(selector,rect,caption,_focus_slot.bind(j),j==selected)
 		tab.clip_text = true
 		tab.tooltip_text = label
@@ -322,6 +316,23 @@ func _focus_slot(i: int) -> void:
 	for step in [-1,1]:
 		var b := _button(focus_card,Rect2(x+step*155-22,305,44,44),"<" if step<0 else ">",_focus_slot.bind(selected+step))
 		b.tooltip_text = "Previous slot" if step<0 else "Next slot"
+	if not side:
+		var info := _surface(focus_card,Rect2(254,454,292,113),Color("#412612ed"),SUN,14)
+		if t:
+			for row in 3:
+				S.label(info,Rect2(18,10+row*31,75,30),["Name","Level","EXP"][row],15,S.GOLD,false,true)
+				var value := S.label(info,Rect2(94,10+row*31,182,30),[t.hero_name,str(t.level)+"   ·   "+t.current_class(),"%d / %d"%[t.xp,t.xp_needed()]][row],14,MILK)
+				value.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			var remove := _button(focus_card,Rect2(44,491,135,43),"Clear" if t.test_preview else "Delete",_ask_delete.bind(selected))
+			remove.tooltip_text = "Review deletion"
+		else:
+			S.label(info,Rect2(5,13,282,36),"Slot %d"%(selected+1),20,S.GOLD,true,true)
+			S.label(info,Rect2(5,55,282,33),"Unreadable save" if selected in blocked_slots else "Create your next traveler",14,MILK,true)
+		var play := _button(focus_card,Rect2(612,460,143,44),"Start" if t else "Create",choose_slot.bind(selected),true)
+		if selected in blocked_slots:
+			play.text = "Unavailable"
+			play.disabled = true
+		return
 	var card := _surface(focus_card,Rect2(x-182,423,364,110),OCEAN,Color("#cf9753"),19)
 	var title := "Slot %d" % (selected+1)
 	var info := "Create your next character"
@@ -353,7 +364,7 @@ func slots(notice := "", from_server := false) -> void:
 	clean()
 	stage = "slots"
 	backdrop()
-	plaque("TEST TRAVELER" if test_all_skills else "SELECT CHARACTER")
+	if layout!=0: plaque("TEST TRAVELER" if test_all_skills else "SELECT CHARACTER")
 	pages.clear()
 	blocked_slots.clear()
 	for i in range(3):
@@ -407,9 +418,9 @@ func slots(notice := "", from_server := false) -> void:
 	if notice.is_empty() and not blocked_slots.is_empty():
 		notice = "Unreadable saves are protected."
 	if not notice.is_empty():
-		var strip := S.plate(page, Rect2(122, 488 if layout==1 else 552, 556, 29), "indigo")
+		var strip := S.plate(page, Rect2(122, 488 if layout==1 else 570, 556, 29), "indigo")
 		S.label(strip, Rect2(5, 0, 546, 29), notice, 14, S.CREAM, true)
-	_button(page, Rect2(337, 524, 126, 36) if layout==1 else Rect2(16, 545, 99, 37), "Back", realm)
+	_button(page, Rect2(337, 524, 126, 36) if layout==1 else Rect2(612, 514, 143, 44) if layout==0 else Rect2(16,545,99,37), "Back", realm)
 
 func _ask_delete(index: int) -> void:
 	if stage != "slots" or pages[index] == null: return
@@ -457,7 +468,7 @@ func choose_slot(index: int) -> void:
 		return
 	selected = index
 	if pages[index] != null:
-		enter_world.emit(pages[index])
+		_depart(pages[index])
 		return
 	draft = Data.new(test_all_skills)
 	draft.begin_traveler()
@@ -646,4 +657,26 @@ func confirm() -> void:
 	if draft.save_profile() != OK:
 		slot_note.text = "The traveler could not be saved. Check the save folder."
 		return
-	enter_world.emit(draft)
+	_depart(draft)
+
+var loading: ProgressBar
+
+func advance_loading(step: int) -> void:
+	if not is_instance_valid(loading): return
+	loading.value = step
+	if DisplayServer.get_name()!="headless": RenderingServer.force_draw()
+
+func loading_screen() -> ProgressBar:
+	clean()
+	stage = "loading"
+	z_index = 10
+	backdrop()
+	_logo(false)
+	var frame := _surface(page,Rect2(196,267,408,66),Color("#432719f7"),SUN,15)
+	S.label(frame,Rect2(8,3,392,27),"Entering the valley",16,S.GOLD,true,true)
+	return S.bar(frame,Rect2(14,33,380,19),1,4,Color("#34bead"))
+
+func _depart(traveler: Data) -> void:
+	loading = loading_screen()
+	advance_loading(1)
+	enter_world.emit(traveler)

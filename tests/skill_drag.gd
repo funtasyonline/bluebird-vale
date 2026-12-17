@@ -65,12 +65,15 @@ func _field_drops(p: Data) -> void:
 	check(p.bindings[0][6] == "cast:home_portal" and p.area == "village","Dragging the use button does not teleport")
 	await _click(book,"Diviner")
 	await _drag_skill(_button(book,"Prayer"),bar.slots[1])
-	check(p.bindings[0][1] == "cast:prayer" and bar.picker == null,"Skill row replaces a filled slot")
+	check(p.bindings[0][1] == "cast:prayer" and bar.get_child_count()==3,"Skill row replaces a filled slot")
 	await tap(KEY_ESCAPE)
 	await click_control(bar.slots[2])
-	await _click(bar.picker,"Class skills")
-	await _drag_skill(_button(bar.picker,"Spiritual Blade · 10 MP"),bar.slots[7])
-	check(p.bindings[0][7] == "cast:spiritual_blade" and p.bindings[0][2] == "" and bar.picker == null,"Picker drop uses the destination slot")
+	check(bar.get_child_count()==3,"Empty slot stays empty on click")
+	game.dispatch("status")
+	var status: Panel = game.hud.panels.windows.status
+	await click_control(status.find_child("StatusTab2",true,false))
+	await _drag_skill(status.find_child("Skill_spiritual_blade",true,false),bar.slots[7])
+	check(p.bindings[0][7] == "cast:spiritual_blade" and p.bindings[0][2] == "" and bar.get_child_count()==3,"Spell list drop uses the destination slot")
 	check(p.hp == hp and p.mp == 25 and p.herbs == herbs and p.prayer_ticks == 0,"No field command runs on drop")
 
 func _shortcuts(p: Data) -> void:
@@ -113,7 +116,7 @@ func _shortcuts(p: Data) -> void:
 	check(arena.pending == "" and arena.hero_order == "" and p.mp == 25,"Battle drops don't stage or cast spells")
 	check(_resume().bindings[0][2] == "","Battle drops preserve the encounter checkpoint")
 	await click_control(arena.quick.slots[3],MOUSE_BUTTON_RIGHT)
-	check(arena.quick.picker==null and p.bindings[0][3]=="" and p.bindings[0][4]=="cast:fireball","Right-click clears an unaffordable spell without opening the picker")
+	check(arena.quick.get_child_count()==3 and p.bindings[0][3]=="" and p.bindings[0][4]=="cast:fireball","Right-click clears an unaffordable spell without opening the picker")
 	await tap(KEY_1)
 	check(arena.pending == "cast:fireball" and p.mp == 25,"Saved battle shortcut starts targeting")
 	await tap(KEY_2)

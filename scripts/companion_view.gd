@@ -8,7 +8,7 @@ var model:=Actor.new()
 var color:Color
 var walking:Button
 
-func setup(id:String,level:int, title := "") -> void:
+func setup(id:String,level:int, title := "", skills: Array = [], traveler: Data = null) -> void:
 	var info:Dictionary=Data.PETS[id]
 	color=Color(info.color)
 	clip_contents=true
@@ -25,14 +25,21 @@ func setup(id:String,level:int, title := "") -> void:
 	model.setup(id,133 if id in ["water_spider","metal_slug"] else 143)
 	var tag := S.label(self,Rect2(278,13,218,32),title if title != "" else info.name,20,S.INK,true,true)
 	tag.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	var natural:=S.label(self,Rect2(288,47,200,19),"%s · %s · Lv. %d"%[info.name,info.element,level],12,S.INK,true)
+	var natural:=S.label(self,Rect2(288,47,200,19),(info.name+" · " if title!="" and title!=info.name else "")+"%s · Lv. %d"%[info.element,level],12,S.INK,true)
 	natural.add_theme_color_override("font_color",color.darkened(.25))
 	var story:=S.label(self,Rect2(291,73,194,78),"",14,S.INK,true)
 	story.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	story.text=info.description
-	var slots := preload("res://scripts/foe_pet_actions.gd").slots(id)
-	S.label(self,Rect2(289,157,198,21),"%d skill slots" % slots,13,S.INK,true,true)
-	S.label(self,Rect2(289,179,198,21),"Find teachers in Pets → Skills",12,S.INK,true)
+	for i in 3:
+		var well := S.plate(self,Rect2(320+48*i,156,40,40),"slot")
+		well.name = "PetSkill%d" % i
+		well.tooltip_text = "Empty skill slot"
+		if i >= skills.size(): continue
+		var move := Data.PetActions.row(skills[i])
+		well.tooltip_text = move.name+"\n"+move.description
+		S.tex(well,Rect2(4,4,32,32),S.texture("magic" if move.kind=="magic" else "skills"))
+		if traveler and move.battle:
+			preload("res://scripts/skill_drag.gd").attach_pet(well,traveler,move,skills[i])
 	S.button(self,Rect2(287,207,202,28),"Back to list",closed.emit,true)
 	for i in 2:
 		var d:=i*2-1

@@ -68,14 +68,8 @@ func _shortcuts() -> void:
 	var bar = game.hud.bar
 	var slot := 0
 	for id in ["blizzard","fireball","whirlpool"]:
-		await click_control(bar.slots[slot])
-		await click_control(_button(bar.picker,"Class skills"))
-		await click_control(_button(bar.picker,"›"))
 		var row := Data.Skills.get_skill(id)
-		var button := _button(bar.picker,bar._name("cast:"+id))
-		if slot == 1: await shot("picker-icons")
-		var icon := _art(button,id,"Shortcut picker")
-		await click_control(icon if icon else button)
+		await bind_from_status(id,slot)
 		var key: Button = bar.slots[slot]
 		var tile := _art(key,id,"Field shortcut",30)
 		check(tile != null and Rect2(Vector2.ZERO,key.size).encloses(tile.get_rect()),"Art fits the slot")
