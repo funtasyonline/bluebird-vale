@@ -12,7 +12,14 @@ func _gear(p: Data) -> void:
 	await tap(KEY_P)
 	var panels = game.hud.panels
 	var book: Panel = panels.windows.book
+	var forecast: Label = book.get_node("PetUpkeep")
+	check("Hero XP 60%" in forecast.text and "MP/hour" in forecast.text
+		and forecast.get_rect().end.x <= book.size.x and forecast.get_rect().end.y <= book.size.y,
+		"Fit the hourly MP budget and four-pet hero XP share in the compact roster")
 	await click_control(_button(book,"Functions"))
+	forecast = book.get_node("PetUpkeep")
+	check("upkeep" in forecast.text and "resting" in forecast.text and "24 combined levels" in forecast.tooltip_text
+		and forecast.get_rect().end.x <= book.size.x,"Show the upkeep breakdown in the expanded roster")
 	check(_has_label(book,"Water weapon") and _has_label(book,"Water armor") and _has_label(book,"Water orb"),"Preview the selected pet in each role")
 	await click_control(_button(book,"Magic"))
 	check(p.active_pet("magic")==slime and p.pet=="","Assign the follower to Magic")
@@ -30,6 +37,7 @@ func _gear(p: Data) -> void:
 		panels._inspect_pet(pet,"book",true)
 		await click_control(panels._gear_buttons[item],MOUSE_BUTTON_RIGHT)
 		check(p.pet_for_role(role)==pet and p.active_pet(role).is_empty(),"Pause "+role+" on unequip")
+		check("Hero XP 70%" in book.get_node("PetUpkeep").text,"Paused pets no longer reduce the displayed XP share")
 		check(_has_label(book,"Paused") and _has_label(panels.windows.bag,"Paused"),"Both windows show the pause")
 		check(not element in panels._item_note.text,"No active element on unequipped gear")
 		if role=="arms": await shot("role-paused")

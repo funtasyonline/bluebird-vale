@@ -121,27 +121,29 @@ func _rates(p: Data) -> void:
 	var start := Vector2(400,211)*UNIT
 	w.relocate(start)
 	var roll: float = w.roaming
-	check(p.encounter_percent("outdoor_percent")==20 and p.encounter_percent("dungeon_percent")==100,"Old saves use slower outdoor and unchanged dungeon defaults")
+	check(p.encounter_percent("outdoor_percent")==10 and p.encounter_percent("dungeon_percent")==100,"Old saves use slower outdoor and unchanged dungeon defaults")
 	check(w.navigate(start+Vector2(250,0)),"Walk in the eastern grass")
 	await until_still()
-	check(not game.arena and is_equal_approx(w.roaming,roll-50),"Walking 250 pixels consumes only 50 at 20 percent")
+	check(not game.arena and is_equal_approx(w.roaming,roll-25),"Walking 250 pixels consumes only 25 at 10 percent")
 	w.relocate(initial)
 	w.roaming = roll
 	game.dispatch("settings")
 	var tools = game.hud.tools
 	await process_frame
 	await shot("rates")
+	press(tools.frame,"+")
+	check(_resume().encounter_percent("outdoor_percent")==20,"Double the project rate")
 	press(tools.frame,"−")
 	check(_resume().encounter_percent("outdoor_percent")==10,"Minus saves the lower rate")
 	press(tools.frame,"−")
 	check(_resume().encounter_percent("outdoor_percent")==0 and p.encounter_percent("dungeon_percent")==100,"Off persists independently of dungeon rate")
 	press(tools.frame,"Reset")
-	check(not _resume().preferences.has("outdoor_percent") and p.encounter_percent("outdoor_percent")==20,"Reset follows the project default")
+	check(not _resume().preferences.has("outdoor_percent") and p.encounter_percent("outdoor_percent")==10,"Reset follows the project default")
 	press(tools.frame,"+")
-	check(_resume().encounter_percent("outdoor_percent")==30,"Plus saves the higher rate")
+	check(_resume().encounter_percent("outdoor_percent")==20,"Plus saves the higher rate")
 	tools.close()
 	Data.save_root = test_dir.path_join("missing")
-	check(not p.set_encounter_percent("outdoor_percent",80) and p.encounter_percent("outdoor_percent")==30,"A failed save restores the previous rate")
+	check(not p.set_encounter_percent("outdoor_percent",80) and p.encounter_percent("outdoor_percent")==20,"A failed save restores the previous rate")
 	Data.save_root = test_dir
 	check(not p.set_encounter_percent("outdoor_percent",201) and not p.toggle_preference("outdoor_percent"),"Protect numeric settings")
 	check(p.set_encounter_percent("outdoor_percent",100),"Restore original pace for distance checks")

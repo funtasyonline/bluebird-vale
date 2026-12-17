@@ -114,8 +114,17 @@ func _effects() -> void:
 	var other := _player("Soldier","Axeman",30)
 	other.growth[3] += 20 - other.stats()[3]
 	_check(is_equal_approx(F.capture(other,e,false,true),0.00375),"An ordinary seal uses 0.005 without any Beast Lore or Tamed contribution")
+	e.hp = 100
+	_check(is_equal_approx(F.capture(other,e,false,false),0.0025),"Equal CHA gives an ordinary traveler a 0.25% roll")
+	_check(is_equal_approx(F.capture(other,e,true,false),0.005),"Entrap cannot raise ordinary full-health captures above 0.5%")
 	e.attributes[3] = 9
-	_check(is_equal_approx(F.capture(other,e,true,false),0.375),"Entrap truncates to zero charisma and saturates the charm factor")
+	e.hp = 25
+	_check(is_equal_approx(F.capture(other,e,true,false),0.0075),"Zero CHA after Entrap still respects the ordinary ceiling")
+	_check(is_equal_approx(F.capture(p,e,true,false),0.7125),"A specialist keeps the full Entrap benefit at zero target CHA")
+	other.growth[3] += 200
+	e.hp = 1
+	_check(is_equal_approx(F.capture(other,e,false,false),0.0099),"Very high charisma stays below 1% even at 1 HP")
+	_check(is_equal_approx(F.capture(other,e,true,true),0.0099),"Combining statuses cannot bypass the ordinary limit")
 	p = _player("Soldier","Bladesman",70)
 	# Compare matching rolls against a resistant foe. Stay above the
 	# minimum hit and allow time for three status ticks under retaliation.

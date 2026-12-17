@@ -187,6 +187,12 @@ func _melee() -> void:
 	A.basic(c,p,"pet",0)
 	check(e.maximum-e.hp == hit and c.events[0].element_multiplier == 1.2,"Real basic attack and matching element")
 	check(c.rng.state == rolls.state,"High Luck does not add a crit roll")
+	var follow := int(246 - 26 * (rolls.randi_range(1000,2000) * 0.0001))
+	var before_combo: int = e.hp
+	c.rng.seed = 0
+	A.cast(c,id,1041,0)
+	check(before_combo-e.hp == int(hit*0.85) + int(follow*0.85) and c.rng.state == rolls.state,
+		"Combo splits 1.7× basic damage across two defense rolls after a successful opener")
 	c.grant("foe0","mirage",2)
 	c.grant("pet","sure_hit",2)
 	A.basic(c,p,"pet",0)
@@ -252,7 +258,8 @@ func _magic() -> void:
 	e.attributes = [1,1,50,1,40,1]
 	c.enemies[1].attributes = e.attributes.duplicate()
 	c.enemies[1].species = "metal_slug"
-	check(A.spell_hit(1151,100,e) == 0.65 and A.spell_hit(1211,1,e) == 0.5,"Single ceiling and area floor")
+	check(A.spell_stat([90,1,10]) == 70 and A.spell_stat([10,1,90]) == 90,"Direct spells blend STR only when higher than INT")
+	check(A.spell_hit(1151,100,e) == 0.85 and A.spell_hit(1211,1,e) == 0.5,"Single ceiling and area floor")
 	check(A.spell_hit(1151,1,e) == 0.05 and A.spell_hit(1211,100,e) == 0.95,"General spell bounds")
 	check(is_equal_approx(A.effect_hit(40,e),10.0 / 19.0),"Pet effect accuracy has no owner skill bonus")
 	F.grant_factor(c,"pet","spell_power",2,1.3)
@@ -263,6 +270,14 @@ func _magic() -> void:
 	c.statuses.clear()
 	check(A.spell_damage(c,1153,100,1,1,100) == A.spell_damage(c,1153,100,1,0,100),"Golden Needle Shoot uses each recipient's element")
 	check(A.spell_damage(c,1151,1000000,0,0,105) <= 3000000,"Base damage capped before element")
+	p.pet_progress[p.pet].attributes = [90,50,10,1,5,1]
+	var rolls := RandomNumberGenerator.new()
+	rolls.seed = 0
+	rolls.randf()
+	var expected := A.spell_damage(c,1212,70,0,0,rolls.randi_range(90,105))
+	c.rng.seed = 0
+	A.cast(c,p.pet,1212,0)
+	check(e.maximum-e.hp == expected,"Fireball uses the pet's blended spell stat")
 
 func _costs() -> void:
 	var p := traveler("wood_rat")

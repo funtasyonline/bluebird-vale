@@ -4,7 +4,7 @@ const Enemies = preload("res://scripts/enemy_stats.gd")
 const Pets = preload("res://scripts/pet_stats.gd")
 
 # Independent level 17 calculations from the mob_data dump and Mobs/Mob.cs.
-# MobDataID, six attributes, damage, hit, dodge, defense, maximum HP.
+# MobDataID, six attributes, damage, hit, dodge, defense, unscaled HP.
 const AT_17 := {
 	"earth_slime":[1,[17,14,26,23,24,21],35,77,38,211,256],
 	"wood_rat":[2,[16,26,24,19,19,21],33,137,45,211,256],
@@ -30,8 +30,9 @@ func _initialize() -> void:
 	check(Enemies.TEMPLATES.size() == AT_17.size(),"Ten ordinary mob templates")
 	for id in Pets.GION + Pets.LEGACY:
 		var s := Enemies.sheet(id,17)
-		var actual := [s.template_id,s.attributes,s.damage,s.hit,s.dodge,s.defense,s.maximum]
+		var actual := [s.template_id,s.attributes,s.damage,s.hit,s.dodge,s.defense,Enemies.base_hp(17,s.attributes[5])]
 		check(actual == AT_17.get(id,[]),"%s level 17 stats %s" % [id,actual])
+		check(s.maximum == int(AT_17[id][6] * 1.45),id + " Vale HP multiplier")
 		check(s.element == Pets.SPECIES[id].element,id + " element")
 		check(s.magic_enabled == (id in Pets.LEGACY),id + " magic eligibility")
 		check(s.level == 17 and s.attributes == Enemies.attributes_at(id,17),id + " requested level")
@@ -50,19 +51,27 @@ func _gion() -> void:
 		for level in range(1,4):
 			check(Enemies.sheet(id,level).maximum == expected[level-1],"%s HP at %d" % [id,level])
 	check(Enemies.attributes_at("wood_rat",1) == [1,2,2,2,2,2],"Wild stats at level 1")
-	check(Enemies.sheet("light_bull",8).maximum == 113,"Level 3 Cow with Dark Ritual")
+	check(Enemies.sheet("light_bull",8).maximum == 134,"Level 3 Cow with Dark Ritual")
 
 func _high_levels() -> void:
 	# Preserve the double product at the integer boundary. 1.1 * 50 rounds
 	# to just above 55 before Math.Ceiling in the server.
 	var rat := Enemies.sheet("wood_rat",50)
 	check(rat.attributes == [45,75,70,56,56,60],"Original double precision")
-	check(rat.dodge == 231 and rat.maximum == 1549,"Level 50 evasion and HP")
+	check(rat.dodge == 231 and rat.maximum == 2246,"Level 50 evasion and HP")
 	check(Enemies.dodge(80,[0,49,0,0,49,0]) == 98,"Divide DEX and LUK separately")
 	check(Enemies.dodge(80,[0,50,0,0,100,0]) == 390,"Dodge at multiples of 50")
-	check(Enemies.sheet("wood_rat",80).maximum == 3760,"No extra multiplier at level 80")
-	check(Enemies.sheet("wood_rat",81).maximum == 8801,"Multiply truncated HP at level 81")
-	check(Enemies.max_hp(81,114) == 11162,"Use the ordinary encounter multiplier")
+	check(Enemies.sheet("wood_rat",80).maximum == 7387,"Level 80 transition HP")
+	check(Enemies.sheet("wood_rat",81).maximum == 7849,"Level 81 transition HP")
+	check(Enemies.max_hp(81,114) == 9762,"Transition uses mob CON")
+	check(Enemies.sheet("wood_rat",90).maximum == 12151,"Return to FOE scaling at level 90")
+	for id in Enemies.TEMPLATES:
+		var previous := 0
+		for level in range(1,Enemies.MAX_ENCOUNTER_LEVEL+1):
+			var hp: int = Enemies.sheet(id,level).maximum
+			check(hp > previous,"%s HP increases at level %d" % [id,level])
+			if level == 81: check(hp < previous * 1.12,id + " smooth transition at 81")
+			previous = hp
 	var bull := Enemies.sheet("light_bull",200)
 	check(bull.attributes == [360,160,200,280,200,280],"Level 200 Cow attributes")
 	check(bull.maximum == 301449 and bull.dodge == 1760 and bull.defense == 2801,"Level 200 ratings")

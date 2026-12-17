@@ -116,8 +116,8 @@ func run(t) -> void:
 	await t.click_control(a.target_button)
 	await t.click_control(a.target_button)
 	await t.until_acted()
-	t.check(c.outcome=="Victory" and c.player_xp==326 and p.level==2 and p.xp==xp+246 and c.free_awarded==3
-		and c.pet_xp.get(p.pet)==326 and p.stones==stones and p.roster==[p.pet] and p.pet_species(p.pet)=="hare",
+	t.check(c.outcome=="Victory" and c.player_xp==234 and p.level==2 and p.xp==xp+154 and c.free_awarded==3
+		and c.pet_xp.get(p.pet)==234 and p.stones==stones and p.roster==[p.pet] and p.pet_species(p.pet)=="hare",
 		"Diviner wins, levels once and trains the hare without a capture")
 	await t.until_revealed()
 	await t.shot("24-diviner-victory")
@@ -133,8 +133,11 @@ func capture(t) -> void:
 	var boundary := Combat.new(p,"fox")
 	var full_chance := boundary.capture_chance(0)
 	t.check(boundary.allowed("seal") and full_chance > 0,"A single healthy opponent is eligible")
-	boundary.enemy_hp = int(boundary.enemy_max/2.0)
+	# Odd maximum HP needs the first whole HP at or above half.
+	boundary.enemy_hp = ceili(boundary.enemy_max/2.0)
 	t.check(is_equal_approx(boundary.capture_chance(0),full_chance),"HP term caps at half")
+	boundary.enemy_hp -= 1
+	t.check(boundary.capture_chance(0)>full_chance,"One HP under half improves capture chance")
 	boundary.enemy_hp = 1
 	t.check(boundary.allowed("seal") and boundary.capture_chance(0)>full_chance,"Weakening improves the roll")
 	a.use_clock(func(): return seconds)

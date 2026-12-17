@@ -444,7 +444,7 @@ func raise_attribute(index: int) -> bool:
 	return _commit(previous)
 
 # Only explicit overrides are saved, so older travelers follow the project defaults.
-const ENCOUNTER_DEFAULTS := {"outdoor_percent":20,"dungeon_percent":100}
+const ENCOUNTER_DEFAULTS := {"outdoor_percent":10,"dungeon_percent":100}
 const MAX_ENCOUNTER_PERCENT := 200
 
 func encounter_percent(key: String) -> int:
@@ -521,36 +521,67 @@ func _pulse(count: int) -> void:
 		food_ticks -= 1
 	if food_ticks == 0: food_rate = 0.
 
-# UserInfo.cs:2868–3034. Feed each pet in stable roster order after applying
-# the owner's hourly recovery. The game clock already pauses during battles.
-func _hourly_recovery(rng: RandomNumberGenerator) -> void:
+# Vale pools the cost of resting pets, including paused equipment roles.
+const ACTIVE_LEVELS_PER_MP := 8
+const REST_LEVELS_PER_MP := 24
+const REST_MP_CAP := 6
+
+# Current rates for the roster and the hourly tick. Snapshot each role once
+# so a pet forced to rest never gets charged a second time in the same hour.
+func pet_upkeep() -> Dictionary:
 	var a := stats()
 	var food := 1.0 + satiety * 0.006
 	var health: float = (a[5] + Formulas.extra(self,"hp_recovery")) * food
 	var mana: float = (a[2] / 2.0 + Formulas.extra(self,"mp_recovery")) * food
-	satiety = maxi(0,satiety - maxi(1,Formulas.extra(self,"food_effect")))
-	if satiety == 0:
-		food_ticks = 0
-		food_healing = 0
-		food_rate = 0.
 	var cart := pet_cart(cart_pet)
 	health += cart.get("hp",0)
 	mana += cart.get("mp",0)
 	var soul := active_pet("soul")
 	if soul != "": mana += 5.0 + pet_stats(soul).attributes[2] * 0.2
-	hp = mini(max_hp(),hp + int(health))
-	mp = mini(max_mp(),mp + int(mana))
+	var active := {}
+	var resting: Array[String] = []
+	var active_mp := 0
+	var reserve_levels := 0
 	for id in roster:
-		var record: Dictionary = pet_progress[id]
-		var equipped := active_pet(pet_role(id)) == id
-		var cost := int(record.level / (8.0 if equipped else 4.0))
-		if mp >= cost:
-			mp -= cost
-			if record.bond < 30:
-				PetStats.intimacy(record,rng.randi_range(2,6) * 0.01,"Upkeep")
-		elif equipped:
+		if active_pet(pet_role(id)) == id:
+			active[id] = floori(pet_progress[id].level / float(ACTIVE_LEVELS_PER_MP))
+			active_mp += active[id]
+		else:
+			resting.append(id)
+			reserve_levels += pet_progress[id].level
+	var reserve_mp := mini(REST_MP_CAP,floori(reserve_levels / float(REST_LEVELS_PER_MP)))
+	return {"hp_recovery":int(health),"mp_recovery":int(mana),"active":active,
+		"resting":resting,"active_mp":active_mp,"reserve_mp":reserve_mp}
+
+func _fed_pet(id: String, rng: RandomNumberGenerator) -> void:
+	var record: Dictionary = pet_progress[id]
+	if record.bond < 30:
+		PetStats.intimacy(record,rng.randi_range(2,6) * 0.01,"Upkeep")
+
+# UserInfo.cs:2868–3034. Recover first, then pay active pets in roster order
+# before sharing any remaining MP with the resting group.
+func _hourly_recovery(rng: RandomNumberGenerator) -> void:
+	var plan := pet_upkeep()
+	satiety = maxi(0,satiety - maxi(1,Formulas.extra(self,"food_effect")))
+	if satiety == 0:
+		food_ticks = 0
+		food_healing = 0
+		food_rate = 0.
+	hp = mini(max_hp(),hp + plan.hp_recovery)
+	mp = mini(max_mp(),mp + plan.mp_recovery)
+	for id in plan.active:
+		if mp >= plan.active[id]:
+			mp -= plan.active[id]
+			_fed_pet(id,rng)
+		else:
 			_assign_pet(id,"rest")
+	var fed := mp >= int(plan.reserve_mp)
+	if fed: mp -= plan.reserve_mp
+	for id in plan.resting:
+		if fed:
+			_fed_pet(id,rng)
 		elif rng.randf() < 0.2:
+			var record: Dictionary = pet_progress[id]
 			PetStats.reduce_bond(record,1,"Hungry")
 			if record.bond < PET_ROLES[pet_role(id)]: _assign_pet(id,"rest")
 

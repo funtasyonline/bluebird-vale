@@ -157,7 +157,7 @@ func _actions() -> void:
 	check(Combat.F.target_stats(e) == [16,26,24,19,19,21],"Wild stats reach the skill handlers")
 	check(Combat.Physical.evasion(c,0) == 45 and e.dodge == 45,"Shared dodge rating")
 	check(e.defense == 211 and e.hit == 137 and e.damage == 33,"Shared defense, hit and damage")
-	check(c.resolve("attack") and c.enemy_hp == 141,"A normal attack uses the rat's defense")
+	check(c.resolve("attack") and c.enemy_hp == 371 - 115,"A normal attack uses the rat's defense")
 	p = Data.new()
 	p.job = "Diviner"
 	p.level = 24
@@ -168,8 +168,8 @@ func _actions() -> void:
 	p.rest()
 	c = Combat.new(p,"wood_rat",1,[],0,rolls(13))
 	var mana := p.mp
-	check(c.enemy_hp == 429 and c.resolve("cast:fireball"),"Fireball against a natural spawn")
-	check(c.enemy_hp == 262 and p.mp == mana - 15,"Fireball applies Wood affinity and real spell resistance")
+	check(c.enemy_hp == 622 and c.resolve("cast:fireball"),"Fireball against a natural spawn")
+	check(c.enemy_hp == 622 - 167 and p.mp == mana - 15,"Fireball applies Wood affinity and real spell resistance")
 	var healthy := c.capture_chance(0)
 	c.enemy_hp = 1
 	check(c.capture_chance(0) > 1.99 * healthy,"Capture uses the new maximum in the health fraction")

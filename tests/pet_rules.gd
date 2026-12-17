@@ -114,13 +114,13 @@ func _experience() -> void:
 	var p := _owner("wood_rat")
 	p.equipment.weapon = "weapon"
 	p.affixes["@weapon"] = {"combat_xp":25}
-	_check(p.pet_battle_xp(p.pet,[mob],1) == 406,"Read combat XP from worn gear")
+	_check(p.pet_battle_xp(p.pet,[mob],1) == 291,"Read combat XP from worn gear")
 	p.recruit("fox")
 	var helper := p.roster[1]
 	_check(p.pet_battle_xp(helper,[mob],1) == 0,"No XP on the bench")
 	p.pet_progress[helper].bond = 60
-	_check(p.set_pet_role(helper,"magic",false) and p.pet_battle_xp(helper,[mob],1) == 362
-		and p.pet_battle_xp(p.pet,[mob],1) == 362,"Active support and combat pets use the same reduced share")
+	_check(p.set_pet_role(helper,"magic",false) and p.pet_battle_xp(helper,[mob],1) == 260
+		and p.pet_battle_xp(p.pet,[mob],1) == 260,"Active support and combat pets use the same reduced share")
 	mob.fled = true
 	_check(Growth.battle_xp(1,1,[mob],1,7) == 165,"Half rate on flee")
 	mob.sealed = true
@@ -159,7 +159,7 @@ func _strikes() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 13
 	rng.randf()
-	var expected := _pet_damage(13,1.0,rng) + _pet_damage(13,1.0,rng)
+	var expected := int(_pet_damage(13,1.0,rng) * 0.85) + int(_pet_damage(13,1.0,rng) * 0.85)
 	_check(c.resolve("guard","pet:1041") and c.enemy_max - c.enemy_hp == expected and owner.mp == 0,"Two Combo hits cost 15 owner MP")
 	_check(c.events[0].mp == 15 and c.events[1].mp == 0,"Mana updates at first impact")
 	var pack := Combat.new(owner,"hare",2)
@@ -207,6 +207,8 @@ func _capture_classes() -> void:
 	for owner in [trader,preview]:
 		var wild := Combat.new(owner,"fox")
 		wild.enemy_hp = 1
+		_check(wild.capture_chance(0) > 0 and wild.capture_chance(0) < 0.01,
+			"Trader and preview can attempt a rare catch without the specialist bonus")
 		_capture_roll(wild,true)
 		_check(wild.resolve("seal") and owner.stones==4 and owner.roster.size()==1,"Capsules are items for every class")
 	var beastlord := _beastmaster()
@@ -277,12 +279,12 @@ func _pack() -> void:
 	_check(second != slime and p.pet_species(second) == "slime" and c.pet_health[second] == p.pet_stats(second).max_hp
 		and p.pet_stats(second).level == 10,"New individual has a full health pool at capture level")
 	_check(c.pet_health[slime] == 4 and p.pet_stats(slime).hp == 4,"Duplicate seal preserves prior HP")
-	# Lv10 fox gives floor(246 * .9 * 7) + 5 = 1554. The sealed slime has no share.
-	_check(c.pet_xp == {hare:1554} and p.pet_stats(hare).level == 4 and p.pet_stats(hare).xp == 194,
+	# Lv10 fox gives floor(246 * .9 * 5) + 5 = 1112. The sealed slime has no share.
+	_check(c.pet_xp == {hare:1112} and p.pet_stats(hare).level == 3 and p.pet_stats(hare).xp == 632,
 		"Only the pet active at victory earns the defeated enemy's XP")
 	for id in [slime,second]:
 		_check(p.pet_progress[id].xp == 0 and p.pet_progress[id].bond_fraction == 0.0,p.pet_name(id) + " earns nothing on the bench")
-	_check(not c.resolve("attack","attack") and p.pet_progress[hare].xp == 194,"Finished combat cannot pay again")
+	_check(not c.resolve("attack","attack") and p.pet_progress[hare].xp == 632,"Finished combat cannot pay again")
 	_check(Data.PetActions.teach(p,hare,1041,"Modrey")=="","Prepare an unused move")
 	var fresh := Combat.new(p,"fox")
 	fresh.grant("hero","sure_hit",2)

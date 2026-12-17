@@ -58,7 +58,7 @@ func run() -> void:
 	p.reward_pet(first,2000000)
 	# Simulate a returning pet with one known field skill and no free slots.
 	p.pet_progress[first].skills.assign([1061,1091,1041])
-	p.gion_coins = 8000
+	p.gion_coins = 1210
 	p.set_pet_hp(first,p.pet_stats(first).max_hp-10)
 	panels.refresh()
 	var mana := p.mp
@@ -66,7 +66,7 @@ func run() -> void:
 	check(p.mp == mana-2 and p.pet_stats(first).hp==p.pet_stats(first).max_hp,"Owner pays for pet recovery")
 	await click_control(_button(book,"Accessories"))
 	await process_frame
-	await click_control(_button(book,"Buy · 7990"))
+	await click_control(_button(book,"Buy · 1200"))
 	check(p.pet_stats(first).accessory == "Volks Carpet" and p.gion_coins == 10,"Buy a pet accessory in the field")
 	await click_control(_button(book,"Remove"))
 	check(p.bag_count("Volks Carpet")==1 and p.pet_stats(first).accessory=="","Store the previous accessory")

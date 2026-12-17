@@ -12,7 +12,7 @@ A playable, offline Godot 4.8 prototype. Create a traveler, answer the village h
 
 **Create maps, items and NPCs** with [Edit Content.cmd](Edit%20Content.cmd) or press **F6** on [ContentEditor.tscn](scenes/ContentEditor.tscn). Link maps with two-way portals, customize items and place characters who offer dialogue, quests and shops. Save each tab, then **Playtest** with a temporary traveler. [See the editor guide and screenshots](docs/content-editor.md).
 
-**Find a battle** by pressing **Ctrl+N** in Gion and clicking a gold patch on the outskirts. Walk through the yellow flowers until a battle starts. The minimap says **Wild grass** inside encounter territory. The fence has four gates, one on each main road. Everything inside is safe, including the pond. To challenge a specific pet, click an orange dot on the map or the pet’s name in the field.
+**Find a battle** by pressing **Ctrl+N** in Gion and clicking a gold patch on the outskirts. Walk through the yellow flowers until a battle starts. The minimap says **Wild grass** inside encounter territory. The fence has four gates, one on each main road. Everything inside is safe, including the pond. Wild pets appear in battle. **Settings → Outdoor encounters** adjusts the distance between fights. The default is 10% outdoors and 100% in the dungeon.
 
 ## The village head’s first quest
 
@@ -64,7 +64,7 @@ Unequip gear before selling it. Bound gifts and the Beast Egg stay with you. Ven
 
 ## Gion through the day
 
-The outdoor clock drives the sunlight, dusk colors, lanterns and moonlight. Right-click the ground, an NPC or a pet to turn in place. Right-click another player to fill the whisper field. Party, trade and PvP still require an adjacent player.
+The outdoor clock drives the sunlight, dusk colors, lanterns and moonlight. Right-click the ground or an NPC to turn in place. Right-click another player to fill the whisper field. Party, trade and PvP still require an adjacent player.
 
 | Noon | Sunset | Night |
 | --- | --- | --- |
@@ -126,7 +126,7 @@ Press **F6** in battle to see your learned actions. [Drag a skill or spell](docs
 
 ## Train a companion
 
-Each hatch and successful catch adds an individual companion. In **Pet List**, click a portrait to turn the pet, preview its walk or watch it strike. Use the five small icons beside a name for Arms, Armor, Magic, Soul and Rest. **Call** makes that pet your combat companion. Choose **Stats** for growth and **Functions** for Bond requirements. **Care** lets you rename, favorite or feed a pet. **Compare** shows two pets side by side.
+Each hatch and successful catch adds an individual companion. In **Pet List**, click a portrait to turn the pet, preview its walk or watch it strike. Use the five small icons beside a name for Arms, Armor, Magic, Soul and Rest. **Call** makes that pet your combat companion. Choose **Stats** for growth and **Functions** for Bond requirements. **Care** lets you rename, favorite or feed a pet. **Compare** shows two pets side by side. The pet list shows hourly MP recovery, pet upkeep and your share of enemy XP. Hover over the figures to see how active and resting pets contribute.
 
 Open **P → Skills** to find a pet’s teachers, check level requirements or use a learned field ability. Visit **Modrey’s House** in southwest Bluebird for Combo. Visit **Ravel’s House** in Gion (building 13) for Boost or select **Visiting teachers** there for other abilities. Open **Stats** to heal an injured companion with your MP. The **Accessories** tab sells carpets and carts and lets you equip stored gear. See [pet growth, training and costs](docs/foe-formulas/vale-pets.md).
 
@@ -162,7 +162,7 @@ Choose **Compact**, **Balanced** or **Large** for the interface. Field zoom adju
 
 Hover over an enemy to highlight its ring. **Click once for your traveler and again for your Combat pet.** The two attacks can hit different targets. If all pets are resting or supporting you, your first action commits immediately. The gold marker shows whose action you are choosing. Press **Esc** to undo an order before the round starts.
 
-After hatching the starter egg, every class can catch wild pets. Leave one enemy alive, then use **Item → Capsule**. Dropping below half HP improves the odds. Beastmasters and Beastlords have a much higher chance. [Capsules 1, 2 and 3](https://wmomusic.org/fl1/Ironwolves2020/Guides/oldbeastmasterguide.php) cover levels 1–20, 1–40 and 1–60. The game spends one capsule on a successful catch. **F9** selects Capsule 1. Buy more at **Gion Store #9 → Caravan goods**. Use **F10** to switch pets during a fight.
+After hatching the starter egg, every class can try to catch wild pets. Most classes have less than a 1% chance per attempt. Leave one enemy alive, then use **Item → Capsule**. Dropping below half HP improves the odds. Beastmasters and Beastlords use **Ensnare** for at least a 30% chance on an eligible target. **Entrap** lowers its CHA to improve those odds. [Capsules 1, 2 and 3](https://wmomusic.org/fl1/Ironwolves2020/Guides/oldbeastmasterguide.php) cover levels 1–20, 1–40 and 1–60. The game spends one capsule on a successful catch. **F9** selects Capsule 1. Buy more at **Gion Store #9 → Caravan goods**. Use **F10** to switch pets during a fight.
 
 Run **[Play Party.cmd](Play%20Party.cmd)** on Windows for a two-window Gion preview with separate saves. Stand next to the other player, right-click their character and left-click **Party** beside the pigeon. Walk in the leader’s window to see the follower move. Use **Leave party** to walk independently or **Disband** as leader. You can also run separate travelers on the same local profile. Trade and PvP send invitations to the selected nearby player.
 

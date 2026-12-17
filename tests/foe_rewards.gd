@@ -113,31 +113,47 @@ func _payout() -> void:
 
 func _party() -> void:
 	var c := _fight(10)
-	# Pay 3 x 10, then 3 x 50, then the ordinary 50.
-	check(Rewards.calculate(c,1.0,1.0).coins == 230,"Pay the collector from each running subtotal")
+	check(Rewards.calculate(c,1.0,1.0).coins == 57,"Award 15 percent once on the full 50-coin pack")
+	c = _fight(10)
+	c.enemies.reverse()
+	c.rng.values.reverse()
+	check(Rewards.calculate(c,1.0,1.0).coins == 57,"Reordering the same defeated enemies cannot increase Fortuna")
+	c = _fight(10)
+	c.enemies.resize(1)
+	c.enemies[0].level = 50
+	check(Rewards.calculate(c,1.0,1.0).coins == 57,"Single enemy and pack with equal base cash pay the same")
+	check(Rewards.calculate(_fight(1),1.0,1.0).coins == 53,"New collectors get a six percent bonus")
+	check(Rewards.calculate(_fight(21),0.0,5.0) == {"xp":0,"coins":315},"Rank 21 adds 26 percent without XP")
+	check(Rewards.calculate(_fight(200),1.0,1.0).coins == 75,"Cap Fortuna at half of ordinary cash")
+	c = _fight(200)
+	c.enemies[0].sealed = true
+	c.enemies[1].fled = true
+	check(Rewards.calculate(c,1.0,1.0).coins == 30 and c.rng.values == [2000],"Only the fleeing enemy funds Fortuna")
+	check(Rewards.calculate(c,1.0,0.0).coins == 0 and c.rng.values == [2000],"Zero coin rate disables Fortuna and cash rolls")
 	c = _fight(1)
 	c.profile.equipment = {"necklace":"Chain of Dragon","weapon":"World No.1 Abacus"}
 	c.profile.affixes = {"@Chain of Dragon":{"better_loot":50},"@World No.1 Abacus":{"collecting":25}}
-	# Base cash 15 + 60, then floor(15 × 1.25) + floor(75 × 1.25).
-	check(Rewards.calculate(c,1.0,1.0).coins == 186,"Cash gear applies per enemy, Collecting bonuses apply to each subtotal")
+	# Base cash 15 + 60, then floor(75 × 0.31).
+	check(Rewards.calculate(c,1.0,1.0).coins == 98,"Cash gear applies per enemy, Collecting gear raises the bonus")
 	c = _fight(25,[Trader.new(1)])
 	c.party[0].equipment.weapon = "World No.1 Abacus"
 	c.party[0].affixes["@World No.1 Abacus"] = {"collecting":25}
 	check(Rewards.collector(c)==c.party[0],"Collecting gear also contributes to party selection")
+	check(Rewards.calculate(c,1.0,1.0).coins == 27,"Other party members receive one third of the best collector's bonus")
 	c = _fight(2,[Trader.new(2)])
 	check(Rewards.collector(c) == c.profile,"A tied ally keeps the first collector")
-	check(Rewards.calculate(c,1.0,1.0).coins == 85,"Two shares of 5 and 25, plus base 25")
-	c = _fight(2,[Trader.new(3),Trader.new(1)])
+	check(Rewards.calculate(c,1.0,1.0).coins == 26,"Collector receives the full bonus only on their party share")
+	c = _fight(2,[Trader.new(25),Trader.new(1)])
 	check(Rewards.collector(c) == c.party[0],"Highest Collecting rank wins")
-	check(Rewards.calculate(c,1.0,1.0) == {"xp":749,"coins":35},"Thirds paid as 3 + 13, plus 3 + 16")
+	check(Rewards.calculate(c,1.0,1.0) == {"xp":749,"coins":17},"Thirds paid as 3 + 13 plus 10 percent once")
 	c = _fight(0,[Trader.new(0)])
 	c.rng.values = [1499,1999]
 	check(Rewards.calculate(c,1.0,1.4).coins == 37,"Floor each party share separately after the rate")
 
 func _cash_limits() -> void:
-	var c := _fight(3)
+	var c := _fight(200)
 	c.profile.gion_coins = 1_999_999_995
-	check(Rewards.calculate(c,1.0,1.0).coins == 30,"First collector deposit crosses the limit and blocks later ones")
+	check(Rewards.calculate(c,1.0,1.0).coins == 50,"Deposit the ordinary reward before checking the Fortuna limit")
 	c = _fight()
 	c.profile.gion_coins = 2_000_000_000
 	check(Rewards.calculate(c,1.0,1.0).coins == 0,"Reject a balance already at the cash limit")

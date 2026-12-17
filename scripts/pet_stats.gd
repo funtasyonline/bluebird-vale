@@ -64,18 +64,20 @@ const RELATIONSHIPS := {0:"New friend",10:"Friendly",30:"Trusting",50:"Devoted",
 const ROLES = {"combat":0, "arms":30, "armor":50, "magic":60, "soul":80, "rest":0}
 const SOUL_SECONDS := 3600
 # Database/Scripts/foe.sql:3336–3341; Scripts/NPC/Sole.cs:19–22,238–246.
-# Vale's care menu sells the finished cart for the FOE coin component.
+# Keep FOE requirements and stats. Vale prices the first carpets for
+# levels 10 and 15, and a finished starter cart for the early twenties.
+const STARTER_CART_PRICE := 20000
 const ACCESSORIES := {
-	"Volks Carpet":{"level":10,"attribute":1,"bonus":2,"price":7990},
-	"Advanced Carpet":{"level":15,"attribute":1,"bonus":4,"price":12400},
+	"Volks Carpet":{"level":10,"attribute":1,"bonus":2,"price":1200},
+	"Advanced Carpet":{"level":15,"attribute":1,"bonus":4,"price":4000},
 	"Cool Carpet":{"level":20,"attribute":1,"bonus":30,"price":9990},
 	"Smart Carpet":{"level":30,"attribute":1,"bonus":40,"price":9990},
 	"Spiffy Carpet":{"level":40,"attribute":1,"bonus":50,"price":9990},
 	"Dream Carpet":{"level":50,"attribute":1,"bonus":60,"price":9990},
-	"Fairy Alpha":{"level":5,"attribute":2,"bonus":3,"price":250000,"cart":{"hp":40,"mp":20,"encounter":10}},
-	"Wind Warrior":{"level":5,"attribute":1,"bonus":3,"price":250000,"cart":{"hp":40,"mp":20,"encounter":10}},
-	"Fiero I":{"level":5,"attribute":0,"bonus":3,"price":250000,"cart":{"hp":40,"mp":20,"encounter":10}},
-	"Earth A":{"level":5,"attribute":5,"bonus":3,"price":250000,"cart":{"hp":40,"mp":20,"encounter":10}}
+	"Fairy Alpha":{"level":5,"attribute":2,"bonus":3,"price":STARTER_CART_PRICE,"cart":{"hp":40,"mp":20,"encounter":10}},
+	"Wind Warrior":{"level":5,"attribute":1,"bonus":3,"price":STARTER_CART_PRICE,"cart":{"hp":40,"mp":20,"encounter":10}},
+	"Fiero I":{"level":5,"attribute":0,"bonus":3,"price":STARTER_CART_PRICE,"cart":{"hp":40,"mp":20,"encounter":10}},
+	"Earth A":{"level":5,"attribute":5,"bonus":3,"price":STARTER_CART_PRICE,"cart":{"hp":40,"mp":20,"encounter":10}}
 }
 
 static func effect_note(stats: Dictionary, role: String) -> String:

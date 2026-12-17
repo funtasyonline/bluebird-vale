@@ -57,6 +57,9 @@ func _fight() -> Combat:
 	return c
 
 func _rates() -> void:
+	check(P.character_rate() == 5.0 and P.skill_rate() == 5.0 and P.pet_rate() == 5.0 and P.coin_rate() == 5.0,
+		"Four independent battle rates default to 5x")
+	check(P.quest_xp(100) == 100,"Quest payouts stay at face value")
 	_set_rate("character_xp",1.5)
 	_set_rate("skill_xp",2.5)
 	_set_rate("pet_xp",0.5)
@@ -84,9 +87,9 @@ func _rates() -> void:
 	check(c.pet_xp.is_empty() and pet.bond == 30 and pet.bond_fraction >= .2 and pet.bond_fraction <= .24,"Disabling pet XP preserves victory Bond")
 	for invalid in [-1,INF,NAN,"bad"]:
 		_set_rate("skill_xp",invalid)
-		check(P.skill_rate() == 7.0,"Invalid multiplier falls back to the snapshot rate")
+		check(P.skill_rate() == 5.0,"Invalid multiplier falls back to the project rate")
 		_set_rate("pet_xp",invalid)
-		check(P.pet_rate() == 7.0,"Invalid pet rate uses the PetExp snapshot")
+		check(P.pet_rate() == 5.0,"Invalid pet rate uses the project rate")
 
 func _persistence() -> void:
 	var previous := Data.save_root

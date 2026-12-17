@@ -92,8 +92,8 @@ func _recovery() -> void:
 	p.advance_time(59)
 	check(p.hp == 1 and p.mp == 15 and p.satiety == 100,"No early upkeep")
 	p.advance_time(1)
-	check(p.hp == 1 + int(p.stats()[5] * 1.6) and p.mp == 15 + int(p.stats()[2] * 0.8) - 2 - 3
-		and p.satiety == 99,"Recovery precedes equipped level/8 and resting level/4 upkeep")
+	check(p.hp == 1 + int(p.stats()[5] * 1.6) and p.mp == 15 + int(p.stats()[2] * 0.8) - 2
+		and p.satiety == 99,"Recovery precedes active level/8 upkeep and 12 resting levels are free")
 	check(p.pet_progress[b].bond == 29 and p.pet_progress[b].bond_fraction == 0.0,"Feed a resting pet below 30 Bond")
 	var record: Dictionary = p.pet_progress[a]
 	check(Pets.intimacy(record,1.0,"Test") == 0 and Pets.intimacy(record,0.01,"Test") == 1
@@ -127,6 +127,24 @@ func _recovery() -> void:
 	hungry.mp = 0
 	hungry.advance_time(60,rng)
 	check(hungry.pet_stats(hungry.roster[0]).bond == 29,"Unfed resting pet loses a point on the 20 percent roll")
+	var party := _owner()
+	party.recruit("fox","Captured",30)
+	party.recruit("hare","Captured",12)
+	party.recruit("hare","Captured",12)
+	check(party.pet_upkeep().reserve_mp == 1,"Combine levels before rounding the resting charge")
+	for i in 4: party.recruit("hare","Captured",30)
+	var plan := party.pet_upkeep()
+	check(plan.active_mp == 3 and plan.reserve_mp == 6,"Six resting pets reach the shared cap at 144 levels")
+	party.recruit("hare","Captured",200)
+	party.mp = 15
+	party.advance_time(60)
+	check(party.mp == 15 + plan.mp_recovery - 9,"Additional reserves cost nothing above the cap")
+	var last: String = party.roster.back()
+	party.rest()
+	check(party.set_pet_role(last,"combat",false),"Call the newest pet")
+	party.mp = 25 - party.pet_upkeep().mp_recovery
+	party.advance_time(60,rng)
+	check(party.pet == last and party.mp == 0,"Pay active pets before older reserves when MP is scarce")
 
 func _cooldown() -> void:
 	var p := _owner()
@@ -154,9 +172,15 @@ func _field() -> void:
 	var id := p.pet
 	var base := p.pet_stats(id)
 	check(Data.PetActions.teach(p,id,1111,"Argen the Strong")=="" and not p.use_pet_skill(id,1111),"A learned cart action needs equipment")
-	p.gion_coins = 257990
+	p.gion_coins = 1199
+	check(not p.set_pet_accessory(id,"Volks Carpet") and p.gion_coins == 1199,"Insufficient funds leave the wallet untouched")
+	check(Pets.ACCESSORIES["Advanced Carpet"].price == 4000 and Pets.ACCESSORIES["Cool Carpet"].price == 9990,
+		"Later carpet upgrades cost more")
+	for name in ["Fairy Alpha","Wind Warrior","Fiero I","Earth A"]:
+		check(Pets.ACCESSORIES[name].price == 20000,"Starter cart price for " + name)
+	p.gion_coins = 21200
 	check(not p.set_pet_accessory(id,"Advanced Carpet") and p.set_pet_accessory(id,"Volks Carpet")
-		and p.gion_coins == 250000 and p.pet_stats(id).hit == base.hit + 8,"Enforce accessory level and apply +2 DEX")
+		and p.gion_coins == 20000 and p.pet_stats(id).hit == base.hit + 8,"Enforce accessory level and apply +2 DEX")
 	check(p.set_pet_accessory(id,"Earth A") and p.gion_coins == 0 and p.bag_count("Volks Carpet") == 1
 		and p.pet_stats(id).defense == base.defense + 30 and p.pet_stats(id).hit == base.hit,"Exchange a carpet for +3 CON")
 	p.mp = 24

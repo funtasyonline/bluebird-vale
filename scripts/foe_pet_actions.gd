@@ -30,7 +30,7 @@ const MOVES := {
 	1023:["Berserk",30,25,"friendly","Boost physical damage for 6 turns."],
 	1031:["Heal",15,25,"self","Restore at least half this pet's maximum HP, up to full."],
 	1032:["Full Heal",35,30,"self","Restore this pet to full HP."],
-	1041:["Combo",1,15,"enemy","Strike twice for 1.7× pet damage. A successful opener guarantees the follow-up."],
+	1041:["Combo",1,15,"enemy","Strike twice for 85% of basic damage each. A successful opener guarantees the follow-up."],
 	1051:["Mischief",1,15,"enemy","Reduce spell damage dealt for 5 turns."],
 	1052:["Stupidity",10,20,"enemy","Reduce spell damage dealt for 6 turns."],
 	1053:["Fool",30,25,"enemy","Reduce spell damage dealt for 7 turns."],
@@ -301,7 +301,8 @@ static func _combo(c, pet: Dictionary, target: int, element: String) -> void:
 		# ComboPet.cs:77–112 rerolls only a miss, even after FullEvade.
 		if i == 1 and not landed: landed = F.chance(c.rng,chance)
 		if landed:
-			var power := physical_damage(c,"pet",element,target,int(pet.damage * 1.7))
+			# Vale splits 1.7× basic damage across both hits, after each defense roll.
+			var power := maxi(1,int(physical_damage(c,"pet",element,target,5 + pet.damage) * 0.85))
 			if total == 0: Mastery.pet_hit(c,power)
 			total += power
 			c.hurt("pet",target,power,"Combo")
@@ -360,13 +361,17 @@ static func _train(c, skill: int) -> void:
 	if skill in TRAINING and c.profile.knows("whip"):
 		Mastery._record(c,"animal_training",TRAINING[skill])
 
-# SkillUtils.cs:652–784,787–895. Pets use their own INT without satiety,
-# school, or wand bonuses. Single-target spells cap hit, area spells floor it.
+# Vale gives direct spells a 3:1 STR/INT floor on physical pets.
+# Support effects and conditions still use their original attributes.
+static func spell_stat(stats: Array) -> int:
+	return maxi(stats[2],int((3 * stats[0] + stats[2]) * 0.25))
+
+# SkillUtils.cs:652–784,787–895 with Vale's 85% single-target hit ceiling.
 static func spell_hit(skill: int, intel: int, e: Dictionary) -> float:
 	var attrs := F.target_stats(e)
 	var miss: float = 0.25 * attrs[2] + 0.5 * attrs[4]
 	var chance := 0.95 if miss <= 0 else clampf(0.7 * (intel / miss),0.05,0.95)
-	return maxf(0.5,chance) if skill in AREA else minf(0.65,chance)
+	return maxf(0.5,chance) if skill in AREA else minf(0.85,chance)
 
 static func effect_hit(intel: int, e: Dictionary) -> float:
 	var attrs := F.target_stats(e)
@@ -542,7 +547,7 @@ static func cast(c, id: String, skill: int, target: int) -> void:
 	_reveal(c,"pet",true)
 	var pet: Dictionary = p.pet_stats(id)
 	if skill in SPELLS:
-		_spell(c,skill,pet.attributes[2],target)
+		_spell(c,skill,spell_stat(pet.attributes),target)
 		return
 	match skill:
 		1041: _combo(c,pet,target,p.pet_element("combat"))

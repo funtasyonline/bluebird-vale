@@ -181,7 +181,7 @@ func _journey() -> void:
 	await until_revealed()
 	if not check(game.arena==null and game.receipt!=null and game.world.hero.visible and game.world.blocked,"Open results over the field"): return
 	await shot("rewards")
-	check(fight.player_xp==326 and fight.coins_awarded==10 and fight.drops.size()>=2 and p.quantity("orchard_ring")==1,"Show real gear, materials, coins and XP")
+	check(fight.player_xp==234 and fight.coins_awarded==7 and fight.drops.size()>=2 and p.quantity("orchard_ring")==1,"Show real gear, materials, coins and XP")
 	check(p.level==2 and fight.growth_awarded.values().reduce(func(total,n):return total+n,0)==3 and fight.free_awarded==3,"Show level gains")
 	var pools := "Max HP +%d    ·    Max MP +%d" % [p.max_hp()-previous_hp,p.max_mp()-previous_mp]
 	check(game.receipt.find_children("*","Label",true,false).any(func(row): return row.text==pools),"Show actual maximum gains on the battle receipt")

@@ -160,19 +160,19 @@ func rules() -> void:
 	check(battle.resolve("herb","guard") and p.herbs == 2,"Battle herb")
 	while battle.outcome.is_empty():
 		battle.resolve("attack","attack")
-	# A level-one hare pays floor(53 × 7 × 0.9) + 5. The first 80 XP
+	# A level-one hare pays floor(53 × 5 × 0.9) + 5. The first 80 XP
 	# become level two. The slime trains on its own curve.
-	check(battle.outcome=="Victory" and battle.player_xp==338 and p.level==2 and p.xp==258
-		and p.unspent_points()==3 and battle.pet_xp.get(p.pet)==338,"Victory and individual training rewards")
+	check(battle.outcome=="Victory" and battle.player_xp==243 and p.level==2 and p.xp==163
+		and p.unspent_points()==3 and battle.pet_xp.get(p.pet)==243,"Victory and individual training rewards")
 	battle = Combat.new(p,"hare")
 	run_roll(battle,false)
 	battle.resolve("flee","guard")
 	check(battle.outcome=="" and battle.events.any(func(e): return e.actor=="foe0") and battle.last_roll>battle.escape_chance(),"Failed run gives the enemy a turn")
 	run_roll(battle,true)
 	battle.resolve("flee","guard")
-	check(battle.outcome=="Escaped" and battle.player_xp==0 and p.level==2 and p.xp==258
-		and p.pet_stats(p.pet).level==2 and p.pet_stats(p.pet).xp==258,"Flee gives no XP")
-	check(not p.reward(141) and p.xp==399 and p.reward(1) and p.level==3 and p.xp==0,
+	check(battle.outcome=="Escaped" and battle.player_xp==0 and p.level==2 and p.xp==163
+		and p.pet_stats(p.pet).level==2 and p.pet_stats(p.pet).xp==163,"Flee gives no XP")
+	check(not p.reward(236) and p.xp==399 and p.reward(1) and p.level==3 and p.xp==0,
 		"Level two needs exactly 400 XP")
 
 func tap(key: Key, ctrl := false) -> void:

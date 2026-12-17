@@ -134,14 +134,14 @@ func _result() -> void:
 	fight.rng.seed = 17
 	fight.enemy_hp = 1
 	check(fight.resolve("attack","guard") and fight.outcome=="Victory","Regular battle resolves")
-	check(fight.player_xp == 1554 and p.xp == 1554 and fight.coins_awarded in range(70,141),"Level 10 spider pays XP with one pet and a 7x coin roll")
+	check(fight.player_xp == 1112 and p.xp == 1112 and fight.coins_awarded in range(50,101),"Level 10 spider pays XP with one pet and a 5x coin roll")
 	check(p.quantity("Silk Cocoon")==1 and fight.drops[0].name=="Silk Cocoon","Water Spider yields the delivery item")
 	check(not fight.resolve("attack","guard") and p.quantity("Silk Cocoon")==1,"A second action cannot repeat drops")
 	fight = Combat.new(p,"water_spider")
 	fight.enemy_hp = 1
 	fight.rng.seed = 13
 	check(fight.resolve("seal","guard") and fight.outcome=="Sealed","Seal a second spider")
-	check(fight.player_xp == 5 and p.xp == 1559 and fight.coins_awarded == 0,"Sealing pays the one-time XP bonus alone")
+	check(fight.player_xp == 5 and p.xp == 1117 and fight.coins_awarded == 0,"Sealing pays the one-time XP bonus alone")
 	check(p.quantity("Silk Cocoon")==1,"No ingredient for a seal")
 	var pack := [
 		{"species":"fire_beetle","hp":0,"sealed":false,"fled":true},

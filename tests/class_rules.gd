@@ -225,7 +225,7 @@ func _journeyman() -> void:
 	c.enemy_hp = 1
 	c.grant("hero","accuracy",1,100)
 	c.rng.seed = 13
-	check(c.resolve("attack") and p.gion_coins==689*4,"Fortuna increases reward")
+	check(c.resolve("attack") and p.gion_coins==738,"Rank 80 Fortuna adds 50 percent to the 492-coin reward")
 	check(p.herb_price(true)<20 and p.herb_price(false)>10,"Bargaining works both ways")
 
 func _diviner() -> void:
@@ -258,7 +258,7 @@ func _diviner() -> void:
 	check(c.resolve("cast:life_draw") and p.hp>hp,"Drain restores HP")
 	c = Combat.new(p,"hare")
 	c.rng.seed = 13
-	check(c.resolve("cast:fear") and c.enemies[0].fled and c.xp_awarded==6662,"A fleeing level 80 hare awards half XP plus the encounter bonus")
+	check(c.resolve("cast:fear") and c.enemies[0].fled and c.xp_awarded==4760,"A fleeing level 80 hare awards half XP plus the encounter bonus")
 	p = player("Diviner","Priest")
 	c = _sparring(p,4)
 	c.rng.seed = 13

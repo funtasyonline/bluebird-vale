@@ -91,7 +91,7 @@ func _guarantees() -> void:
 	fight.rng.seed = 8
 	fight.enemy_hp = 1
 	check(fight.resolve("attack") and fight.outcome == "Victory" and fight.drops.is_empty(),"A victory without loot still resolves")
-	check(fight.player_xp == 362 and fight.coins_awarded == 10,"Disabled items preserve XP and cash")
+	check(fight.player_xp == 260 and fight.coins_awarded == 7,"Disabled items preserve XP and cash")
 
 func _eligible() -> void:
 	var p := Data.new()

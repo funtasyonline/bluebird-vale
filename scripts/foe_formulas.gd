@@ -202,6 +202,10 @@ static func prayer_tick(intel: int, roll: int, bonus := 0) -> int:
 	var amount := int(intel * 2 / 15.0 * (roll * 0.01) * 2.5)
 	return int(amount + amount * 0.04 * maxi(0,bonus))
 
+# Vale limits non-specialists even against low-CHA or Entrapped targets.
+# The health adjustment still halves this ceiling at or above half HP.
+const ORDINARY_CAPTURE_CAP := 0.01
+
 static func capture(p, e: Dictionary, snared: bool, tamed: bool) -> float:
 	# Battle.cs:8451–8499. An ordinary seal and a specialist seal use
 	# different charisma factors. Entrap's integer reduction can reach zero.
@@ -209,7 +213,10 @@ static func capture(p, e: Dictionary, snared: bool, tamed: bool) -> float:
 	if snared: charisma = int(charisma / 10.0)
 	var ratio: float = p.stats()[3] / float(charisma) if charisma > 0 else INF
 	var health := minf(0.5,e.hp / maxf(1.0,e.maximum))
-	if p.specialization != "Beastmaster": return minf(0.5,ratio * 0.005) * (1.0 - health)
+	# Beastlords keep their Beastmaster specialization. The class check
+	# prevents a different class previewing Ensnare from gaining its bonus.
+	if p.specialization != "Beastmaster" or not p.knows("ensnare"):
+		return minf(ORDINARY_CAPTURE_CAP,ratio * 0.005) * (1.0 - health)
 	var lore := maxf(0.45,rank(p,"beast_lore") / 400.0)
 	var charm := clampf(ratio * 0.1,0.15,0.5)
 	return minf(1.0,(charm + lore) * (1.0 - health + (0.25 if tamed else 0.0)))

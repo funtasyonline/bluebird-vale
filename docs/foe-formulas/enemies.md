@@ -36,7 +36,7 @@ The first seven are the Gion rows. The last three are same-element matches for V
 
 ## HP and combat ratings
 
-Let `L` be the rolled level. `T` truncates toward zero and `//` means integer division.
+The following equations describe FOE. Let `L` be the rolled level. `T` truncates toward zero and `//` means integer division.
 
 ```text
 HP      = T(1.25 × CON × (L / 2.75) + CON / 1.5 + 2 × L + 46)
@@ -50,13 +50,15 @@ dodge   = DEX + LUK + L × (DEX // 50 + LUK // 50)
 
 The ordinary constructor calls `GenRandStats()`, which overwrites the earlier HP result from its six-ratio overload. Apply the level 81 multiplier **once**, to the truncated HP. Scripted bosses and FOE’s separate `Scaled` profiles have different rules. See `Mobs/Mob.cs:79–120,220–251,500–555` and `Mobs/MobData.cs:43–95`.
 
+[Vale](../../scripts/enemy_stats.gd) uses the truncated base HP and applies one scale factor. It stays at 1 through level 3, increases linearly to 1.45 at 15 and stays there through 60. From 61 to 89 the weight of the FOE late multiplier is `(L − 60) / 30`, with the remaining weight on 1.45. At 90 and above the full late multiplier applies. Truncate the result once. These adjustments leave enemy offense, defense, and captured pets unchanged. The following HP values are for Vale.
+
 | Level | Wood Rat HP | Light Bull HP | Wood Rat melee power | Light Bull melee power |
 |---:|---:|---:|---:|---:|
 | 1 | 50 | 50 | 8 | 10 |
-| 24 | 429 | 487 | 50 | 94 |
-| 50 | 1,549 | 1,783 | 96 | 186 |
-| 80 | 3,760 | 4,353 | 173 | 382 |
-| 81 | 8,801 | 11,162 | 176 | 391 |
+| 24 | 622 | 706 | 50 | 94 |
+| 50 | 2,246 | 2,585 | 96 | 186 |
+| 80 | 7,387 | 9,197 | 173 | 382 |
+| 81 | 7,849 | 9,762 | 176 | 391 |
 | 100 | 17,092 | 21,881 | 241 | 580 |
 | 195 | 203,437 | 267,135 | 1,059 | 3,452 |
 | 200 | 229,223 | 301,449 | 1,139 | 3,770 |
@@ -89,11 +91,11 @@ The [balance test](../../tests/enemy_balance.gd) plays 16 seeds per opening spec
 
 | Traveler level | Soldier → Swordsman | Diviner → Mage | Journeyman → Martial Artist |
 |---:|---:|---:|---:|
-| 1 | 112/112 | 111/112 | 112/112 |
-| 9 | 112/112 | 110/112 | 111/112 |
+| 1 | 112/112 | 112/112 | 111/112 |
+| 9 | 112/112 | 112/112 | 112/112 |
 | 10 | 112/112 | 112/112 | 111/112 |
 | 81 | 112/112 | 112/112 | 112/112 |
 | 195 | 112/112 | 112/112 | 112/112 |
 | 200 | 112/112 | 112/112 | 112/112 |
 
-The seeded run produced 4,699 victories in 4,704 fights and zero first-turn defeats. Level 9 is the hardest sampled point for the Diviner. The promoted paths can still clear packs quickly with stronger techniques. These results depend on the selected skills, allocated points and companion. They do not establish a win rate for every build.
+The seeded run produced 4,703 victories in 4,704 fights and zero first-turn defeats. The single defeat was a level 1 Journeyman. The promoted paths can still clear packs quickly with stronger techniques. These results depend on the selected skills, allocated points and companion. They do not establish a win rate for every build.

@@ -55,8 +55,10 @@ static func damage_xp(damage: int) -> int:
 	var index := LIMITS.bsearch(damage,false)
 	return GAINS[index] if index < GAINS.size() else 258
 
-# Full SQL snapshot server_settings. Pet and quest progression retain
-# their own rates. Bad config should never destroy a player's progress.
+# Vale uses the same fallback for each battle reward. The four settings
+# remain independent, including the ability to disable one with zero.
+const BATTLE_RATE := 5.0
+
 static func _rate(key: String, fallback: float) -> float:
 	var value = ProjectSettings.get_setting("progression/"+key,fallback)
 	if not (value is float or value is int) or not is_finite(value) or value < 0 or value > 1000000:
@@ -64,17 +66,16 @@ static func _rate(key: String, fallback: float) -> float:
 	return float(value)
 
 static func character_rate() -> float:
-	return _rate("character_xp_multiplier",7.0)
+	return _rate("character_xp_multiplier",BATTLE_RATE)
 
 static func skill_rate() -> float:
-	return _rate("skill_xp_multiplier",7.0)
+	return _rate("skill_xp_multiplier",BATTLE_RATE)
 
 static func coin_rate() -> float:
-	return _rate("battle_coin_multiplier",7.0)
+	return _rate("battle_coin_multiplier",BATTLE_RATE)
 
 static func quest_xp(amount: int) -> int:
 	return int(amount * _rate("quest_xp_multiplier",1.0))
 
 static func pet_rate() -> float:
-	# server_settings.PetExp in foe_ruben-WIPES-DATA.sql:94584.
-	return _rate("pet_xp_multiplier",7.0)
+	return _rate("pet_xp_multiplier",BATTLE_RATE)

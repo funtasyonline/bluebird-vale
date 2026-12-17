@@ -27,7 +27,7 @@ window/stretch/aspect="expand"
 
 [encounters]
 
-outdoor_percent=20
+outdoor_percent=10
 dungeon_percent=100
 
 [loot]
@@ -39,11 +39,11 @@ herb_chance=0.05
 
 [progression]
 
-character_xp_multiplier=7.0
-skill_xp_multiplier=7.0
-battle_coin_multiplier=7.0
+character_xp_multiplier=5.0
+skill_xp_multiplier=5.0
+battle_coin_multiplier=5.0
 quest_xp_multiplier=1.0
-pet_xp_multiplier=7.0
+pet_xp_multiplier=5.0
 
 [rendering]
 

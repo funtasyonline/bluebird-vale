@@ -250,6 +250,7 @@ func refresh() -> void:
 		gauge_text[i].text = "%d / %d" % [val,cap]
 	satiety_hint.tooltip_text = "Full" if p.satiety == 100 else "Eat food from your inventory to recover HP."
 	if p.food_ticks > 0: satiety_hint.tooltip_text += "\nRecovering %d HP over %d seconds" % [p.food_healing,p.food_ticks*5-p.minutes%5]
+	panels.refresh_pet_upkeep()
 	refresh_effects(int(Time.get_unix_time_from_system()))
 	_update_map()
 

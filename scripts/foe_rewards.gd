@@ -11,6 +11,11 @@ const PENALTY_STEPS := 20 # 1 / 0.05
 const MOB_XP_CAP := 15_000_000
 const BATTLE_XP_CAP := 1_500_000
 const CASH_LIMIT := 2_000_000_000
+const FORTUNA_BASE_PERCENT := 5
+const FORTUNA_MAX_PERCENT := 50
+
+static func hero_xp_share(pet_count: int) -> float:
+	return 1.0 - pet_count * 0.1
 
 # Battles/Battle.cs:95–142,2062–2093,2143–2151. The level penalty is
 # decimal in the server. Use the exact fraction to avoid a rounding loss.
@@ -22,7 +27,7 @@ static func mob_xp(player_level: int, mob_level: int, con_ratio: float, char_rat
 	if gap > PENALTY_STEPS:
 		base = int(base * PENALTY_STEPS / float(gap))
 	var xp := int(base * char_rate)
-	xp = int(xp * (1.0 - pet_count * 0.1))
+	xp = int(xp * hero_xp_share(pet_count))
 	xp = int(xp * (0.5 if fled else 1.0) * (1.0 + 0.01 * maxi(0,gear_percent)))
 	return mini(MOB_XP_CAP,xp)
 
@@ -49,6 +54,15 @@ static func _deposit(balance: int, amount: int) -> int:
 	if balance >= CASH_LIMIT or balance + amount > 2_147_483_647: return 0
 	return amount
 
+# Vale awards Fortuna once on the recipient's final party share. Each
+# effective Collecting rank adds a percentage point. Allies receive a
+# third of the collector's bonus, rounded down only at the end.
+static func _fortuna(cash: int, trader, recipient) -> int:
+	if trader == null: return 0
+	var rank := F.collecting_rank(trader,"fortuna")
+	var percent := clampi(FORTUNA_BASE_PERCENT + rank,0,FORTUNA_MAX_PERCENT)
+	return floori(cash * percent / (100.0 if trader == recipient else 300.0))
+
 static func calculate(c, char_rate: float, cash_rate: float) -> Dictionary:
 	if c.outcome in ["Escaped","Defeated"]: return {"xp":0,"coins":0}
 	var p = c.profile
@@ -61,22 +75,16 @@ static func calculate(c, char_rate: float, cash_rate: float) -> Dictionary:
 	# Social/Party.cs:72–81 counts same-IP characters. Local party members
 	# share the same client, including members who fell during the fight.
 	var fraction: float = 1.0 / (1 + c.party.size())
-	var trader = collector(c)
-	var shares := 0.0
-	if trader != null:
-		# Battle.cs:2051–57 applies the 0.01 only to the gear contribution.
-		shares = minf(3 if trader == p else 1,trader.skill_rank("fortuna") + F.school_bonus(trader,"collecting") * 0.01)
 	var cash := 0
-	var extra := 0
 	for e in c.enemies:
 		if e.sealed: continue
 		var ratios: Array = Enemies.TEMPLATES.get(e.species,{}).get("ratios",Enemies.DEFAULT_RATIOS)
 		xp += mob_xp(p.level,e.level,ratios[5],char_rate,pets,e.fled,bonus)
 		if cash_rate <= 0: continue
 		# Battles/Battle.cs:1990–2060. Fleeing mobs still award full cash.
-		# The collector is paid on the cumulative subtotal after EACH roll.
 		var roll: int = c.rng.randi_range(1000,2000)
 		cash += floori(e.level * roll * 0.001 * gear_factor * fraction * cash_rate)
-		extra += _deposit(p.gion_coins + extra,floori(cash * shares))
-	var coins := extra + _deposit(p.gion_coins + extra,cash)
+	var coins := _deposit(p.gion_coins,cash)
+	if coins > 0:
+		coins += _deposit(p.gion_coins + coins,_fortuna(coins,collector(c),p))
 	return {"xp":mini(BATTLE_XP_CAP,xp),"coins":coins}

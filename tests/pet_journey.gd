@@ -160,16 +160,16 @@ func _win(p: Data, index: int) -> void:
 		await tap(KEY_ESCAPE)
 
 func _check_win(fight: Combat,p: Data) -> void:
-	# A single same-level Earth Slime at 7x with one equipped companion.
-	var awards := [0,326,464,597,735,874,1006,1145,1277,1416]
+	# A single same-level Earth Slime at 5x with one equipped companion.
+	var awards := [0,234,333,428,527,626,720,819,914,1013]
 	if not check(fight.outcome == "Victory" and p.pet in fight.participants,"Win with Maple"): return
 	check(fight.player_xp == awards[fight.start_level],"Traveler XP at level %d, got %d" % [fight.start_level,fight.player_xp])
 	check(fight.pet_xp.get(p.pet) == awards[fight.start_level],"Maple earns the adjusted pet XP share")
 
 func _promote(p: Data) -> void:
-	# Continue training without replaying every animation. After 24 wins,
+	# Continue training without replaying every animation. After 33 wins,
 	# the errands (1,300 XP) can finish the 25,680 XP journey to level 10.
-	for i in 18:
+	for i in 27:
 		p.rest()
 		var fight := Combat.new(p,"earth_slime")
 		fight.rng.seed = 13
@@ -178,7 +178,7 @@ func _promote(p: Data) -> void:
 			fight.resolve("attack","attack")
 		_check_win(fight,p)
 		if errors: return
-	check(p.level == 9 and p.xp_needed()-p.xp == 964,"Leave the last traveler level to the errands")
+	check(p.level == 9 and p.xp_needed()-p.xp == 915,"Leave the last traveler level to the errands")
 	var bond: float = p.pet_stats(p.pet).bond + p.pet_stats(p.pet).bond_fraction
 	for source in Data.Errands.JOBS:
 		var job: Dictionary = Data.Errands.JOBS[source]
@@ -186,7 +186,7 @@ func _promote(p: Data) -> void:
 			await _visit(job.to if step == 1 else source)
 			if not check(game.modal != null,"Open the errand for " + source): return
 			press(game.modal,["Accept quest","Deliver","Collect reward"][step])
-	check(p.level == 10 and p.xp == 336 and p.pet_stats(p.pet).bond + p.pet_stats(p.pet).bond_fraction > bond,"Travel for Bond and earn the promotion through errands")
+	check(p.level == 10 and p.xp == 385 and p.pet_stats(p.pet).bond + p.pet_stats(p.pet).bond_fraction > bond,"Travel for Bond and earn the promotion through errands")
 	check(not p.promote("Beastmaster"),"Apprentices need a city master")
 	await _visit("bluebird")
 	press(game.modal,"Visit Bluebird")

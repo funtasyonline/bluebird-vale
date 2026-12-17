@@ -46,15 +46,24 @@ static func attributes_at(id: String, level: int) -> Array:
 		attrs.append(ceili(ratio * level))
 	return attrs
 
+static func base_hp(level: int, con: int) -> int:
+	level = clampi(level,1,MAX_LEVEL)
+	con = maxi(0,con)
+	# Mobs/Mob.cs:105–120 truncates before applying a multiplier.
+	return int((con * 1.25) * (level / 2.75) + con / 1.5 + 2 * level + 46)
+
 static func max_hp(level: int, con: int) -> int:
 	level = clampi(level,1,MAX_LEVEL)
 	con = maxi(0,con)
-	# The outer GenRandStats() overwrites the six-ratio overload's HP.
-	# Mobs/Mob.cs:105–120 truncates before applying the level 81 multiplier.
-	var hp := int((con * 1.25) * (level / 2.75) + con / 1.5 + 2 * level + 46)
-	if level > 80:
-		hp = int(hp * (con / (100 - level * 0.35) + level / 90.0))
-	return hp
+	var hp := base_hp(level,con)
+	# Keep the tutorial and first three wild levels intact. Increase the
+	# time enemies survive as the traveler learns to use stronger attacks.
+	var scale := 1.0 + 0.45 * clampf((level - 3) / 12.0,0.0,1.0)
+	if level > 60:
+		# Ease into FOE's late-game multiplier instead of doubling HP at 81.
+		var late := con / (100 - level * 0.35) + level / 90.0
+		scale = lerpf(scale,late,clampf((level - 60) / 30.0,0.0,1.0))
+	return int(hp * scale)
 
 static func dodge(level: int, attrs: Array) -> int:
 	level = clampi(level,1,MAX_LEVEL)

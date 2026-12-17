@@ -26,7 +26,7 @@ There are 150 traveler battle actions and 19 field actions. Nine work in both pl
 | Prayer | Constant MP per tick | Pay one quarter of INT in HP. Each tick rolls 88–100% of one third of INT, truncates and adds 4% per point of equipped Prayer. Vale keeps six five-second ticks and pauses recovery in battle. |
 | Capture | A weakened target was guaranteed | Leave one non-boss opponent. The three capsule limits are level 20, 40 and 60. Any remaining HP is eligible. A resisted attempt spends a turn. The capsule is consumed on success. |
 
-The [wild enemy formulas](enemies.md) supply each target’s level, HP, attributes and combat ratings. HP jumps at level 81. Some advanced techniques still defeat a pack in one action, while the fixed FOE level penalty above 50 can push a low-tier spell down to 1 damage.
+The [wild enemy formulas](enemies.md) supply each target’s level, HP, attributes and combat ratings. From level 61 to 90, ordinary enemy HP gradually approaches the FOE high-level formula. Some advanced techniques still defeat a pack in one action, while the fixed FOE level penalty above 50 can push a low-tier spell down to 1 damage.
 
 ## Learning a technique
 
@@ -42,7 +42,7 @@ The [class book](../../scripts/skill_book.gd) previews locked techniques on each
 | Disguise | Fool | Innocent 15, Magnet 30 |
 | Shield | Block an attack | Shield Strike 30 |
 
-The [FOE rank table](progression-xp.csv) takes 203 school XP from rank 1 to 12, and 1,092,419 XP from 1 to 65. At 7× training XP, ten Timber Strike casts credited on victory give 210 XP. The seven advanced trainer schools use three grades tied to promotion, level milestones and Vale trials. Primal uses its Expert Animal Training grade. Trial credit survives an upgrade from a pre-v14 save even when the school needs more training. A shortcut that became rank-locked is cleared on migration.
+The [FOE rank table](progression-xp.csv) takes 203 school XP from rank 1 to 12, and 1,092,419 XP from 1 to 65. At 5× training XP, fourteen Timber Strike casts credited on victory give 210 XP. The seven advanced trainer schools use three grades tied to promotion, level milestones and Vale trials. Primal uses its Expert Animal Training grade. Trial credit survives an upgrade from a pre-v14 save even when the school needs more training. A shortcut that became rank-locked is cleared on migration.
 
 Vale keeps local trials where FOE uses NPC quest chains. For example, the Meteor Blast and Super Burst school gates apply, but the original NPC quest-count, spell-list, reborn and faith requirements are outside the local class progression. See [the source notes](skills.md).
 
@@ -55,7 +55,7 @@ Vale keeps local trials where FOE uses NPC quest chains. For example, the Meteor
 
 ## How the rules fit Vale
 
-- [Shared calculations](../../scripts/foe_formulas.gd) use the species growth curve for enemy attributes. Beastmasters and Beastlords get the specialist Beast Lore formula. Other travelers use `min(0.5, 0.005 × traveler CHA / enemy CHA) × (1 − min(0.5, remaining HP fraction))`. Entrap divides target CHA by ten, truncating. Tame grants a three-turn stun. Its source handler never sets the separate Tamed flag checked in `Battles/Battle.cs:8474`.
+- [Shared calculations](../../scripts/foe_formulas.gd) use the species growth curve for enemy attributes. Beastmasters and Beastlords with Ensnare get the specialist Beast Lore formula. Vale caps the ordinary CHA term at 1% before the health adjustment, including when enemy CHA truncates to zero. Other travelers use `min(0.01, 0.005 × traveler CHA / enemy CHA) × (1 − min(0.5, remaining HP fraction))`. Entrap divides target CHA by ten, truncating. Tame grants a three-turn stun. Its source handler never sets the separate Tamed flag checked in `Battles/Battle.cs:8474`.
 - [Physical attacks](../../scripts/foe_physical.gd) and [damage spells](../../scripts/foe_spells.gd) preserve intermediate truncation and branch-specific behavior. Missing school affixes, faith, equipment level and weapon hit default to zero. Weapon damage defaults to 5 to cancel the FOE base offset. Fighting gloves count as weapons while unarmed. Regular attacks use the apprentice base until level 10. The active Magic pet's INT and matching element apply where the spell handler uses them.
 - [Healing and status effects](../../scripts/foe_effects.gd) store full multipliers and tick counts. The code uses calculated Poison Cloud damage in place of the source's numeric caster ID. Strengthen retains the source's 1× cap. Greater Healing Force uses the named handler among the duplicate registrations. Rolls use Vale's RNG with conventional 0% and 100% endpoints.
 - [Battle resolution](../../scripts/combat.gd) uses Vale's two ranks, selected target first and the existing local party. Travelers face the front row. Companion targets one selected pet. Friendly healing and revival use the supported traveler seats. PvP, scaled encounter profiles and equipment durability remain outside these rules.

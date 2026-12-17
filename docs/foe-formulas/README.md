@@ -10,7 +10,7 @@ See [the Vale implementation](vale.md), [progression and XP settings](vale-progr
 
 | Question | Finding | Where to look |
 |---|---|---|
-| How are enemies generated? | Each species has six growth rates. Ordinary encounters apply a second HP multiplier from level 81. | [Enemy stats, levels and Vale balance](enemies.md) |
+| How are enemies generated? | Each species has six growth rates. Vale increases ordinary HP after level 3 and smooths FOE’s level 81 jump. | [Enemy stats, levels and Vale balance](enemies.md) |
 | How much MP does an action spend? | Fireball 15, Blizzard 35. Breaking Fist lists 10 and spends 20 on success. Map Recovery checks for 10 but deducts 20 or 30. | [MP, skill XP and conditions](skills.md) · [Action table](skills.csv) |
 | What is the spell formula? | Each handler sets its own base expression, then applies further modifiers. Fireball and Blizzard both add a fixed 10% at the apparent random variation step. | [76 player battle spells](spell-formulas.csv) · [Shared combat calculations](combat.md) |
 | How do critical hits work? | Critical Hit spends 50 MP and adds 5,000 to positive damage passing through the outgoing-effect helper. Scaled attacks separately roll `min(cap, base + LUK / divisor)`. | [Combat](combat.md) · [19 saved profiles and two fallbacks](crit-profiles.csv) |

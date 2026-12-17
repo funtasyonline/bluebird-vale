@@ -231,7 +231,7 @@ func _render(key: String) -> void:
 		if key == "book" and inspected_pet not in profile.roster:
 			inspected_pet = profile.pet if profile.pet in profile.roster else profile.roster[0]
 		# Keep the roster beside the detail sheet, clear of Inventory at 800×600.
-		f.size = Vector2(514 if _expanded[key] else 254,322)
+		f.size = Vector2(514 if _expanded[key] else 254,348 if key == "book" else 322)
 		f.position.y = minf(f.position.y, size.y - f.size.y - 110)
 	f.position = f.position.clamp(Vector2.ZERO, size - f.size)
 	S.titlebar(f, caption, _close.bind(key))
@@ -251,8 +251,30 @@ func _render(key: String) -> void:
 			)
 		"book", "collection":
 			_pet_list(f, key)
+			if key == "book" and not profile.roster.is_empty():
+				var upkeep := S.label(f,Rect2(8,316,f.size.x-16,24),"",12,S.GOLD,true)
+				upkeep.name = "PetUpkeep"
+				upkeep.mouse_filter = Control.MOUSE_FILTER_PASS
+				refresh_pet_upkeep()
 			for button in f.find_children("*","Button",true,false):
 				button.focus_mode = FOCUS_ALL
+
+func refresh_pet_upkeep() -> void:
+	if not windows.has("book"): return
+	var line: Label = windows.book.get_node_or_null("PetUpkeep")
+	if not line: return
+	var plan := profile.pet_upkeep()
+	var cost: int = plan.active_mp + plan.reserve_mp
+	var share := roundi(100 * Combat.Rewards.hero_xp_share(plan.active.size()))
+	line.text = "MP/hour  +%d  −%d    ·    Hero XP %d%%" % [plan.mp_recovery,cost,share]
+	if _expanded.book:
+		line.text = "MP/hour  +%d recovery  −%d upkeep  (%d MP active, %d MP resting)  ·  Hero XP %d%%" % [
+			plan.mp_recovery,cost,plan.active_mp,plan.reserve_mp,share]
+	line.add_theme_color_override("font_color",Color("#ffb591") if cost > plan.mp_recovery else S.GOLD)
+	line.tooltip_text = "Each field hour (60 seconds), recover up to %d MP before paying upkeep.\n" % plan.mp_recovery
+	line.tooltip_text += "Active pets eat first at 1 MP per %d levels each (%d MP total).\n" % [Data.ACTIVE_LEVELS_PER_MP,plan.active_mp]
+	line.tooltip_text += "Resting pets share 1 MP per %d combined levels, up to %d MP (%d MP total).\n" % [Data.REST_LEVELS_PER_MP,Data.REST_MP_CAP,plan.reserve_mp]
+	line.tooltip_text += "You keep %d%% of enemy XP before bonuses. Only active pets earn battle XP." % share
 
 func _status(f: Panel) -> void:
 	var above := S.plate(f, Rect2(8,30,230,84), "inset")
@@ -333,7 +355,7 @@ func _closeup(id:String,key:String) -> void:
 
 func _compare(key: String) -> void:
 	var f: Panel = windows[key]
-	f.size.x = 514
+	f.size = Vector2(514,322)
 	f.position.x = minf(f.position.x,size.x-f.size.x)
 	_clear(f)
 	S.titlebar(f,TITLES[key],_close.bind(key))

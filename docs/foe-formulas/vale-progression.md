@@ -6,14 +6,14 @@ Edit the existing `[progression]` section of [project.godot](../../project.godot
 
 ```ini
 [progression]
-character_xp_multiplier=7.0
-skill_xp_multiplier=7.0
-battle_coin_multiplier=7.0
+character_xp_multiplier=5.0
+skill_xp_multiplier=5.0
+battle_coin_multiplier=5.0
 quest_xp_multiplier=1.0
-pet_xp_multiplier=7.0
+pet_xp_multiplier=5.0
 ```
 
-Character, skill, pet and coin multipliers come from the FOE SQL server settings at lines 94578–94587 of the full dump. Quest and work XP remain independent.
+Vale sets the four battle rewards to 5×. The original FOE settings at lines 94578–94587 of the full dump used 7×. Quest and work XP remain independent.
 
 - Use `1.0` for the base award, `0.5` for half or `0.0` to disable a reward. Negative, nonnumeric, nonfinite or above-one-million rates fall back to the corresponding default.
 - Character XP affects battles only. Quest XP, school XP, pet XP and battle coins are independent. Setting pet XP to zero still allows Bond gains. Setting character XP to zero also disables the flat victory bonus.
@@ -25,14 +25,14 @@ These are Vale balance settings in [project.godot](../../project.godot). They ap
 
 | Section | Key | Default | Effect |
 | --- | --- | ---: | --- |
-| encounters | outdoor_percent | 20 | Count one fifth of each step in wild grass |
+| encounters | outdoor_percent | 10 | Count one tenth of each step in wild grass |
 | encounters | dungeon_percent | 100 | Count the full distance in dungeon passages |
 | loot | material_chance | 0.20 | 20% chance for one ordinary material |
 | loot | regional_chance | 0.05 | 5% chance for one extra Gion ingredient |
 | loot | equipment_multiplier | 0.25 | Multiply the defeated species’ accessory chance by 0.25 |
 | loot | herb_chance | 0.05 | 5% base chance for an extra herb when another item drops and the traveler has at least 8 LUK or the collector knows Looting |
 
-**Settings** changes the two encounter percentages for the current traveler. Each ranges from 0 to 200. Reset clears that override, so the traveler uses the project value again. Existing saves with no override use the same defaults. The party leader controls walking encounters. The original outdoor distances are 135–215 world units on entry and 164–258 after a battle. At 20% these become 675–1,075 and 820–1,290. The dungeon base distance is 680–980. Charms and active cart equipment modify the distance counted. Setting either percentage to zero pauses that counter and keeps tracked hunts available.
+**Settings** changes the two encounter percentages for the current traveler. Each ranges from 0 to 200. Reset clears that override, so the traveler uses the project value again. Existing saves with no override use the same defaults. The party leader controls walking encounters. The original outdoor distances are 135–215 world units on entry and 164–258 after a battle. At 10% these become 1,350–2,150 and 1,640–2,580. The dungeon base distance is 680–980. Charms and active cart equipment modify the distance counted. Setting either percentage to zero pauses that counter and keeps tracked hunts available.
 
 [Item rolls](../../scripts/loot.gd) happen once per cleared pack in each eligible category. Only defeated enemies count. Each ordinary material or accessory roll selects one eligible defeat uniformly. The equipment setting gives an effective chance of 0.25–3.75% depending on species. Looting can increase the herb chance. Set an optional category to zero to disable it.
 
@@ -90,7 +90,9 @@ Vale sells regular and advanced dolls at FOE template prices in stacks of ten us
 
 [Battle rewards](../../scripts/foe_rewards.gd) use enemy level, species CON ratio, the bonus above level 90, level difference and equipped pets. The character award caps are 15,000,000 per enemy and 1,500,000 per battle. Add five once before the battle cap. Coins use a separate roll, the local party share and the best eligible collector. Local party members count as sharing one client. Gear can increase combat XP and coin awards. The configurable encounter and item rates remain independent.
 
-At the default rates a level 1 traveler with one equipped pet defeating a level 1 Wood Rat receives `floor(51 × 7 × 0.9) + 5 = 326` XP. A fresh traveler spends 80 XP to reach level 2 and keeps 246 of 400 XP.
+At the default rates a level 1 traveler with one equipped pet defeating a level 1 Wood Rat receives `floor(51 × 5 × 0.9) + 5 = 234` XP. A fresh traveler spends 80 XP to reach level 2 and keeps 154 of 400 XP.
+
+Fortuna adds a single bonus to the final coin share for a pack. The collector earns 5% plus one percentage point per effective Collecting rank, capped at 50%. Each ally earns a third of that percentage on their own share. Round the bonus down to whole coins. For example, at rank 25 a 200-coin share earns 60 extra coins for the collector or 20 for an ally.
 
 Fleeing enemies give half character and pet XP and full coins. Captured enemies give no individual XP or coins. Each eligible recipient still gets the five-point victory award when its XP rate is enabled. [See pet progression](vale-pets.md) for the final-slot check, pet level penalty, training and support. Escape and defeat pay no battle rewards.
 
@@ -98,7 +100,7 @@ Fleeing enemies give half character and pet XP and full coins. Captured enemies 
 
 The [25 schools](../../scripts/foe_mastery.gd) start at rank 1 on new travelers. The class book shows each ability's required school rank or traveler level and the relevant school's current rank and XP. Training one school affects the abilities sharing it. Leveling the traveler alone leaves school ranks unchanged.
 
-Eligible combat actions accumulate training through the fight. A win or successful clear by sealing pays it once. Field casts and Test All Skills give no school XP. For example, an 8 MP Timber Strike contributes 3 Element Control XP before the multiplier, even if it misses. At 7× this grants 21 XP. From rank 1 the first three thresholds cost 5, 6 and 7, leaving rank 4 with 3 of 9 XP. Vale's Mage variants of Tunneling and Combustion train Element Control. FOE registers those spells only for Divine Guardianship.
+Eligible combat actions accumulate training through the fight. A win or successful clear by sealing pays it once. Field casts and Test All Skills give no school XP. For example, an 8 MP Timber Strike contributes 3 Element Control XP before the multiplier, even if it misses. At 5× this grants 15 XP. From rank 1 the first two thresholds cost 5 and 6, leaving rank 3 with 4 of 7 XP. Vale's Mage variants of Tunneling and Combustion train Element Control. FOE registers those spells only for Divine Guardianship.
 
 ## Loading earlier saves
 

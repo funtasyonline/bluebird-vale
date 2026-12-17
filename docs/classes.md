@@ -2,7 +2,7 @@
 
 ## Testing all skills
 
-**Test all skills** starts **On** at server selection in this build. Sign in to a local account, then choose **SnowWhite** and create or continue a traveler. All 180 entries across 23 classes are available at level one, including quest techniques. Browsing leaves your class unchanged. Passives apply automatically.
+**Test all skills** starts **Off**. To try every class, sign in to a local account, turn it **On** at server selection, then choose **SnowWhite** and create or continue a traveler. All 180 entries across 23 classes are available at level one, including quest techniques. Browsing leaves your class unchanged. Passives apply automatically.
 
 1. Press **Ctrl+X** in the field. Select **Diviner → Mage** and drag **Fireball** or **Blizzard** to a traveler slot at the bottom right. You can also click an empty slot and search **Class skills** by skill or class name.
 2. In Gion or Bluebird Village, select **Diviner → Acolyte of Dark → Dark Ritual → Use in field** to start a battle. Use keys **1–8** or search the **Skill** and **Spell** menus. Choose a target and give your pet an order. There is no turn timer in test mode.
@@ -33,7 +33,7 @@ Open **Ctrl+X** in the field. Select a class on the left to see its skills on th
 
 Every class can use an inventory capsule after hatching the starter egg. [Capsule levels](https://wmomusic.org/fl1/Ironwolves2020/Guides/oldbeastmasterguide.php) set the highest eligible pet level at 20, 40 and 60. Any class can call and train pets. Beastmaster and Beastlord retain their taming skills and optional quest.
 
-Leave one eligible creature alive. Select **F9** and hover over the target for a preview. At equal CHA and half HP, a Beastmaster with the minimum Beast Lore factor has a 30% chance, compared with 0.25% for an ordinary traveler. Entrap lowers the target’s CHA. Tame stuns it for three turns. Choose Defend for the pet to avoid an attack if the attempt fails. A successful catch consumes one capsule and keeps the wild level. Use **P → Skills** to find the [pet teacher](foe-formulas/vale-pets.md#pet-teachers) and the level your pet needs for each lesson.
+Leave one eligible creature alive. Select **F9** and hover over the target for a preview. At equal CHA and half HP, a Beastmaster with the minimum Beast Lore factor has a 30% chance, compared with 0.25% for an ordinary traveler. Ensnare is the Beastmaster passive that activates the Beast Lore formula. Beastlords retain it. Entrap reduces the target’s CHA by 90% for the capture roll. Tame stuns the target for three turns. Ordinary classes stay at or below 0.5% at half or full HP and below 1% even at 1 HP, including after Entrap. Choose Defend for the pet to avoid an attack if the attempt fails. A successful catch consumes one capsule and keeps the wild level. Use **P → Skills** to find the [pet teacher](foe-formulas/vale-pets.md#pet-teachers) and the level your pet needs for each lesson.
 
 ## Using a technique
 
