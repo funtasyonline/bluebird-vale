@@ -99,7 +99,7 @@ func refresh() -> void:
 		confirming = false
 	var title := "%s   ·   Lv. %d" % [profile.current_class(),profile.level]
 	if profile.testing_skills(): title = "Test mode   ·   "+profile.current_class()
-	S.label(self,Rect2(238,0,260,24),title,14,S.GOLD,true,true)
+	S.label(self,Rect2(200,0,298,24),title,14,S.INK,true,true)
 	_paths(by_class)
 	_skills(by_class[selected_class])
 

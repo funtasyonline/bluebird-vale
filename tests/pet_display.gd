@@ -110,7 +110,7 @@ func run() -> void:
 			for i in 3: check(book.has_node("PetCloseup/PetSkill%d"%i),"Close-up skill well %d"%i)
 			await tap(KEY_ESCAPE)
 			check(not book.has_node("PetCloseup") and panels.inspected_pet==first,"Escape preserves selection")
-			await click_control(book.find_child("Inspect_"+first,true,false).get_parent().get_node("Role_magic"))
+			await click_control(book.find_child("Inspect_"+first,true,false).get_parent().get_node("Functions_"+first))
 			check(panels.showing_functions,"Functions open at %s %s" % [pixels,density])
 			if density == "Balanced" and pixels.x == 1600: await shot("functions-1600")
 			panels._inspect_pet(first,"book")

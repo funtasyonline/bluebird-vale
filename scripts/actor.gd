@@ -74,6 +74,7 @@ var _gesture := ""
 var _gesture_time := 0.0
 var _bubble: TextureRect
 static var _outline: ShaderMaterial
+static var _pet_outline: ShaderMaterial
 static var _shade: ShaderMaterial
 static var _contact: GradientTexture2D
 
@@ -104,24 +105,32 @@ func _stage() -> void:
 	if not _outline:
 		_outline = _ink("""
 			varying vec4 tint;
+			uniform float detail = 0.0;
 			void vertex(){ tint = COLOR; }
 			void fragment() {
 				vec2 step_uv = fwidth(UV);
 				vec2 d = max(TEXTURE_PIXEL_SIZE * .86, step_uv * .84);
 				vec4 p = texture(TEXTURE, UV);
-				float rim = texture(TEXTURE, UV + vec2(d.x, 0.0)).a + texture(TEXTURE, UV - vec2(d.x, 0.0)).a
-					+ texture(TEXTURE, UV + vec2(0.0, d.y)).a + texture(TEXTURE, UV - vec2(0.0, d.y)).a;
+				vec4 neighbors = texture(TEXTURE, UV + vec2(d.x, 0.0)) + texture(TEXTURE, UV - vec2(d.x, 0.0))
+					+ texture(TEXTURE, UV + vec2(0.0, d.y)) + texture(TEXTURE, UV - vec2(0.0, d.y));
+				float rim = neighbors.a;
 				// A small coverage filter keeps fine hair and ribbons from
 				// flickering when a high-resolution portrait is reduced.
 				vec2 tap = step_uv * .24;
 				vec4 samples = texture(TEXTURE,UV + tap) + texture(TEXTURE,UV - tap)
 					+ texture(TEXTURE,UV + vec2(tap.x,-tap.y)) + texture(TEXTURE,UV + vec2(-tap.x,tap.y));
 				p = mix(p,samples*.25,.62);
+				// Preserve the eye and fur detail of small companions at field
+				// scale. Only sharpen inside the body, never across its outline.
+				vec3 contrast = clamp(p.rgb-neighbors.rgb*.25,vec3(-.17),vec3(.17));
+				p.rgb += detail * contrast * smoothstep(3.7,4.,rim);
 				float a = p.a + (1.0-p.a) * min(0.96, rim * 0.57);
 				vec3 border = vec3(.136,.074,.114);
 				COLOR = vec4(mix(border,p.rgb,smoothstep(.13,.92,p.a)), a) * tint;
 			}
 		""")
+		_pet_outline = _outline.duplicate()
+		_pet_outline.set_shader_parameter("detail",.34)
 		# Both gradients share a quad. A dense pool under the feet fades into
 		# the broader shadow thrown away from the key light.
 		_shade = _ink("""
@@ -171,12 +180,13 @@ func _resize_portrait() -> void:
 		var screen_height := get_viewport().get_window().size.y
 		var target := maxf(_height/118.,screen_height/850.)
 		samples = clampf(ceilf(target*2.)*.5,1.5,3.)
-	elif animal and (_height>68. or big):
+	elif animal:
 		# Keep small species as sharp as the taller player on trading cards.
 		# The shortest models use the least of the orthographic frame.
 		var pet_size: float=HEIGHTS[model]
 		var scale_factor:=maxf(1.,get_viewport().get_window().size.y/900.)
 		samples=clampf(ceilf(_height*scale_factor*FRUSTUM*3.4/(288.*pet_size))*.5,1.5,3.)
+	art.material = _pet_outline if animal else _outline
 	portrait.msaa_3d = Viewport.MSAA_4X if player or (animal and samples>1.) else Viewport.MSAA_2X
 	portrait.size = Vector2i(roundi(width*samples),roundi(288*samples))
 	# Lift the crop for taller silhouettes, including a geared elf's plume.
@@ -245,6 +255,8 @@ func setup(key: String, height: float, dye: int = -1, p = null, calling := "") -
 	var equipment: Dictionary = {}
 	var dyes := {}
 	var magic := ""
+	if persona=="witch":
+		suit=Figure.EARTH_ROBE if key=="elf" else Figure.FIRE_ROBE if dye==0 else Figure.MOORE_ROBE
 	if p != null:
 		if p.suit_color.a > 0:
 			suit = p.suit_color
@@ -351,7 +363,8 @@ func _process(delta: float) -> void:
 	_age += delta
 	var blending := _walk_progress != float(walk) or (walk and _run_progress != float(running))
 	_run_progress = move_toward(_run_progress,float(running),delta/.18) if walk else float(running)
-	_walk_progress = move_toward(_walk_progress, float(walk), delta / WALK_BLEND_SECONDS) if figure.traveler else float(walk)
+	var pet := figure.local_pet != null or model in Figure.PETS
+	_walk_progress = move_toward(_walk_progress, float(walk), delta / WALK_BLEND_SECONDS) if figure.traveler or pet else float(walk)
 	if _walk_progress > 0.0:
 		var rate := lerpf(10.65,16.8,_run_progress)
 		if figure.traveler:
@@ -368,6 +381,9 @@ func _process(delta: float) -> void:
 	if figure.local_pet and not walk and not changing: fps=24. if preview else 16.
 	if figure.traveler and not work_motion:
 		fps = 30.0 if walk or changing else 15.0
+	# Running pets used to advance by up to a third of a step between
+	# adjacent rendered frames. Keep their poses in sync with the player.
+	if walk and (figure.traveler or pet): fps=60.
 	var frame := floori((_age + phase) * fps)
 	if frame == _frame and facing == _heading and not blending and not changing:
 		return

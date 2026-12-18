@@ -23,6 +23,9 @@ const SAGE := Color("#48834c")
 const ROSE := Color("#d55672")
 const SILVER := Color("#c5d6d8")
 const EMERALD := Color("#30bfaa")
+const EARTH_ROBE := Color("24764f")
+const FIRE_ROBE := Color("ba352c")
+const MOORE_ROBE := Color("5d398d")
 
 var kind: String
 var role: String
@@ -43,6 +46,8 @@ var carry_hand := 0
 var off_hand := -1
 var holds_book := false
 var robe_hem: MeshInstance3D
+var skirt: Node3D
+var _hem_materials: Array[ShaderMaterial] = []
 var mantle: Node3D
 var pouch: Node3D
 var is_rowan := false
@@ -78,10 +83,14 @@ func build(id: String, coat: Color, hair: Color, skin: Color, look: int, feminin
 	var armour: bool = equipment.get("chest") == "armour"
 	long_skirt = role in ["head", "guide","witch","nurse"] or (role == "resident" and not dwarf)
 	match role:
-		"witch","nurse":
+		"witch":
 			feminine=true
-			coat=Color("5d398d") if role=="witch" else Color("f1fffa")
-			hair=Color("462854") if role=="witch" else Color("70343e")
+			hair=Color("a74f2e") if coat==EARTH_ROBE else Color("ffd891") if coat==FIRE_ROBE else Color("462854")
+			if coat==EARTH_ROBE: look=1
+		"nurse":
+			feminine=true
+			coat=Color("f1fffa")
+			hair=Color("70343e")
 		"head":
 			coat = SAGE
 			hair = Color("#e2dace")
@@ -141,16 +150,17 @@ func _leg(side: int) -> void:
 
 func _outfit(coat: Color, armour: bool) -> void:
 	# Simple straight layers give the small silhouette distinct cloth edges.
-	var shirt := IVORY if role != "head" else coat
+	var sage:=role=="witch" and coat!=MOORE_ROBE
+	var shirt := coat if role=="head" or sage else IVORY
 	taper(chest, Vector3(0, 0.259, 0), Vector3(0.645, 0.58, 0.43), 0.53, 0.399, shirt)
 	oval(chest, 0, 0.485, 0, 0.70, 0.30, 0.45, shirt)
 	taper(chest, Vector3(0, 0.61, 0.01), Vector3(0.385, 0.22, 0.36), 0.38, 0.54, coat)
 	if long_skirt:
-		var trim := BRASS if role == "head" else IVORY
+		var trim := BRASS if role=="head" or sage else IVORY
 		taper(chest, Vector3(0, -0.38, 0), Vector3(0.9, 1.02, 0.74), 0.29, 0.548, coat)
 		taper(chest, Vector3(0, -0.866, 0), Vector3(1, 0.05, 0.83), 0.49, 0.50, trim)
 		taper(chest, Vector3(0, -0.901, 0), Vector3(0.958, 0.061, 0.78), 0.49, 0.5, coat.darkened(0.3))
-		if role == "head":
+		if role=="head" or sage:
 			for side in [-1, 1]:
 				stripe(chest, Vector3(side * 0.16, 0, 0.17), Vector3(side * 0.29, -0.87, 0.35), 0.045, GOLD)
 			for n in range(3):
@@ -204,7 +214,7 @@ func _arm(side: int, skin: Color, coat: Color, armour: bool, job: String, ring: 
 	var arm := joint(chest, Vector3(0.334 * side, 0.481, 0))
 	arms.append(arm)
 	var cuff := coat if long_skirt else LEATHER
-	var sleeve := coat if role in ["guide", "head"] else IVORY
+	var sleeve := coat if role in ["guide", "head"] or (role=="witch" and coat!=MOORE_ROBE) else IVORY
 	oval(arm, 0, -0.117, 0, 0.257, 0.425, 0.283, sleeve)
 	taper(arm, Vector3(0, -0.232, 0), Vector3(0.24, 0.089, 0.265), 0.52, 0.45, sleeve.darkened(0.18))
 	if armour:
@@ -355,15 +365,30 @@ func _hair(hair: Color, look: int, feminine: bool) -> void:
 
 func _headwear(coat: Color) -> void:
 	if role=="witch":
+		var earth:=coat==EARTH_ROBE
+		var fire:=coat==FIRE_ROBE
 		var cap := joint(head,Vector3(0,.49,-.02))
-		cap.rotation.z=.12
-		taper(cap,Vector3.ZERO,Vector3(1.35,.072,1.24),.48,.50,Color("392858"))
+		cap.rotation.z=-.13 if earth else .12
+		if earth: cap.scale=Vector3(1.08,.79,1.)
+		if fire: cap.scale=Vector3(.90,.86,.96)
+		var underside:=coat.darkened(.41) if earth or fire else Color("392858")
+		var ribbon:=Color("bc792e") if earth else Color("6d202c") if fire else Color("c35350")
+		var stone:=Color("bff650") if earth else Color("ff9b1a") if fire else Color("64ffe4")
+		taper(cap,Vector3.ZERO,Vector3(1.35,.072,1.24),.48,.50,underside)
 		taper(cap,Vector3(0,.034,0),Vector3(1.36,.022,1.24),.48,.48,GOLD)
 		taper(cap,Vector3(0,.31,0),Vector3(.96,.59,.87),.14,.5,coat)
 		taper(cap,Vector3(.056,.68,0),Vector3(.9,.27,.82),.01,.16,coat).rotation.z=-.46
-		taper(cap,Vector3(0,.132,0),Vector3(.90,.106,.84),.42,.5,Color("c35350"))
+		taper(cap,Vector3(0,.132,0),Vector3(.90,.106,.84),.42,.5,ribbon)
 		oval(cap,0,.13,.39,.17,.17,.08,GOLD)
-		oval(cap,0,.13,.434,.10,.11,.043,Color("64ffe4"))
+		oval(cap,0,.13,.434,.10,.11,.043,stone)
+		if earth:
+			for i in 3:
+				oval(cap,-.31-i*.054,.39-i*.084,.23,.128,.38,.079,Color("91cc52").darkened(.16*i)).rotation.z=.28+.51*i
+			oval(cap,-.258,.19,.32,.162,.16,.118,GOLD)
+		elif fire:
+			for i in 3:
+				taper(cap,Vector3(.28+i*.048,.39-i*.078,.208),Vector3(.148,.45-i*.055,.11),.01,.54,Color("ffbd31").lerp(Color("f5531a"),i*.49)).rotation.z=-.18-i*.39
+			oval(cap,.239,.185,.313,.15,.164,.113,GOLD)
 	if role=="nurse":
 		taper(head,Vector3(0,.53,.025),Vector3(.89,.32,.76),.42,.5,IVORY)
 		taper(head,Vector3(0,.46,.025),Vector3(.9,.068,.79),.49,.5,Color("348681"))
@@ -437,6 +462,17 @@ func _traveler(coat: Color, hair: Color, skin: Color, look: int, feminine: bool,
 		elbows.append(arm.get_node("Elbow" + side))
 	Gear.apply(self,equipment,job,dyes)
 	Models.tailor(self,look_data,coat,skin,equipment,hair)
+	# Only the hem needs animation. Do not reserve renderer instance slots
+	# on every mesh in a crowded village. Isolate the imported swatches
+	# from other travelers. Tailored panels already have their own dyes.
+	if robe_hem:
+		for i in robe_hem.mesh.get_surface_count():
+			var paint:=robe_hem.get_surface_override_material(i).duplicate() as ShaderMaterial
+			robe_hem.set_surface_override_material(i,paint)
+			_hem_materials.append(paint)
+	elif skirt:
+		for panel:MeshInstance3D in skirt.get_children():
+			_hem_materials.append(panel.get_surface_override_material(0))
 
 func _pet() -> void:
 	body = _model(PETS[kind])
@@ -452,8 +488,9 @@ func _pet() -> void:
 		legs.append(body.get_node("Leg%d" % i))
 
 func pose(stride: float, walking: bool, time: float, hit: float, walk_progress := float(walking), run := 0.) -> void:
+	var travel:=smoothstep(0.,1.,walk_progress)
 	if local_pet:
-		local_pet.pose(stride,walking,time,hit,run if walking else 0.)
+		local_pet.pose(stride,walking,time,hit,run,travel)
 		return
 	if traveler:
 		var blink_time := fmod(time + 0.55, 4.17)
@@ -461,33 +498,33 @@ func pose(stride: float, walking: bool, time: float, hit: float, walk_progress :
 		eyes.scale.y = lerpf(1.0, 0.106, blink)
 		if painted_face:
 			painted_face.set_shader_parameter("blink", blink)
-		_traveler_pose(stride, smoothstep(0.0, 1.0, walk_progress), time, hit, run)
+		_traveler_pose(stride, travel, time, hit, run)
 		return
 	var eyelid:=fposmod(time+.55,4.17)
 	eyes.scale.y=1.-.894*smoothstep(0.,.069,eyelid)*(1.-smoothstep(.114,.225,eyelid))
 	if kind == "slime":
-		var bounce := maxf(0, sin(stride)) if walking else pow(maxf(0, sin(time * 2.18)), 4.0) * 0.32
-		var squash := maxf(0, -sin(stride)) if walking else sin(time * 3.3) * 0.31
+		var bounce := lerpf(pow(maxf(0, sin(time * 2.18)), 4.0) * 0.32,maxf(0.,sin(stride)),travel)
+		var squash := lerpf(sin(time * 3.3) * 0.31,maxf(0.,-sin(stride)),travel)
 		var stretch := 0.103 * bounce - 0.148 * squash - 0.23 * absf(hit)
 		body.scale = Vector3(1 - stretch * 0.6, 1 + stretch, 1 - stretch * 0.6)
-		body.position.y = bounce * (.24+.18*run*float(walking))
-		body.rotation.x = .15*run*sin(stride-.6) if walking else 0.
+		body.position.y = bounce * (.24+.18*run*travel)
+		body.rotation.x = .15*run*travel*sin(stride-.6)
 		body.position.z = hit * 0.193
 	elif kind in ["fox", "hare"]:
-		_pet_pose(stride, walking, time, hit, run if walking else 0.)
+		_pet_pose(stride, travel, time, hit, run*travel)
 	else:
 		_villager_pose(stride, walking, time, hit)
 
-func _pet_pose(stride: float, walking: bool, time: float, hit: float, run: float) -> void:
+func _pet_pose(stride: float, travel: float, time: float, hit: float, run: float) -> void:
 	var fox := kind == "fox"
-	var wave := sin(stride) if walking else 0.0
-	var hop := maxf(0.0, wave) if walking else 0.47 * pow(maxf(0.0, sin(time * 2.02)), 8.0)
+	var wave := sin(stride)*travel
+	var hop := maxf(0.0,wave)+(1.-travel)*.47*pow(maxf(0.,sin(time*2.02)),8.)
 	body.position.y = absf(wave) * 0.091 if fox else hop * 0.274 + maxf(0.0, -wave) * 0.104
 	body.position.y += run*hop*(.149 if fox else .13)
 	chest.position.y = 0.523 + sin(time * 3.16) * 0.019
 	body.position.z = hit * 0.155
 	chest.rotation.x = (wave * 0.132 if not fox else 0.0) + hit * 0.32 + run*.18*cos(stride)
-	head.rotation.y = 0.21 * sin(time * 1.84) - .075 if not walking else 0.0
+	head.rotation.y = (0.21 * sin(time * 1.84) - .075)*(1.-travel)
 	head.rotation.x = (-.11 if fox else -.065) + .088 * sin(time * 2.915) + hit * .33
 	tail.rotation.x = -0.91 + 0.147 * sin(time * 4.27) + run*(.38+.22*sin(stride-.48))
 	tail.rotation.z = sin(time * 4.01) * (0.557-.32*run) + 0.19 + .18*wave
@@ -499,13 +536,13 @@ func _pet_pose(stride: float, walking: bool, time: float, hit: float, run: float
 		var direction := (1 if i in [0, 3] else -1) if fox else (-1 if i < 2 else 1)
 		# Change from a diagonal trot to a bound with staggered landing.
 		var phase := stride + (0. if i<2 else PI) + .27*(i%2)
-		var extension := lerpf(direction*wave*.53,sin(phase)*.84,run)
-		var lift := lerpf(maxf(0.,direction*cos(stride))*.118,maxf(0.,cos(phase))*.196,run)
+		var extension := lerpf(direction*wave*.53,sin(phase)*.84*travel,run)
+		var lift := travel*lerpf(maxf(0.,direction*cos(stride))*.118,maxf(0.,cos(phase))*.196,run)
 		legs[i].rotation.x = -extension
 		legs[i].position.y = .483
-		if walking:
+		if travel>0.:
 			var foot := body.transform*(legs[i].transform*Vector3(0,-.483,.08))
-			legs[i].position.y += lift + run*hop*.09 - foot.y
+			legs[i].position.y += lift + run*hop*.09 - foot.y*travel
 
 func _place_foot(i: int, offset: Vector3, pitch: float, yaw: float) -> void:
 	var thigh := -knees[i].position.y
@@ -548,10 +585,15 @@ func _traveler_pose(stride: float, walk: float, time: float, hit: float, run: fl
 		mantle.rotation=Vector3(.38+.038*breath+.116*walk+.154*sprint+.062*walk*sin(2.*stride-.6),-.09*wave,.034*wave)
 		pouch.rotation.x=-.13-.053*walk*(1.+cos(2.*stride-.42))
 		pouch.rotation.z=-.09+.1*wave
-	if robe_hem:
-		robe_hem.rotation.x = -chest.rotation.x * 0.88
-		robe_hem.rotation.y = -chest.rotation.y * 0.82
-		robe_hem.rotation.z = -chest.rotation.z * 0.85
+	if robe_hem or skirt:
+		# The torso leans over the belt while the hem hangs from the hips.
+		# Counter the upper body's twist so the hem leads with the knee.
+		var hem:Node3D=robe_hem if robe_hem else skirt
+		hem.basis=chest.basis.transposed()*Basis.from_euler(Vector3(-.036*walk,-.097*wave,0.))
+		var flare:=.12*walk+.22*sprint
+		if robe_hem and not long_skirt: flare+=.145*sprint
+		for paint in _hem_materials:
+			paint.set_shader_parameter("hem_flare",flare)
 	var arm_swing := sin(stride - 0.19) * walk
 	for i in 2:
 		var side := i * 2 - 1
@@ -566,13 +608,23 @@ func _traveler_pose(stride: float, walk: float, time: float, hit: float, run: fl
 		if sprint>0.:
 			var phase := passing*side
 			var airborne := smoothstep(-.55,.85,phase)
-			var rise := .18*smoothstep(-.52,.22,phase)+airborne*(.185-.124*side*wave)
-			offset.z += sprint*(side*(.496*wave-.405*travel)-.103*airborne)
+			# Draw the heel under the seat on recovery, then reach forward
+			# below the hem rather than lifting the knee through the belt.
+			var draped:=robe_hem!=null or skirt!=null
+			var reach:=.399 if draped else .48
+			var rise := .092*smoothstep(-.52,.22,phase)+airborne*(.145-.095*side*wave)
+			if draped:
+				# Tuck the raised boot before it would cross the back seam.
+				offset.z+=sprint*.137*airborne*maxf(0.,-side*wave)
+				rise-=.019*airborne
+			else:
+				rise+=.058*airborne
+			offset.z += sprint*(side*(reach*wave-.405*travel)-.085*airborne-.04*lift)
 			offset.y += sprint*(rise-lift*(.129-.031*side*wave))
 			toe_roll=lerpf(toe_roll,airborne*(.53-.52*side*wave),sprint)
 		_place_foot(i, offset, toe_roll, (-0.64 if i == 0 else 0.36) * idle)
 		if robe_hem:
-			robe_hem.set_blend_shape_value(i, clampf(side * wave + 0.62 * lift, 0.0, 1.0))
+			robe_hem.set_blend_shape_value(i, clampf(side*wave+.69*lift,0.,1.)*(1.-.16*sprint))
 
 		var swing := side * arm_swing
 		var rest := sin(breath_phase - 0.64 + side * 0.24) * idle

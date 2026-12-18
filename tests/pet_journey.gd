@@ -118,7 +118,8 @@ func _train(p: Data) -> void:
 	book = game.hud.panels.windows.book
 	await shot("pet-growth")
 	await click_control(book.find_child("Inspect_"+starter,true,false).get_parent().get_node("Role_arms"))
-	await _click(book,"Arms")
+	check(not game.hud.panels.showing_functions,"Activate Arms without opening details")
+	await click_control(book.find_child("Functions_"+starter,true,false))
 	check(p.pet.is_empty() and p.active_pet("arms") == starter and p.pet_element("arms") == "Wood","Assign Arms to equipped weapon")
 	await shot("pet-functions")
 	await _click(book,"Arms")

@@ -46,9 +46,8 @@ const PINS := [
 	[151,460,"Southern Grassland","sign",86,34,388],
 	[31,19,"Northern Grassland","sign",86,10,30],
 	[444,442,"Frog Swamp","sign",86,94,373],
-	[73,53,"Teleporter","portal",208,16,48],
-	[432,16,"Nicholas Steppe","sign",86],
-	[26,169,"Lovely Skies","portal",172]
+	[73,53,"Bluebird Village","portal",228,16,48],
+	[432,16,"Nicholas Steppe","sign",86]
 ]
 const NOTES := [
 	"Ahmi is tending the sheep in the pasture to the west.",
@@ -256,6 +255,9 @@ static func build(a) -> void:
 			front=pin+Vector2(127,126)
 			a.points[key(number)].sign=front
 			a.points[key(number)].hit=Rect2(front-Vector2(44,102),Vector2(88,110))
+			a.crossings[key(number)]=Rect2(230,115,446,327)
+		elif number==20:
+			a.crossings[key(number)]=Rect2(1770,6005,382,300)
 		if building:
 			_front_garden(a,number,front,width)
 			_building(a,key(number),row[3],front,width,number in MIRRORED)
@@ -308,7 +310,7 @@ static func build(a) -> void:
 			if on_road(p/UNIT,3): continue
 			a._add("apple",p.x,p.y,rng.randf_range(188,225),Vector2(53,39),rng.randf()>.5)
 	# The second farmhouse is scenery on the reference legend. Give it a
-	# doorway without shifting the original 25 map numbers.
+	# doorway without shifting the original map numbers.
 	a._point("orchard_cottage","Orchard Cottage",COTTAGE,Vector2(264,262),COTTAGE_STEP-COTTAGE,"site")
 	_building(a,"orchard_cottage","farm",COTTAGE,336)
 	a._add("azalea",281*UNIT,186*UNIT,91)
@@ -322,7 +324,7 @@ static func build(a) -> void:
 				var v := Vector2(d+rng.randf_range(-3,3),rng.randf_range(7,18)-layer*12)
 				if i>=2: v.y=479-v.y+12
 				if i%2: v=Vector2(v.y,v.x)
-				if v.distance_to(Vector2(432,16))<22 or v.distance_to(Vector2(31,19))<21 or v.distance_to(Vector2(151,460))<25 or v.distance_to(Vector2(444,442))<20 or v.distance_to(Vector2(26,169))<21: continue
+				if v.distance_to(Vector2(432,16))<22 or v.distance_to(Vector2(31,19))<21 or v.distance_to(Vector2(151,460))<25 or v.distance_to(Vector2(444,442))<20: continue
 				if on_road(v,3): continue
 				a._add(["old_oak","fir","elm"][rng.randi_range(0,2)],v.x*UNIT,v.y*UNIT,rng.randf_range(240,308),Vector2.ZERO,i%2==0)
 

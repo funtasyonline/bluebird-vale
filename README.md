@@ -6,9 +6,9 @@
 
 Sign in over the illustrated kingdom map, choose a server and select a traveler at the castle. Compare [the 12 starters](docs/funtasy/training/travelers-front.webp) or [try Rowan and the Wayfarer kit](docs/cast/rowan/README.md#rowan-and-the-wayfarer-kit).
 
-**Jump straight into Gion** with [Play Gion.cmd](Play%20Gion.cmd) on Windows or open [Gion.tscn](scenes/Gion.tscn) in Godot 4.8 and press **F6**. This uses an isolated preview traveler. Press **Ctrl+N** to walk to a numbered pin or choose a destination from the map legend. [View all 25 landmarks](docs/funtasy/Gion-map.webp).
+**Jump straight into Gion** with [Play Gion.cmd](Play%20Gion.cmd) on Windows or open [Gion.tscn](scenes/Gion.tscn) in Godot 4.8 and press **F6**. This uses an isolated preview traveler. Press **Ctrl+N** to walk to a numbered pin or choose a destination from the map legend. [View all 24 landmarks](docs/funtasy/Gion-map.webp).
 
-**Visit the grasslands** from Gion. Take the northwest road at **#21** for [Northern Grassland](docs/funtasy/north-overview.png), or the south road at **#20** for [Southern Grassland](docs/funtasy/south-overview.png). Open the map and select the Earth Temple or Fire Temple to walk there. Follow the Gion sign in the southeast of the northern map or on the east edge of the southern map to return. Both areas are open for exploration without random encounters. Other regional roads and the Slime Maze remain closed.
+**Visit the grasslands** from Gion. Take the northwest road at **#21** for [Northern Grassland](docs/funtasy/north-overview.png), or the south road at **#20** for [Southern Grassland](docs/funtasy/south-overview.png). Walk through the entrance anywhere across the road. Hover over a minimap dot to see its destination. Select the Earth Temple or Fire Temple on the full map to walk inside. Angelica and Fulami offer [elemental lessons](docs/classes.md#earth-and-fire-temple-lessons) to Mages and Priests. Follow the Gion sign in the southeast of the northern map or on the east edge of the southern map to return. Both areas are open for exploration without random encounters. Other regional roads and the Slime Maze remain closed.
 
 A playable, offline Godot 4.8 prototype. Create a traveler, answer the village head, hatch a companion and step into Gion.
 
@@ -58,7 +58,7 @@ Each tier adds one more point to the item’s stat. Weapons and chest pieces cos
 
 Press **J** or click the book beside the objective to see active and completed quests. After Jeff opens Gion, speak to Mika for **Trouble in the Orchard**. Accept the quest, follow the objective to the Wood Rats, then report back to Mika. Taro offers companion quests and Lio needs silk for fishing nets.
 
-When the field reappears after a fight, review XP, coins, loot, quest progress and companion gains. Choose **Continue** to walk again. Open [Inventory](docs/funtasy/field/inventory-roster.webp) with **I** to find materials alongside equipment, supplies and crafted goods. Stackable goods fill slots in groups of 40. Each piece of gear gets its own slot, including duplicates. [See the quests and drop rules](project.md#milestone-2-quests-and-loot).
+When the field reappears after a fight, review XP, coins, loot, quest progress and companion gains. Names blink for anyone who leveled up. Look for the green messages in chat for details. Choose **Continue** to walk again. Open [Inventory](docs/funtasy/field/inventory-roster.webp) with **I** to find materials alongside equipment, supplies and crafted goods. Stackable goods fill slots in groups of 40. Each piece of gear gets its own slot, including duplicates. [See the quests and drop rules](project.md#milestone-2-quests-and-loot).
 
 Select an item in **Inventory** to see its **Base price**. A normal store pays that amount for one item, between 1 and 1,000 coins. Visit **Gion Store #9**, **Mark in Gion** or **Sora in Bluebird Village** to sell. Choose one item or the available stack and confirm the total.
 
@@ -78,7 +78,7 @@ The Beast Egg rolls once from Wood Rat, Metal Slug, Water Spider, Fire Beetle an
 
 ![Seven Gion companions and their elemental spells](docs/funtasy/gion-review/companions.png)
 
-**Inspect a pet** with the magnifier in Pets or by clicking a portrait in Collection. Drag horizontally to turn it. The arrow buttons turn it 45 degrees. Try **Walk** and **Strike** without leaving town. Only collected Gion pets have [a close-up view](docs/funtasy/gion-closeup.webp).
+**Inspect a pet** with the magnifier in Pets. Drag horizontally to turn it. The arrow buttons turn it 45 degrees. Try **Walk** and **Strike** without leaving town. Only collected Gion pets have [a close-up view](docs/funtasy/gion-closeup.webp).
 
 Press **Ctrl+X** to browse class paths. The skill book covers all 23 classes. Cast an active technique in the field or in battle to see it in motion. Select a passive in the book to preview its effect. [See the project notes](project.md#gion-companions-and-abilities) for training options and habitats.
 
@@ -122,7 +122,7 @@ Press **Ctrl+X** in the field to explore the [class paths and skills](docs/class
 
 At level 10, meet [Orin in Bluebird](docs/funtasy/training/guild.webp), just east of Town Center, and confirm a specialization. Advance again at 60. Your specialization determines which skills you keep. The three errands from Stein, Angie and Katz in Gion give a new traveler enough XP for the first choice.
 
-Press **F6** in battle to see your learned actions. [Drag a skill or spell](docs/funtasy/skill-drag.png) from the skill book or battle menu onto the bottom-right traveler bar to assign keys **1–8**. In **Attributes**, the second button opens Normal Skills, the third opens Magical Skills and the fourth swaps the front and back rows with your pet. Ordinary physical damage in both directions is 120% for two front rows, 80% for two back rows and 100% for mixed rows. Drag a learned technique from its row to assign it. [Prayer](docs/funtasy/prayer.mp4) is available only outside battle. You stay in place while the angels repeat their blessing, up to six ticks of five seconds each.
+Press **F6** in battle to see your learned actions. [Drag a skill or spell](docs/funtasy/skill-drag.png) from the skill book or battle menu onto the bottom-right traveler bar to assign keys **1–8**. In **Attributes**, the second button opens Normal Skills, the third opens Magical Skills and the fourth swaps the front and back rows with your pet. Ordinary physical damage in both directions is 120% for two front rows, 80% for two back rows and 100% for mixed rows. Drag a learned technique by its square button or row to assign it. Hover over the Prayer bar to see remaining XP or over the icon for skill details. Apprentice spell rows show their MP cost, with level information on the icon. [Prayer](docs/funtasy/prayer.mp4) is available only outside battle. You stay in place while the angels repeat their blessing, up to six ticks of five seconds each.
 
 | [Preview a class](docs/funtasy/skills-preview.png) | [Cast a spell](docs/funtasy/advanced-spells.png) |
 | --- | --- |
@@ -130,7 +130,7 @@ Press **F6** in battle to see your learned actions. [Drag a skill or spell](docs
 
 ## Train a companion
 
-Each hatch and successful catch adds an individual companion. In **Pet List**, click a portrait to see stats, open Skills, change a name or mark a favorite. Click the magnifier for a close view. Use the role icons to review Bond requirements and assign a function. The pet list shows hourly MP recovery, pet upkeep and your share of enemy XP. Hover over the figures to see how active and resting pets contribute.
+Each hatch and successful catch adds an individual companion. In **Pet List**, click a portrait to see stats, open Skills, change a name or mark a favorite. Click the magnifier for a close view. The arrow beside it opens or closes the [function details](docs/funtasy/function-details.png). Each of the [six quick buttons](docs/funtasy/pet-shortcuts.png) toggles its function directly. Hover to check Bond and equipment requirements. The pet list shows hourly MP recovery, pet upkeep and your share of enemy XP. Hover over the figures to see how active and resting pets contribute.
 
 Open **P → portrait → Skills** to find a pet’s teachers, check level requirements or use a learned field ability. Visit **Modrey’s House** in southwest Bluebird for Combo. Visit **Ravel’s House** in Gion (building 13) for Boost or select **Visiting teachers** there for other abilities. Click the portrait to heal an injured companion with your MP. The **Accessories** tab sells carpets and carts and lets you equip stored gear. See [pet growth, training and costs](docs/foe-formulas/vale-pets.md).
 
@@ -191,7 +191,7 @@ Run **[Play Party.cmd](Play%20Party.cmd)** on Windows for a two-window Gion prev
 
 Every level after the first gives **three random attribute rolls** and **three points to assign**. An attribute can win more than once. Chat shows each roll’s result and the HP and MP gained from CON and INT. Choose **Spend attribute points** after battle, click the flashing **Level Up** button or open **Attributes → Level Up** in the field. You can put all three points in one stat or save them for later.
 
-Drag a learned skill onto a slot, use **1–8** to trigger it and right-click a slot to clear it. The smile and paw above the bar switch between your traveler and pet.
+Drag a learned skill onto a slot, use **1–8** to trigger it and right-click a slot to clear it. The traveler portrait and paw above the bar switch between your traveler and pet.
 
 Create two characters on one local profile to try pigeon mail. Right-click the party, trade or PvP icon to decline that kind of invitation. Online services are still in development.
 

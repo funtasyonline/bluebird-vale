@@ -77,7 +77,7 @@ static func field(parent: Node,r: Rect2,hint: String,limit: int) -> LineEdit:
 
 static func meter(parent: Node,r: Rect2,fill: String) -> ProgressBar:
 	var gauge := S.bar(parent,r,0,100,Color.WHITE)
-	gauge.add_theme_stylebox_override("background",S.box(Color("#0b1626"),Color("#966f43"),2))
+	gauge.add_theme_stylebox_override("background",S.box(Color("#2b130d"),Color("#966f43"),2))
 	gauge.add_theme_stylebox_override("fill",face(fill))
 	return gauge
 

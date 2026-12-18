@@ -18,7 +18,7 @@ const ROADS := {
 	"north":[
 		[10,849,409, 787,365, 728,334, 654,299, 595,274, 529,238, 468,211, 418,192, 335,167, 271,126, 239,119, 212,91, 161,69, 128,70],
 		[10,844,5, 791,31, 732,59, 665,90, 613,126, 555,153, 517,182, 468,211, 435,239, 395,269, 367,308, 365,357, 366,416],
-		[6,370,345, 334,329, 289,324, 254,307, 272,279, 251,256, 213,244, 183,217, 120,190, 60,183],
+		[6,370,345, 334,329, 289,324, 254,307, 272,279, 251,256, 213,244, 183,217, 120,190, 60,183, 39,191],
 		[6,260,301, 207,319, 158,345, 107,389, 76,420],
 		[4,465,207, 452,163, 429,134, 461,110, 456,75],
 		[4,167,72, 169,103, 195,128, 185,171],
@@ -38,6 +38,9 @@ const ROADS := {
 const FARMS := [Rect2(30,48,110,57),Rect2(500,40,91,71)]
 const FLOWERS := [Rect2(36,329,115,77),Rect2(367,281,224,91)]
 const ARCHES := {"north":Vector2(184,212),"south":Vector2(397,84)}
+const TEMPLE_STEP := Vector2(0,92)
+const CAVE := Vector2(25,194)
+const CROSSINGS := {"north":Rect2(5610,2475,690,605),"south":Rect2(4200,1660,600,378)}
 # Roads beyond the two playable regions are signposted only.
 const POSTS := {
 	"north":[["north_gion","Gion",772,355,-10,-6],["forest","Smiling Forest",786,35,-10,6],
@@ -88,13 +91,14 @@ static func mask(region: String) -> Image:
 	_masks[region]=image
 	return image
 
-static func _landmark(a, key: String, title: String, where: Vector2, width: float, height: float, message: String) -> void:
-	var at:=where*UNIT
-	a._point(key,title,at,Vector2(width,height),Vector2(0,64),"site")
-	a.points[key].description=message
-	a.points[key].front=at-Vector2(0,height-50)
-	a._block(at-Vector2(0,33),Vector2(width*.89,92))
-	a.scenery.append({"kind":key,"pos":at,"width":width,"monument":true})
+static func _temple(a, key: String) -> void:
+	var at:Vector2=ARCHES[a.id]*UNIT
+	a._point(key,a.TITLES[key],at,Vector2(334,322),TEMPLE_STEP,"door")
+	a.points[key].front=at-Vector2(0,272)
+	a._block(at-Vector2(0,83),Vector2(309,170))
+	a.thresholds[key]=Rect2(at+Vector2(-58,6),Vector2(116,40))
+	a.scenery.append({"kind":key,"pos":at,"width":384,"monument":true})
+	_frame_temple(a)
 
 static func build(a) -> void:
 	var id: String=a.id
@@ -106,12 +110,16 @@ static func build(a) -> void:
 		var enter: bool=post[0]==RETURN[id]
 		a._point(post[0],post[1],at,Vector2(95,99),Vector2(post[4],post[5])*UNIT,"door" if enter else "site")
 		if not enter: a.points[post[0]].description="The road to %s is closed."%post[1]
-		else: a.thresholds[post[0]]=Rect2(a.points[post[0]].landing-Vector2(32,24),Vector2(64,48))
+		else: a.crossings[post[0]]=CROSSINGS[id]
 		a._add("sign",at.x,at.y,84,Vector2(46,23),post[4]>0)
-		if enter: a._add("cedar_lantern",at.x+55,at.y-7,56,Vector2(16,14))
 	if north:
-		_landmark(a,"earth_temple","Earth Temple",ARCHES[id],242,259,"The carved leaves catch the morning dew. A trail winds south toward the old orchard.")
-		_landmark(a,"maze","Slime Maze",Vector2(56,182),238,211,"The cavern is sealed. A faint light glimmers between the stones.")
+		_temple(a,"earth_temple")
+		var maze:=CAVE*UNIT
+		a._point("maze","Slime Maze",maze,Vector2(401,297),Vector2(271,-61),"site")
+		a.points.maze.description="The cavern is sealed. A faint light glimmers between the stones."
+		a.points.maze.front=maze+Vector2(117,-211)
+		a._block(maze-Vector2(0,83),Vector2(360,173))
+		a.scenery.append({"kind":"maze","pos":maze,"width":410,"monument":true})
 		a._add("wares",89*UNIT,357*UNIT,182,Vector2(126,63))
 		a._add("stores",66*UNIT,351*UNIT,111,Vector2(74,50))
 		for x in [44,55,66,77,88,99,110,121,132,143]:
@@ -119,7 +127,7 @@ static func build(a) -> void:
 		for at in [Vector2(123,343),Vector2(448,74),Vector2(651,238)]:
 			a._add("cedar_lantern",at.x*UNIT,at.y*UNIT,58,Vector2(18,14))
 	else:
-		_landmark(a,"fire_temple","Fire Temple",ARCHES[id],270,257,"The brazier burns day and night. The fields below grow warm in its light.")
+		_temple(a,"fire_temple")
 		a._add("farm",556*UNIT,86*UNIT,264,Vector2(194,102))
 		a._add("fruit",53*UNIT,86*UNIT,157,Vector2(119,65))
 		a._add("wares",588*UNIT,415*UNIT,155,Vector2(110,65))
@@ -130,30 +138,27 @@ static func build(a) -> void:
 				a._add("fence",p.x,p.y,85,Vector2(80,20))
 				if absf(p.x/UNIT-(83 if plot.position.x<200 else 564))>14:
 					a._add("fence",p.x,p.y+plot.size.y*UNIT,85,Vector2(80,20))
-	_frame_temple(a)
 	_trail_details(a)
 	_grow(a)
+	_rim(a)
 
 static func _frame_temple(a) -> void:
 	var north:bool=a.id=="north"
 	var origin:Vector2=ARCHES[a.id]*UNIT
 	for side in [-1,1]:
-		var p:=origin+Vector2(side*203,-79)
+		var p:=origin+Vector2(side*254,-79)
 		a._add("old_oak" if north else "sakura",p.x,p.y,218,Vector2(41,27),side>0)
 		a._add("azalea" if north else "daisy",p.x-side*40,p.y+18,111)
 		a._add("stones",p.x+side*37,p.y+26,82)
-		a._add("hedge",origin.x+side*144,origin.y+6,82)
+		a._add("hedge",origin.x+side*171,origin.y+6,82)
 
 static func _trail_details(a) -> void:
 	if a.id=="north":
-		var maze:=Vector2(56,182)*UNIT
-		for i in 7:
-			var at:=maze+Vector2(-178+i*59,-85+16*absf(3-i))
-			a._add("stones",at.x,at.y,106+20*(i%2))
-			a._add("hedge",at.x-12,at.y-40,85)
-		for side in [-1,1]:
-			a._add("fir",maze.x+side*158,maze.y-22,178,Vector2(28,18),side>0)
-			a._add("azalea",maze.x+side*115,maze.y+2,76)
+		var maze:=CAVE*UNIT
+		for i in 5:
+			var at:=maze+Vector2(112+i*46,15+18*i)
+			a._add("stones",at.x,at.y,106-10*i)
+			a._add("hedge",at.x-12,at.y+26,85)
 		for pair in [[491,202],[470,236],[434,212]]:
 			var p:=Vector2(pair[0],pair[1])*UNIT
 			a._add("daisy",p.x,p.y,82)
@@ -180,15 +185,6 @@ static func _grow(a) -> void:
 	var img:=mask(id)
 	var layout: Array = []
 	var boundary:=a.floor_outline as PackedVector2Array
-	for i in boundary.size():
-		var from:=boundary[i-1]/UNIT
-		var to:=boundary[i]/UNIT
-		if id=="north" and maxf(from.y,to.y)<=57: continue
-		if id=="south" and from.x>=599 and from.y>380: continue
-		var n:=ceili(from.distance_to(to)/19.)
-		for j in n:
-			var p:=from.lerp(to,float(j)/n)+Vector2(rng.randf_range(-4,4),rng.randf_range(-5,5))
-			layout.append([p,rng.randi_range(175,271),TREES[rng.randi_range(0,3)]])
 	for g in GROVES[id]:
 		var v:=Vector2(g[0],g[1])
 		layout.append([v,rng.randi_range(171,238),["sakura","crown","elm","old_oak"][rng.randi_range(0,3)]])
@@ -216,6 +212,7 @@ static func _grow(a) -> void:
 		if p.x<0 or p.y<0 or p.x>=SIZE[id].x or p.y>=SIZE[id].y: continue
 		if img.get_pixelv(Vector2i(p*2.))!=Color.BLACK: continue
 		if tree and id=="south" and p.distance_to(Vector2(580,419))<32: continue
+		if tree and p.distance_to(ARCHES[id]+Vector2(0,25))<22: continue
 		var at:=p*UNIT
 		if not tree and not Geometry2D.is_point_in_polygon(at,boundary): continue
 		var footprint:=Vector2(w*.58,w*.39)
@@ -224,3 +221,38 @@ static func _grow(a) -> void:
 		occupied.append(rect)
 		a._add(entry[2],at.x,at.y,w,Vector2(w*.24,w*.105) if tree else Vector2.ZERO,rng.randf()<.5)
 		a.scenery[-1].tint=Color(rng.randf_range(.91,1.08),rng.randf_range(.94,1.03),rng.randf_range(.9,1.12))
+
+# Place interlocking canopies on both sides of the tree line. The walkable
+# contour already blocks movement, so these trees need no extra collision.
+static func _rim(a) -> void:
+	var rng:=RandomNumberGenerator.new()
+	rng.seed=33147 if a.id=="north" else 7193
+	var boundary:PackedVector2Array=a.floor_outline
+	var north:bool=a.id=="north"
+	for i in boundary.size():
+		var start:=boundary[i-1]/UNIT
+		var end:=boundary[i]/UNIT
+		# Keep the shorelines clear. The northern edge is open water.
+		if north and maxf(start.y,end.y)<=57: continue
+		if not north and minf(start.x,end.x)>555 and maxf(start.y,end.y)>408: continue
+		var outward:=start.direction_to(end).orthogonal()
+		var steps:=ceili(start.distance_to(end)/13.5)
+		for j in steps:
+			for row in 2:
+				var p:=start.lerp(end,(j+row*.5)/steps)
+				p+=outward*(row*16.+rng.randf_range(0,4))
+				p.y+=rng.randf_range(1,5)
+				if north and p.x<60 and p.y>159 and p.y<225: continue
+				# All signposted roads retain an opening through both ranks.
+				var clear_way:=false
+				for sign in POSTS[a.id]:
+					var gap:=Vector2(sign[2],sign[3])
+					var offset:=(p-gap).abs()
+					if (offset.x<17 and offset.y<35) or (offset.x<42 and offset.y<19):
+						clear_way=true
+						break
+				if clear_way: continue
+				var width:=rng.randf_range(185,236) if row==0 else rng.randf_range(253,318)
+				a._add(TREES[rng.randi_range(0,3)],p.x*UNIT,p.y*UNIT,width,Vector2.ZERO,rng.randf()<.5)
+				var shade:=rng.randf_range(.78,.92) if row else rng.randf_range(.94,1.06)
+				a.scenery[-1].tint=Color(shade,shade,shade+rng.randf_range(.03,.09))

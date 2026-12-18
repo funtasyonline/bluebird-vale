@@ -29,6 +29,18 @@ Open **Ctrl+X** in the field. Select a class on the left to see its skills on th
 | Diviner | Mage | Archmage | Choose an element and aim at a foe, a row or the entire pack. |
 | Diviner | Priest | Pontifex | Protect the party, dispel effects on either side and regenerate HP. |
 
+### Earth and Fire Temple lessons
+
+Walk through the northwest exit of Gion to reach **Northern Grassland** or take the southern exit to **Southern Grassland**. The whole mouth of each road lets you cross in either direction. On the expanded map, select **Earth Temple** in the north or **Fire Temple** in the south to walk inside. Walk across the bottom doorway to return to the grassland.
+
+Angelica teaches Earth magic and Fulami teaches Fire magic. The Mage and Archmage classes train Element Control. The Priest and Pontifex classes train Divine Guardianship. Each witch lists spells for your class path, including the ranks and promotions needed for later spells. Quest rewards still require their original quests.
+
+The [Diviner spell list](fl1/index/skills.jsonl) and [temple guide](fl1/data/general.jsonl) provide the class, element and rank requirements. The following bonuses are specific to this project.
+
+- **Learn** grants the remaining school experience for a spell when you are one rank short. For example, a Mage with Element Control 11 can study Fireball to reach rank 12. The normal rank unlocks still work, including other spells at the same rank.
+- **Practice** grants 10% of the current rank’s experience cost for an already learned spell, rounded to the nearest whole point with a minimum of one.
+- Each spell allows one lesson per traveler, either Learn or Practice. The lesson is saved along with the school experience. All-skills test characters already know every spell and skip training.
+
 ### Wild capture
 
 Every class can use an inventory capsule after hatching the starter egg. [Capsule levels](https://wmomusic.org/fl1/Ironwolves2020/Guides/oldbeastmasterguide.php) set the highest eligible pet level at 20, 40 and 60. Any class can call and train pets. Beastmaster and Beastlord retain their taming skills and optional quest.

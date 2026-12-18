@@ -23,12 +23,13 @@ func _show_pin(key: String) -> bool:
 func _draw() -> void:
 	if not is_instance_valid(world): return
 	var area: Areas = world.area
-	draw_rect(Rect2(Vector2.ZERO,size),Color("#142236"))
+	draw_rect(Rect2(Vector2.ZERO,size),Color("#452b1c"))
 	landmarks.clear()
 	var bounds := Rect2(area.floor_outline[0],Vector2.ZERO)
 	for p in area.floor_outline: bounds = bounds.expand(p)
 	if area.id in Areas.Grasslands.HOME: bounds=Rect2(Vector2.ZERO,area.bounds)
-	scale_factor = minf((size.x-16)/bounds.size.x,(size.y-16)/bounds.size.y)
+	var inset:=46 if overview and area.id in Areas.Grasslands.HOME else 16
+	scale_factor = minf((size.x-inset)/bounds.size.x,(size.y-inset)/bounds.size.y)
 	origin = (size-bounds.size*scale_factor)*0.5-bounds.position*scale_factor
 	var poly := PackedVector2Array()
 	var uv := PackedVector2Array()
@@ -111,7 +112,7 @@ func _draw() -> void:
 			var offset := Vector2(clampf(at.x-width/2,1,size.x-width),at.y-9 if above else at.y+16)
 			if area.id in Areas.Grasslands.HOME:
 				var caption:=Rect2(offset-Vector2(4,11),Vector2(width+8,15))
-				draw_style_box(preload("res://scripts/skin.gd").box(Color("132338db"),Color("fcd78080"),4),caption)
+				draw_style_box(preload("res://scripts/skin.gd").box(Color("372015ed"),Color("fcd78080"),4),caption)
 				landmarks[key]=caption.merge(Rect2(at-Vector2(12,22 if illustrated else 7),Vector2(24,27 if illustrated else 14)))
 			draw_string_outline(get_theme_default_font(),offset,title,HORIZONTAL_ALIGNMENT_LEFT,-1,11,3,Color("#301c13"))
 			draw_string(get_theme_default_font(),offset,title,HORIZONTAL_ALIGNMENT_LEFT,-1,11,Color.WHITE)
@@ -180,7 +181,7 @@ func _grassland(area: Areas) -> void:
 			var rect: Rect2=Landmark.REGIONS[prop.kind]
 			var w:=15. if prop.kind=="harvest" else 28.
 			var h:=w*rect.size.y/rect.size.x
-			draw_texture_rect_region(Landmark.ART,Rect2(pos-Vector2(w*.5,h-3),Vector2(w,h)),rect)
+			draw_texture_rect_region(Landmark.FARM if prop.kind=="harvest" else Landmark.ART,Rect2(pos-Vector2(w*.5,h-3),Vector2(w,h)),rect)
 
 func _draw_prop(key: String, at: Vector2, width: float) -> void:
 	var cell: Array=Scenery.RECT[key]
@@ -253,8 +254,19 @@ func _get_tooltip(at: Vector2) -> String:
 		if landmarks[id].has_point(at): return "Walk to "+world.area.points[id].title
 	for id in dungeon_rows:
 		if dungeon_rows[id].has_point(at): return "Walk to "+world.area.points[id].title
-	var key := _work_at(at)
-	return "" if key.is_empty() else "Walk to "+world.area.points[key].title
+	if not is_instance_valid(world) or scale_factor<=0: return ""
+	var key := ""
+	var best:=10. if overview else 6.
+	for id in world.area.points:
+		if not _show_pin(id): continue
+		var point: Dictionary=world.area.points[id]
+		if point.kind=="chest" and id in world.profile.claimed: continue
+		var distance:=at.distance_to(origin+point.pos*scale_factor)
+		if distance<best:
+			key=id
+			best=distance
+	if key.is_empty(): return ""
+	return ("Walk to " if overview or world.area.points[key].kind=="work" else "")+world.area.points[key].title
 
 func _gui_input(event: InputEvent) -> void:
 	if not event is InputEventMouseButton or not event.pressed or event.button_index!=MOUSE_BUTTON_LEFT: return
@@ -277,7 +289,7 @@ func _gui_input(event: InputEvent) -> void:
 	if world.area.id=="gion" and (event.position.x<154 or event.position.x>size.x-154):
 		var index := floori((event.position.y-6)/21.)
 		var right: bool = event.position.x>size.x/2
-		if index>=0 and index<(12 if right else 13):
+		if index>=0 and index<(Areas.Gion.PINS.size()-13 if right else 13):
 			accept_event()
 			selected.emit(Areas.Gion.key(index+1+(13 if right else 0)))
 		return

@@ -51,8 +51,8 @@ func run() -> void:
 	check(game.arena==null and not w.blocked,"Town refuses a direct encounter")
 	check(not w.walkable(Vector2(340,360)*Areas.Gion.UNIT),"Lake collision")
 	check(not w.clear_segment(Vector2(280,363)*Areas.Gion.UNIT,Vector2(384,363)*Areas.Gion.UNIT),"No path across pond")
-	check(Areas.Gion.PINS.size()==25,"25 numbered locations")
-	for i in 25:
+	check(Areas.Gion.PINS.size()==24 and not w.area.points.has("gion_25"),"24 locations after retiring Lovely Skies")
+	for i in Areas.Gion.PINS.size():
 		var point: Dictionary=w.area.points[Areas.Gion.key(i+1)]
 		var pin: Array=Areas.Gion.PINS[i]
 		check(point.pos.distance_to(Vector2(pin[0],pin[1])*Areas.Gion.UNIT)<.01,"Pin %d" % (i+1))
@@ -75,7 +75,7 @@ func run() -> void:
 		check(im.save_webp(shots.path_join("Gion-guide.webp"),true,.91)==OK,"Map guide")
 	var overview=game.hud.map_view
 	check(not overview._show_pin("host") and overview._show_pin("gion_12"),"Hide NPC dots but keep numbered building routes")
-	for i in 25:
+	for i in Areas.Gion.PINS.size():
 		var click:=InputEventMouseButton.new()
 		click.pressed=true
 		click.button_index=MOUSE_BUTTON_LEFT
@@ -116,7 +116,7 @@ func run() -> void:
 		pins.z_index=8
 		w.add_child(pins)
 		pins.draw.connect(func():
-			for i in 25:
+			for i in Areas.Gion.PINS.size():
 				var pin: Vector2=w.area.points[Areas.Gion.key(i+1)].pos
 				pins.draw_set_transform(pin,0,Vector2.ONE/w.camera.zoom)
 				pins.draw_circle(Vector2.ZERO,13,Color("#251a1d"),true,-1,true)

@@ -181,7 +181,7 @@ func _windows() -> void:
 	check(panels.inspected_pet==fox and p.pet==slime,"Inspecting keeps the Combat pet selected")
 	await click_control(book.find_child("Inspect_"+slime,true,false))
 	check(panels.inspected_pet==slime,"Select the original pet")
-	await click_control(book.find_child("Inspect_"+slime,true,false).get_parent().get_node("Role_magic"))
+	await click_control(book.find_child("Inspect_"+slime,true,false).get_parent().get_node("Functions_"+slime))
 	check(panels.showing_functions,"Open Functions")
 	await shot("pet-functions")
 	await click_control(_button(book,"Magic"))

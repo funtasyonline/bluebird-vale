@@ -1,16 +1,64 @@
 extends RefCounted
-## Use the same painted silhouettes in the shop and bag. Material and
-## jewel accents distinguish the three tiers at inventory scale.
-const Equipment = preload("res://scripts/gion_equipment.gd")
+## Tier-specific stock, with material or workshop emblems distinguishing
+## the carpenter, tailor and smith lines from crafted equipment.
 const Paint = preload("res://scripts/painted.gd")
-const Catalog = preload("res://scripts/item_catalog.gd")
+const DESIGNS = {
+	"shop_wand_1":"wand poplar",
+	"shop_wand_5":"wand leaf",
+	"shop_wand_10":"wand branch",
+	"shop_staff_1":"staff poplar",
+	"shop_staff_5":"staff leaf",
+	"shop_staff_10":"staff branch",
+	"shop_pendant_1":"pendant poplar",
+	"shop_pendant_5":"pendant leaf",
+	"shop_pendant_10":"pendant branch",
+	"shop_ring_1":"ring poplar",
+	"shop_ring_5":"ring leaf",
+	"shop_ring_10":"ring branch",
+	"shop_sword_1":"shortsword medal",
+	"shop_sword_5":"broadsword shield",
+	"shop_sword_10":"greatsword medal",
+	"shop_axe_1":"handaxe medal",
+	"shop_axe_5":"axe shield",
+	"shop_axe_10":"waraxe medal",
+	"shop_blade_1":"blade medal",
+	"shop_blade_5":"blade shield",
+	"shop_blade_10":"scimitar medal",
+	"shop_armor_1":"chainmail medal",
+	"shop_armor_5":"armour shield",
+	"shop_armor_10":"plateMail medal",
+	"shop_helm_1":"capHelm medal",
+	"shop_helm_5":"helmet shield",
+	"shop_helm_10":"hornHelm medal",
+	"shop_shield_1":"buckler medal",
+	"shop_shield_5":"guard helmet",
+	"shop_shield_10":"tower medal",
+	"shop_gauntlets_1":"glove medal",
+	"shop_gauntlets_5":"glove shield",
+	"shop_gauntlets_10":"gauntlet medal",
+	"shop_boots_1":"boot medal",
+	"shop_boots_5":"boots shield",
+	"shop_boots_10":"wingBoots medal",
+	"shop_robe_1":"cassock linen",
+	"shop_robe_5":"robe ribbon",
+	"shop_robe_10":"priestRobe satin",
+	"shop_jerkin_1":"rawhide spool",
+	"shop_jerkin_5":"jerkin ribbon",
+	"shop_jerkin_10":"furCoat satin",
+	"shop_hat_1":"cap spool",
+	"shop_hat_5":"hat ribbon",
+	"shop_hat_10":"wizard satin",
+	"shop_gloves_1":"hideGloves spool",
+	"shop_gloves_5":"whiteglove ribbon",
+	"shop_gloves_10":"whiteglove satin",
+	"shop_shoes_1":"shoes spool",
+	"shop_shoes_5":"boot ribbon",
+	"shop_shoes_10":"wingBoots satin",
+	"shop_notebook_1":"diary quill",
+	"shop_amethyst_necklace_5":"pendant amethyst",
+	"shop_coral_necklace_10":"pendant coralGem",
+}
 
 static func icon(id: String) -> Texture2D:
-	if not Equipment.ITEMS.has(id): return null
-	var item: Dictionary=Equipment.ITEMS[id]
-	var subject: String=Catalog.GEAR_ICONS[item.visual].get_slice(".",0)
-	if id=="shop_amethyst_necklace_5": return Paint.icon("pendant.violet")
-	if id=="shop_coral_necklace_10": return Paint.icon("pendant.rose")
-	if item.equip_level>=10: return Paint.icon(subject+".indigo ruby")
-	if item.equip_level>=5: return Paint.icon(subject+".teal")
-	return Paint.icon(subject+".bronze")
+	if id not in DESIGNS: return null
+	return Paint.icon(DESIGNS[id])

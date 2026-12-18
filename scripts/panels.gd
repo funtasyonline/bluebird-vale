@@ -19,7 +19,7 @@ const Actor = preload("res://scripts/actor.gd")
 const TITLES = {"bag":"Inventory", "status":"Attributes", "level":"Level Up", "work":"Class skills",
 	"book":"Pet List", "collection":"Pet Collection"}
 const PET_ROWS := 3
-const PET_ROLE_ICONS = {"combat":"strike", "armor":"guard", "magic":"magic", "soul":"moon", "walk":"flee"}
+const PET_ROLE_ICONS = {"combat":"pet_slime", "arms":"strike", "armor":"guard", "magic":"magic", "soul":"spirit", "walk":"flee"}
 const GEAR_ROLES = {"weapon":"arms","chest":"armor"}
 const PET_EFFECTS = [
 	"Strength raises physical attack and Arms damage.",
@@ -64,7 +64,6 @@ var _bag_view: ScrollContainer
 var _bag_offset := 0
 var _spin_delta := 0.0
 var _expanded := {}
-var _preview_role := ""
 var profile: Data
 var windows := {}
 var skill_book: SkillBook
@@ -155,7 +154,7 @@ func toggle(which: String) -> void:
 				inspected_pet = profile.pet
 				pet_page = PetPage.STATS
 
-	windows[which] = S.plate(self, bounds, "azure")
+	windows[which] = S.plate(self, bounds, "vellum")
 	_render(which)
 
 func _close(which: String) -> void:
@@ -367,8 +366,10 @@ func _skill_rows(body: Control) -> void:
 		var name_label := S.label(panel,Rect2(10,2,204,21),row.name,14,S.GOLD,false,true)
 		name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		var note := "Lv. %d"%rank
-		if spells: note += "          MP  %d"%Data.Skills.mana(profile,row,false)
-		S.label(panel,Rect2(10,22,201,18),note,12,S.CREAM)
+		if spells:
+			var mp:="MP  %d"%Data.Skills.mana(profile,row,false)
+			note=mp if profile.apprentice else note+"          "+mp
+		S.label(panel,Rect2(10,22,201,18),note,12,S.CREAM).name="Cost"
 		if not spells:
 			var school := Data.Mastery.school(row.id)
 			var points: int = profile.mastery.get(school,{}).get("xp",0)
@@ -376,14 +377,21 @@ func _skill_rows(body: Control) -> void:
 			if school.is_empty():
 				points = profile.xp
 				limit = profile.xp_needed()
-			S.bar(panel,Rect2(10,41,151,7),points,maxi(1,limit),Color("48c8aa"))
-		SkillIcons.place(panel,Rect2(220,5,42,42),row.id)
+			var progress:=S.bar(panel,Rect2(10,40,151,9),points,maxi(1,limit),Color("9cc84b"))
+			progress.name="Progress"
+			progress.mouse_filter=Control.MOUSE_FILTER_PASS
+			progress.tooltip_text="Maximum level" if rank>=Data.Progression.MAX_LEVEL else "%d XP remaining"%maxi(0,limit-points)
+		var icon:=SkillIcons.place(panel,Rect2(220,5,42,42),row.id).get_parent() as Panel
+		icon.name="SkillButton"
+		icon.mouse_filter=Control.MOUSE_FILTER_PASS
 		SkillDrag.attach(panel,profile,row)
-		panel.tooltip_text = row.name+"\n"+SkillBook.description(row,profile.testing_skills())+("\n"+panel.tooltip_text if panel.tooltip_text else "")
+		icon.tooltip_text = "%s  ·  Lv. %d\n%s"%[row.name,rank,SkillBook.description(row,profile.testing_skills())]
+		if panel.tooltip_text: icon.tooltip_text+="\n"+panel.tooltip_text
+		panel.tooltip_text=""
 		if row.use=="field":
 			panel.gui_input.connect(func(e):
 				if e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_RIGHT: field_skill.emit(row.id))
-			panel.tooltip_text += "\nRight-click to use."
+			icon.tooltip_text += "\nRight-click to use."
 		count += 1
 	if count==0: S.label(body,Rect2(4,116,266,44),"No spells learned" if spells else "No skills learned",16,S.INK,true,true)
 	body.custom_minimum_size.y = maxi(270,4+count*55)
@@ -457,13 +465,17 @@ func _favorite_pet() -> void:
 	if profile.favorite_pet(inspected_pet): refresh()
 	else: changed.emit(profile.error_message)
 
-func _preview_function(id: String, role: String) -> void:
-	if role in ["combat","walk"] or profile.pet_role(id)==role:
-		inspected_pet = id
-		_set_pet_role(role)
-		return
-	_preview_role = role
-	_inspect_pet(id,"book",true)
+func _quick_function(id: String, role: String) -> void:
+	inspected_pet=id
+	_set_pet_role(role)
+
+func _function_details(id: String) -> void:
+	if _expanded.book and showing_functions and inspected_pet==id:
+		_expanded.book=false
+		pet_page=PetPage.STATS
+		_render("book")
+	else:
+		_inspect_pet(id,"book",true)
 
 func _inspect_pet(id: String, key: String, functions := false) -> void:
 	inspected_pet = id
@@ -565,7 +577,7 @@ func _pet_list(f: Panel, key: String) -> void:
 		var status := role.capitalize() + ("*" if reason != "" else "")
 		if collection: S.label(row, Rect2(2,46,55,20), status, 11, S.PALE if role=="rest" else S.GOLD, true)
 		if reason != "": row.tooltip_text = "Paused. " + reason
-		var name_tag := S.label(row,Rect2(58,3,90 if collection else 136,20),title,12 if title.length()>9 else 14,S.GOLD,false,true)
+		var name_tag := S.label(row,Rect2(58,3,90 if collection else 107,20),title,12 if title.length()>9 else 14,S.GOLD,false,true)
 		name_tag.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		name_tag.mouse_filter = MOUSE_FILTER_PASS
 		name_tag.tooltip_text = title + "  ·  " + info.name + "\n" + info.description
@@ -576,10 +588,16 @@ func _pet_list(f: Panel, key: String) -> void:
 			S.label(row,Rect2(58,44,90,18),"Bond %d" % stats.bond,12,S.PALE)
 			S.button(row,Rect2(150,34,74,24),"View",_closeup.bind(id,key))
 			continue
-		S.label(row,Rect2(58,20,160,17),"Lv. %d    HP %d/%d" % [stats.level,stats.hp,stats.max_hp],11,S.CREAM)
-		var zoom := S.button(row,Rect2(197,5,25,25),"⊕",_closeup.bind(id,key))
+		S.label(row,Rect2(58,20,111,17),"Lv. %d    HP %d/%d" % [stats.level,stats.hp,stats.max_hp],11,S.CREAM)
+		var zoom := S.icon(row,Rect2(169,7,25,25),"inspect","View "+title+" up close",_closeup.bind(id,key))
 		zoom.name = "Closeup_"+id
-		zoom.tooltip_text = "View "+title+" up close"
+		zoom.accessibility_name=zoom.tooltip_text
+		var opened: bool=_expanded[key] and selected and showing_functions
+		var more:=S.button(row,Rect2(197,7,25,25),"‹" if opened else "›",_function_details.bind(id),opened)
+		more.add_theme_font_size_override("font_size",20)
+		more.name="Functions_"+id
+		more.tooltip_text=("Hide" if opened else "Show")+" function details for "+title
+		more.accessibility_name=more.tooltip_text
 		_role_icons(row,id)
 
 func _role_icons(row: Panel, id: String) -> void:
@@ -587,8 +605,8 @@ func _role_icons(row: Panel, id: String) -> void:
 	for role: String in ["combat","arms","armor","magic","soul","walk"]:
 		var active := profile.pet_role(id) == role
 		var reason := profile.pet_role_error(id,role)
-		var b := S.button(row,Rect2(x,42,27,27),"",_preview_function.bind(id,role))
-		var icon := item_icon("weapon") if role == "arms" else S.texture(PET_ROLE_ICONS[role])
+		var b := S.button(row,Rect2(x,42,27,27),"",_quick_function.bind(id,role))
+		var icon := S.texture(PET_ROLE_ICONS[role])
 		S.tex(b,Rect2(2,2,23,23),icon).modulate.a = .48 if reason != "" else 1.
 		b.name = "Role_" + role
 		b.accessibility_name = role.capitalize() + " for " + profile.pet_name(id)
@@ -598,7 +616,7 @@ func _role_icons(row: Panel, id: String) -> void:
 		if reason != "": b.tooltip_text += "\n" + reason
 		var holder := profile.pet_for_role(role)
 		if holder != "" and not active: b.tooltip_text += "\n" + profile.pet_name(holder) + " will rest."
-		b.add_theme_stylebox_override("normal", S.frame("gold" if active else "slot"))
+		b.add_theme_stylebox_override("normal", S.bevel("honey" if active else "well"))
 		x += 28
 
 func _pet_meter(sheet: Panel, x: int, title: String, value: int, cap: int, color: String) -> ProgressBar:
@@ -664,7 +682,7 @@ func _heal_pet() -> void:
 	changed.emit("%s recovered HP."%profile.pet_name(inspected_pet) if healed else profile.error_message)
 
 func _pet_functions(sheet: Panel, info: Dictionary, stats: Dictionary) -> void:
-	S.label(sheet,Rect2(5,2,165,25),profile.pet_name(inspected_pet),13,S.GOLD,true,true).text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	S.label(sheet,Rect2(5,2,250,25),profile.pet_name(inspected_pet),13,S.GOLD,true,true).text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	var current := profile.pet_role(inspected_pet)
 	var y := 30
 	for role: String in Data.PET_ROLES:
@@ -697,8 +715,8 @@ func _pet_functions(sheet: Panel, info: Dictionary, stats: Dictionary) -> void:
 			if stats.bond >= required: summary = reason
 		var row := S.plate(sheet,Rect2(5,y,250,33),("jade" if reason.is_empty() else "ruby") if active else "slot")
 		row.tooltip_text = detail
-		S.tex(row,Rect2(3,4,25,25),item_icon("weapon") if role=="arms" else S.texture(PET_ROLE_ICONS[role]))
-		var b := S.button(row,Rect2(29,3,65,27),role.capitalize(),_set_pet_role.bind(role),role==_preview_role)
+		S.tex(row,Rect2(3,4,25,25),S.texture(PET_ROLE_ICONS[role]))
+		var b := S.button(row,Rect2(29,3,65,27),role.capitalize(),_set_pet_role.bind(role),active)
 		b.disabled = not active and reason != ""
 		if active: detail = "Click again to turn off.\n"+detail
 		b.tooltip_text = detail
@@ -708,7 +726,7 @@ func _pet_functions(sheet: Panel, info: Dictionary, stats: Dictionary) -> void:
 		S.label(row,Rect2(100,0,149,16),state,11,Color("#ffb591") if reason!="" else S.GOLD).text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		var color := S.CREAM
 		if role not in ["combat","walk"] and reason.is_empty(): color = Data.PetStats.TINTS[info.element].lightened(.47)
-		S.label(row,Rect2(100,15,149,17),summary,12,color)
+		S.label(row,Rect2(100,15,149,17),summary,12,color).text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 		y += 34
 
 func _set_pet_role(role: String) -> void:
@@ -756,9 +774,10 @@ func _inventory(f: Panel) -> void:
 	var w := f.size.x
 	var lifted := 24 if f.size.y > 460 else 0
 	_row_height = BAG_ROW_HEIGHT + (10 if lifted else 0)
-	_bag_caption = S.label(f,Rect2(11,2,w-105,22),"",13,S.CREAM,false,true)
-	S.tex(f,Rect2(w-99,4,18,18),S.texture("money"))
-	_balance = S.label(f,Rect2(w-79,2,50,22),"",12,S.GOLD)
+	var header:=f.get_child(0)
+	_bag_caption = S.label(header,Rect2(9,0,w-105,22),"",13,S.CREAM,false,true)
+	S.tex(header,Rect2(w-102,2,18,18),S.texture("money"))
+	_balance = S.label(header,Rect2(w-82,0,50,22),"",12,S.CREAM)
 	_balance.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	var sheet := S.plate(f, Rect2(9,28,w-18,152+lifted), "paper")
 	sheet.draw.connect(_compass.bind(sheet))

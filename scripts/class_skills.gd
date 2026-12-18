@@ -74,6 +74,16 @@ static func health(p, row: Dictionary) -> int:
 static func get_skill(id: String) -> Dictionary:
 	return all().get(id,{})
 
+# Use the published Diviner lists (docs/fl1/index/skills.jsonl), including
+# class-specific copies. Trial rewards still come from their original quests.
+static func temple_spells(element: String, path: String) -> Array[Dictionary]:
+	var spells:Array[Dictionary]=[]
+	if element not in ["Earth","Fire"] or path not in ["Mage","Priest"]: return spells
+	for row in all().values():
+		if row.element!=element or row.kind!="spell" or row.quest: continue
+		if row.job in [path,PATHS.Diviner[path]]: spells.append(row)
+	return spells
+
 # The builder keeps the printed order and shares spell definitions without
 # giving a Priest access to Mage-only spells (or vice versa).
 var _job: String

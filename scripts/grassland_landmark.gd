@@ -1,10 +1,11 @@
 extends Node2D
 ## Feet anchor at the collision footprint. Luminous motes stay in front of the altar.
-const ART = preload("res://assets/gion/landmarks.png")
+const ART = preload("res://assets/gion/sanctuaries.png")
+const FARM = preload("res://assets/gion/landmarks.png")
 const REGIONS := {
-	"earth_temple":Rect2(78,28,505,540),
-	"fire_temple":Rect2(694,28,578,550),
-	"maze":Rect2(37,625,584,518),
+	"earth_temple":Rect2(60,0,553,562),
+	"fire_temple":Rect2(687,4,573,557),
+	"maze":Rect2(6,594,671,547),
 	"harvest":Rect2(682,708,595,414)
 }
 var width: float
@@ -19,18 +20,29 @@ func _init(key: String, at: Vector2, span: float) -> void:
 	var rect: Rect2=REGIONS[key]
 	height=width*rect.size.y/rect.size.x
 	var frame:=Sprite2D.new()
-	frame.texture=ART
+	frame.texture=FARM if key=="harvest" else ART
 	frame.region_enabled=true
 	frame.region_rect=rect
+	if key=="maze":
+		# The arch projects further right than the cliff. Crop the two bands
+		# separately to keep the neighboring beacon out of the rock face.
+		frame.region_rect=Rect2(rect.position,Vector2(644,440))
+		var stairs:=Sprite2D.new()
+		stairs.texture=ART
+		stairs.region_enabled=true
+		stairs.region_rect=Rect2(6,1034,671,107)
+		stairs.position=Vector2(13.5,273.5)
+		frame.add_child(stairs)
 	frame.region_filter_clip_enabled=true
 	frame.texture_filter=TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	frame.scale=Vector2.ONE*width/rect.size.x
 	frame.position.y=4.-height*.5
+	if key=="maze": frame.position-=Vector2(13.5,53.5)*frame.scale
 	frame.show_behind_parent=true
 	add_child(frame)
 	var altar:=key.ends_with("_temple")
 	if altar:
-		heart=Vector2(0,-height*.45)
+		heart=Vector2(0,-height*.31)
 		glow=Color("ffca48") if key=="fire_temple" else Color("baff70")
 	set_process(altar)
 

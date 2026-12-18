@@ -31,7 +31,7 @@ func build(p: Data) -> void:
 	history.bbcode_enabled = false
 	history.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	history.add_theme_font_size_override("normal_font_size",12)
-	history.add_theme_color_override("font_outline_color",Color("#0c1121"))
+	history.add_theme_color_override("font_outline_color",Color("#220e06"))
 	history.add_theme_constant_override("outline_size",3)
 	history.add_theme_constant_override("line_separation",2)
 	history.mouse_filter = MOUSE_FILTER_IGNORE
@@ -93,13 +93,13 @@ func _send(value: String) -> void:
 	submitted.emit(channel,value.strip_edges(),recipient.text.strip_edges())
 
 func render(lines: Array) -> void:
-	var shade := Color("#11192dc4") if profile.preferences.mask else Color.TRANSPARENT
-	mask.add_theme_stylebox_override("panel",S.box(shade,Color("#a5b5ca48") if profile.preferences.mask else Color.TRANSPARENT,6,1))
+	var shade := Color("#2a160fd2") if profile.preferences.mask else Color.TRANSPARENT
+	mask.add_theme_stylebox_override("panel",S.box(shade,Color("#fad79456") if profile.preferences.mask else Color.TRANSPARENT,6,1))
 	history.clear()
 	for line in lines:
 		var type: String = line[0]
 		if not profile.preferences[type + " chat"]: continue
 		if history.get_total_character_count()>0: history.newline()
-		history.push_color(Color(COLORS[type]))
+		history.push_color(Color("85ff95") if line.size()>2 and line[2]=="level" else Color(COLORS[type]))
 		history.add_text(("◆  " if type=="System" else "[%s]  " % type)+line[1])
 		history.pop()

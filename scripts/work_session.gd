@@ -20,8 +20,6 @@ var progress: ProgressBar
 var stop_button: Button
 
 var timer_label: Label
-var history_label: Label
-var log_lines := PackedStringArray()
 
 func setup(field, id: String, recipe: int, icon := Callable()) -> void:
 	world = field
@@ -29,22 +27,21 @@ func setup(field, id: String, recipe: int, icon := Callable()) -> void:
 	index = recipe
 	item = Work.RECIPES[skill][index][0]
 	add_theme_stylebox_override("panel",S.bevel("azure"))
-	size = Vector2(280,222)
+	size = Vector2(280,152)
 	get_viewport().size_changed.connect(_fit)
 	_fit()
 	S.titlebar(self,"Work in progress",stopped.emit)
-	var badge := S.plate(self,Rect2(11,34,49,49),"paper")
-	if icon.is_valid(): S.tex(badge,Rect2(4,4,41,41),icon.call(item))
-	heading = S.label(self,Rect2(67,33,202,22),"",14,S.GOLD,false,true)
-	tool_label = S.label(self,Rect2(67,57,202,20),Work.tool(skill,index),12,Color("#93efd0"))
-	var paper := S.plate(self,Rect2(10,90,260,80),"paper")
-	detail = S.label(paper,Rect2(10,3,240,23),"",13,S.INK,false,true)
+	var badge := S.plate(self,Rect2(11,37,56,56),"paper")
+	if icon.is_valid(): S.tex(badge,Rect2(4,4,48,48),icon.call(item))
+	heading = S.label(self,Rect2(76,30,192,22),"",14,S.GOLD,false,true)
+	heading.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	detail = S.label(self,Rect2(76,52,192,21),"",13,S.CREAM)
 	detail.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	history_label = S.label(paper,Rect2(10,26,240,48),"",11,S.INK)
-	timer_label = S.label(self,Rect2(12,174,168,18),"",12,S.CREAM)
-	stop_button = S.button(self,Rect2(189,177,80,34),"Stop",stopped.emit,true)
-	stop_button.tooltip_text = "Stop working and move again"
-	progress = Art.meter(self,Rect2(12,196,165,11),"green")
+	tool_label = S.label(self,Rect2(76,74,192,18),Work.tool(skill,index),12,S.PALE)
+	tool_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	timer_label = S.label(self,Rect2(12,102,168,20),"",12,S.CREAM)
+	stop_button = S.button(self,Rect2(189,106,80,34),"Stop",stopped.emit,true)
+	progress = Art.meter(self,Rect2(12,126,165,11),"green")
 	progress.step = 0
 	progress.max_value = Work.SECONDS
 	progress.value = 0
@@ -54,12 +51,13 @@ func _fit() -> void:
 	position = Vector2(18,clampf(get_viewport_rect().size.y*.32,82,236))
 
 func _status() -> void:
-	heading.text = "%s  ·  Lv. %d" % [Work.NAMES[skill],Work.level(world.profile,skill)]
-	if heading.get_minimum_size().x > 202: heading.add_theme_font_size_override("font_size",12)
-	detail.text = "+%d   %s" % [completed,item] if completed else item
-	history_label.text = "\n".join(log_lines) if completed else "Items go into your inventory."
+	heading.text = "%s   Lv. %d" % [Work.NAMES[skill],Work.level(world.profile,skill)]
+	if heading.get_theme_font("font").get_string_size(heading.text,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x > 192:
+		heading.add_theme_font_size_override("font_size",12)
+	detail.text = item
 	timer_label.text = "Working…"
-	tooltip_text = "%s  ·  %d in inventory" % [item,world.profile.bag_count(item)]
+	tooltip_text = item
+
 
 func _pause(reason: String) -> void:
 	# The traveler stays put until Stop even after running out of materials.
@@ -67,8 +65,8 @@ func _pause(reason: String) -> void:
 	timer_label.text = "Paused"
 	world.put_away_tools()
 	progress.value = 0
-	heading.text = "Paused  ·  Stop to move"
-	tool_label.text = Work.NAMES[skill]
+	heading.text = Work.NAMES[skill]
+	tool_label.text = item
 	detail.text = reason
 	tooltip_text = reason
 
@@ -91,10 +89,8 @@ func _complete_cycle() -> void:
 		updated.emit(p.error_message)
 		return
 	completed += 1
-	log_lines.insert(0,"+1 %s    ·    +%d XP" % [item,Work.gain(skill)])
-	if log_lines.size() > 3: log_lines.resize(3)
 	_status()
-	var message := "%s  × 1   ·   %d in inventory" % [item,p.bag_count(item)]
+	var message := "Received "+item+"."
 	var level := Work.level(p,skill)
 	if level > before: message += "   ·   %s Lv. %d" % [Work.NAMES[skill],level]
 	var reason := Work.work_error(p,world.area,skill,index)

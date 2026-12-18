@@ -21,7 +21,7 @@ var _y := 0
 func setup(fight: Combat, icon: Callable, save_result: Callable, leave: Callable) -> void:
 	name = "BattleRewards"
 	size.x = WIDTH
-	add_theme_stylebox_override("panel",S.frame("indigo"))
+	add_theme_stylebox_override("panel",S.bevel("indigo"))
 	_save = save_result
 	_return = leave
 	_paper = S.plate(self,Rect2(),"paper")
@@ -43,21 +43,24 @@ func setup(fight: Combat, icon: Callable, save_result: Callable, leave: Callable
 func _header(fight: Combat) -> void:
 	var p := fight.profile
 	S.titlebar(self,"Fight Result   ·   " + fight.outcome,_exit.bind(false),false)
-	var rows := [[p.hero_name,fight.player_xp,"sun"]]
+	var rows := [[p.hero_name,fight.player_xp,"sun",not fight.level_gains.is_empty()]]
 	for id in fight.pet_xp:
-		rows.append([p.pet_name(id),fight.pet_xp[id],"egg"])
-	for i in maxi(5,rows.size()):
+		rows.append([p.pet_name(id),fight.pet_xp[id],"egg",id in fight.pet_levels])
+	for i in rows.size():
 		var strip := S.plate(self,Rect2(11,30+i*24,WIDTH-22,23),"paper")
-		if i >= rows.size():
-			strip.modulate.a = .74
-			continue
 		var row: Array = rows[i]
 		S.tex(strip,Rect2(5,1,21,21),S.texture(row[2]))
 		var name_tag := S.label(strip,Rect2(32,1,162,21),row[0],14,S.INK,false,true)
 		name_tag.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		if row[3]:
+			name_tag.add_theme_color_override("font_color",Color("226233"))
+			name_tag.set_meta("leveled",true)
+			var blink:=name_tag.create_tween().set_loops().set_trans(Tween.TRANS_SINE)
+			blink.tween_property(name_tag,"modulate:a",.28,.45)
+			blink.tween_property(name_tag,"modulate:a",1.,.45)
 		var xp := S.label(strip,Rect2(195,1,101,21),"+ %d XP" % row[1],13,S.INK)
 		xp.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_top = 32+maxi(rows.size(),5)*24
+	_top = 32+rows.size()*24
 	S.label(self,Rect2(10,_top,WIDTH-20,23),"Lv. %d   ·   %d / %d XP" % [p.level,p.xp,p.xp_needed()],12,S.GOLD,true)
 	_top += 25
 	if fight.coins_awarded > 0:
@@ -113,7 +116,7 @@ func _breakdown(fight: Combat, icon: Callable) -> void:
 
 func _fit() -> void:
 	var bounds: Vector2 = get_parent().size
-	var height := mini(_top + maxi(_y,128) + 66,mini(456,int(bounds.y)-22))
+	var height := mini(_top + maxi(_y,48) + 66,mini(456,int(bounds.y)-22))
 	size = Vector2(WIDTH,height)
 	position = ((bounds-size)*.5).round()
 	_paper.position = Vector2(11,_top)
