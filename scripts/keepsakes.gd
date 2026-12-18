@@ -35,7 +35,7 @@ const STORIES := {
 	"fire_crab":"It warms the shallows so the tiny fish can take a bath.",
 	"mud_eagle":"It collects pebbles for its nest. The prettiest one is for a friend."
 }
-const SIGNS := {"Water":"drop","Fire":"flame","Wood":"leaf","Earth":"peak","Light":"sun","Dark":"moon","Metal":"crystal"}
+const SIGNS := {"Water":"drop","Fire":"flame","Wood":"leaf","Earth":"peak","Light":"sun","Dark":"moon","Metal":"silverBars"}
 const ENAMEL := {"Water":"126695","Fire":"a42b2c","Wood":"226136","Earth":"91431d","Light":"a76e15","Dark":"574693","Metal":"3a4d68"}
 
 static var cache := {}
@@ -48,10 +48,7 @@ static func menu_icon(parent: Button, dolls: bool) -> void:
 	if dolls:
 		S.tex(parent,Rect2(2,2,36,36),icon("doll:dark_sheep"))
 		return
-	for i in [-1,1,0]:
-		var card:=S.tex(parent,Rect2(10+i*2,5+absi(i)*3,20,28),icon("card:"+{ -1:"slime", 1:"wood_rat", 0:"fox" }[i]))
-		card.pivot_offset=Vector2(10,24)
-		card.rotation_degrees=30*i
+	S.tex(parent,Rect2(8,3,24,34),icon("card:fox"))
 
 static func icon(id: String) -> Texture2D:
 	if cache.has(id): return cache[id]
@@ -151,17 +148,14 @@ static func _card(parent: Control, pet: String, owned: bool) -> void:
 	scene.name="TradingCard"
 	if not owned: return
 	var info: Dictionary=Pets.SPECIES[pet]
-	_label(scene,Rect2(35,9,202,40),info.name,21 if info.name.length()>12 else 23,S.CREAM)
-	var setting:=S.plate(scene,Rect2(240,11,38,38),"rim")
-	setting.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	setting.add_theme_stylebox_override("panel",S.box(Color("251533"),Color("ffda85"),19,2))
-	S.tex(setting,Rect2(3,3,32,32),S.Paint.icon(SIGNS[info.element]))
-	_label(scene,Rect2(90,292,120,30),info.element,16,S.CREAM)
-	var story:=S.label(scene,Rect2(31,327,238,58),"",13,S.INK,true)
+	_label(scene,Rect2(18,9,264,40),info.name,21 if info.name.length()>12 else 23,S.CREAM).name="CardTitle"
+	var story:=S.label(scene,Rect2(31,319,238,54),"",13,S.INK,true)
 	story.add_theme_constant_override("line_spacing",-2)
 	story.name="Story"
 	story.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	story.text=STORIES[pet]
+	S.tex(scene,Rect2(87,375,26,26),S.Paint.icon(SIGNS[info.element])).name="ElementIcon"
+	_label(scene,Rect2(114,373,72,30),info.element,16,S.CREAM).name="ElementName"
 
 static func _case(parent: Control, pet: String, owned: bool, angles: Dictionary) -> void:
 	var case:=S.plate(parent,Rect2(158,44,330,393),"indigo")

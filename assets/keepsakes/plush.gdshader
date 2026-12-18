@@ -7,6 +7,12 @@ uniform bool seam = false;
 uniform bool brass = false;
 uniform bool glass = false;
 uniform bool suede = false;
+uniform bool lava = false;
+uniform bool stone = false;
+uniform bool clay = false;
+uniform bool frost = false;
+uniform bool shadow_wool = false;
+uniform bool alloy = false;
 varying vec3 local;
 
 void vertex() {
@@ -17,6 +23,31 @@ float fuzz(vec3 cell) {
 	vec3 p = fract(cell * vec3(.1031,.1030,.0973));
 	p += dot(p,p.yxz+33.33);
 	return fract((p.x+p.y)*p.z);
+}
+
+// Project a quilt pattern onto the entire volume so turning a toy never
+// reveals a UV join. A soft contrasting welt follows the nearest panel.
+vec2 panels(vec3 point) {
+	vec3 cell = floor(point);
+	vec3 uvw = fract(point);
+	float first = 10., second = 10., dye = 0.;
+	for (int x=-1; x<=1; x++) {
+		for (int y=-1; y<=1; y++) {
+			for (int z=-1; z<=1; z++) {
+				vec3 offset = vec3(float(x),float(y),float(z));
+				vec3 id = cell+offset;
+				vec3 jitter = vec3(fuzz(id),fuzz(id+7.),fuzz(id-5.));
+				vec3 delta = offset+.18+.64*jitter-uvw;
+				float d = dot(delta,delta);
+				second = min(second,max(first,d));
+				if (d<first) {
+					first = d;
+					dye = jitter.x;
+				}
+			}
+		}
+	}
+	return vec2(sqrt(second)-sqrt(first),dye);
 }
 
 void fragment() {
@@ -45,6 +76,31 @@ void fragment() {
 		shade *= .88+.24*fleck+.018*stitch;
 		shade += (.17+.15*fleck)*rim*(.5+.5*n.y)*vec3(1.,.87,.81);
 		shade += .045*gold*pow(spec,6.);
+		if (alloy) {
+			// Gold satin, retaining the surface nap and a broad roll of light.
+			shade *= .82+.25*smoothstep(-.08,.19,n.y-.34*n.x);
+			shade += gold*(.21*pow(spec,12.)+.12*rim);
+		}
+		if (lava || stone || clay || frost || shadow_wool) {
+			vec2 patchwork = panels(local*(stone ? 4.4 : 3.65));
+			float edge = patchwork.x;
+			float feather = clamp(fwidth(edge)*.6,.022,.15);
+			float width = lava ? .065 : .036;
+			float seam_line = 1.-smoothstep(width-feather,width+feather,edge);
+			shade *= .85+.23*patchwork.y;
+			vec3 piping = shade*.45;
+			if (lava) {
+				shade += vec3(.47,.05,.0)*exp(-edge*8.);
+				piping = vec3(1.,.46+.32*patchwork.y,.08);
+			} else if (frost) {
+				piping = vec3(.98,1.,1.);
+			} else if (clay) {
+				piping = vec3(.98,.66,.29);
+			} else if (shadow_wool) {
+				piping = vec3(.43,.34,.92);
+			}
+			shade = mix(shade,piping,seam_line*.92);
+		}
 		if (seam) {
 			// A dart follows the middle of the panel. Cream running
 			// stitches either side of a recessed join fade at shelf size.

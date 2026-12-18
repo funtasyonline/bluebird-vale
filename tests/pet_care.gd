@@ -158,16 +158,27 @@ func _field() -> void:
 	var id := p.pet
 	var base := p.pet_stats(id)
 	check(Data.PetActions.teach(p,id,1111,"Argen the Strong")=="" and not p.use_pet_skill(id,1111),"A learned cart action needs equipment")
-	p.gion_coins = 1199
-	check(not p.set_pet_accessory(id,"Volks Carpet") and p.gion_coins == 1199,"Insufficient funds leave the wallet untouched")
+	p.gion_coins = 21200
+	check(not p.set_pet_accessory(id,"Volks Carpet") and p.gion_coins == 21200 and p.pet_stats(id).accessory=="","Equipping cannot buy a missing item")
 	check(Pets.ACCESSORIES["Advanced Carpet"].price == 4000 and Pets.ACCESSORIES["Cool Carpet"].price == 9990,
 		"Later carpet upgrades cost more")
 	for name in ["Fairy Alpha","Wind Warrior","Fiero I","Earth A"]:
 		check(Pets.ACCESSORIES[name].price == 20000,"Starter cart price for " + name)
-	p.gion_coins = 21200
-	check(not p.set_pet_accessory(id,"Advanced Carpet") and p.set_pet_accessory(id,"Volks Carpet")
-		and p.gion_coins == 20000 and p.pet_stats(id).hit == base.hit + 8,"Enforce accessory level and apply +2 DEX")
-	check(p.set_pet_accessory(id,"Earth A") and p.gion_coins == 0 and p.bag_count("Volks Carpet") == 1
+	p.gion_coins = 0
+	p.add_stack("Volks Carpet",2)
+	p.add_stack("Advanced Carpet")
+	p.add_stack("Earth A")
+	var spare: int = p.bag_slots["Volks Carpet"]
+	var cart_slot: int = p.bag_slots["Earth A"]
+	check(not p.set_pet_accessory(id,"Advanced Carpet") and p.bag_count("Advanced Carpet")==1 and p.set_pet_accessory(id,"Volks Carpet#1")
+		and p.bag_slots["Volks Carpet"]==spare and p.pet_stats(id).hit == base.hit + 8,"Enforce accessory level and equip the selected copy for +2 DEX")
+	var folder := Data.save_root
+	var bag := p.bag_slots.duplicate()
+	Data.save_root = folder.path_join("missing")
+	check(not p.set_pet_accessory(id,"Earth A") and p.bag_slots==bag and p.pet_stats(id).accessory=="Volks Carpet","A failed exchange restores bag and pet")
+	Data.save_root = folder
+	check(not p.set_pet_accessory(id,"",spare) and not p.set_pet_accessory(id,"",p.bag_capacity()),"An occupied or invalid destination cannot receive an unequipped accessory")
+	check(p.set_pet_accessory(id,"Earth A") and p.gion_coins == 0 and p.bag_slots["Volks Carpet#1"]==cart_slot
 		and p.pet_stats(id).defense == base.defense + 30 and p.pet_stats(id).hit == base.hit,"Exchange a carpet for +3 CON")
 	p.mp = 24
 	check(not p.use_pet_skill(id,1111),"Cart requires 25 owner MP")
@@ -177,7 +188,7 @@ func _field() -> void:
 	p.advance_time(60)
 	check(p.hp == 41 + int(p.stats()[5] * 1.6) and p.mp == 44 + int(p.stats()[2] * 0.8),"Cart bonuses precede upkeep")
 	check(p.set_pet_accessory(id,"Volks Carpet") and p.cart_pet == "" and p.bag_count("Earth A") == 1
-		and p.bag_count("Volks Carpet") == 0 and p.gion_coins == 0,"Use an owned accessory and stop pulling")
+		and p.bag_count("Volks Carpet") == 1 and p.bag_slots["Earth A"]==spare and p.gion_coins == 0,"Use an owned accessory and stop pulling")
 	p.recruit("earth_slime","Captured",30)
 	var slime := p.roster[1]
 	var luck: int = p.stats()[4]

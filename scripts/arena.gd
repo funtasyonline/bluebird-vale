@@ -313,6 +313,7 @@ func _inspect(id: int) -> void:
 	details.text="%s  ·  Lv. %d  ·  %s  ·  %d / %d HP\n%s" % [fight.name_of(id),e.level,e.element,e.hp,e.maximum,hint]
 
 func _cursor(sword: bool) -> void:
+	quick.aim(pending if sword and pending!="attack" else "")
 	if DisplayServer.get_name()!="headless":
 		Input.set_custom_mouse_cursor((Sword if pending=="attack" else Wand) if sword else null,Input.CURSOR_CROSS,Vector2(2,2) if sword else Vector2.ZERO)
 	mouse_default_cursor_shape=CURSOR_CROSS if sword else CURSOR_ARROW
@@ -624,4 +625,9 @@ func result() -> void:
 	inspect.hide()
 	hud.tools.close()
 	chat.release_focus()
+	if fight.outcome in ["Victory","Sealed"]:
+		# Remove combat-only controls and pre-reward vitals during the cheer.
+		for panel in [timer_bar.get_parent(),hp_top.get_parent(),pet_panel,support_panel,commands[0].get_parent(),quick]:
+			panel.hide()
+		stage.celebrate()
 	finished.emit()

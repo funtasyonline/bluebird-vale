@@ -15,8 +15,8 @@ func run() -> void:
 	p.hero_name = "Rowan"
 	p.starter_pool = ["wood_rat"]
 	p.prepare_skill_test()
-	p.area = "gion"
-	p.spot = Areas.HOME.gion
+	p.area = "village"
+	p.spot = Areas.new("village").points.trainer.landing
 	p.rest()
 	var first := p.pet
 	p.recruit("wood_rat")
@@ -27,6 +27,7 @@ func run() -> void:
 	for i in 8: p.reward_pet(first,120)
 	p.reward_pet(second,600)
 	p.add_stack("Fish Fillet",3)
+	p.gion_coins = 21210
 	check(p.save_profile() == OK,"Save test traveler")
 	game = preload("res://scenes/Main.tscn").instantiate()
 	root.add_child(game)
@@ -34,6 +35,14 @@ func run() -> void:
 	game.enter_world(p)
 	await process_frame
 	root.borderless = true
+	game.interact("trainer")
+	await click_control(_button(game.modal,"Pet accessories"))
+	await shot("pet-accessory-shop")
+	await click_control(game.modal.find_child("Buy_Volks Carpet",true,false))
+	await click_control(game.modal.find_child("Buy_Earth A",true,false))
+	check(p.gion_coins==10 and p.bag_count("Volks Carpet")==1 and p.bag_count("Earth A")==1 and p.pet_stats(first).accessory=="","Kai sells accessories into Inventory without equipping")
+	await click_control(_button(game.modal,"Back"))
+	await click_control(_button(game.modal,"Continue"))
 	await tap(KEY_P)
 	var panels = game.hud.panels
 	var book: Panel = panels.windows.book
@@ -54,7 +63,6 @@ func run() -> void:
 	p.reward_pet(first,2000000)
 	# Simulate a returning pet with one known field skill and no free slots.
 	p.pet_progress[first].skills.assign([1061,1091,1041])
-	p.gion_coins = 1210
 	p.set_pet_hp(first,p.pet_stats(first).max_hp-10)
 	panels.refresh()
 	var mana := p.mp
@@ -63,14 +71,31 @@ func run() -> void:
 	await click_control(_button(book,"Accessories"))
 	await process_frame
 	await shot("accessory")
-	await click_control(book.find_child("AccessorySlot",true,false))
-	await click_control(book.find_child("Choose0",true,false))
-	check(p.pet_stats(first).accessory == "Volks Carpet" and p.gion_coins == 10,"Buy a pet accessory in the field")
+	var slot := book.find_child("AccessorySlot",true,false) as Panel
+	await click_control(slot)
+	check(slot.is_inside_tree() and not book.find_child("Choose*",true,false) and p.pet_stats(first).accessory=="","Clicking an empty well opens no picker")
+	await tap(KEY_I)
+	check(not book.get_global_rect().intersects(panels.windows.bag.get_global_rect()),"Default pet accessory and inventory windows fit side by side")
+	var carpet: int = p.bag_slots["Volks Carpet"]
+	var cart: int = p.bag_slots["Earth A"]
+	await drag_item(panels.bag_grid.get_child(p.bag_slots["Fish Fillet"]),slot)
+	check(p.bag_count("Fish Fillet")==3 and p.pet_stats(first).accessory=="","Reject a non-accessory drag")
+	await drag_item(panels.bag_grid.get_child(carpet),slot)
+	check(p.pet_stats(first).accessory=="Volks Carpet" and p.bag_count("Volks Carpet")==0,"Drag owned gear onto an empty well")
 	await click_control(book.find_child("AccessorySlot",true,false),MOUSE_BUTTON_RIGHT)
-	check(p.bag_count("Volks Carpet")==1 and p.pet_stats(first).accessory=="","Store the previous accessory")
-	await click_control(book.find_child("AccessorySlot",true,false))
-	await click_control(book.find_child("Choose0",true,false))
+	check(p.pet_stats(first).accessory=="Volks Carpet","Right-click does not remove an accessory")
+	await drag_item(panels.bag_grid.get_child(cart),book.find_child("AccessorySlot",true,false))
+	check(p.pet_stats(first).accessory=="Earth A" and p.bag_slots.get("Volks Carpet")==cart,"Swap into the exact vacated slot")
+	await shot("pet-accessory-equipped")
+	await drag_item(book.find_child("AccessorySlot",true,false),panels.bag_grid.get_child(p.bag_slots["Fish Fillet"]))
+	check(p.pet_stats(first).accessory=="Earth A" and p.bag_count("Fish Fillet")==3,"A return drag cannot overwrite unrelated items")
+	await drag_item(book.find_child("AccessorySlot",true,false),panels.bag_grid.get_child(cart))
+	check(p.pet_stats(first).accessory=="Volks Carpet" and p.bag_slots.get("Earth A")==cart,"Reverse drag swaps accessories")
+	await drag_item(book.find_child("AccessorySlot",true,false),panels.bag_grid.get_child(carpet))
+	check(p.pet_stats(first).accessory=="" and p.bag_slots.get("Volks Carpet")==carpet,"Drag gear back to a chosen empty slot")
+	await drag_item(panels.bag_grid.get_child(carpet),book.find_child("AccessorySlot",true,false))
 	check(p.pet_stats(first).accessory=="Volks Carpet" and p.bag_count("Volks Carpet")==0 and p.gion_coins==10,"Equip stored gear without paying twice")
+	await tap(KEY_I)
 	await click_control(_button(book,"Back"))
 	p.hp = p.max_hp() - 1
 	await click_control(_button(book,"Skills"))

@@ -16,7 +16,7 @@ godot --resolution 1728x1080 --fixed-fps 60 --script res://tests/gion_lineup.gd 
 godot --resolution 1440x1080 --fixed-fps 60 --script res://tests/grassland_cast.gd -- --shots=review
 ~~~
 
-Keep +Z forward and Y up. Place the resting soles at zero. Model points are absolute at rest. The exporter makes each coordinate relative to its joint. Preserve **Body**, **Head**, **Eyes** and **Crest**. **Flap0** and **Flap1** carry ears, wing cases, arms, fangs or eye stalks. Legs come in left and right pairs starting at the back. Wood Rat, Metal Rat, Metal Wolf, Mud Eagle and both bulls walk on two feet. Water Spider uses eight legs and Fire Beetle uses six. Earth Slime and Metal Slug move by deforming the body. **Tail** is optional.
+Keep +Z forward and Y up. Place the resting soles at zero. Model points are absolute at rest. The exporter makes each coordinate relative to its joint. Preserve **Body**, **Head**, **Eyes** and **Crest**. **Flap0** and **Flap1** carry ears, wing cases, arms, fangs or eye stalks. Legs come in left and right pairs starting at the back. Wood Rat, Metal Rat, Metal Wolf, Earth Vulture (`mud_eagle`) and both bulls walk on two feet. Water Spider uses eight legs and Fire Beetle uses six. Earth Slime and Metal Slug move by deforming the body. **Tail** is optional.
 
 [The runtime rig](../../../scripts/gion_pet.gd) applies the stride, blink, attack and recoil, then gives each species its own secondary motion. Foot centers come from the lowest vertices of each limb. [Actor](../../../scripts/actor.gd) uses them for contact shadows. Adjust the portrait height and physical scale there if a crest grows substantially. Retest the card view and battle rings after changes.
 

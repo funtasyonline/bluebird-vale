@@ -231,7 +231,9 @@ func _render(key: String) -> void:
 		var height := 322 if key == "collection" else 348
 		if key=="book" and not _expanded[key]: height = 72+80*mini(PET_ROWS,profile.roster.size())
 		f.size = Vector2(514 if _expanded[key] else 254,height)
-		if key=="book" and pet_page in [PetPage.SKILLS,PetPage.ACCESSORIES]: f.size=Vector2(310,186)
+		if key=="book" and pet_page in [PetPage.SKILLS,PetPage.ACCESSORIES]:
+			# Leave room for Inventory beside a centered accessory well at 800 px.
+			f.size=Vector2(242 if pet_page==PetPage.ACCESSORIES else 310,186)
 	S.fit_window(f,key in ["book","status"])
 	S.titlebar(f, caption, _close.bind(key))
 	if key == "bag":
@@ -355,9 +357,9 @@ func _status(f: Panel) -> void:
 	var footer:=S.plate(body,Rect2(4,177,268,24),"slot")
 	S.label(footer,Rect2(8,0,57,24),"%d AP"%pts,12,S.GOLD,false,true)
 	S.label(footer,Rect2(67,0,84,24),"Front row" if profile.front_row() else "Back row",12,S.CREAM,true)
-	S.tex(footer,Rect2(159,3,18,18),S.Paint.icon("coin"))
 	var coins:=S.label(footer,Rect2(181,0,78,24),str(profile.gion_coins),12,S.GOLD)
 	coins.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+	S.tex(footer,Rect2(coins.get_rect().end.x-coins.get_minimum_size().x-22,3,18,18),S.Paint.icon("coin"))
 	for id in profile.buffs:
 		var y := 204 + 24*effect_clocks.size()
 		var active := S.plate(body,Rect2(4,y,269,23),"slot")
@@ -515,7 +517,7 @@ func _pet_list(f: Panel, key: String) -> void:
 	if key == "book" and pet_page in [PetPage.SKILLS,PetPage.ACCESSORIES] and inspected_pet in profile.roster:
 		var lessons := PetLessons.new()
 		lessons.name = "PetLessons"
-		S.place(f,lessons,Rect2(6,28,298,152))
+		S.place(f,lessons,Rect2(6,28,f.size.x-12,152))
 		lessons.closed.connect(_inspect_pet.bind(inspected_pet,key))
 		lessons.updated.connect(func(message: String):
 			refresh()
@@ -952,6 +954,8 @@ func _bind_use(b: Button, key: String, worn := false) -> void:
 	if note != "": b.tooltip_text += "\n" + note
 	if id in Data.CAPSULES:
 		b.tooltip_text += "\nGion Store\nUsed only on a successful catch."
+	elif id in Data.PetStats.ACCESSORIES:
+		b.tooltip_text += "\nDrag to your pet’s Accessories slot."
 	elif id in Data.Buffs.ITEMS:
 		var reason := Data.Buffs.error(profile.buffs,id,int(Time.get_unix_time_from_system()))
 		if reason: b.tooltip_text += "\n" + reason
@@ -1017,11 +1021,21 @@ func _grab_item(_at: Vector2, button: Button, key: String) -> Variant:
 	button.set_drag_preview(preview)
 	return {"bag":self,"key":key,"slot":profile.bag_slots[key]}
 
-func _can_move(_at: Vector2, data: Variant) -> bool:
-	return data is Dictionary and data.get("bag")==self and profile.bag_slots.get(data.key)==data.slot
+func _can_move(_at: Vector2, data: Variant, index := -1) -> bool:
+	if not data is Dictionary: return false
+	if data.get("bag")==self: return profile.bag_slots.get(data.key)==data.slot
+	var source = data.get("pet_slot")
+	if not is_instance_valid(source) or not source is PetLessons or not is_ancestor_of(source): return false
+	if profile.pet_progress.get(source.pet,{}).get("accessory")!=data.key: return false
+	var target = profile.bag_slots.find_key(index)
+	return target==null or Data.base_id(target) in Data.PetStats.ACCESSORIES
 
 func _move(at: Vector2, data: Variant, index: int) -> void:
-	if not _can_move(at,data): return
+	if not _can_move(at,data,index): return
+	if data.has("pet_slot"):
+		var target = profile.bag_slots.find_key(index)
+		data.pet_slot.exchange(target if target!=null else "",index)
+		return
 	if not profile.move_item(data.key,index):
 		changed.emit(profile.error_message)
 		return
@@ -1040,7 +1054,7 @@ func _refresh_grid() -> void:
 		if count == 0: key = ""
 		var bounds := Rect2(i % BAG_COLUMNS * _cell, floori(i / float(BAG_COLUMNS)) * _row_height, _cell - 1, _row_height - 1)
 		var b := S.button(bag_grid, bounds, "", select_item.bind(key),false,ItemSlot.new())
-		b.set_drag_forwarding(_grab_item.bind(b,key),_can_move,_move.bind(index))
+		b.set_drag_forwarding(_grab_item.bind(b,key),_can_move.bind(index),_move.bind(index))
 		var id := Data.base_id(key)
 		b.accessibility_name = profile.item_name(id) if key != "" else "Empty slot %d" % (index + 1)
 		b.add_theme_stylebox_override("normal", _slot_frame(id, key != "" and key == item_key and not _worn))

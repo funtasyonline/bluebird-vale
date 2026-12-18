@@ -226,11 +226,12 @@ const SUBJECTS = {
 }
 const PET_ART = preload("res://assets/vale/pet_controls.png")
 const FIELD_ART = preload("res://assets/vale/field_icons.png")
-const FIELD_TILES := {"bullseye":Rect2(76,48,525,552),"tome":Rect2(640,91,574,458),
+const FIELD_TILES := {"bullseye":Rect2(76,48,525,552),
 	"vitality":Rect2(55,696,552,505),"kitten":Rect2(620,680,596,493)}
 const PET_TILES := {"paw":Rect2(72,84,515,473),"book":Rect2(674,68,508,507),"pet_slime":Rect2(674,68,508,507),
 	"spirit":Rect2(75,674,514,519),"inspect":Rect2(665,656,515,551)}
 static func texture(key: String) -> Texture2D:
+	if key=="tome": return preload("res://assets/vale/grimoire.svg")
 	if key in PET_TILES or key in FIELD_TILES:
 		if not glyph_cache.has(key):
 			var tile:=AtlasTexture.new()

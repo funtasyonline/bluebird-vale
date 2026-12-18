@@ -1505,23 +1505,23 @@ func pet_cart(id: String) -> Dictionary:
 
 # Network/PacketHandlers.cs:4353–4450. One accessory per pet, held
 # separately from traveler equipment. A removed item goes back to the bag.
-func set_pet_accessory(id: String, item: String) -> bool:
+func set_pet_accessory(id: String, key: String, return_slot := -1) -> bool:
 	if id not in pet_progress: return _reject("Select a companion.")
 	var record: Dictionary = pet_progress[id]
-	if item == record.accessory: return true
-	var price := 0
-	if item != "":
+	var item := base_id(key)
+	if key != "":
 		if item not in PetStats.ACCESSORIES: return _reject("Unknown pet accessory.")
+		if stack_count(key) < 1: return _reject("That accessory is not in your inventory.")
 		var gear: Dictionary = PetStats.ACCESSORIES[item]
 		if record.level < gear.level: return _reject("Requires pet level %d." % gear.level)
-		if bag_count(item) == 0: price = gear.price
-		if price > gion_coins: return _reject("Requires %d coins." % price)
-	if record.accessory != "" and bag_count(record.accessory) >= Work.MAX_ITEM_COUNT:
-		return _reject("No room to store the previous accessory.")
+		return_slot = bag_slots[key]
+	elif return_slot < -1 or return_slot >= bag_size or bag_slots.find_key(return_slot) != null:
+		return _reject("Choose an empty inventory slot.")
+	if item == record.accessory: return true
 	var previous := _snapshot()
-	if item != "" and price == 0: _take_stack(item)
-	gion_coins -= price
-	if record.accessory != "": add_stack(record.accessory)
+	# Reserve the exact vacated slot before removing the incoming copy.
+	if record.accessory and not _store_gear(record.accessory,return_slot): return false
+	if item: _take_stack(key)
 	record.accessory = item
 	if cart_pet == id: cart_pet = ""
 	return _commit(previous)

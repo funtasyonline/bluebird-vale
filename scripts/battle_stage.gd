@@ -346,6 +346,24 @@ func _show_life(key: String, alive: bool, pace: float) -> void:
 		fade.tween_property(target,"modulate",Color.TRANSPARENT,.27*pace)
 		fade.tween_callback(target.hide)
 
+func celebrate() -> void:
+	choose("")
+	for key: String in actors:
+		var actor: Actor = actors[key]
+		if key.begins_with("foe") or key in falls or not pads[key].visible or not actor.visible:
+			continue
+		actor.facing = 0
+		pads[key].hide()
+		if bars.has(key): bars[key].hide()
+		if key=="hero" or key.begins_with("ally"):
+			if actor._gesture != "Cheer": actor.perform("Cheer")
+		else:
+			# Bounce the pet above its own shadow, keeping its formation spot.
+			var hop := actor.create_tween().set_loops().set_trans(Tween.TRANS_QUAD)
+			hop.tween_property(actor.art,"position:y",-12.,.23).set_ease(Tween.EASE_OUT)
+			hop.tween_property(actor.art,"position:y",0.,.23).set_ease(Tween.EASE_IN)
+			hop.tween_interval(.17)
+
 func play_events(events: Array[Dictionary], pace: float) -> void:
 	var index := 0
 	while index < events.size():

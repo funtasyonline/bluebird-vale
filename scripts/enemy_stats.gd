@@ -47,7 +47,7 @@ const TEMPLATES := {
 		"levels":Vector2i(11,12), "ratios":[1.0,1.0,1.3,1.3,1.3,1.3]},
 	"fire_crab":{"template_id":41, "name":"Fire Crab", "element":"Fire", "magic_enabled":false,
 		"levels":Vector2i(13,15), "ratios":[1.3,1.1,1.1,1.2,1.2,1.4]},
-	"mud_eagle":{"template_id":38, "name":"Mud Eagle", "element":"Earth", "magic_enabled":false,
+	"mud_eagle":{"template_id":38, "name":"Earth Vulture", "element":"Earth", "magic_enabled":false,
 		"levels":Vector2i(13,15), "ratios":[1.3,1.4,1.3,1.0,1.0,1.3]},
 	"slime":{"template_id":78, "name":"Slime", "element":"Water", "magic_enabled":true,
 		"ratios":[1.1,1.0,1.4,1.3,1.2,1.3]},

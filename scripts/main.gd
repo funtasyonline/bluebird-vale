@@ -452,6 +452,7 @@ func interact(key: String) -> void:
 				dialog(info.title,Areas.TALK[key]+"  •  %d coins, %d reputation."%[profile.gion_coins,profile.reputation],"Continue",close_modal,key)
 			elif key=="head": _head()
 			elif key=="market": _herb_shop()
+			elif key=="trainer": _pet_guide()
 			elif key=="naco":
 				var previous := profile._snapshot()
 				profile.hp = profile.max_hp()
@@ -470,6 +471,10 @@ func interact(key: String) -> void:
 				hud.panels.refresh()
 				if save(): dialog(info.title,"You and your companion are ready for the road. I’ve packed some Apples, too.","Thanks",close_modal,"keeper")
 			else: dialog(info.title,Areas.TALK[key],"Continue",close_modal,key if world.units[key] is Actor else "")
+
+func _pet_guide() -> void:
+	dialog(world.area.points.trainer.title,Areas.TALK.trainer,"Continue",close_modal,"trainer")
+	S.button(modal.get_child(0),Rect2(93,127,155,31),"Pet accessories",Store.open.bind(self,"",0,"trainer",_pet_guide))
 
 func _pet_lesson(teacher: String) -> void:
 	hud.panels.close_all()
@@ -1097,7 +1102,10 @@ func return_from_battle() -> void:
 		await battle_fade.rescue(profile,_hospital)
 		return
 	var show_receipt:=arena.returning and result.outcome!="Escaped"
-	await battle_fade.play(_show_field,0.,false)
+	if show_receipt and result.outcome in ["Victory","Sealed"]:
+		await battle_fade.victory(_show_field)
+	else:
+		await battle_fade.play(_show_field,0.,false)
 	if not show_receipt:
 		world.freeze(false)
 		save()

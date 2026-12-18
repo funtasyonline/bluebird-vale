@@ -127,6 +127,12 @@ func _check_pace(p: Data) -> void:
 
 func _check_collections(p: Data) -> void:
 	var tools=game.hud.tools
+	var card_button: Button=game.hud.books.find_children("*","Button",true,false)[0]
+	var icons:=card_button.find_children("*","TextureRect",true,false)
+	if check(icons.size()==1,"The card book shows one card"):
+		var icon: TextureRect=icons[0]
+		check(Rect2(Vector2.ZERO,card_button.size).grow(-2).encloses(icon.get_rect()),"Card fits inside the menu frame")
+	check(Data.PETS.mud_eagle.name=="Earth Vulture" and preload("res://scripts/enemy_stats.gd").TEMPLATES.mud_eagle.name=="Earth Vulture","Earth Vulture on existing saves and wild encounters")
 	p.life.cards=Data.PETS.keys()
 	p.dolls.assign(Data.PETS.keys())
 	for dolls in [false,true]:
@@ -149,7 +155,17 @@ func _check_collections(p: Data) -> void:
 			if not check(tools.album_enlarged and Book.INDEX[tools.album_page]==id,"Inspect "+id): continue
 			if not dolls:
 				var story: Label=tools.frame.find_child("Story",true,false)
-				check(story!=null and story.size.y<=60 and story.get_line_count()<=3,"Card caption fits for "+id)
+				if not check(story!=null,"Card caption appears for "+id): return
+				check(story.size.y<=60 and story.get_line_count()<=3,"Card caption fits for "+id)
+				var card:=story.get_parent() as TextureRect
+				var element: Label=card.get_node("ElementName")
+				var symbol: TextureRect=card.get_node("ElementIcon")
+				for label in [card.get_node("CardTitle"),element]:
+					check(label.get_rect().get_center().x==card.size.x/2 and label.horizontal_alignment==HORIZONTAL_ALIGNMENT_CENTER,"Centered card text for "+id)
+				check(story.get_rect().end.y<=element.position.y and symbol.position.y>=story.get_rect().end.y,"Element below the caption for "+id)
+				if element.text=="Metal":
+					check(symbol.texture==Book.S.Paint.icon("silverBars"),"Metal is shown as ingots for "+id)
+				if id=="mud_eagle": await shot("vulture-card")
 				if id=="earth_hedgehog": await shot("hedgehog-card")
 				if id=="metal_rat": await shot("metal-rat-card")
 			else:

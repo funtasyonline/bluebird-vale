@@ -5,7 +5,7 @@ Save version 14 gives each companion its own growth rolls, current HP, learned a
 ## Playing with a companion
 
 1. Hatch the Beast Egg. Its single roll chooses Earth Slime, Wood Rat, Water Spider, Fire Beetle or Metal Slug. Light Bull and Dark Sheep are available through capture. A saved egg keeps its roll.
-2. Open **P → Skills** for the selected pet. The guide shows which abilities its species can learn, the required pet level, the teacher, the cost in owner MP and the available slots. Visit the [teacher](#pet-teachers) to learn or upgrade. Choose **Use** for a learned field ability. **Accessories** equips a stored carpet or cart or buys one for the displayed price.
+2. Open **P → + → Skills** for the selected pet. Visit the [teacher](#pet-teachers) to learn or upgrade. Right-click a learned field ability to use it. Kai, the pet guide in Bluebird Village, sells carpets and carts. Drag one from **Inventory** into **Accessories** to equip it. Drag it back to an empty inventory slot to remove it, or onto another pet accessory to swap.
 3. In battle, choose a traveler command and then an action for the Combat pet. Both actors share one MP balance. Pet skills and spells use the MP left after the traveler’s order. A rejected plan spends nothing. A pet cannot spend MP after a finishing blow, a successful escape or an expired turn.
 4. Use **Defend** to halve physical damage to the actor who chose it. Enemies can attack pets directly. At defeat the pet returns to Rest with 1 HP. You can call it again after battle. **Stats → Heal** spends up to one traveler MP per five missing HP. Resting at a healer restores the roster.
 
