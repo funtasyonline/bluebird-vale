@@ -89,7 +89,7 @@ static func award(p, pending: Dictionary, rate: float) -> Dictionary:
 static func _record(c, id: String, amount: int) -> void:
 	if amount <= 0 or c.profile.testing_skills(): return
 	var key := school(id)
-	if key.is_empty(): return
+	if key.is_empty() or (key=="element_control" and c.profile.apprentice): return
 	c.pending_mastery[key] = c.pending_mastery.get(key,0) + amount
 
 # SkillUtils.cs:167–249. Weapon eligibility is shared with the damage

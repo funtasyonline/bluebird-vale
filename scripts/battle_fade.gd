@@ -34,6 +34,7 @@ void fragment() {
 func _ready() -> void:
 	layer = 2
 	add_child(sweep)
+	sweep.bus = "Sound"
 	sweep.volume_db = -10.
 	var shader := Shader.new()
 	shader.code = WIPE
@@ -61,6 +62,18 @@ func play(change_view: Callable, windup := 0., entering := true) -> void:
 	change_view.call()
 	# Start a fresh tween so a slow frame cannot skip past the blackout.
 	await _fade_to(0.0,FADE_IN,HOLD)
+	hide()
+
+func rescue(profile, change_view: Callable) -> void:
+	show()
+	cover.material.set_shader_parameter("shape",-1)
+	await _fade_to(1.,FADE_OUT)
+	var rescue_scene := preload("res://scripts/rescue.gd").new()
+	cover.add_child(rescue_scene)
+	await rescue_scene.carry(profile)
+	rescue_scene.queue_free()
+	change_view.call()
+	await _fade_to(0.,FADE_IN,HOLD)
 	hide()
 
 func _fade_to(alpha: float, duration: float, delay := 0.0) -> void:

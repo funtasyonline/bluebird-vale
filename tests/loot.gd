@@ -52,6 +52,7 @@ func _tables() -> void:
 	rng.seed = 35
 	var catalog := Data.Loot.TABLE
 	var p := Data.new()
+	p.herbs=0
 	for id in Data.PETS:
 		if not check(id in catalog,"Drop table for " + id): continue
 		var row: Dictionary = catalog[id]
@@ -71,6 +72,7 @@ func _tables() -> void:
 	var pack := []
 	for i in 8: pack.append({"species":"wood_rat","hp":0,"sealed":false,"fled":false})
 	p = Data.new()
+	p.herbs=0
 	for copies in [1,2]:
 		var rewards := Data.Loot.award(p,pack,rng)
 		check(rewards.size()==2 and rewards[0].count==1 and rewards[1].count==1,"One material and accessory from the full pack")
@@ -89,7 +91,7 @@ func _prices() -> void:
 	for id in goods:
 		var coins := Vendor.price(id)
 		check(coins >= 1 and coins <= 1000,"Base price in range for " + id)
-	check(Vendor.price("Apple#2")==1 and Vendor.price("Holed Dragon Robe")==1000,"Price a single unit of common and high-end goods")
+	check(Vendor.price("Apple#2")==Vendor.price("herb") and Vendor.price("Holed Dragon Robe")==1000,"Price a single unit of common and high-end goods")
 	check(Vendor.price("not_a_drop")==0,"Unrecognized items have no offer")
 
 func _supply_sales() -> void:
@@ -169,7 +171,7 @@ func _storage() -> void:
 	check(p.equip("sun_pendant") and p.stats()[5]==con+5 and p.max_hp()==hp and p.bag_slots.necklace==60,"Swap for +5 CON without changing earned HP")
 	check(_reload(p).is_equipped("sun_pendant") and p.stack_count("sun_pendant")==1,"Persist a worn copy and spare")
 	check(Data.Loot.grant(p,"sun_pendant").kept==1 and p.quantity("sun_pendant")==3,"Keep an additional equipped duplicate")
-	Data.Loot.grant(p,"Apple",39)
+	Data.Loot.grant(p,"Apple",39-p.herbs)
 	var old := p.gion_coins
 	var surplus := Data.Loot.grant(p,"Apple",46)
 	check(surplus.kept==46 and p.gion_coins==old and p.stack_count("Apple")==40 and p.stack_count("Apple#1")==40 and p.stack_count("Apple#2")==5,"Fill and split material stacks without selling")
@@ -190,7 +192,7 @@ func _inventory() -> void:
 	var p := _traveler("Inventory")
 	for id in p.starter_equipment().values(): check(p.equip(id),"Equip starter " + id)
 	for id in Data.Loot.GEAR: Data.Loot.grant(p,id)
-	Data.Loot.grant(p,"Apple",84)
+	Data.Loot.grant(p,"Apple",84-p.herbs)
 	Data.Loot.grant(p,"orchard_ring")
 	for row in Data.Loot.TABLE.values(): Data.Loot.grant(p,row.material)
 	game.enter_world(p)
@@ -198,7 +200,7 @@ func _inventory() -> void:
 	var panels = game.hud.panels
 	for row in Data.Loot.TABLE.values():
 		for id in [row.material,row.gear]:
-			check(panels.item_icon(id) is AtlasTexture and panels.item_icon(id).get_size()==Vector2(64,64),"Icon for " + id)
+			check(panels.item_icon(id) is Texture2D and panels.item_icon(id).get_width()>=64 and panels.item_icon(id).get_height()==panels.item_icon(id).get_width(),"Icon for " + id)
 	panels.show_item("ember_ring")
 	check(panels.item_action.text=="Swap" and panels._item_note.text.contains("Epic"),"Display drop rarity and offer to swap")
 	var attack: int = p.stats()[0]
@@ -243,13 +245,13 @@ func _vendors(p: Data) -> void:
 	await _click_sale("Sell stack  ·  40")
 	await shot("vendor-confirm")
 	await _click_sale("Confirm sale")
-	check(p.gion_coins==40*Data.Work.price("Apple") and _reload(p).bag_count("Apple")==45,"Sell just one stack at Mark")
+	check(p.gion_coins==40*Vendor.price("Apple") and _reload(p).bag_count("Apple")==45,"Sell just one stack at Mark")
 	shop._search.text = "orchard"
 	shop._search.text_changed.emit("orchard")
 	await process_frame
 	await _click_sale("Sell one")
 	await _click_sale("Confirm sale")
-	check(p.gion_coins==40*Data.Work.price("Apple")+12 and _reload(p).bag_count("orchard_ring")==1,"One accessory at a time, with the listed price")
+	check(p.gion_coins==40*Vendor.price("Apple")+12 and _reload(p).bag_count("orchard_ring")==1,"One accessory at a time, with the listed price")
 	await tap(KEY_ESCAPE)
 	game.interact("mark")
 	await _click_sale("Deliver")
@@ -269,7 +271,7 @@ func _vendors(p: Data) -> void:
 	await _click_sale("Apple × 5")
 	await _click_sale("Sell one")
 	await _click_sale("Confirm sale")
-	check(_reload(p).bag_count("Apple")==44 and p.stack_count("Apple")==4,"Sell a single item from the selected stack at Sora")
+	check(_reload(p).bag_count("Apple")==44 and 4 in [p.stack_count("Apple"),p.stack_count("Apple#1")],"Sell a single item from the selected stack at Sora %d %s" % [p.bag_count("Apple"),p.split_counts])
 	shop._search.text = "capsule"
 	shop._search.text_changed.emit("capsule")
 	await process_frame

@@ -15,6 +15,7 @@ func run(t) -> void:
 	var c := a.fight
 	var p := c.profile
 	var xp := p.xp
+	p.stones=5 # Supply capsules for this targeting test.
 	var stones := p.stones
 	var mana := p.mp
 	var herbs := p.herbs
@@ -28,7 +29,7 @@ func run(t) -> void:
 	t.check(a.target_button.visible and a.pending.is_empty(),"Direct attack is available on entry")
 	await t.shot("18-battle")
 	await t.click_control(a.commands[4])
-	t.check(a.panel_key=="bag" and a.command_menu.choices.size()==1,"Diviner can see carried capsules")
+	t.check(a.panel_key=="bag" and a.command_menu.choices.size()==2 and a.command_menu.choices.any(func(b):return b.text=="Apple"),"Diviner can see capsules and food")
 	await t.shot("19-items-before-damage")
 	seconds+=3.
 	await t.click_control(a.commands[3])
@@ -36,7 +37,7 @@ func run(t) -> void:
 	await t.tap(KEY_ESCAPE)
 	t.check(a.panel_key.is_empty() and not a.command_menu.visible,"Esc closes a list")
 	await t.tap(KEY_F5)
-	t.check(a.pending=="attack" and a.target_button.has_focus(),"Attack selects an accessible target")
+	t.check(a.pending=="attack" and not a.target_button.has_focus(),"Attack waits for a target")
 	await t.tap(KEY_F9)
 	t.check(a.pending=="seal" and a.target_button.visible,"A lone healthy foe may be targeted for capture")
 	await t.tap(KEY_F5)
@@ -69,7 +70,7 @@ func run(t) -> void:
 	stale_capsule.pressed.emit()
 	t.check(not a.busy and a.hero_order=="" and p.herbs==herbs,"Stale callback cannot spend supplies")
 	await t.click_control(a.commands[4])
-	t.check(a.command_menu.choices.size()==1,"Only a capsule is listed")
+	t.check(a.command_menu.choices.any(func(b): return b.text=="Capsule 1") and a.command_menu.choices.any(func(b):return b.text=="Apple"),"Show capsules and food")
 	await t.tap(KEY_ESCAPE)
 	await t.tap(KEY_F7)
 	await t.tap(KEY_F7)
@@ -110,7 +111,7 @@ func run(t) -> void:
 	await t.tap(KEY_F9)
 	t.check(a.pending=="seal" and p.stones==stones and c.captured_ids.is_empty(),"F9 selects a capsule without spending it")
 	await t.click_control(a.commands[4])
-	t.check(a.command_menu.choices.size()==1,"Diviner sees a capsule")
+	t.check(a.command_menu.choices.any(func(b):return b.text=="Capsule 1"),"Diviner sees a capsule")
 	await t.tap(KEY_ESCAPE)
 	await t.tap(KEY_F6)
 	t.press(a.command_menu,"Timber Strike")

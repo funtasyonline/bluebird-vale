@@ -16,7 +16,7 @@ func seed_slot(i: int, title: String, testing := false, account := "Guest") -> D
 func sign_in(testing: bool) -> void:
 	if game.entry.test_all_skills != testing:
 		press(game.entry,"On" if not testing else "Off")
-	press(game.entry,"SnowWhite")
+	press(game.entry,"Server 01")
 
 func click_button(parent: Node, caption: String) -> void:
 	for b in parent.find_children("*","Button",true,false):
@@ -69,7 +69,7 @@ func regular() -> void:
 		if path != middle.file_path():
 			check(before[path] == FileAccess.get_sha256(path),"Other slots, other profile and test copy unchanged")
 	press(game.entry,"Back")
-	press(game.entry,"SnowWhite")
+	press(game.entry,"Server 01")
 	check(game.entry.pages[1] == null,"Deletion persists")
 	await click_button(card(1),"Create")
 	game.entry.name_edit.text = "Linden"
@@ -100,7 +100,7 @@ func testing() -> void:
 	await click_button(game.entry,"Clear test slot")
 	check(game.entry.pages[0] == null and FileAccess.get_sha256(regular_save.file_path()) == before,"Clear preview with original intact")
 	press(game.entry,"Back")
-	press(game.entry,"SnowWhite")
+	press(game.entry,"Server 01")
 	check(game.entry.pages[0] == null and game.entry.pages[1] == null,"Both cleared test slots stay empty after sign in")
 	await click_button(card(1),"Create")
 	game.entry.name_edit.text = "Spruce"

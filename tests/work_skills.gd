@@ -194,6 +194,7 @@ func run() -> void:
 	await process_frame
 	var p := Data.new()
 	p.hero_name = "Rowan"
+	p.gion_coins=100
 	p.legacy = true
 	p.quest = "complete"
 	p.claimed.assign(Data.CHESTS)
@@ -224,13 +225,14 @@ func run() -> void:
 	await _visit("gion_18")
 	await _visit("gion_18")
 	w=game.world
-	await _click("Work Skills")
 	await until_still()
 	await _settle()
 	check(not p.study(w.area,"mining"),"Wrong building cannot teach")
-	check(_button(_book(),"Fish")==null,"No recipes before lesson")
+	check(_book()==null,"Lessons do not open the personal book")
 	await shot("work-learn")
 	await _click("Learn Fishing")
+	await _click("Fishing Pole")
+	check(p.durability("Fishing Pole")==200,"Buy a new fishing pole")
 	check(Work.level(p,"fishing")==1 and _resume().work_xp=={"fishing":0},"Learned at level one and saved")
 	check(not p.study(w.area,"fishing"),"Lesson can only be taken once")
 	await tap(KEY_ESCAPE)
@@ -241,12 +243,11 @@ func run() -> void:
 	await _visit("gion_11")
 	await _visit("gion_11")
 	w=game.world
-	await _click("Work Skills")
 	await until_still()
 	await _settle()
 	check(not p.study(w.area,"cooking"),"Lesson requires materials")
 	check(p.add_stack("Mutton",10)==10,"Bring the Deli supplies")
-	game._work_book("cooking")
+	await _click("Ladle")
 	await process_frame
 	await _click("Learn Cooking")
 	await tap(KEY_ESCAPE)
@@ -255,9 +256,9 @@ func run() -> void:
 	w.relocate(Areas.Gion.HOME)
 	await tap(KEY_W)
 	var book: Book = _book()
-	book.search.text = "fillet"
-	book.search.text_changed.emit("fillet")
-	check(book.skill=="cooking","Search finds distant products")
+	await _click("Processing")
+	await _click("Cooking")
+	check(book.skill=="cooking","Choose cooking directly")
 	await _click("Find Fish")
 	check(book.skill=="fishing","Recipe links to source")
 	await _click("‹ Back")
@@ -269,12 +270,7 @@ func run() -> void:
 	await _settle()
 	check(_book().skill=="fishing","New route cancels earlier recipe")
 	check(_button(_book(),"Carp")==null and not p.complete_work(w.area,"fishing",1),"Hide locked work levels")
-	var fresh: Book=_book()
-	fresh.search.text="Carp"
-	fresh.search.text_changed.emit("Carp")
-	check(fresh.results.is_empty(),"Search hides higher levels")
-	fresh.search.text=""
-	fresh.search.text_changed.emit("")
+	check(_book().find_children("*","LineEdit",true,false).is_empty(),"No search field")
 	await _click("Fish")
 	await shot("work-fishing")
 	var at: Vector2 = w.hero.position
@@ -364,9 +360,11 @@ func run() -> void:
 	await _visit("courtyard")
 	await _visit("gion_16")
 	await _visit("gion_16")
-	await _click("Work Skills")
-	await _click("Sword Making")
+	await _click("›")
 	await _click("Learn Sword Making")
+	await _click("Smith's Hammer")
+	await tap(KEY_ESCAPE)
+	await tap(KEY_W)
 	check(_button(_book(),"Start").disabled,"Missing materials at workshop")
 	await shot("work-shop")
 	await tap(KEY_ESCAPE)

@@ -71,7 +71,7 @@ func run() -> void:
 	check(e.stage=="login" and FileAccess.get_sha256(file)==hash_before and e.password.text.is_empty(),"Wrong password cannot replace account")
 	await login_for_test("Hearth")
 	if e.test_all_skills: press(e,"On")
-	press(e,"SnowWhite")
+	press(e,"Server 01")
 	check(e.stage=="create","First-time login enters creator")
 	var seen:={}
 	for race in 3:
@@ -101,11 +101,17 @@ func run() -> void:
 		e.layout=i
 		e.realm()
 		await shot("server-"+str(i+1))
-		press(e,"SnowWhite")
+		press(e,"Server 01")
 		check(e.stage=="slots" and e.pages.size()==3,"Existing account enters character selection")
 		if i!=1:
-			press(e,">")
+			await click_control(e.find_child("NextSlot",true,false))
 			check(e.selected==1,"Next character")
+			var turn := InputEventMouseMotion.new()
+			turn.relative=Vector2(58,0)*e.page.get_global_transform_with_canvas().get_scale()
+			turn.button_mask=MOUSE_BUTTON_MASK_LEFT
+			turn.position=e.focus_card.get_node("RotateTraveler").get_global_rect().get_center()
+			root.push_input(turn,true)
+			check(is_instance_valid(e.preview) and e.preview.facing==2,"Drag the selected traveler to turn")
 		await shot("choose-"+str(i+1))
 		if i!=1:
 			press(e,"Delete")
@@ -121,7 +127,7 @@ func run() -> void:
 	check(game.entry.stage=="realm" and game.entry.local_profile=="Hearth","Switch keeps account and returns to servers")
 	press(game.entry,"Sign out")
 	await login_for_test("Fresh traveler")
-	press(game.entry,"SnowWhite")
+	press(game.entry,"Server 01")
 	game.entry.cycle("Race",1)
 	press(game.entry,"Female")
 	await click_control(game.entry.model_keys.Looks[0])

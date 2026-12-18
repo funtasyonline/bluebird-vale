@@ -98,8 +98,7 @@ func _prayer() -> void:
 	while not _prayer_casts().is_empty() and elapsed < PrayerCast.DURATION + 1.0:
 		await process_frame
 		elapsed += game.get_process_delta_time()
-	check(_prayer_casts().is_empty() and is_zero_approx(game.world.hero.prayer_pose)
-		and game.world.hero.appearance == outfit,"The spellbook, staff and idle pose return when the angels leave")
+	check(_prayer_casts()==active and game.world.hero.prayer_pose>0. and active[0].time < PrayerCast.DURATION,"The angels return for another blessing while the traveler prays")
 	game._process(4.0)
 	check(p.mp == 0,"No early MP tick")
 	game._process(11.0)
@@ -109,9 +108,12 @@ func _prayer() -> void:
 	check(loaded.prayer_ticks == 3 and loaded.mp == p.mp,"Preserve Prayer progress on reload")
 	game.enter_world(loaded)
 	await process_frame
-	check(_prayer_casts().is_empty(),"Reloading a recovery timer does not replay the casting animation")
+	game._process(0.)
+	check(_prayer_casts().size()==1,"Resume the angels during the remaining recovery time")
 	game._process(30.0)
 	check(loaded.prayer_ticks == 0 and loaded.mp >= 6*minimum and loaded.mp <= 6*maximum and loaded.hp == p.hp,"Stop after six ticks without charging again")
+	await process_frame
+	check(_prayer_casts().is_empty() and is_zero_approx(game.world.hero.prayer_pose) and game.world.hero.appearance == outfit,"Restore spellbook, staff and stance after prayer")
 	loaded.mp = loaded.max_mp()-1
 	await _cast("Prayer")
 	game._process(5.0)

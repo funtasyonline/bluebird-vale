@@ -154,6 +154,7 @@ func grant(key: String, effect: String, turns: int, power := 1) -> void:
 func status_text(key: String) -> String:
 	var lines := PackedStringArray()
 	for effect in statuses.get(key,{}):
+		if key=="hero" and effect=="accuracy": continue
 		var turns: int = statuses[key][effect].turns
 		lines.append(effect.capitalize() + (" · %d" % turns if turns > 0 else ""))
 	return "\n".join(lines)
@@ -184,6 +185,7 @@ func capsule_error(action: String, target: int) -> String:
 	return reason
 
 func action_name(action: String) -> String:
+	if action.begins_with("use:"): return profile.item_name(action.substr(4))
 	match action:
 		"skill": return Data.SKILL.get(profile.job,"Untrained")
 		"magic": return borrowed_spell()
@@ -317,6 +319,7 @@ func borrowed_spell() -> String:
 
 func unavailable(action: String, target := -1) -> String:
 	if outcome!="": return "The battle has ended."
+	if action.begins_with("use:"): return profile.item_error(action.substr(4))
 	if action == "skill" and profile.apprentice: return "Choose a learned skill from Attributes."
 	if action == "skill" and profile.job == "": return "Visit the class trainer in Gion."
 	if action == "skill" and profile.job == "Soldier": action = "cast:impact"
@@ -485,6 +488,10 @@ func resolve(action: String, pet_action := "", target := 0, pet_target := 0) -> 
 			event.skill_id = row.id
 			if not event.has("element"): event.element = row.element
 		if not outcome.is_empty(): return true
+	if action.begins_with("use:"):
+		var item := action.substr(4)
+		if not profile.consume_work_item(item,false): return false
+		note("hero","hero","Used %s."%profile.item_name(item),"Used","heal")
 	if action.begins_with("call:"):
 		if not profile.set_pet_role(companion,"combat",false): return false
 		profile.mp -= order_cost(action)
@@ -681,7 +688,7 @@ func _hit_pet(e: Dictionary, owner: Data, key: String, spell: bool) -> void:
 			note(e.key,key,owner.pet_name(id) + " evaded the attack.","Miss","miss")
 			return
 		damage = int(EnemyCombat.melee_power(e) * F.element(e.element,element))
-		if e.id < Techniques.front_size(enemies.size()): damage = int(damage * 1.2)
+		damage = int(damage * Physical.row_factor(self,owner,e.id,true))
 		damage = Physical.received(self,key,Physical.outgoing(self,e.key,damage))
 		if not status(e.key,"counter"): damage = Physical.subtract_defense(self,sheet.defense,damage)
 	var pressure := maxf(1.0,enemies.size() / float(1 + party.size()))
@@ -793,12 +800,6 @@ func _reward() -> void:
 	for role in ["combat","arms","armor","magic","soul"]:
 		var id := profile.active_pet(role)
 		if id != "": pet_award[id] = profile.pet_battle_xp(id,enemies,start_level)
-	for e in enemies:
-		if e.fled: continue
-		if not e.sealed and e.species not in profile.dolls:
-			profile.dolls.append(e.species)
-			discoveries.append(Data.PETS[e.species].name)
-			note("hero","hero",Data.PETS[e.species].name+" doll added to your album.")
 	for title in Data.Profession.complete_trials(profile,moves_used):
 		quest_updates.append("Learned "+title)
 		note("hero","hero","Class quest complete · Learned " + title)
@@ -815,8 +816,9 @@ func _reward() -> void:
 	drops.append_array(Data.Loot.regional(profile,enemies,rng))
 	var luck: int = profile.stats()[4]
 	if not drops.is_empty() and Data.Loot.herb_roll(rng,luck,collector):
-		drops.append(Data.Loot.grant(profile,"herb"))
-		note("hero","hero","Found a Wild Apple in the clover.")
+		drops.append(Data.Loot.grant(profile,"Apple"))
+		note("hero","hero","Found an Apple in the clover.")
+	drops.append_array(Data.Loot.collectibles(profile,enemies,Data.Loot.album_rng))
 	coins_awarded = profile.gion_coins - before_coins
 	var journal := Data.Quests.cleared(profile,enemies,counts,participants,captured_ids)
 	quest_updates.append_array(journal.lines)

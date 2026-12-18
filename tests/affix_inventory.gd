@@ -63,6 +63,7 @@ func _workshop() -> void:
 	var room := Areas.new(p.area)
 	p.spot = room.points[p.area].landing
 	var recipe := Data.Work.find_item(AMETHYST)
+	p.add_stack(Data.Work.tool(recipe[0],recipe[1]))
 	p.work_xp.jewelmakin = 80 # Recipe unlocks at work level 5.
 	check(p.add_stack("Amethyst")==1 and p.add_stack("Copper Ingot")==1 and p.add_stack(AMETHYST)==1
 		and p.save_profile()==OK,"Supply the workshop and one older necklace")
@@ -76,6 +77,15 @@ func _workshop() -> void:
 		and p.bag_count("Amethyst")==0 and p.bag_count("Copper Ingot")==0 and p.bag_count(AMETHYST)==2
 		and p.affixes.size()==1 and Data.Affixes.valid(AMETHYST,p.affixes.get(AMETHYST+"#1")),
 		"The real recipe rolls the new copy once and leaves existing stock untouched")
+	var tool := Data.Work.tool(recipe[0],recipe[1])
+	check(p.durability(tool)==199,"Only successful crafts consume durability and the use is saved")
+	p.life.uses[tool]=1
+	p.add_stack("Amethyst")
+	p.add_stack("Copper Ingot")
+	check(p.complete_work(room,recipe[0],recipe[1]) and p.durability(tool)==0 and not p.bag_slots.has(tool),"Tool breaks on its final use")
+	p.add_stack("Amethyst")
+	p.add_stack("Copper Ingot")
+	check(not p.complete_work(room,recipe[0],recipe[1]) and p.bag_count("Amethyst")==1,"Do not spend materials without the tool")
 
 func _seeded_crafts() -> void:
 	var p := _traveler("Workshop")

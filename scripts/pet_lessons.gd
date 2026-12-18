@@ -69,6 +69,11 @@ func _ability(skill: int, known: bool) -> void:
 		return
 	var row := _row("%s  ·  %s" % [move.name,detail],move.description,true)
 	row.name = "Known%d" % skill
+	for label in row.get_children():
+		if label is Label:
+			label.position.x+=38
+			label.size.x-=38
+	preload("res://scripts/skill_icons.gd").place_pet(row,Rect2(7,13,34,34),move)
 	if move.battle: preload("res://scripts/skill_drag.gd").attach_pet(row,profile,move,skill)
 	var teacher := Trainers.teacher(skill)
 	var place := "Teacher   ·   %s   ·   %s" % [teacher,Trainers.venue(teacher)]

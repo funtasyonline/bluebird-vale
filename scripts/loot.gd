@@ -97,6 +97,19 @@ static func _needed(p) -> Dictionary:
 static func _pick(rows: Array[Dictionary], rng: RandomNumberGenerator) -> Dictionary:
 	return rows[0] if rows.size() == 1 else rows[rng.randi_range(0,rows.size()-1)]
 
+# Card and doll rolls have their own stream so changing album rates
+# never changes which equipment, ingredients or battle rewards drop.
+static var album_rng := RandomNumberGenerator.new()
+static func collectibles(p, enemies: Array, rng: RandomNumberGenerator) -> Array[Dictionary]:
+	var result: Array[Dictionary]=[]
+	for e in enemies:
+		if not _defeated(e) or e.species not in Pets.SPECIES: continue
+		for kind in ["card","doll"]:
+			var rate := _rate(kind+"_chance",.01 if kind=="card" else .005)
+			if rate>0 and rng.randf()<rate:
+				result.append(grant(p,kind+":"+e.species))
+	return result
+
 static func award(p, enemies: Array, rng: RandomNumberGenerator) -> Array[Dictionary]:
 	var drops: Array[Dictionary] = []
 	var rows: Array[Dictionary] = []
@@ -123,7 +136,7 @@ static func award(p, enemies: Array, rng: RandomNumberGenerator) -> Array[Dictio
 static func grant(p, id: String, count := 1) -> Dictionary:
 	if count < 1: return {}
 	if id not in ["herb","stone"] and not p.is_stock(id): return {}
-	var rarity: String = GEAR[id].rarity if id in GEAR else "Common"
+	var rarity: String = GEAR[id].rarity if id in GEAR else "Rare" if p.collectible(id) else "Common"
 	var kept: int = p.add_stack(id,count)
 	var note := "Inventory" if kept == count else "Kept %d · limit reached" % kept
 	return {"id":id, "name":p.item_name(id), "count":count, "rarity":rarity,

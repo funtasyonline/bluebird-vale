@@ -33,7 +33,7 @@ static func is_bound(key: String) -> bool:
 	return id == "egg" or id in Data.Quiz.ITEMS or id in Data.CLASS_OUTFITS or id in Data.GEAR_ITEMS
 
 static func price(key: String) -> int:
-	var id := Data.base_id(key)
+	var id := Data.base_id(Data.bag_key(key))
 	if id == "herb": return Data.CustomItems.resale(Data.HERB_PRICE)
 	if id in Data.CAPSULE_PRICES: return Data.CustomItems.resale(Data.CAPSULE_PRICES[id])
 	if id in Data.Buffs.ITEMS:
@@ -49,7 +49,7 @@ static func base_price_label(key: String) -> String:
 	return "Base price  " + _coins(price(key))
 
 static func sellable_count(p: Data, key: String) -> int:
-	var id := Data.base_id(key)
+	var id := Data.base_id(Data.bag_key(key))
 	if id in Data.HEALER_RESERVE:
 		var surplus := maxi(0,p.bag_count(id) - Data.HEALER_RESERVE[id])
 		return mini(p.stack_count(key),surplus)
@@ -76,6 +76,7 @@ static func _coins(value: int) -> String:
 
 static func sell(p: Data, area: Areas, npc: String, key: String, count: int) -> bool:
 	if not in_range(p,area,npc): return p._reject("Visit the vendor to sell items.")
+	key=Data.bag_key(key)
 	var value := _offer(p,npc,key)
 	if value <= 0 or count <= 0 or count > sellable_count(p,key):
 		return p._reject("That quantity is unavailable.")

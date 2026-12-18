@@ -84,6 +84,12 @@ func _shortcuts(p: Data) -> void:
 	check(p.prayer_ticks == 6 and p.hp == hp-p.prayer_cost(),"Reloaded skill shortcut activates Prayer")
 	game.encounter_size = 2
 	await game.start_battle("fox")
+	check(game.arena==null and not game.world.approach("hall"),"Prayer blocks travel and encounters")
+	game._process(31.)
+	await process_frame
+	check(p.prayer_ticks==0 and p.mp>25,"Finish the entire prayer before moving")
+	p.mp=25
+	await game.start_battle("fox")
 	var arena = game.arena
 	if not check(arena != null,"Enter battle with the saved shortcuts"): return
 	arena.pace = .08
@@ -93,11 +99,11 @@ func _shortcuts(p: Data) -> void:
 	var battle_hp := p.hp
 	var field_minutes := p.minutes
 	game._process(30.)
-	check(p.minutes == field_minutes and p.prayer_ticks == 6 and p.mp == 25,"Prayer recovery pauses in battle")
+	check(p.minutes == field_minutes and p.prayer_ticks == 0 and p.mp == 25,"Prayer recovery pauses in battle")
 	await tap(KEY_2)
 	await click_control(arena.quick.slots[1])
 	check(not arena.busy and arena.pending == "" and arena.hero_order == "" and arena.companion == "","Prayer cannot use a battle turn")
-	check(p.hp == battle_hp and p.mp == 25 and p.prayer_ticks == 6 and _prayer_casts().is_empty(),"Neither key nor click can cast Prayer in combat")
+	check(p.hp == battle_hp and p.mp == 25 and p.prayer_ticks == 0 and _prayer_casts().is_empty(),"Neither key nor click can cast Prayer in combat")
 	check(not arena.fight.resolve("cast:prayer","guard"),"Combat rejects Prayer directly")
 	arena.dispatch("skills")
 	check(_button(arena.command_menu,"Prayer") == null,"Prayer is absent from the battle skill list")
@@ -134,7 +140,7 @@ func _shortcuts(p: Data) -> void:
 	check(_resume().bindings[0] == p.bindings[0],"Battle drops persist after returning to the field")
 	check(game.hud.bar.slots[1].modulate == Color.WHITE,"The saved Prayer slot returns to normal in the field")
 	game._process(5.)
-	check(p.prayer_ticks == 5 and p.mp > 10,"Prayer resumes with the field clock")
+	check(p.prayer_ticks == 0 and p.mp == 10,"A finished Prayer stays finished")
 
 func run() -> void:
 	test_dir = OS.get_temp_dir().path_join("funtasy-drag-%d-%d" % [OS.get_process_id(),Time.get_ticks_usec()])

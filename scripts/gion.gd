@@ -14,12 +14,12 @@ const FOUNTAIN := Vector2(240,239)
 const COTTAGE := Vector2(270,185)*UNIT
 const COTTAGE_STEP := COTTAGE+Vector2(0,112)
 const WORK_TITLES := {
-	"farming":"Sunlit Orchard", "fishing":"Lily Pond", "harvesting":"Herb Garden",
-	"hunting":"Clover Meadow", "wool":"Sheepfold", "rice":"Rice Field", "woodcutting":"Crown Grove"
+	"farming":"Apple · Peach", "fishing":"Fish · Carp", "harvesting":"Ginger · Pinellia · Yellow Herb",
+	"hunting":"Chicken · Meat", "wool":"Sheep Wool", "rice":"Rice", "woodcutting":"Bamboo · Rattan · Poplar", "mining":"Coal · Ore"
 }
 const WORK_SITES := {
 	"farming":Vector2(244.8,72), "fishing":Vector2(359,352), "harvesting":Vector2(88,130),
-	"hunting":Vector2(53,403), "wool":Vector2(144,120), "rice":Vector2(360,120), "woodcutting":Vector2(126,368)
+	"hunting":Vector2(53,403), "wool":Vector2(144,120), "rice":Vector2(360,120), "woodcutting":Vector2(126,368), "mining":Vector2(300,67)
 }
 const PINS := [
 	# Pin x/y, label, model, width, approach in town coordinates where known.
@@ -35,7 +35,7 @@ const PINS := [
 	[114,225,"Store","store",320,24,194],
 	[177,226,"Town Center","council",484,37,194],
 	[301,226,"Deli","deli",379,63,194],
-	[336,226,"Healer","healer",377,70,194],
+	[336,226,"Hospital","healer",377,70,194],
 	[369,226,"Ravel's House","willow",371],
 	[147,277,"Carpenter","carpenter",411,32,237],
 	[170,301,"Armory","armorer",358,35,257],
@@ -59,7 +59,7 @@ const NOTES := [
 	"A little bell above the door rings in the breeze.",
 	"The path east leads to the tavern. Follow the paving south for the store.",
 	"The taproom smells of honey and fresh bread.",
-	"Travel supplies are on display. Visit the healer east of the fountain to restock.",
+	"The hospital is east of the fountain. Visit the nurse to recover.",
 	"", "The baker has put a batch of rolls in the window.", "",
 	"Fishing nets hang by the door. The pond is south of here.",
 	"Fresh shavings curl around the doorstep. The armorer is just down the lane.",
@@ -158,7 +158,7 @@ const DOOR_OFFSET_RATIO := {
 # and arrival coordinates fixed, including on the return trip from a room.
 const FRONT_OFFSETS := {
 	1:Vector2(-6,0), 2:Vector2(-6,0), 6:Vector2(6,0), 7:Vector2(-6,0), 8:Vector2(-6,-4),
-	9:Vector2(-2,0), 11:Vector2(-4,0), 12:Vector2(-4,0), 13:Vector2(-6,0),
+	9:Vector2(5,0), 11:Vector2(-4,0), 12:Vector2(-4,0), 13:Vector2(-6,0),
 	14:Vector2(-3,0), 17:Vector2(-5,0), 18:Vector2(6,0), 19:Vector2(6,0)
 }
 # Trunks stand on the verge, with room for the canopy above each one.
@@ -280,7 +280,7 @@ static func build(a) -> void:
 		var approach := Vector2(-136 if site in ["hunting","harvesting"] else 136,18)
 		if site=="fishing": approach = Vector2(128,28)
 		var trade := "farming" if site in ["wool","rice"] else str(site)
-		a._point(site,trade.capitalize()+" · "+WORK_TITLES[site],at,Vector2(62,80),approach,"work")
+		a._point(site,WORK_TITLES[site],at,Vector2(62,80),approach,"work")
 		a.points[site].trade=trade
 		a._block(at,Vector2(24,14))
 		if site == "harvesting":

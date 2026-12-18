@@ -6,7 +6,7 @@ const Post = preload("res://scripts/post.gd")
 const Actor = preload("res://scripts/actor.gd")
 const TITLES = {
 	"mail":"Pigeon mail","write":"Write a letter","letter":"Read letter","album":"Cards & dolls",
-	"friends":"Friends",
+	"friends":"Friends","keys":"Hotkeys",
 	"mask":"Channel filter","channel":"Choose channel","emotes":"Emotes","motions":"Motions","settings":"Settings"
 }
 var current := ""
@@ -36,6 +36,7 @@ func _contain() -> void:
 	if is_instance_valid(frame): frame.position = frame.position.clamp(Vector2.ZERO,size-frame.size)
 
 func close() -> bool:
+	if current!="keys": remap=""
 	if not is_instance_valid(frame): return false
 	frame.hide()
 	frame.get_parent().remove_child(frame)
@@ -49,13 +50,13 @@ func open(key: String) -> void:
 	close()
 	current = key
 	move_to_front()
-	var height: int = {"channel":148,"mask":209,"motions":285,"emotes":285,"settings":275,"mail":313,"write":298,"letter":283,"album":294,"friends":241}.get(key,210)
-	var width: int = {"channel":154,"mask":171,"friends":312}.get(key,364)
+	var height: int = {"keys":454,"channel":207,"mask":238,"motions":285,"emotes":285,"settings":350,"mail":313,"write":298,"letter":283,"album":380,"friends":241}.get(key,210)
+	var width: int = {"channel":154,"mask":171,"friends":312,"album":457}.get(key,364)
 	var bounds := Vector2(width,height)
 	var at := (size-bounds)*.5
-	if key in ["channel","mask","motions","emotes"]: at = Vector2(6,size.y-76-height)
+	if key in ["channel","mask"]: at = Vector2(6,size.y-76-height)
 	var parent: Control = self if in_battle else hud.panels
-	if not in_battle:
+	if not in_battle and key not in ["motions","emotes","keys","settings"]:
 		if previous.is_finite(): at = previous
 		elif key not in ["channel","mask"]: at += Vector2(22,18)*(parent.get_child_count()%4)
 	at = at.clamp(Vector2.ZERO,size-bounds)
@@ -69,6 +70,7 @@ func open(key: String) -> void:
 		"album": _album()
 		"mask","channel","settings": _options(key)
 		"emotes","motions": _expression(key)
+		"keys": _hotkeys()
 
 func _line(y: int,text: String,color := S.CREAM) -> Label:
 	var l := S.label(frame,Rect2(12,y,340,24),text,12,color,true)
@@ -81,21 +83,65 @@ func _options(key: String) -> void:
 			var channel: String = Data.CHANNELS[i]
 			var b := S.button(frame,Rect2(7,29+i*29,frame.size.x-14,26),channel,_set_channel.bind(channel),hud.conversation.channel==channel)
 			b.add_theme_color_override("font_color",Color(hud.conversation.COLORS[channel]))
-			S.tex(b,Rect2(5,2,22,22),Art.texture({"Local":"chat","Whisper":"mail"}.get(channel,channel)))
+			S.tex(b,Rect2(5,2,22,22),Art.texture({"Local":"chat","Whisper":"mail","Global":"map","Market":"money"}.get(channel,channel)))
 			b.tooltip_text = "Local preview only" if channel in ["Party","Guild"] else "Choose "+channel
 	elif key=="settings":
 		_option("names","Character names",34)
 		_option("objective","Quest shortcut",66)
-		S.button(frame,Rect2(17,103,330,29),"NPC guide",_act.bind("guide"))
-		S.button(frame,Rect2(17,136,330,29),"Chat mask & filters",open.bind("mask"))
-		S.button(frame,Rect2(17,169,330,29),"Display",_act.bind("display"),true)
-		S.button(frame,Rect2(17,202,330,29),"Save and switch traveler",_act.bind("switch"))
-		_line(239,"Alt+Enter toggles fullscreen. F2 hides the interface.")
+		_option("mask","Chat mask",98)
+		for i in 2:
+			var group: String = ["Sound","Music"][i]
+			var y := 134+i*30
+			S.label(frame,Rect2(22,y,86,25),group,13,S.CREAM)
+			var slider := HSlider.new()
+			slider.name=group
+			slider.value=Options.volume(group)
+			slider.step=1
+			slider.value_changed.connect(func(v): Options.set_volume(group,v))
+			S.place(frame,slider,Rect2(115,y,225,25))
+		S.button(frame,Rect2(17,203,160,32),"Hotkeys",open.bind("keys"))
+		S.button(frame,Rect2(187,203,160,32),"Display",_act.bind("display"))
+		S.button(frame,Rect2(17,242,330,30),"NPC guide",_act.bind("guide"))
+		S.button(frame,Rect2(17,279,330,32),"Log out",_act.bind("switch"),true)
+		_line(315,"Alt + Enter toggles fullscreen")
 	else:
-		_option("mask","Chat mask",29)
-		for i in 5:
-			var channel: String = ["Local","Whisper","Party","Guild","System"][i]
-			_option(channel+" chat",channel,61+29*i)
+		var channels := Data.CHANNELS+["System"]
+		for i in channels.size():
+			var channel: String = channels[i]
+			_option(channel+" chat",channel,29+29*i)
+
+const Options = preload("res://scripts/options.gd")
+var remap := ""
+func _hotkeys() -> void:
+	var i := 0
+	for key: String in Options.DEFAULTS:
+		var x := 14+171*(i%2)
+		var y := 37+29*floori(i/2.)
+		S.label(frame,Rect2(x,y,105,25),key,12,S.CREAM)
+		var title := OS.get_keycode_string(Options.binding(key))
+		S.button(frame,Rect2(x+104,y,57,24),"…" if remap==key else title,_bind.bind(key),remap==key)
+		i+=1
+	_line(389,"Choose an action, then press a key. Esc cancels.")
+	S.button(frame,Rect2(99,412,166,30),"Restore defaults",_reset_keys)
+
+func _bind(key: String) -> void:
+	remap=key
+	open("keys")
+
+func _reset_keys() -> void:
+	remap=""
+	Options.clear_keys()
+	open("keys")
+	hud.bar.refresh()
+
+func _input(event: InputEvent) -> void:
+	if current!="keys" or remap.is_empty() or not event is InputEventKey or not event.pressed or event.echo: return
+	get_viewport().set_input_as_handled()
+	if event.keycode in [KEY_CTRL,KEY_ALT,KEY_SHIFT,KEY_META,KEY_ENTER,KEY_TAB] or event.alt_pressed or event.ctrl_pressed: return
+	if event.keycode!=KEY_ESCAPE: Options.rebind(remap,event.keycode)
+	remap=""
+	open("keys")
+	hud.bar.refresh()
 
 func _set_channel(key: String) -> void:
 	close()
@@ -140,34 +186,31 @@ func _expression(key: String) -> void:
 		S.label(b,Rect2(2,33,79,22),id,12,S.CREAM,true)
 
 func _album() -> void:
-	var found := profile.dolls if album_dolls else profile.owned_species()
-	var ids := Data.PetStats.collection(profile)
-	var pages := ceili(ids.size()/3.0)
-	album_page = clampi(album_page,0,pages-1)
-	for i in 2:
-		var count := profile.owned_species().size() if i==0 else profile.dolls.size()
-		var caption := "%s    %d / %d" % ["Cards" if i==0 else "Dolls",count,ids.size()]
-		S.button(frame,Rect2(15+169*i,34,165,28),caption,_album_tab.bind(i==1),album_dolls==(i==1))
-	for i in mini(3,ids.size()-3*album_page):
-		var id: String = ids[3*album_page+i]
+	var art=preload("res://scripts/keepsakes.gd")
+	var kind := "doll" if album_dolls else "card"
+	var found := profile.album(kind)
+	var ids := Data.PETS.keys()
+	album_page=clampi(album_page,0,ids.size()-1)
+	S.label(frame,Rect2(14,34,192,28),"%s book   %d / %d"%[kind.capitalize(),found.size(),ids.size()],17,S.GOLD,true,true)
+	for i in ids.size():
+		var id: String=ids[i]
 		var known := id in found
-		var tile := S.plate(frame,Rect2(15+i*113,73,108,151),"paper" if known else "azure")
-		var model := Actor.new()
-		tile.add_child(model)
-		model.preview = true
-		model.position = Vector2(54,99)
-		model.setup(id,{"water_spider":46,"fire_beetle":51,"metal_slug":55,"slime":50}.get(id,64))
-		if not known: model.modulate = Color("#132642")
-		var color := S.INK if known else S.CREAM
-		S.label(tile,Rect2(0,8,108,17),"#%02d" % (3*album_page+i+1),11,color,true)
-		S.label(tile,Rect2(1,103,106,18),Data.PETS[id].name if known else "Unknown",13,color,true,true)
-		S.label(tile,Rect2(0,121,108,18),("Doll" if album_dolls else Data.PETS[id].element) if known else "Locked",11,color,true)
-	var cards := "Hatch or seal a species to collect its card." if profile.can_capture() else "Hatch a companion to collect its card."
-	_line(230,"Hatch or defeat a species to collect its doll." if album_dolls else cards)
-	S.button(frame,Rect2(91,256,182,26),"View pet collection",_act.bind("collection"))
+		var b := S.button(frame,Rect2(17+(i%3)*63,72+floori(i/3.)*61,57,55),"",_pick_collectible.bind(i),i==album_page)
+		b.tooltip_text=Data.PETS[id].name if known else "Uncollected"
+		var icon := S.tex(b,Rect2(2,2,52,51),art.icon(kind+":"+id))
+		if not known:
+			if album_dolls: icon.modulate=Color.BLACK
+			else: icon.texture=art.card_back()
+	var species: String=ids[album_page]
+	var owned := species in found
+	art.display(frame,species,album_dolls,owned)
+	S.button(frame,Rect2(16,325,49,32),"‹",_turn_album.bind(-1)).disabled=album_page==0
+	S.label(frame,Rect2(65,325,93,32),"%d / %d"%[album_page+1,ids.size()],14,S.CREAM,true)
+	S.button(frame,Rect2(158,325,47,32),"›",_turn_album.bind(1)).disabled=album_page==ids.size()-1
 
-	S.button(frame,Rect2(15,256,66,26),"< Prev",_turn_album.bind(-1)).disabled = album_page==0
-	S.button(frame,Rect2(283,256,66,26),"Next >",_turn_album.bind(1)).disabled = album_page==pages-1
+func _pick_collectible(index: int) -> void:
+	album_page=index
+	open("album")
 
 func _turn_album(delta: int) -> void:
 	album_page+=delta
@@ -177,26 +220,59 @@ func _album_tab(dolls: bool) -> void:
 	album_dolls = dolls
 	open("album")
 
+var _presence := ""
+func _online(slot: int) -> bool:
+	return hud.world.party != null and hud.world.party.peers.has(slot)
+
+func _process(_delta: float) -> void:
+	if current!="friends" or not is_instance_valid(frame): return
+	var status := str([_online(0),_online(1),_online(2)])
+	if status==_presence: return
+	_presence=status
+	for child in frame.get_children():
+		if child.has_meta("friend"):
+			var online := _online(child.get_meta("friend"))
+			child.get_node("Presence").text="Online" if online else "Offline"
+			child.get_node("Presence").add_theme_color_override("font_color",Color("85edc0") if online else S.PALE)
+
 func _friends() -> void:
+	_presence=""
 	var contacts := post.directory()
-	var y := 32
-	for saved in [true,false]:
-		var group := contacts.filter(func(t): return (t.slot in profile.friends)==saved)
-		S.label(frame,Rect2(15,y,280,23),("Friends" if saved else "Other travelers")+"   ·   "+str(group.size()),13,S.GOLD,false,true)
-		y += 24
-		for p in group:
-			var row := S.plate(frame,Rect2(10,y,292,59),"inset")
-			var teamed: bool = hud.world.party != null and hud.world.party.peers.has(p.slot)
-			var dot := S.label(row,Rect2(5,4,19,24),"●",12,Color("86eaac") if teamed else Color("b8a99f"),true)
-			dot.mouse_filter = Control.MOUSE_FILTER_PASS
-			dot.tooltip_text = "Online" if teamed else "Offline"
-			S.label(row,Rect2(25,4,125,24),p.hero_name,14,S.CREAM,false,true).clip_text = true
-			S.label(row,Rect2(25,28,125,22),"Lv %d · %s" % [p.level,p.current_class()],12,S.PALE).clip_text=true
-			S.button(row,Rect2(150,14,74,30),"Whisper",_tell.bind(p.hero_name),true)
-			S.button(row,Rect2(227,14,61,30),"Remove" if saved else "Add",_friend.bind(p.slot))
-			y += 62
-	if contacts.is_empty(): S.label(frame,Rect2(12,105,288,48),"Other travelers on this profile\nwill appear here.",13,S.PALE,true)
-	S.label(frame,Rect2(11,211,290,21),"Whispers reach offline friends at sign-in.",12,S.PALE,true)
+	var y := 33
+	S.label(frame,Rect2(15,y,274,22),"Friends    %d"%profile.friends.size(),13,S.GOLD,false,true)
+	y+=25
+	for other in contacts:
+		if other.slot not in profile.friends: continue
+		var slot := other.slot
+		var hero := other.hero_name
+		var row := S.plate(frame,Rect2(10,y,292,45),"inset")
+		row.set_meta("friend",slot)
+		S.label(row,Rect2(9,2,132,21),hero,14,S.CREAM,false,true).clip_text=true
+		S.label(row,Rect2(9,22,193,20),"Lv. %d · %s"%[other.level,other.current_class()],12,S.PALE).clip_text=true
+		S.label(row,Rect2(142,2,72,21),"",12,S.CREAM,true).name="Presence"
+		row.tooltip_text="Right-click to whisper"
+		row.gui_input.connect(func(event):
+			if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_RIGHT:
+				if _online(slot): _tell(hero)
+				else: note.text=hero+" is offline.")
+		S.button(row,Rect2(216,9,69,27),"Remove",_friend.bind(slot))
+		y+=48
+	if y==58: S.label(frame,Rect2(12,82,288,35),"Add a traveler by name",14,S.PALE,true)
+	var picker := LineEdit.new()
+	picker.placeholder_text="Traveler name"
+	picker.max_length=24
+	picker.add_theme_stylebox_override("normal",S.edit_frame())
+	S.place(frame,picker,Rect2(12,164,182,31))
+	var add := func():
+		for who in post.directory():
+			if who.hero_name.nocasecmp_to(picker.text.strip_edges())==0:
+				if who.slot in profile.friends: note.text="Already on your list."
+				else: _friend(who.slot)
+				return
+		note.text="No matching traveler on this profile."
+	picker.text_submitted.connect(func(_s): add.call())
+	S.button(frame,Rect2(201,164,99,31),"Add friend",add,true)
+	note=S.label(frame,Rect2(10,201,292,24),"Right-click an online friend to whisper",12,S.PALE,true)
 
 func _friend(slot: int) -> void:
 	if not profile.toggle_friend(slot): hud.panels.changed.emit(profile.error_message)

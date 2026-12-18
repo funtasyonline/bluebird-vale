@@ -17,7 +17,7 @@ const ROOMS := {
 	"gion_08":["Deeca","merchant","human",0,"873f45","tavern",Vector2(787,437)],
 	"gion_09":["Shopkeeper","merchant","dwarf",2,"417482","market",Vector2(782,428)],
 	"gion_11":["Deli grandmother","guide","dwarf",2,"a9523e","tavern",Vector2(729,453)],
-	"gion_12":["Healer","guide","elf",1,"c89136","infirmary",Vector2(818,474)],
+	"gion_12":["Healer","nurse","elf",1,"477d80","infirmary",Vector2(818,474)],
 	"gion_13":["Ravel","keeper","human",1,"407678","study",Vector2(737,427)],
 	"gion_14":["Carpenter","keeper","dwarf",0,"896443","joinery",Vector2(750,452)],
 	"gion_15":["Armorer","merchant","human",0,"304978","forge",Vector2(826,441)],
@@ -48,7 +48,7 @@ static func furnish(a, outside: String, rug: String, plan: String) -> void:
 	var east:=Vector2(958,428)
 	var plans:Array
 	match plan:
-		"infirmary": plans=[["books",701,323,110],["desk",736,392,233],["plant",589,406,75],["plant",898,386,51],["bed",1012,493,136],["lamp",869,350,47],["chair",529,565,55],["table",542,499,101]]
+		"infirmary": plans=[["books",704,328,94],["desk",766,390,214],["lamp",879,365,51],["plant",633,390,64],["bed",534,472,132],["bed",640,561,132],["bed",985,479,132],["bed",895,575,132]]
 		"cottage": plans=[["bed",997,518,155],["books",636,378,99],["books",731,323,107],["plant",892,373,66],["lamp",550,426,47],["table",553,528,113],["chair",630,526,44],["closed",890,585,57]]
 		"study": plans=[["books",609,401,92],["books",697,348,97],["books",845,337,102],["desk",770,383,200],["chair",520,506,41],["table",573,552,87],["plant",1006,527,70],["lamp",959,407,43]]
 		"tavern": plans=[["books",735,328,93],["desk",762,380,272],["lamp",586,435,51],["lamp",951,427,51],["table",564,531,119],["chair",493,515,46],["chair",638,538,46],["table",966,524,116],["chair",1035,504,46],["chair",902,543,46]]

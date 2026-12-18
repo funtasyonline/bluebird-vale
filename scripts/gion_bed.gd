@@ -1,5 +1,6 @@
 extends Node2D
 ## Ash frame, striped wool cover and brass end caps.
+var clinic:=false
 var kind:="bed"
 var width:=148.
 var height:=98.
@@ -63,6 +64,10 @@ func _draw() -> void:
 			draw_polyline(PackedVector2Array([p+Vector2(-6,0),p+Vector2(0,7),p+Vector2(6,0),p-Vector2(0,7),p+Vector2(-6,0)]),Color("aee4b585"),1.2,true)
 			draw_circle(p,1.5,Color("f9cd78"))
 	for x in [53,58,125,130]: draw_line(Vector2(x,0),Vector2(x,74),Color("ffe099"),2)
+	if clinic:
+		_pad(Rect2(47,2,91,70),Color("d6f1e9"),Color("76bcb7"),3)
+		draw_rect(Rect2(83,16,15,41),Color("c94159"))
+		draw_rect(Rect2(70,29,41,15),Color("c94159"))
 	draw_set_transform_matrix(Transform2D(back,Vector2.UP,start+side*140))
 	_pad(Rect2(0,8,74,26),Color("915026"),walnut,3)
 	_pad(Rect2(4,11,66,18),Color("b5783b"),Color("eab956"),4)

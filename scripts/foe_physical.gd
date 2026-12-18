@@ -184,15 +184,20 @@ static func element(p, effect := "") -> String:
 	if effect in NON_ELEMENT or (effect not in ["","attack","feint"] and effect not in EFFECTS): return ""
 	return p.pet_element("combat") if effect == "unleash" else F.attack_element(p)
 
-# P, N and U in the physical skill table. Vale travelers face the enemy front
-# rank. The non-element variant uses FOE's broader row test on either rank.
+# Standard FOE physical ranks. Mixed ranks are neutral. The broader
+# non-element and pet attack helpers always apply 1.2 on opposing sides.
+static func row_factor(c, p, id: int, pet := false) -> float:
+	var front: bool = p.front_row() != pet
+	var other: bool = id < c.Techniques.front_size(c.enemies.size())
+	if front != other: return 1.
+	return 1.2 if front else .8
 static func damage(c, p, id: int, amount: int, actor := "hero", effect := "") -> int:
 	var e: Dictionary = c.enemies[id]
 	var bypass := effect in NON_ELEMENT
 	var qi := effect == "qi_fist"
 	if not bypass:
 		amount = int(amount * F.element(element(p,effect),F.enemy_element(e)))
-	if bypass or id < c.Techniques.front_size(c.enemies.size()): amount = int(amount * 1.2)
+	amount = int(amount * (1.2 if bypass else row_factor(c,p,id,effect=="unleash")))
 	if not bypass and not qi and e.level > 50:
 		amount = int(amount * (0.6 if e.level > 100 else 0.8))
 	var subtract: bool = not bypass and not c.status(actor,"counter")

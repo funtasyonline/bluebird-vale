@@ -4,7 +4,7 @@ extends "res://tests/playtest.gd"
 const Post = preload("res://scripts/post.gd")
 
 func _sign_in() -> void:
-	press(game.entry,"SnowWhite")
+	press(game.entry,"Server 01")
 
 func _seed(slot: int, hero: String) -> Data:
 	var p := Data.new()
@@ -73,13 +73,15 @@ func _check_fork() -> void:
 	check(Post.new(p).send(neighbor.hero_name,"Testing") == "","Mail from a test traveler goes to a separate copy")
 	await tap(KEY_1)
 	check(is_instance_valid(game.prayer),"Start field Prayer via slot 1")
+	game._process(31.)
+	await process_frame
 	await _check_live_battle()
 	await _return_to_title()
 	check(FileAccess.get_sha256(original.file_path()) == before and FileAccess.get_sha256(neighbor.file_path()) == before_neighbor,"Both regular saves unchanged")
 	_sign_in()
 	var copy: Data = game.entry.pages[0]
 	check(copy.testing_skills() and copy.bindings[0].slice(0,2) == ["cast:prayer","cast:blizzard"],"Test shortcuts survive switching travelers")
-	check(copy.waypoints.has("1") and copy.encounter_charm == "magnet" and copy.prayer_ticks > 0,"Test effects survive a reload")
+	check(copy.waypoints.has("1") and copy.encounter_charm == "magnet" and copy.prayer_ticks == 0,"Keep waypoints, charm and completed prayer on reload")
 	check(game.entry.pages[1].inbox.size() == 1,"Test recipient can see test mail")
 	press(game.entry,"Back")
 	press(game.entry,"On")

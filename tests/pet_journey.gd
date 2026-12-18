@@ -17,7 +17,7 @@ func run() -> void:
 	await process_frame
 	await login_for_test()
 	if game.entry.test_all_skills: press(game.entry,"On")
-	press(game.entry,"SnowWhite")
+	press(game.entry,"Server 01")
 	game.entry.name_edit.text = "Briar"
 	press(game.entry,"START")
 	await process_frame
@@ -74,7 +74,7 @@ func _introduction(p: Data) -> void:
 	game.world.relocate(game.world.area.points.gion_12.landing)
 	await _visit("gion_12")
 	await _visit("gion_12")
-	press(game.modal,"Thanks")
+	press(game.modal,"Heal")
 	await _visit("courtyard")
 
 func _rename(book: Panel, id: String, nickname: String) -> void:
@@ -197,8 +197,9 @@ func _seal(p: Data) -> void:
 	if p.hp < p.max_hp():
 		await _visit("gion_12")
 		await _visit("gion_12")
-		press(game.modal,"Thanks")
+		press(game.modal,"Heal")
 		await _visit("courtyard")
+	if not p.stones: p.add_stack("stone") # Provide one for the capture exercise.
 	var stock := p.stones
 	var count := p.roster.size()
 	await _visit("wood_rat")

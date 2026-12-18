@@ -26,6 +26,7 @@ func _initialize() -> void:
 
 func _traveler(testing := false) -> Data:
 	var p := Data.new(testing)
+	p.life.front=true
 	p.level = 80
 	p.hatched_species = "slime"
 	p.recruit("slime")
@@ -45,6 +46,7 @@ func _arena(p: Data, party := []) -> Combat:
 
 func _ratings() -> void:
 	var p := Data.new()
+	p.life.front=true
 	_check(Physical.rating(p) == 17 and Physical.hit_rating(p) == 42,"Untrained human soldier with 7 STR and 7 DEX")
 	p.level = 60
 	p.equipment.weapon = "weapon"
@@ -75,6 +77,7 @@ func _ratings() -> void:
 
 func _basic_attack() -> void:
 	var p := Data.new()
+	p.life.front=true
 	p.level = 80
 	p.growth[0] = 50 - p.stats()[0]
 	p.rest()
@@ -111,6 +114,9 @@ func _power() -> void:
 	c.enemies[0].level = 101
 	c.enemies[4].level = 101
 	_check(Physical.damage(c,p,0,100) == 72 and Physical.damage(c,p,4,100) == 60,"Front row and level resistance")
+	p.life.front=false
+	_check(Physical.damage(c,p,0,100)==60 and Physical.damage(c,p,4,100)==48,"Back row takes the mixed and reduced multipliers")
+	p.life.front=true
 	_check(Physical.damage(c,p,4,100,"hero","haymaker") == 120,"Non-element damage uses the broader row test")
 	_check(Physical.damage(c,p,0,100,"hero","qi_fist") == 120,"Qi Fist ignores level resistance")
 	_check(Physical._power(c,"lightning_blade",99,0,0) == 122,"Lightning Blade multiplier follows resistance")

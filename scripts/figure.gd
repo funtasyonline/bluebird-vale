@@ -74,8 +74,12 @@ func build(id: String, coat: Color, hair: Color, skin: Color, look: int, feminin
 	elif kind == "elf":
 		body.scale.x = 0.95
 	var armour: bool = equipment.get("chest") == "armour"
-	long_skirt = role in ["head", "guide"] or (role == "resident" and not dwarf)
+	long_skirt = role in ["head", "guide","witch","nurse"] or (role == "resident" and not dwarf)
 	match role:
+		"witch","nurse":
+			feminine=true
+			coat=Color("5d398d") if role=="witch" else Color("f1fffa")
+			hair=Color("462854") if role=="witch" else Color("70343e")
 		"head":
 			coat = SAGE
 			hair = Color("#e2dace")
@@ -348,6 +352,21 @@ func _hair(hair: Color, look: int, feminine: bool) -> void:
 			taper(head, Vector3(i * 0.083, 0.265 - i*i*0.006, -0.303 + i*i*0.016), Vector3(0.17, 0.246, 0.143), 0.51, 0.011, color.darkened(0.076), 7).rotation = Vector3(0.55, -i * 0.18, i * 0.23)
 
 func _headwear(coat: Color) -> void:
+	if role=="witch":
+		var cap := joint(head,Vector3(0,.49,-.02))
+		cap.rotation.z=.12
+		taper(cap,Vector3.ZERO,Vector3(1.35,.072,1.24),.48,.50,Color("392858"))
+		taper(cap,Vector3(0,.034,0),Vector3(1.36,.022,1.24),.48,.48,GOLD)
+		taper(cap,Vector3(0,.31,0),Vector3(.96,.59,.87),.14,.5,coat)
+		taper(cap,Vector3(.056,.68,0),Vector3(.9,.27,.82),.01,.16,coat).rotation.z=-.46
+		taper(cap,Vector3(0,.132,0),Vector3(.90,.106,.84),.42,.5,Color("c35350"))
+		oval(cap,0,.13,.39,.17,.17,.08,GOLD)
+		oval(cap,0,.13,.434,.10,.11,.043,Color("64ffe4"))
+	if role=="nurse":
+		taper(head,Vector3(0,.53,.025),Vector3(.89,.32,.76),.42,.5,IVORY)
+		taper(head,Vector3(0,.46,.025),Vector3(.9,.068,.79),.49,.5,Color("348681"))
+		stripe(head,Vector3(-.095,.57,.41),Vector3(.095,.57,.41),.066,ROSE)
+		stripe(head,Vector3(0,.47,.41),Vector3(0,.67,.41),.066,ROSE)
 	if role == "head":
 		# A small scholar's cap, with a brass band and a pair of lapis feathers.
 		var cap := joint(head, Vector3(0, 0.506, -0.047))

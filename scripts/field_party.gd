@@ -28,6 +28,97 @@ var _waiting := 0.
 var _leave: Button
 var _heading: Label
 
+static func occupancy(account: String, testing: bool) -> Array:
+	var path := ("%s/%s/%s"%[Data.save_root,account.strip_edges().to_lower(),testing]).sha256_text()
+	var count := 0
+	var minutes := 480
+	for i in 3:
+		var file := Data.save_root.path_join("online_"+path+str(i))
+		if not FileAccess.file_exists(file): continue
+		var handle := FileAccess.open(file,FileAccess.READ)
+		if handle and Time.get_unix_time_from_system()-handle.get_64()<4:
+			count+=1
+			minutes=handle.get_32()
+	return [count,minutes]
+
+# Same-profile trade. Reserve the physical copy in the seller's save
+# before advertising it. A paid receipt survives a missed status packet.
+const PRICE := 25
+var _presence := 0.
+func can_trade() -> bool:
+	if selected not in peers or profile.life.has("sale"): return false
+	var peer: Dictionary=peers[selected]
+	return is_instance_valid(peer.actor) and peer.area==profile.area and not peer.busy and peer.age<.5 and world.hero.position.distance_to(peer.at)<=REACH and world.clear_segment(world.hero.position,peer.at) and peer.data.preferences.Trade
+
+func offer(key: String) -> void:
+	if not can_trade() or not profile.collectible(Data.base_id(key)) or profile.stack_count(key)<1: return
+	var before:=profile._snapshot()
+	var tag:=Crypto.new().generate_random_bytes(12).hex_encode()
+	profile.life.sale={"tag":tag,"buyer":selected,"id":Data.base_id(key),"until":int(Time.get_unix_time_from_system())+30}
+	profile._take_stack(key)
+	if not profile._commit(before): return
+	game.hud.panels.refresh_inventory()
+	_broadcast("sale",selected,tag)
+	game.log_line("Trade offered for 25 coins. Unclaimed items return after 30 seconds.")
+
+func _other(slot: int) -> Data:
+	var p:=Data.new(profile.testing_skills())
+	p.local_profile=profile.local_profile
+	return p if p.load_profile(slot) else null
+
+func _buyer_path(slot: int) -> String:
+	var p:=Data.new(profile.testing_skills())
+	p.local_profile=profile.local_profile
+	p.slot=slot
+	return p.file_path()
+
+func _check_sale() -> void:
+	if not profile.life.has("sale") or world.blocked or game.arena: return
+	var offer_data: Dictionary=profile.life.sale
+	var buyer:=_other(offer_data.buyer)
+	if not buyer and FileAccess.file_exists(_buyer_path(offer_data.buyer)): return
+	var paid: bool=buyer!=null and offer_data.tag in buyer.life.get("receipts",[])
+	if not paid and Time.get_unix_time_from_system()<offer_data.until+2: return
+	var before:=profile._snapshot()
+	if paid: profile.gion_coins+=PRICE
+	elif profile.add_stack(offer_data.id)!=1: return
+	profile.life.erase("sale")
+	if profile._commit(before):
+		game.hud.panels.refresh_inventory()
+		game.log_line("Trade complete · +25 coins" if paid else "Your unclaimed collectible was returned.")
+
+func _offered(id: int, tag: String) -> String:
+	var seller:=_other(id)
+	if not seller: return ""
+	var sale: Dictionary=seller.life.get("sale",{})
+	if sale.get("tag")!=tag or sale.buyer!=profile.slot or Time.get_unix_time_from_system()>=sale.until: return ""
+	if tag in profile.life.get("receipts",[]): return ""
+	return sale.id
+
+func _purchase(id: int, tag: String) -> void:
+	game.close_modal()
+	var item:=_offered(id,tag)
+	if item.is_empty() or profile.gion_coins<PRICE:
+		game.log_line("This trade expired or you need 25 coins.")
+		return
+	var before:=profile._snapshot()
+	if profile.add_stack(item)!=1: return
+	profile.gion_coins-=PRICE
+	if not profile.life.has("receipts"): profile.life.receipts=[]
+	profile.life.receipts.append(tag)
+	if profile._commit(before):
+		game.hud.panels.refresh_inventory()
+		game.log_line("Received "+profile.item_name(item))
+	else: game.log_line(profile.error_message)
+func _heartbeat(on: bool) -> void:
+	if not _socket.is_bound(): return
+	var file := Data.save_root.path_join("online_"+_channel+str(profile.slot))
+	var handle := FileAccess.open(file,FileAccess.WRITE)
+	if handle:
+		handle.store_64(int(Time.get_unix_time_from_system()) if on else 0)
+		handle.store_32(profile.minutes)
+		handle.close()
+
 func start(owner_game, traveler: Data) -> void:
 	stop()
 	game = owner_game
@@ -61,6 +152,7 @@ func attach() -> void:
 
 func stop() -> void:
 	if _socket.is_bound():
+		_heartbeat(false)
 		_broadcast("bye")
 		_socket.close()
 	for id in peers.keys(): _remove(id)
@@ -75,10 +167,13 @@ func _exit_tree() -> void:
 
 func _deliver_letter(id: int, message: String, kind: String) -> Variant:
 	if id not in peers: return null
-	if peers[id].busy or peers[id].age > .5: return "This traveler is busy. Try again shortly."
+	if (kind!="Whisper" and peers[id].busy) or peers[id].age > .5: return "This traveler is busy. Try again shortly."
 	if message.length() > 300: return "Shorten the message to 300 characters."
 	_broadcast(kind,id,message)
 	return ""
+
+func chat(channel: String, message: String) -> void:
+	if channel in ["Local","Global","Market"]: _broadcast(channel,-1,message)
 
 func _broadcast(command := "", recipient := -1, message := "") -> void:
 	if not _socket.is_bound() or not is_instance_valid(world): return
@@ -86,7 +181,8 @@ func _broadcast(command := "", recipient := -1, message := "") -> void:
 		"channel":_channel,"session":_session,"command":command,"area":profile.area,"message":message,
 		"x":world.hero.position.x,"y":world.hero.position.y,"busy":world.blocked,
 		"leader":following,"pending":_pending,"target":_leader_session,
-		"members":members,"accept":profile.preferences.Party
+		"members":members,"accept":profile.preferences.Party,"trade":profile.preferences.Trade,
+		"level":profile.level,"profession":profile.current_class()
 	}).to_utf8_buffer()
 	for id in 3:
 		if id == profile.slot or (recipient != -1 and id != recipient): continue
@@ -95,6 +191,11 @@ func _broadcast(command := "", recipient := -1, message := "") -> void:
 
 func _process(delta: float) -> void:
 	if not _socket.is_bound() or not is_instance_valid(world): return
+	_presence-=delta
+	if _presence<=0:
+		_heartbeat(true)
+		_check_sale()
+		_presence=1.
 	for i in mini(64,_socket.get_available_packet_count()):
 		var raw := _socket.get_packet()
 		var id := _socket.get_packet_port()-_port
@@ -145,6 +246,14 @@ func _receive(id: int, packet: Dictionary) -> void:
 	peer.age = 0.
 	peer.busy = packet.busy
 	peer.accept = packet.accept
+	if packet.get("trade") is bool: peer.data.preferences.Trade=packet.trade
+	var title=packet.get("profession")
+	var level=packet.get("level")
+	if title is String and (level is float or level is int) and is_instance_valid(peer.actor):
+		if peer.get("rank")!=title or peer.get("level")!=level:
+			peer.rank=title
+			peer.level=level
+			world.Badges.update(peer.label,title,clampi(int(level),1,200))
 	peer.leader = int(packet.leader)
 	peer.pending = int(packet.pending)
 	peer.members = packet.members
@@ -170,8 +279,19 @@ func _receive(id: int, packet: Dictionary) -> void:
 				members.sort()
 				_status()
 				_broadcast()
+	if packet.command=="sale" and not game.arena and not game.modal and _near(id) and profile.preferences.Trade and packet.get("message") is String:
+		var item:=_offered(id,packet.message)
+		if item!="":
+			game.dialog("Trade","%s offers %s for 25 coins. The offer is valid for 30 seconds."%[peer.data.hero_name,profile.item_name(item)],"Buy · 25 coins",_purchase.bind(id,packet.message))
+		return
 	var invite: bool = packet.command in ["Trade","PvP"]
-	if invite or packet.command in ["Whisper","Mail"]:
+	if packet.command in ["Global","Market","Whisper","Local"]:
+		var chat = packet.get("message","")
+		if chat is String and chat.length()<=300 and not chat.strip_edges().is_empty():
+			if packet.command!="Local" or peer.area==profile.area:
+				game.log_line(peer.data.hero_name+" · "+chat,packet.command)
+		return
+	if invite or packet.command=="Mail":
 		var sender: String = peer.data.hero_name
 		var message = packet.get("message","")
 		if invite: message = "%s sent a %s request." % [sender,packet.command]
@@ -197,6 +317,7 @@ func _spawn(peer: Dictionary) -> void:
 	actor.position = peer.at
 	peer.label = S.label(actor,Rect2(-95,-actor.overhead_height()-22,190,20),other.hero_name,13,S.CREAM,true,true)
 	peer.label.add_theme_constant_override("outline_size",4)
+	world.Badges.place(peer.label,other)
 
 func _remove(id: int) -> void:
 	if is_instance_valid(peers[id].actor): peers[id].actor.queue_free()
@@ -277,7 +398,7 @@ func _tick(delta: float) -> void:
 	for id in peers.keys():
 		peers[id].age += delta
 		if peers[id].age > TIMEOUT: _remove(id)
-	if selected != -1 and not _near(selected):
+	if selected != -1 and not world.blocked and not _near(selected):
 		selected = -1
 		_status()
 	if _pending >= 0:

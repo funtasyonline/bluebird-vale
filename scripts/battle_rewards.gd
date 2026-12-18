@@ -10,7 +10,6 @@ var _details := ScrollContainer.new()
 var _content := Control.new()
 var _footer := Control.new()
 var _back: Button
-var _spend: Button
 var _error: Label
 var _save: Callable
 var _return: Callable
@@ -36,9 +35,6 @@ func setup(fight: Combat, icon: Callable, save_result: Callable, leave: Callable
 	add_child(_footer)
 	_back = S.button(_footer,Rect2(0,0,109,33),"Continue",_exit.bind(false),true)
 	_back.focus_mode = Control.FOCUS_ALL
-	if fight.free_awarded > 0:
-		_spend = S.button(_footer,Rect2(0,0,188,33),"Spend attribute points",_exit.bind(true))
-		_spend.focus_mode = Control.FOCUS_ALL
 	_error = S.label(_footer,Rect2(0,0,191,33),"Unsaved. Retry to keep rewards.",12,Color("#ffb491"))
 	ensure_saved()
 	get_parent().resized.connect(_fit)
@@ -62,20 +58,8 @@ func _header(fight: Combat) -> void:
 		var xp := S.label(strip,Rect2(195,1,101,21),"+ %d XP" % row[1],13,S.INK)
 		xp.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_top = 32+maxi(rows.size(),5)*24
-	S.label(self,Rect2(10,_top,WIDTH-20,23),"Lv. %d   ·   %d / %d XP     ·     Round %d" % [p.level,p.xp,p.xp_needed(),fight.round_no],12,S.GOLD,true)
+	S.label(self,Rect2(10,_top,WIDTH-20,23),"Lv. %d   ·   %d / %d XP" % [p.level,p.xp,p.xp_needed()],12,S.GOLD,true)
 	_top += 25
-	if fight.free_awarded > 0:
-		_line("Level up   %d → %d     +%d points to spend" % [fight.start_level,p.level,fight.free_awarded])
-		var earned := PackedStringArray()
-		for stat: String in fight.growth_awarded:
-			earned.append("%s +%d" % [stat,fight.growth_awarded[stat]])
-		_line("Random gains    "+"    ".join(earned))
-		var hp_gain := 0
-		var mp_gain := 0
-		for step in fight.level_gains:
-			hp_gain += step.hp
-			mp_gain += step.mp
-		_line("Max HP +%d    ·    Max MP +%d" % [hp_gain,mp_gain])
 	if fight.coins_awarded > 0:
 		S.tex(_content,Rect2(3,_y,23,23),S.texture("money"))
 		S.label(_content,Rect2(34,_y,238,23),"You receive %d coins." % fight.coins_awarded,14,S.INK)
@@ -139,11 +123,7 @@ func _fit() -> void:
 	_footer.position = Vector2(13,height-46)
 	_error.visible = not _saved
 	_back.text = "Continue" if _saved else "Retry save"
-	_back.position.x = WIDTH-26-_back.size.x
-	if _spend:
-		_spend.visible = _saved
-		_spend.position.x = 0
-		_back.position.x = 197
+	_back.position.x = (WIDTH-26-_back.size.x)*.5
 	if not _saved: _back.position.x = 197
 
 func ensure_saved() -> bool:

@@ -33,6 +33,8 @@ const MARKS := {
 static var cache := {}
 
 static func icon(key: String) -> Texture2D:
+	if key=="bag": return S.texture("satchel")
+	if key=="book": return S.emblem("orange paw")
 	if key in ICONS: return ICONS[key]
 	if key=="traveler_face": return Art.reaction("Joy")
 	if cache.has(key): return cache[key]

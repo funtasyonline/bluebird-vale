@@ -8,6 +8,7 @@ const BattleMenu = preload("res://scripts/battle_menu.gd")
 const Art = preload("res://scripts/hud_art.gd")
 const QuickBar = preload("res://scripts/action_bar.gd")
 const Formation = preload("res://scripts/battle_stage.gd")
+const Wand = preload("res://assets/vale/wand.svg")
 const Sword = preload("res://assets/vale/attack_cursor.svg")
 const SHORTCUTS = ["strike","skill","guard","bag","stone","pets","flee","chat"]
 const COMMANDS = [
@@ -15,7 +16,7 @@ const COMMANDS = [
 	["guard","guard","Defend  ·  F7"],
 	["magic","magic","Spell"],
 	["skills","skills","Skill"],
-	["bag","bag","Item  ·  F8  /  Capsule 1 F9"],
+	["bag","bag","Use an item"],
 	["pets","book","Change pet  ·  F10"],
 	["flee","flee","Run  ·  F11"]
 ]
@@ -84,6 +85,7 @@ func _ready() -> void:
 	_build_commands()
 	_build_dock()
 	add_child(command_menu)
+	if hud: command_menu.item_icon=hud.panels.item_icon
 	command_menu.selected.connect(_on_choice)
 	command_menu.targeted.connect(_on_friendly_target)
 	command_menu.dismissed.connect(close_panel)
@@ -131,8 +133,10 @@ func _build_commands() -> void:
 	for i in COMMANDS.size():
 		var data: Array = COMMANDS[i]
 		var b := Art.keycap(strip,Rect2(4,4+i*42,40,40),data[1],data[2],dispatch.bind(data[0]),"gold")
-		if i == 4 and not fight.profile.can_capture():
-			b.tooltip_text = "Item  ·  F8"
+		var action: String=["Attack","Defend","","","Use item","Change pet","Run"][i]
+		if action!="":
+			var key:=preload("res://scripts/options.gd").binding(action)
+			b.tooltip_text = ("Use an item" if i==4 else action)+"  ·  "+OS.get_keycode_string(key)
 			b.accessibility_name = b.tooltip_text
 		b.mouse_entered.connect(_hint.bind(i))
 		b.mouse_exited.connect(_hint.bind(-1))
@@ -151,10 +155,8 @@ func _hint(index: int) -> void:
 		prompt.text="Traveler only   ·   Esc to go back"
 	elif index==6:
 		prompt.text="Run   ·   %d%% escape chance"%fight.escape_chance()
-	elif index==4 and not fight.profile.can_capture():
-		prompt.text="Item   ·   Hatch your Beast Egg to capture pets"
 	else:
-		prompt.text=["Attack   ·   Choose a target","Defend   ·   Skip your attack","Spell   ·   Use magic","Skill   ·   Use a technique","Item   ·   Choose a capsule","Pet   ·   Switch companion"][index]
+		prompt.text=["Attack   ·   Choose a target","Defend   ·   Skip your attack","Spell   ·   Use magic","Skill   ·   Use a technique","Use an item","Pet   ·   Switch companion"][index]
 
 func _build_dock() -> void:
 	# Reuse the exact conversation, recipient, channel and scrollback in the field.
@@ -277,7 +279,7 @@ func _inspect(id: int) -> void:
 				if fight.unavailable(candidate,id).is_empty():
 					order = candidate
 					break
-		hint = fight.unavailable(order,id) if order != "" else "No suitable capsule"
+		hint = fight.unavailable(order,id) if order != "" else "Use an item"
 		if hint=="": hint="%.2f%% catch   ·   Item → %s" % [fight.capture_chance(id)*100,fight.action_name(order)]
 	if pending.begins_with("pet:"):
 		hint = fight.pet_error(companion,pending,id,hero_order)
@@ -312,7 +314,7 @@ func _inspect(id: int) -> void:
 
 func _cursor(sword: bool) -> void:
 	if DisplayServer.get_name()!="headless":
-		Input.set_custom_mouse_cursor(Sword if sword else null,Input.CURSOR_CROSS,Vector2(2,2) if sword else Vector2.ZERO)
+		Input.set_custom_mouse_cursor((Sword if pending=="attack" else Wand) if sword else null,Input.CURSOR_CROSS,Vector2(2,2) if sword else Vector2.ZERO)
 	mouse_default_cursor_shape=CURSOR_CROSS if sword else CURSOR_ARROW
 	for b in stage.targets: b.mouse_default_cursor_shape=CURSOR_CROSS if sword else CURSOR_POINTING_HAND
 
@@ -337,7 +339,7 @@ func _show_plan() -> void:
 	if pending!="": move=fight.action_name(pending)
 	prompt.text="%s   ·   Click an enemy"%move
 	if panel_key=="targets":
-		prompt.text="Choose an ally or enemy" if fight.target_mode(pending)=="any" else "Choose a target from the list"
+		prompt.text="Choose an ally or enemy" if fight.target_mode(pending)=="any" else "Click a character to target"
 	if pet:
 		turn_name.text+="   ·   %d MP"%maxi(0,fight.profile.mp-fight.order_cost(hero_order))
 		if pending=="":
@@ -493,26 +495,20 @@ func select_action(action: String) -> void:
 		_order(action,-1)
 		return
 	pending=action
+	for button in stage.targets:
+		if button.has_focus(): button.release_focus()
+	_cursor(true)
+	if action.begins_with("cast:"): stage.aiming=Data.Skills.get_skill(action.substr(5))
 	if mode in ["friend","any"]:
 		panel_key="targets"
-		command_menu.show_targets(fight,action,companion)
-	else:
-		_cursor(action=="attack")
-		if action.begins_with("cast:"): stage.aiming=Data.Skills.get_skill(action.substr(5))
-		var focus := fight.first_alive()
-		if companion=="":
-			for e in fight.enemies:
-				if fight.living(e.id) and fight.unavailable(action,e.id)=="":
-					focus=e.id
-					break
-		stage.targets[focus].grab_focus()
-		# A repeated Attack command can retain focus without a new focus_entered event.
-		if action == "attack": stage.highlight(focus)
+		stage.aim_friends(action,companion)
+	stage.highlight(-1)
 	_show_plan()
 
 func _cancel_target() -> void:
 	if pending=="": return
 	pending=""
+	stage.clear_friends()
 	stage.aiming={}
 	_cursor(false)
 	for b in stage.targets:
@@ -540,7 +536,7 @@ func _back() -> void:
 
 func commit_target(id: int) -> void:
 	if not _accepts_input(): return
-	if id>=0 and not fight.living(id): return
+	if id>=0 and (not fight.living(id) or fight.target_mode(pending)=="friend"): return
 	if id==-1 or (id<0 and panel_key!="targets"): return
 	var action := pending if pending!="" else "attack"
 	var reason := fight.unavailable(action,id) if companion=="" else fight.pet_error(companion,action,id,hero_order)
@@ -568,15 +564,19 @@ func _input(e: InputEvent) -> void:
 	if e is InputEventKey and e.pressed and not e.echo and not e.alt_pressed and e.keycode==KEY_ENTER:
 		if get_viewport().gui_get_focus_owner()==null:
 			get_viewport().set_input_as_handled()
-			dispatch("chat")
+			if pending!="" and fight.target_mode(pending)=="enemy":
+				commit_target(stage.hovered if stage.hovered>=0 else fight.first_alive())
+			else: dispatch("chat")
 
 func _unhandled_key_input(e: InputEvent) -> void:
 	if not (e is InputEventKey and e.pressed and not e.echo): return
 	var focus := get_viewport().gui_get_focus_owner()
 	if focus is LineEdit or focus is TextEdit: return
-	if e.keycode>=KEY_1 and e.keycode<=KEY_8:
-		if _accepts_input(): quick.activate(e.keycode-KEY_1)
-	elif e.keycode>=KEY_F5 and e.keycode<=KEY_F12: dispatch(SHORTCUTS[e.keycode-KEY_F5])
+	var action := preload("res://scripts/options.gd").action_for(e.keycode)
+	if action.begins_with("Slot "):
+		if _accepts_input(): quick.activate(action.right(1).to_int()-1)
+	elif action in ["Attack","Techniques","Defend","Use item","Capture","Change pet","Run","Chat"]:
+		dispatch(SHORTCUTS[preload("res://scripts/options.gd").DEFAULTS[action]-KEY_F5])
 	elif e.keycode==KEY_ESCAPE: _back()
 	else: return
 	get_viewport().set_input_as_handled()

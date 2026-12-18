@@ -69,7 +69,7 @@ func _repeat_prayer() -> void:
 	var first = game.prayer
 	check(is_instance_valid(first) and p.prayer_ticks == 6,"Start Prayer at full MP and one HP")
 	await tap(KEY_1)
-	check(not is_instance_valid(first) and is_instance_valid(game.prayer),"A repeat shortcut replaces the previous animation")
+	check(is_instance_valid(first) and first==game.prayer,"A repeat shortcut keeps the current prayer")
 	check(p.prayer_ticks == 6 and p.hp == 1 and p.mp == p.max_mp(),"Repeat Prayer without costs or stacked ticks")
 	var fight := Combat.new(p,"slime")
 	check(not fight.resolve("cast:prayer","guard",0) and fight.round_no == 1,"Prayer remains field-only")

@@ -47,7 +47,7 @@ static func incoming(c, enemy: Dictionary, owner, key: String, spell: bool) -> i
 	else:
 		power = melee_power(enemy)
 		power = int(power * F.element(enemy.element,F.defense_element(owner)))
-		if enemy.id < c.Techniques.front_size(c.enemies.size()): power = int(power * 1.2)
+		power = int(power * Physical.row_factor(c,owner,enemy.id))
 		power = Physical.received(c,key,Physical.outgoing(c,enemy.key,power))
 		power = Buffs.bumper_damage(power,owner.buffs,int(Time.get_unix_time_from_system()))
 		if not c.status(enemy.key,"counter"):

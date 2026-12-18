@@ -27,5 +27,6 @@ func send(recipient: String,message: String,kind := "Mail") -> String:
 	if deliver_live.is_valid():
 		var result = deliver_live.call(target.slot,message,kind)
 		if result != null: return result
+	if kind=="Whisper": return "%s is offline."%target.hero_name
 	if not target.receive_letter(sender.hero_name,message,kind): return target.error_message
 	return ""

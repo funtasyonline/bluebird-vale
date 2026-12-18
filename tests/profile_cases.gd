@@ -489,7 +489,7 @@ func _pet_progress(t, p: Data) -> void:
 	p.growth[1] = 2
 	p.preferences.pet_bar = true
 	p.bindings[1][0] = "Guard"
-	p.dolls.append("hare")
+	p.dolls.assign(["slime","hare"])
 	t.check(p.recruit("fox") and p.choose_pet(p.first_pet("fox")), "Save a second companion")
 	var cfg := ConfigFile.new()
 	cfg.load(p.file_path())

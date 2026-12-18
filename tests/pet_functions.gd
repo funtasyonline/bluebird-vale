@@ -96,7 +96,7 @@ func _battle_rules() -> void:
 	for turn in 4:
 		var hp := p.hp
 		var expected := 8 # A fox's 10 spell power, capped 12% resistance.
-		if turn%2==0: expected = int(12 - (5 + defense) * (probe.randi_range(1000,2000)*0.0001))
+		if turn%2==0: expected = int(10 - (5 + defense) * (probe.randi_range(1000,2000)*0.0001))
 		check(p.soul_seconds_left(slime)==3600,"Soul clock follows field time at round %d" % (turn+1))
 		check(c.resolve("timeout") and hp-p.hp==expected,"Physical and magical mitigation on round %d" % (turn+1))
 		check((c.events.back().effect=="magic")==bool(turn%2),"Staggered enemy spells")

@@ -34,15 +34,9 @@ static func _start(_position: Vector2, source: Control, traveler: Data, row: Dic
 	drag.bar = side
 	var preview := Control.new()
 	preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	# Keep the pointer and the destination visible along the bottom edge.
-	var tag := S.plate(preview,Rect2(0,-68,0,40),"indigo")
-	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var title := S.label(tag,Rect2(9,0,0,40),row.name,13,S.GOLD)
-	tag.size.x = title.get_combined_minimum_size().x + 54
-	tag.position.x = 20 - tag.size.x
-	var rect := Rect2(tag.size.x-36,4,32,32)
-	if side==1 or not Icons.place(tag,rect,row.get("id","")):
-		var spell: bool = row.get("kind","") in ["magic","spell"] or (command == "skill" and traveler.job == "Diviner")
-		S.tex(tag,rect,S.texture("magic" if spell else "skills"))
+	var image: Texture2D = Icons.texture(row.get("id","")) if side==0 else Icons.pet_texture(row)
+	if not image:
+		image = S.emblem("orange flame" if row.get("kind","") in ["magic","spell"] else "red fist")
+	S.tex(preview,Rect2(-16,-16,32,32),image)
 	source.set_drag_preview(preview)
 	return drag

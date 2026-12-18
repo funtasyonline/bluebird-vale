@@ -75,7 +75,7 @@ const LINES := {
 	"burger": {1:"One bun, two cuts of meat. That’ll keep our busiest picker going till dusk."},
 	"deeca": {1:"I last saw Agnes by the lilies. She was waiting for someone from the orchard.",2:"Cloudie took the note up to the apple trees. Try the little house beside the pasture.",3:"The ink ran in the rain, but I could still make out the name. Tell Deeca the letter arrived safely.",4:"I should have asked you sooner. Would you prefer the coins or a bundle of potions?"},
 	"old_tree": {1:"That oak is older than the village register. Garbon keeps a record of its first spring in the archive.",2:"The page is here, but only Sandy in Rainbow City can read the old notation. Bring 500 coins for the lesson.",4:"The branches lift. An engraving beneath the bark shows the village seal.",5:"Joeli keeps the other half of that seal at Calira’s house in Rainbow City.",7:"A new shoot breaks through the bark. For the first time in years the old tree is flowering."},
-	"power": {1:"I can make the frame, but I need ten lengths of rattan. Try Crown Grove.",2:"I’ll soak these before I bend them. Give me five minutes, then speak to Lars.",3:"It holds! Tell Katz the north gate can take another load."},
+	"power": {1:"I can make the frame, but I need ten lengths of rattan. Look for the woodcutting marker.",2:"I’ll soak these before I bend them. Give me five minutes, then speak to Lars.",3:"It holds! Tell Katz the north gate can take another load."},
 	"puppy": {1:"That collar came from the tavern in Rainbow City. Wevan will remember who paid for it."},
 	"shoots": {1:"Five shoots, five bowls. The youngest always wants hers sliced thin."}
 }

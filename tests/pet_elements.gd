@@ -14,6 +14,7 @@ func check(ok: bool, message: String) -> void:
 
 func _owner(species: String, level := 1, testing := false) -> Data:
 	var p := Data.new(testing)
+	p.life.front=true
 	p.level = level
 	p.legacy = true
 	p.equipment = {"weapon":"weapon","chest":"armour"}
