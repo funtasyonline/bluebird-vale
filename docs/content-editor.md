@@ -35,7 +35,7 @@ Each custom map needs a route back to the original world. Save checks both direc
 1. In **Items**, choose **New item** and pick **New material**, **New consumable** or **New gear**. To start from an existing example, double-click one of the built-in templates. The original stays unchanged.
 2. Set the display name, description and buy price. Click an icon to see it in the inventory preview. For *Orchard Tonic*, choose a consumable and set Health to 18 and Mana to 6.
 3. Choose **Save items**, then **Playtest**. The preview opens in Gion with the selected item in the bag. Try **Use**, **Eat** or **Equip**. Closing the preview discards its temporary traveler.
-4. In a fresh game session, visit **Gion Store #9 → Caravan goods → Next** to buy custom items. Sell spare goods to Mark in Gion or Sora in Bluebird Village.
+4. Add the item to a shopkeeper under **Shop**. Visit that shopkeeper in a fresh game session to purchase it. Sell spare goods to Mark in Gion or Sora in Bluebird Village.
 
 ![Orchard Tonic showing its icon, price, health and mana effects in the item editor](funtasy/item-editor.webp)
 

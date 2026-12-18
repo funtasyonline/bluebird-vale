@@ -1,7 +1,8 @@
 extends Node3D
-## Gion companions are separate sculpted meshes on named pivots. Every
+## Gion and grassland companions are sculpted meshes on named pivots. Every
 ## instance shares its mesh data and glaze. Only the pose belongs to the actor.
-const IDS = preload("res://scripts/pet_stats.gd").GION
+const GRASSLANDS = ["metal_rat","earth_hedgehog","metal_spider","earth_butterfly","metal_wolf","earth_lion","fire_bull","earth_poli","fire_crab","mud_eagle"]
+const IDS = preload("res://scripts/pet_stats.gd").GION + GRASSLANDS
 const PAINT = preload("res://assets/cast/gion/companion.gdshader")
 const FORMS = {
 	"wood_rat":preload("res://assets/cast/gion/wood_rat.glb"),
@@ -11,6 +12,16 @@ const FORMS = {
 	"earth_slime":preload("res://assets/cast/gion/earth_slime.glb"),
 	"light_bull":preload("res://assets/cast/gion/light_bull.glb"),
 	"dark_sheep":preload("res://assets/cast/gion/dark_sheep.glb"),
+	"metal_rat":preload("res://assets/cast/gion/metal_rat.glb"),
+	"earth_hedgehog":preload("res://assets/cast/gion/earth_hedgehog.glb"),
+	"metal_spider":preload("res://assets/cast/gion/metal_spider.glb"),
+	"earth_butterfly":preload("res://assets/cast/gion/earth_butterfly.glb"),
+	"metal_wolf":preload("res://assets/cast/gion/metal_wolf.glb"),
+	"earth_lion":preload("res://assets/cast/gion/earth_lion.glb"),
+	"fire_bull":preload("res://assets/cast/gion/fire_bull.glb"),
+	"earth_poli":preload("res://assets/cast/gion/earth_poli.glb"),
+	"fire_crab":preload("res://assets/cast/gion/fire_crab.glb"),
+	"mud_eagle":preload("res://assets/cast/gion/mud_eagle.glb"),
 }
 static var glaze: ShaderMaterial
 static var smoke: ShaderMaterial
@@ -61,12 +72,16 @@ func build(key:String) -> void:
 	# One animated glaze per companion, shared across its glinting
 	# parts. Static pieces still share a single material across the cast.
 	_glints=glaze.duplicate()
+	if id in GRASSLANDS: _glints.set_shader_parameter("grassland",true)
+	if id=="fire_crab":
+		# Broad plates with fine seams keep the eyes legible at field scale.
+		_glints.set_shader_parameter("basalt",true)
 	for piece:MeshInstance3D in rig.find_children("*","MeshInstance3D",true,false):
 		if id=="dark_sheep" and piece==crest:
 			piece.material_override=smoke
 			piece.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			continue
-		var lights:=piece==crest or piece==head or piece in flaps or piece==eyes
+		var lights:=piece==crest or piece==head or piece in flaps or piece==eyes or id in GRASSLANDS
 		piece.material_override=_glints if lights else glaze
 		piece.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
@@ -118,6 +133,8 @@ func pose(stride:float,walking:bool,time:float,hit:float,run:=0.,travel:=float(w
 	if id=="dark_sheep": gleam+=breath*.74
 	if id=="fire_beetle": gleam+=_gesture(time,3.5,1.2)*still*.62
 	if id=="light_bull": gleam+=_gesture(time,5.3,1.9)*still*.47
+	if id in ["fire_crab","fire_bull"]: gleam+=_gesture(time,2.92,1.91)*.39
+	if id in ["metal_spider","metal_rat","metal_wolf"]: gleam+=breath*.38
 	if gleam!=_pulse and DisplayServer.get_name()!="headless":
 		_pulse=gleam
 		_glints.set_shader_parameter("flare",gleam)
@@ -130,15 +147,16 @@ func pose(stride:float,walking:bool,time:float,hit:float,run:=0.,travel:=float(w
 		# a lifted paw forward along the model's positive Z axis.
 		var step:=-sin(phase)*travel
 		leg.position=rests[i]
-		if id=="dark_sheep":
-			# The fore and hind pivots are only .629 units apart. Gather
+		if id in ["dark_sheep","earth_lion","earth_hedgehog"]:
+			# The sheep's fore and hind pivots are only .629 units apart. Gather
 			# under the belly with a short arc, reaching further outward
 			# on extension. Blend two poses, never reverse a hoof mid-step.
 			var canter:=stride+(.34 if i%2 else 0.)+(PI if i>=2 else 0.)
 			step=lerpf(step,-sin(canter)*travel,run)
 			lift=lerpf(lift,maxf(0.,cos(canter))*travel,run)
 			var outward:=1. if i<2 else -1.
-			leg.rotation.x=(.35+.10*run)*step+outward*(.067+.093*run)*step*step
+			var reach:=.28 if id=="earth_lion" else .35
+			leg.rotation.x=(reach+.10*run)*step+outward*(.067+.093*run)*step*step
 			leg.position.y+=.07*lift
 		elif legs.size()>4:
 			step*=1.+.43*run
@@ -244,3 +262,92 @@ func pose(stride:float,walking:bool,time:float,hit:float,run:=0.,travel:=float(w
 			crest.rotation.z-=.13*still*_gesture(time-.26,4.1,1.36)
 			tail.rotation.z=.18*breath*sin(time*14.)
 			tail.rotation.x=.09*idle-.1*wave
+		"metal_rat":
+			# Counterbalance the two-footed stride with the wind-up lotus tail.
+			head.rotation.z+=.045*wave+.024*drift
+			crest.rotation.x=.091*idle-.142*spring+.21*hit
+			crest.rotation.y=.173*drift+.115*wave
+			var sniff:=still*_gesture(time,3.28,.91)
+			head.rotation.x+=.141*sniff*sin(14.*time)-.083
+			for i in 2:
+				flaps[i].rotation.x=.31*_gesture(time-i*.16,3.28,.73)*still-.119*speed
+		"earth_hedgehog":
+			var bristle:=still*_gesture(time,4.3,.91)
+			crest.rotation.x=.147*bristle-.075*wave+.19*hit
+			tail.rotation.x=.106*sin(time*3.74)+.18*spring+.183*bristle
+			tail.rotation.y*=.51
+			head.rotation.x+=.149*breath-.054*drift
+			for i in 2: flaps[i].rotation.x=.34*bristle+.11*wave
+		"metal_spider":
+			crest.rotation.z=.094*wave+.064*drift
+			crest.rotation.y=.24*breath
+			crest.position.y+=.024*idle
+			head.rotation.x-=.115+.13*breath
+			for i in 2:
+				flaps[i].rotation.x=.19*sin(time*5.+i*.74)-.59*force
+				legs[6+i].rotation.y+=.2*(1 if i else -1)*breath
+		"earth_butterfly":
+			# Independent wingbeat, with a floating phase during the upstroke.
+			var sweep:=sin(time*7.25)+.21*wave
+			body.position.y+=.153+.06*idle-.035*sweep+.06*speed
+			body.rotation.z=.09*drift+.147*wave
+			head.rotation.x-=.171
+			crest.rotation.x=.164*idle-.21*speed-.26*force
+			for i in 2:
+				flaps[i].rotation.z=(1. if i==1 else -1.)*(.146+.483*sweep+.25*force)
+				flaps[i].rotation.x=.105*wave-.148*idle
+		"metal_wolf":
+			var aim:=still*_gesture(time,5.13,1.62)
+			head.rotation.y-=.37*aim
+			head.rotation.x-=.084+.111*aim
+			tail.rotation.x=.114*idle+.087*wave
+			tail.rotation.y+=.369*aim
+			for i in 2:
+				flaps[i].rotation.x=(1. if i==0 else -1.)*(.359+.236*run)*wave-(.732 if i else 1.08)*force-.16*aim
+		"earth_lion":
+			var roar:=still*_gesture(time,5.63,1.48)
+			head.rotation.x-=.093+.23*roar-.077*spring
+			crest.rotation.x=.081*idle+.09*wave-.177*roar
+			tail.rotation.x=.157*idle+.072*wave
+			tail.rotation.y*=.65
+			for i in 2: flaps[i].rotation.x=.22*roar-.141*speed
+		"fire_bull":
+			# The bell trails a charging head and the arms swing in opposition.
+			var toss:=still*_gesture(time,3.61,1.08)
+			head.rotation.x+=.143*force-.13-.224*toss
+			head.rotation.y+=.118*toss
+			crest.rotation.x=-.076*idle-.176*spring-.41*force-.15*toss
+			crest.rotation.z=.121*drift+.211*wave
+			tail.rotation.x=.138*idle+.113*wave
+			for i in 2:
+				flaps[i].rotation.x=(1. if i==0 else -1.)*.535*wave-.621*force
+				flaps[i].rotation.z=(1. if i==1 else -1.)*(.088*idle+.216*force)
+		"earth_poli":
+			var hop:=maxf(0.,wave)
+			body.position.y+=hop*(.131+.2*run)
+			body.rotation.z=-.114*wave
+			head.rotation.x-=.141+.092*breath
+			crest.position.y-=.043*breath
+			for i in 2:
+				var side:=1. if i==1 else -1.
+				flaps[i].rotation.z=side*(.14*idle+.17*hop+.25*breath+.39*force)
+				flaps[i].rotation.y=side*(.224*wave-.78*force)
+		"fire_crab":
+			head.rotation.x-=.151
+			head.position.z+=.051+.074*force
+			crest.position.y+=.021*idle+.036*spring+.07*force
+			crest.rotation.z=.043*wave
+			for i in 2:
+				var pinch:=still*_gesture(time-i*.23,3.3,.92)
+				flaps[i].rotation.x=-.216*pinch-.176*wave-.34*force
+				flaps[i].rotation.y=(1. if i==1 else -1.)*(-.153*pinch+.106*idle-.038*force)
+		"mud_eagle":
+			# A measured neck bob and a spreading ruff before the peck.
+			var peck:=still*_gesture(time,4.21,.838)
+			head.position.z+=.096*wave+.113*peck
+			head.rotation.x+=.316*peck-.124
+			head.rotation.y-=.338*breath
+			crest.rotation.z=-.061*drift+.12*wave
+			tail.rotation.x=.116*idle+.181*speed
+			for i in 2:
+				flaps[i].rotation.z=(1. if i==1 else -1.)*(.066*idle+.08*spring+.63*force+.37*speed)

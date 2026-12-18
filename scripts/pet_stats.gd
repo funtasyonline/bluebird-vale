@@ -42,6 +42,36 @@ const SPECIES = {
 	"dark_sheep":{"description":"Lightning crawls along its horns. Red eyes watch from behind a cracked mask.","color":"5a4884",
 		"name":"Dark Sheep","element":"Dark",
 		"base":HATCH_STATS, "growth":"INT", "secondary":"CHA", "moves":["Night Ram","Dusk Veil"]},
+	"metal_rat":{"description":"Its brass tail blooms into a sunburst whenever it hears a bell.","color":"ab7017",
+		"name":"Metal Rat","element":"Metal",
+		"base":HATCH_STATS, "growth":"INT", "secondary":"DEX", "moves":["Lotus Rush","Clockwork Volley"]},
+	"earth_hedgehog":{"description":"Stone spines tuck together like roof tiles when it curls up for a nap.","color":"905e39",
+		"name":"Earth Hedgehog","element":"Earth",
+		"base":HATCH_STATS, "growth":"LUK", "secondary":"CON", "moves":["Quill Roll","Boulder Burst"]},
+	"metal_spider":{"description":"Its needle feet weave strands of gold between the grass stems.","color":"b2731f",
+		"name":"Metal Spider","element":"Metal",
+		"base":HATCH_STATS, "growth":"CON", "secondary":"INT", "moves":["Wire Snare","Gilded Web"]},
+	"earth_butterfly":{"description":"A dusting of ochre trails behind its wings like golden pollen.","color":"a16728",
+		"name":"Earth Butterfly","element":"Earth",
+		"base":HATCH_STATS, "growth":"DEX", "secondary":"LUK", "moves":["Dust Wing","Amber Gust"]},
+	"metal_wolf":{"description":"A sentinel in bright armor. Its ears catch even the softest footsteps.","color":"aa730f",
+		"name":"Metal Wolf","element":"Metal",
+		"base":HATCH_STATS, "growth":"INT", "secondary":"STR", "moves":["Steel Claw","Silver Howl"]},
+	"earth_lion":{"description":"A low rumble rolls through the ground when its crystal mane rattles.","color":"874426",
+		"name":"Earth Lion","element":"Earth",
+		"base":HATCH_STATS, "growth":"STR", "secondary":"CON", "moves":["Crag Pounce","Quaking Roar"]},
+	"fire_bull":{"description":"A single stamp sends sparks dancing up its smoldering horns.","color":"b53827",
+		"name":"Fire Bull","element":"Fire",
+		"base":HATCH_STATS, "growth":"CON", "secondary":"STR", "moves":["Ember Charge","Blazing Stampede"]},
+	"earth_poli":{"description":"It sharpens its twin blades on the very stones it rolls over.","color":"915d35",
+		"name":"Earth Poli","element":"Earth",
+		"base":HATCH_STATS, "growth":"CON", "secondary":"INT", "moves":["Twin Cut","Shale Storm"]},
+	"fire_crab":{"description":"Lava glows through the cracks in its mighty pincers at dusk.","color":"bf4122",
+		"name":"Fire Crab","element":"Fire",
+		"base":HATCH_STATS, "growth":"CON", "secondary":"STR", "moves":["Pincer Snap","Magma Surge"]},
+	"mud_eagle":{"description":"It watches for movement from a high perch before diving feet first.","color":"704637",
+		"name":"Mud Eagle","element":"Earth",
+		"base":HATCH_STATS, "growth":"LUK", "secondary":"DEX", "moves":["Talon Dive","Dust Squall"]},
 }
 const ADVANTAGE = {"Water":"Fire","Fire":"Metal","Metal":"Wood","Wood":"Earth","Earth":"Water","Light":"Dark","Dark":"Light"}
 ## Midtones for infused equipment, Magic orbs and function captions.
@@ -52,7 +82,7 @@ const TINTS := {
 }
 
 static func collection(profile) -> Array:
-	var ids := GION.duplicate()
+	var ids := SPECIES.keys().filter(func(id): return id not in LEGACY)
 	for id in LEGACY:
 		if not profile.first_pet(id).is_empty() or id in profile.dolls: ids.append(id)
 	return ids

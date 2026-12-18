@@ -51,7 +51,7 @@ func setup(traveler, field, preferred := "", recipe := 0) -> void:
 
 func _contain() -> void:
 	if is_inside_tree():
-		position = position.clamp(Vector2.ZERO,(get_viewport_rect().size-extent).max(Vector2.ZERO))
+		S.fit_window(self,true)
 
 func _select(id: String, recipe := 0, open_items := true) -> void:
 	expanded = open_items
@@ -228,7 +228,7 @@ func _material(panel: Panel, y: int, item: String, need: int) -> void:
 	var distant: bool = not source.is_empty() and not Work.local_recipe(source[0],source[1])
 	b.disabled = source.is_empty() or not Work.available(profile,source[0],source[1])
 	b.tooltip_text = "Find %s  ·  %s" % [item,Work.source(item)]
-	if b.disabled: b.tooltip_text = "Imported material. Check the Store." if distant else "Learn the required trade and reach the recipe level."
+	if b.disabled: b.tooltip_text = "Gather this material elsewhere." if distant else "Learn the required trade and reach the recipe level."
 	if item_icon.is_valid(): S.tex(b,Rect2(4,1,27,27),item_icon.call(item))
 	_line(b,Rect2(35,0,124,29),item,S.CREAM)
 	S.label(b,Rect2(158,0,76,29),"%d / %d" % [have,need],11,LOW if have<need else S.GOLD,true)

@@ -84,7 +84,8 @@ func _rename(book: Panel, id: String, nickname: String) -> void:
 	await click_control(edit)
 	edit.select_all()
 	edit.insert_text_at_caret(nickname)
-	await _click(book,"Rename")
+	await tap(KEY_ENTER)
+	await process_frame
 	check(game.profile.pet_name(id) == nickname,"Rename " + nickname)
 
 func _train(p: Data) -> void:

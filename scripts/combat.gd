@@ -67,13 +67,17 @@ func _init(traveler: Data, opponent: String, count := 1, allies: Array = [], ext
 	# templates (seven species at levels 1 to 3) and one or two enemies.
 	var dungeon := traveler.area == "dungeon"
 	var gion := opponent in Data.PetStats.GION
+	var grassland := traveler.area in Data.Areas.Grasslands.HOME
 	bull_trial = traveler.area=="gion" and opponent=="light_bull" and traveler.stories.get("bull")==1 and extra_levels==0
 	if bull_trial: count=1
 	var random_pack := count == 0
 	var wild_gion := random_pack and gion
 	if random_pack:
-		count = rng.randi_range(1,2) if gion else rng.randi_range(1+party.size(),4+2*party.size())
+		count = rng.randi_range(1,2) if gion or grassland else rng.randi_range(1+party.size(),4+2*party.size())
 	var pool := Data.PetStats.GION if gion else Data.PetStats.LEGACY
+	if grassland:
+		pool = Data.Areas.Grasslands.pool(traveler.area,traveler.spot)
+		if opponent not in pool: opponent = pool[rng.randi_range(0,pool.size()-1)]
 	if dungeon:
 		count = 1
 		pool = Data.Areas.DUNGEON_PETS.keys()
@@ -82,11 +86,14 @@ func _init(traveler: Data, opponent: String, count := 1, allies: Array = [], ext
 	var base := mini(ceiling,start_level)
 	for i in clampi(count,1,8):
 		var id := opponent
-		if i > 0 and (wild_gion or rng.randf() < .42):
+		if i > 0 and (wild_gion or grassland or rng.randf() < .42):
 			id = pool[rng.randi_range(0,pool.size()-1)]
 		# Vale revisits Gion through the whole campaign. Slide the original
 		# three-level range up with the traveler, then apply Dark Ritual.
 		var level := maxi(0,base-3) + rng.randi_range(1,3) if wild_gion else base
+		if grassland:
+			var limits: Vector2i = EnemyStats.TEMPLATES[id].levels
+			level = rng.randi_range(limits.x,limits.y)
 		if dungeon: level = 1
 		if bull_trial: level=4
 		var enemy := EnemyStats.sheet(id,clampi(level + (0 if dungeon else extra_levels),1,EnemyStats.MAX_ENCOUNTER_LEVEL))
@@ -817,8 +824,9 @@ func _reward() -> void:
 	drops.append_array(Data.Loot.regional(profile,enemies,rng))
 	var luck: int = profile.stats()[4]
 	if not drops.is_empty() and Data.Loot.herb_roll(rng,luck,collector):
-		drops.append(Data.Loot.grant(profile,"Apple"))
-		note("hero","hero","Found an Apple in the clover.")
+		var fruit := "Peach" if profile.area == "south" else "Apple"
+		drops.append(Data.Loot.grant(profile,fruit))
+		note("hero","hero","Found a Peach in the clover." if fruit == "Peach" else "Found an Apple in the clover.")
 	drops.append_array(Data.Loot.collectibles(profile,enemies,Data.Loot.album_rng))
 	coins_awarded = profile.gion_coins - before_coins
 	var journal := Data.Quests.cleared(profile,enemies,counts,participants,captured_ids)

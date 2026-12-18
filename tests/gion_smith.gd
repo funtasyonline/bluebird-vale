@@ -70,7 +70,10 @@ func run() -> void:
 	await _visit(SHOP)
 	if check(game.modal != null,"Speak to the smith inside the workshop"):
 		await shot("smith-dialogue")
-		check(game.modal.get_child(0).has_node("Lessons"),"Blacksmith teaches directly")
+		check(game.modal.get_child(0).has_node("Choices"),"Blacksmith teaches directly")
+		press(game.modal,"Buy")
+		await shot("smith-tools")
+		press(game.modal,"Back")
 		await shot("smith-lessons")
 		press(game.modal,"Learn Metal Working")
 		check("metalworking" in p.work_xp and "metalworking" in _resume().work_xp,"Save the local lesson")

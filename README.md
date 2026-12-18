@@ -2,13 +2,23 @@
 
 ![FUNTASY ONLINE login](docs/funtasy/arrival/login-1.webp)
 
-**Start with [Play.cmd](Play.cmd) or F5 in Godot 4.8.** Enter a local account name and a game-only password. The first login sets the password on this computer. To find previous characters, use the same local profile name as before. Choose **SnowWhite** on the server screen. An empty account goes straight to creation.
+**Start with [Play.cmd](Play.cmd) or F5 in Godot 4.8.** Sign in with your existing local account or choose **Create an account** and enter a game-only password and email. The [optional mail service](services/README.md) sends a six-digit verification code. Offline accounts are marked unverified. To find previous characters, use the same local profile name as before. Choose **SnowWhite** on the server screen. An empty account goes straight to creation.
 
 Sign in over the illustrated kingdom map, choose a server and select a traveler at the castle. Compare [the 12 starters](docs/funtasy/training/travelers-front.webp) or [try Rowan and the Wayfarer kit](docs/cast/rowan/README.md#rowan-and-the-wayfarer-kit).
 
 **Jump straight into Gion** with [Play Gion.cmd](Play%20Gion.cmd) on Windows or open [Gion.tscn](scenes/Gion.tscn) in Godot 4.8 and press **F6**. This uses an isolated preview traveler. Press **Ctrl+N** to walk to a numbered pin or choose a destination from the map legend. [View all 24 landmarks](docs/funtasy/Gion-map.webp).
 
-**Visit the grasslands** from Gion. Take the northwest road at **#21** for [Northern Grassland](docs/funtasy/north-overview.png), or the south road at **#20** for [Southern Grassland](docs/funtasy/south-overview.png). Walk through the entrance anywhere across the road. Hover over a minimap dot to see its destination. Select the Earth Temple or Fire Temple on the full map to walk inside. Angelica and Fulami offer [elemental lessons](docs/classes.md#earth-and-fire-temple-lessons) to Mages and Priests. Follow the Gion sign in the southeast of the northern map or on the east edge of the southern map to return. Both areas are open for exploration without random encounters. Other regional roads and the Slime Maze remain closed.
+**Visit the grasslands** from Gion. Take the northwest road at **#21** for [Northern Grassland](docs/funtasy/north-overview.png), or the south road at **#20** for [Southern Grassland](docs/funtasy/south-overview.png). Walk through the entrance anywhere across the road. Hover over a minimap dot to see its destination. Select the Earth Temple or Fire Temple on the full map to walk inside. Angelica and Fulami offer [elemental lessons](docs/classes.md#earth-and-fire-temple-lessons) to Mages and Priests. Follow the Gion sign in the southeast of the northern map or on the east edge of the southern map to return. Walk off the roads for encounters. Other regional roads and the Slime Maze remain closed.
+
+| Grassland | Part of map | Creatures and levels |
+| --- | --- | --- |
+| Northern | West third | Metal Wolf and Earth Lion, 8–9 |
+| Northern | Middle third | Metal Spider and Earth Butterfly, 6–7 |
+| Northern | East third | Metal Rat and Earth Hedgehog, 4–5 |
+| Southern | West half | Fire Crab and Mud Eagle, 13–15 |
+| Southern | East half | Fire Bull, 10–12 and Earth Poli, 11–12 |
+
+The northern pool contains Apple, Peach, Chicken, Mutton, Meat and Fish. The southern pool contains Peach, Mutton, Sheep Wool, Cow Skin, Meat, Crystal Ore, Old Ginger, Yellow Herb, Shell Herb, Carp and Bronze Ore. The map sheets list the items without weights. Two independent rolls use the existing material and regional chances, with equal weights within each pool. Captures and escapes do not count as defeats.
 
 A playable, offline Godot 4.8 prototype. Create a traveler, answer the village head, hatch a companion and step into Gion.
 
@@ -42,7 +52,7 @@ In Gion, talk to the attendant inside. Visit the [Healer](docs/funtasy/inside-gi
 
 ### Buy equipment in Gion
 
-Choose **Buy equipment** at a workshop counter to compare levels **1, 5 and 10**. Hover over a piece to compare it with what you’re wearing. Click its price to buy it, then equip it from **Inventory**. Your class and level must qualify for the piece.
+Choose **Buy** at a workshop counter to compare levels **1, 5 and 10**. Hover over a piece to compare it with what you’re wearing. Click its price to buy it, then equip it from **Inventory**. Your class and level must qualify for the piece.
 
 [Compare the three tiers in the bag and on a traveler](docs/funtasy/gion-review/gear-tiers.png). Level 1 uses leather and copper, level 5 adds teal and silver, and level 10 pairs indigo with gold trim and ruby accents. You can mix tiers in the same outfit.
 
@@ -90,7 +100,7 @@ Press **Ctrl+X** to browse class paths. The skill book covers all 23 classes. Ca
 
 **Test all skills** starts **Off** at server selection. The regular skill book lists learned techniques. To preview every class, switch testing **On**. This mode uses separate saves. New test travelers start in Gion with a pet and access to all 23 classes. Open **Ctrl+X** and select **Diviner → Mage** to try Fireball and Blizzard. Switch testing **Off** before choosing SnowWhite to play the regular tutorial and resume normal saves. [See how test saves work](docs/classes.md#testing-all-skills).
 
-Left-click to move or interact. Click the objective for directions. **I** opens Inventory and **P** opens the Pet List. Drag each window by its title bar and use **Esc** to dismiss the front window. With no windows open, **Esc** asks you to save and log out. **F2** hides the interface. Choose **Settings → Movement** to switch between **Run** and **Walk**. Run keeps the original travel speed. Walk moves at 56% of that speed. Your traveler remembers the setting, and your companion changes gait with you.
+Left-click to move or interact. Click the objective for directions. **I** opens Inventory and **P** opens the Pet List. Drag windows by their title bars. Your local account remembers the positions on this computer. Attributes, Pet List and Work Skills start centered. Use **Esc** to dismiss the front window. With no windows open, **Esc** asks you to save and log out. **F2** hides the interface. Choose **Settings → Movement** to switch between **Run** and **Walk**. Run keeps the original travel speed. Walk moves at 56% of that speed. Your traveler remembers the setting, and your companion changes gait with you.
 
 Settings includes a chat mask, a Hotkeys editor and separate sound and music controls. This build has sound effects and no background track assigned. To enable music, set `audio/vale/background_track` to the resource path of an imported track you have permission to use.
 
@@ -100,7 +110,7 @@ Settings includes a chat mask, a Hotkeys editor and separate sound and music con
 
 ## Gather and craft in Gion
 
-Use **Ctrl+N** to walk to **#18 Fish Market**. Inside, speak to the fishmonger, choose **Learn Fishing** and buy a **Fishing Pole**. Open your book with **W** or click the second icon below chat. The lesson is free. The book only lists recipes your learned trades can make at their current levels. Choose **Fishing → Fish → Walk to site**. At the fishing spot, click **Start**. Each four-second cycle adds a fish to your inventory. The **Working** title stays above your traveler until you press **Stop** to move again.
+Use **Ctrl+N** to walk to **#18 Fish Market**. Inside, speak to the fishmonger, choose **Learn Fishing**, then **Buy** to pick up a **Fishing Pole**. Open your book with **W** or click the second icon below chat. The lesson is free. The book only lists recipes your learned trades can make at their current levels. Choose **Fishing → Fish → Walk to site**. At the fishing spot, click **Start**. Each four-second cycle adds a fish to your inventory. The **Working** title stays above your traveler until you press **Stop** to move again.
 
 Bring ten Mutton to **#11 Deli** to learn **Cooking** and buy a **Ladle**. Try **Processing → Cooking → Fish Fillet** next. Walk to the Deli, then start cooking. Press **I** to open your inventory. Drag items between slots to swap them or combine matching stacks. Scroll for more rows. Drag the traveler left or right to turn, and right-click a meal or gear to use it. Eating fills the yellow Food meter and restores HP over time. A full traveler keeps the food for later. You can drag Work Skills next to Inventory and keep both open. Click an ingredient to open its recipe if you have learned it. The [town map](docs/funtasy/Gion-map.webp) covers seven gathering sites.
 
@@ -130,9 +140,9 @@ Press **F6** in battle to see your learned actions. [Drag a skill or spell](docs
 
 ## Train a companion
 
-Each hatch and successful catch adds an individual companion. In **Pet List**, click a portrait to see stats, open Skills, change a name or mark a favorite. Click the magnifier for a close view. The arrow beside it opens or closes the [function details](docs/funtasy/function-details.png). Each of the [six quick buttons](docs/funtasy/pet-shortcuts.png) toggles its function directly. Hover to check Bond and equipment requirements. The pet list shows hourly MP recovery, pet upkeep and your share of enemy XP. Hover over the figures to see how active and resting pets contribute.
+Each hatch and successful catch adds an individual companion. In **Pet List**, click the plus to see stats, open Skills, change a name or mark a favorite. Press Enter to save the name. Click the magnifier for a close view. The arrow beside it opens or closes the [function details](docs/funtasy/function-details.png). Each of the [six quick buttons](docs/funtasy/pet-shortcuts.png) toggles its function directly. Hover to check Bond and equipment requirements. The pet list shows hourly MP recovery, pet upkeep and your share of enemy XP. Hover over the figures to see how active and resting pets contribute.
 
-Open **P → portrait → Skills** to find a pet’s teachers, check level requirements or use a learned field ability. Visit **Modrey’s House** in southwest Bluebird for Combo. Visit **Ravel’s House** in Gion (building 13) for Boost or select **Visiting teachers** there for other abilities. Click the portrait to heal an injured companion with your MP. The **Accessories** tab sells carpets and carts and lets you equip stored gear. See [pet growth, training and costs](docs/foe-formulas/vale-pets.md).
+Open **P → + → Skills** to see learned moves. Right-click a field ability to use it or drag a battle move to a pet shortcut. Visit **Modrey’s House** in southwest Bluebird for Combo. Visit **Ravel’s House** in Gion (building 13) for Boost or select **Visiting teachers** there for other abilities. Choose **Heal** from stats to spend MP on an injured pet. In **Accessories**, click the slot to choose gear. Right-click an equipped accessory to return it to your bag. See [pet growth, training and costs](docs/foe-formulas/vale-pets.md).
 
 Click **Combat** to have your pet follow closely, face your direction and join battles. **Walk** lets a pet explore the area where you released it. It gains about one Bond every two minutes in view and loses one per ten minutes out of sight. Right-click your pet to put it away. Click an active function again to turn it off. Combat and support roles cost one traveler MP per pet level to activate. Bond unlocks Arms at 30, Armor at 50, Magic at 60 and Soul at 80.
 
@@ -165,7 +175,7 @@ Choose **Compact**, **Balanced** or **Large** for the interface. Field zoom adju
 
 Open the book at the top right, then choose the card or doll below it. Each defeated creature has separate chances to drop its card (1%) or doll (0.5%). You can adjust `loot/card_chance` and `loot/doll_chance` in `project.godot`. Creatures that flee or are captured do not roll these drops.
 
-Select a miniature in the [album](docs/funtasy/card-album.png) to open a full-size illustrated card. Select a figure on the shelf to see the doll in its display case. Use the arrows to browse or click outside the display to return to the collection.
+Select a miniature in the [album](docs/funtasy/card-album.png) to open a full-size illustrated card. Drag any owned plushie on the shelf to rotate it, or click to see a larger turntable. The second page holds the grassland collection. Use the arrows to browse or click outside the display to return to the collection.
 
 Right-click a copy in Inventory to file it permanently. The confirmation lets you cancel. To sell a spare, right-click a nearby traveler first, then choose **Trade** on the item. They have 30 seconds to buy it for 25 coins. Unclaimed items return to your bag.
 
@@ -175,7 +185,7 @@ Right-click a copy in Inventory to file it permanently. The confirmation lets yo
 
 Hover over an enemy to highlight its ring. **Click once for your traveler and again for your Combat pet.** The two attacks can hit different targets. If all pets are resting or supporting you, your first action commits immediately. The gold marker shows whose action you are choosing. Press **Esc** to undo an order before the round starts.
 
-After hatching the starter egg, every class can try to catch wild pets. Most classes have less than a 1% chance per attempt. Leave one enemy alive, then use **Item → Capsule**. Dropping below half HP improves the odds. Beastmasters and Beastlords use **Ensnare** for at least a 30% chance on an eligible target. **Entrap** lowers its CHA to improve those odds. [Capsules 1, 2 and 3](https://wmomusic.org/fl1/Ironwolves2020/Guides/oldbeastmasterguide.php) cover levels 1–20, 1–40 and 1–60. The game spends one capsule on a successful catch. **F9** selects Capsule 1. New travelers start without capsules. Buy them at **Gion Store #9 → Caravan goods**. Use **F10** to switch pets during a fight.
+After hatching the starter egg, every class can try to catch wild pets. Most classes have less than a 1% chance per attempt. Leave one enemy alive, then use **Item → Capsule**. Dropping below half HP improves the odds. Beastmasters and Beastlords use **Ensnare** for at least a 30% chance on an eligible target. **Entrap** lowers its CHA to improve those odds. [Capsules 1, 2 and 3](https://wmomusic.org/fl1/Ironwolves2020/Guides/oldbeastmasterguide.php) cover levels 1–20, 1–40 and 1–60. The game spends one capsule on a successful catch. **F9** selects Capsule 1. New travelers start without capsules. Buy them at **Gion Store #9 → Buy**. Use **F10** to switch pets during a fight.
 
 Click an ally directly to cast a friendly spell. A fallen party member stays on their back until revived. If the battle ends in defeat, the nurses take you to the hospital at zero HP. Ask the healer for treatment. It is free through level 10 and costs 5% of your coins afterward, with a one-coin minimum if you have money.
 
@@ -189,7 +199,7 @@ Run **[Play Party.cmd](Play%20Party.cmd)** on Windows for a two-window Gion prev
 
 ## Try the new controls
 
-Every level after the first gives **three random attribute rolls** and **three points to assign**. An attribute can win more than once. Chat shows each roll’s result and the HP and MP gained from CON and INT. Choose **Spend attribute points** after battle, click the flashing **Level Up** button or open **Attributes → Level Up** in the field. You can put all three points in one stat or save them for later.
+Every level after the first gives **three random attribute rolls** and **three points to assign**. An attribute can win more than once. Chat shows each roll’s result and the HP and MP gained from CON and INT. Click the flashing **Level Up** button or the graph in **Attributes** in the field. You can put all three points in one stat or save them for later.
 
 Drag a learned skill onto a slot, use **1–8** to trigger it and right-click a slot to clear it. The traveler portrait and paw above the bar switch between your traveler and pet.
 

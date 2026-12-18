@@ -85,7 +85,7 @@ func run() -> void:
 		check(status.find_child("Skill_prayer" if i==1 else "Skill_timber_strike",true,false)!=null,"Correct skill category")
 		if i==1:
 			var prayer:=status.find_child("Skill_prayer",true,false) as Control
-			check(prayer.get_node("Progress").tooltip_text=="%d XP remaining"%(p.xp_needed()-p.xp),"Prayer tracks character XP")
+			check(prayer.get_node("Progress").tooltip_text=="%d/%d XP"%[p.xp,p.xp_needed()],"Prayer tracks character XP")
 			check(prayer.tooltip_text.is_empty() and "Prayer" in prayer.get_node("SkillButton").tooltip_text,"Prayer details belong on the icon")
 			check(prayer.mouse_default_cursor_shape==Control.CURSOR_ARROW,"Standard cursor before a drag")
 		else:

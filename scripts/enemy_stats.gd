@@ -12,6 +12,8 @@ const MAX_ENCOUNTER_LEVEL := 200
 # 124,342,874. Ratios are reordered to Vale's STR, DEX, INT, CHA, LUK, CON.
 # The first seven are Gion encounters (foe_ruben-WIPES-DATA.sql:28867–28950).
 # The legacy species use same-element analogues from outside Gion.
+# Grassland ratios follow docs/foe-formulas/pets-species.csv. Ranges come
+# from the two map guides. Only families with elemental casts use wild magic.
 const TEMPLATES := {
 	"earth_slime":{"template_id":1, "name":"Mud Slime", "element":"Earth", "magic_enabled":false,
 		"ratios":[1.0,0.8,1.5,1.3,1.4,1.2]},
@@ -27,6 +29,26 @@ const TEMPLATES := {
 		"ratios":[1.2,1.0,1.2,1.0,1.4,1.4]},
 	"dark_sheep":{"template_id":7, "name":"Black Sheep", "element":"Dark", "magic_enabled":false,
 		"ratios":[1.2,1.1,1.2,1.4,1.2,1.1]},
+	"metal_rat":{"template_id":12, "name":"Golden Hamster", "element":"Metal", "magic_enabled":true,
+		"levels":Vector2i(4,5), "ratios":[1.1,1.4,1.3,1.1,1.3,1.1]},
+	"earth_hedgehog":{"template_id":8, "name":"Hedgehog", "element":"Earth", "magic_enabled":false,
+		"levels":Vector2i(4,5), "ratios":[1.6,1.3,0.8,0.8,1.2,1.5]},
+	"metal_spider":{"template_id":15, "name":"Golden Spider", "element":"Metal", "magic_enabled":false,
+		"levels":Vector2i(6,7), "ratios":[1.4,1.2,1.6,1.0,1.1,1.0]},
+	"earth_butterfly":{"template_id":14, "name":"Yellow Butterfly", "element":"Earth", "magic_enabled":true,
+		"levels":Vector2i(6,7), "ratios":[1.2,1.5,1.0,1.2,1.2,1.1]},
+	"metal_wolf":{"template_id":21, "name":"Werewolf", "element":"Metal", "magic_enabled":false,
+		"levels":Vector2i(8,9), "ratios":[1.3,1.3,1.3,1.2,1.0,1.3]},
+	"earth_lion":{"template_id":20, "name":"Earth Lion", "element":"Earth", "magic_enabled":false,
+		"levels":Vector2i(8,9), "ratios":[1.6,1.4,1.0,1.3,1.1,1.4]},
+	"fire_bull":{"template_id":28, "name":"Red Bull", "element":"Fire", "magic_enabled":false,
+		"levels":Vector2i(10,12), "ratios":[1.7,1.0,1.0,1.2,1.1,1.3]},
+	"earth_poli":{"template_id":32, "name":"Earth Poli", "element":"Earth", "magic_enabled":false,
+		"levels":Vector2i(11,12), "ratios":[1.0,1.0,1.3,1.3,1.3,1.3]},
+	"fire_crab":{"template_id":41, "name":"Fire Crab", "element":"Fire", "magic_enabled":false,
+		"levels":Vector2i(13,15), "ratios":[1.3,1.1,1.1,1.2,1.2,1.4]},
+	"mud_eagle":{"template_id":38, "name":"Mud Eagle", "element":"Earth", "magic_enabled":false,
+		"levels":Vector2i(13,15), "ratios":[1.3,1.4,1.3,1.0,1.0,1.3]},
 	"slime":{"template_id":78, "name":"Slime", "element":"Water", "magic_enabled":true,
 		"ratios":[1.1,1.0,1.4,1.3,1.2,1.3]},
 	"hare":{"template_id":296, "name":"Wood Bunny", "element":"Wood", "magic_enabled":true,

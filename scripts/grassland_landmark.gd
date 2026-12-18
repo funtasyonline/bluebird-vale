@@ -5,7 +5,7 @@ const FARM = preload("res://assets/gion/landmarks.png")
 const REGIONS := {
 	"earth_temple":Rect2(60,0,553,562),
 	"fire_temple":Rect2(687,4,573,557),
-	"maze":Rect2(6,594,671,547),
+	"maze":Rect2(10,38,900,797),
 	"harvest":Rect2(682,708,595,414)
 }
 var width: float
@@ -24,20 +24,11 @@ func _init(key: String, at: Vector2, span: float) -> void:
 	frame.region_enabled=true
 	frame.region_rect=rect
 	if key=="maze":
-		# The arch projects further right than the cliff. Crop the two bands
-		# separately to keep the neighboring beacon out of the rock face.
-		frame.region_rect=Rect2(rect.position,Vector2(644,440))
-		var stairs:=Sprite2D.new()
-		stairs.texture=ART
-		stairs.region_enabled=true
-		stairs.region_rect=Rect2(6,1034,671,107)
-		stairs.position=Vector2(13.5,273.5)
-		frame.add_child(stairs)
+		frame.texture=preload("res://assets/gion/spring_maze.png")
 	frame.region_filter_clip_enabled=true
 	frame.texture_filter=TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	frame.scale=Vector2.ONE*width/rect.size.x
 	frame.position.y=4.-height*.5
-	if key=="maze": frame.position-=Vector2(13.5,53.5)*frame.scale
 	frame.show_behind_parent=true
 	add_child(frame)
 	var altar:=key.ends_with("_temple")

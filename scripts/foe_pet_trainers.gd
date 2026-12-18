@@ -1,5 +1,5 @@
 extends RefCounted
-## FOE trainer registrations for the chains offered to Vale's ten species.
+## FOE trainer registrations for the chains offered to Vale and grassland companions.
 ## The GUIDs join the teaching table to npc.sql. Locations describe the
 ## original maps, including buildings identified by the Ironwolves index.
 

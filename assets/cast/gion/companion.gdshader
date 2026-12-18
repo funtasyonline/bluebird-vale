@@ -6,6 +6,8 @@ varying vec3 paint;
 varying flat float finish;
 varying vec3 local;
 uniform float flare = 0.;
+uniform bool basalt = false;
+uniform bool grassland = false;
 
 void vertex() {
 	// glTF stores linear paint. The compatibility renderer shades in sRGB.
@@ -75,6 +77,15 @@ void fragment() {
 		color+=sky*(.138*soft+.27*sharp+.185*rim)+honey*.15*exp(-pow(abs(axis+.42)*11.,2.));
 		// Tiny nicks soften the reflected sky on cast metal.
 		color+=.05*grain+.113*pow(curve,23.);
+		if (grassland) {
+			// Satin gold has a dark horizon under its soft studio reflection.
+			float belt = smoothstep(-.42,-.22,axis)*(1.-smoothstep(-.22,.16,axis));
+			float glint = exp(-pow(abs(axis-.49)*7.,2.));
+			color = mix(color,paint*vec3(.94,.91,.83),.52);
+			color *= (1.-.33*belt)*(.68+.41*diffuse);
+			color += (vec3(1.,.93,.78)*(.17*glint+.57*sharp)+.19*sky*rim)*(.25+.75*paint.r);
+			color += honey*.12*exp(-pow(abs(axis+.58)*7.,2.))*paint.r;
+		}
 	} else if (finish < 3.5) {
 		color+=sky*(.11*soft+.28*sharp+.18*rim);
 		color+=paint*(.065+.33*pow(max(0.,dot(n,normalize(vec3(.1,-.82,.65)))),9.));
@@ -108,11 +119,13 @@ void fragment() {
 		bool rock=finish==8.;
 		bool dark=finish==11.;
 		float freq=molten?5.45:(rock?3.76:(marble?6.73:(frost?7.1:6.1)));
+		if (molten && basalt) {freq=3.35;}
 		vec3 p=local*freq+vec3(2.3,5.4,11.);
 		float aa=length(fwidth(p));
 		p+=.11*sin(p.yzx*3.1+cos(p.zxy*1.52))+.038*sin(p.zxy*10.5);
 		vec3 cell=faults(p);
 		float width=molten?.083:(rock?.037:.031);
+		if (molten && basalt) {width=.032;}
 		float seam=1.-smoothstep(width*.52,width*1.50+aa*.32,cell.y-cell.x);
 		float intensity=clamp(1.04-aa*.79,.04,1.);
 		float strength=(molten?1.:clamp(.72+.42*sin(p.y+p.x-2.*p.z),.12,1.));
@@ -120,8 +133,10 @@ void fragment() {
 		if (molten) {
 			float heat=exp(-4.35*(cell.y-cell.x));
 			color*=.42+cell.z*.49;
-			color+=vec3(.71,.104,.01)*heat+grain*.03;
-			color=mix(color,vec3(1.24,.40+heat*.3+flare*.28,.029),crack);
+			if(basalt){ color+=vec3(.06,.064,.071)*(.38+diffuse)+sky*soft*.086; }
+			color+=vec3(.71,.104,.01)*heat*(basalt?.34:.7)+grain*.03;
+			vec3 fire=basalt?vec3(1.05,.16+heat*.13+flare*.37,.014):vec3(1.24,.40+heat*.3+flare*.28,.029);
+			color=mix(color,fire,crack);
 		} else if (dark) {
 			color+=vec3(.18,.17,.31)*soft+sky*.15*sharp+vec3(.023,.022,.047)*diffuse;
 			color+=vec3(.31,.26,.86)*(crack*(.96+.28*sin(TIME*2.+local.y*4.)+flare)+rim*.65);
@@ -139,7 +154,8 @@ void fragment() {
 			color+=honey*(.091*soft+.14*sharp+.089*rim)+grain*.043;
 			color=mix(color,vec3(.98,.69,.35),crack*.95);
 		} else {
-			color*=1.-crack*.81;
+			color*=1.-crack*(grassland?.61:.81);
+			if (grassland) color*=(.84+.27*cell.z)+.18*diffuse*smoothstep(.07,.18,cell.y-cell.x);
 			color+=grain*.088+honey*.08*soft;
 		}
 	}
@@ -147,7 +163,7 @@ void fragment() {
 	// paws from the body without flattening the vertex-painted recesses.
 	float sky_edge=smoothstep(.12,.85,n.x+.55*n.y)*edge;
 	float fill=1.-smoothstep(.03,.66,n.y);
-	color+=vec3(.128,.19,.264)*sky_edge + vec3(.025,.013,.029)*fill*edge;
+	color+=(grassland?.66:1.)*vec3(.128,.19,.264)*sky_edge + vec3(.025,.013,.029)*fill*edge;
 	// Keep separation in silver, water and warm ivory under direct light.
 	vec3 glare=max(vec3(0.),color-.82);
 	color=min(color,vec3(.82))+.19*(1.-exp(-glare/.19));

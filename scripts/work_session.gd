@@ -48,7 +48,7 @@ func setup(field, id: String, recipe: int, icon := Callable()) -> void:
 	_status()
 
 func _fit() -> void:
-	position = Vector2(18,clampf(get_viewport_rect().size.y*.32,82,236))
+	S.fit_window(self,true)
 
 func _status() -> void:
 	heading.text = "%s   Lv. %d" % [Work.NAMES[skill],Work.level(world.profile,skill)]

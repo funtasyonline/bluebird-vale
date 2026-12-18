@@ -34,6 +34,14 @@ var left_wing: Control
 var right_wing: Control
 
 var password: LineEdit
+var email: LineEdit
+var signup := false
+var challenge := ""
+var recipient := ""
+var pending := false
+var service := OS.get_environment("FUNTASY_VERIFY_URL").strip_edges().trim_suffix("/")
+var toggle_account: Button
+var cancel_entry: Button
 var sign_button: Button
 var working := Thread.new()
 var authenticated := false
@@ -176,6 +184,10 @@ func sign_in() -> void:
 	clean()
 	authenticated = false
 	stage = "login"
+	challenge = ""
+	recipient = ""
+	signup = false
+	pending = false
 	backdrop()
 	S.tex(page,Rect2(272,2,256,256),MASCOT)
 	var panel := _surface(page,Rect2(198,242,404,132),Color("#432718f5"),SUN,16)
@@ -183,34 +195,137 @@ func sign_in() -> void:
 	name_edit.text = local_profile
 	password = _field(panel,72,"Password")
 	password.secret = true
+	email = _field(panel,130,"Email address")
+	email.max_length=254
+	email.hide()
 	name_edit.text_submitted.connect(func(_s): password.grab_focus())
-	password.text_submitted.connect(func(_s): accept_profile())
+	password.text_submitted.connect(func(_s):
+		if signup: email.grab_focus()
+		else: accept_profile())
+	email.text_submitted.connect(func(_s): accept_profile())
 	sign_button = _button(panel,Rect2(289,14,102,46),"Start",accept_profile,true)
-	_button(panel,Rect2(289,72,102,46),"Exit",get_tree().quit)
-	var note := _surface(page,Rect2(209,384,382,47),Color("#351f13dc"),Color("#c7924b"),12)
-	slot_note = S.label(note,Rect2(4,0,374,47),"",13,MILK,true)
+	cancel_entry = _button(panel,Rect2(289,72,102,46),"Exit",_exit_or_back)
+	toggle_account = _button(page,Rect2(290,385,220,39),"Create an account",_switch_login)
+	var note := _surface(page,Rect2(198,435,404,37),Color("#351f13dc"),Color("#c7924b"),12)
+	slot_note = S.label(note,Rect2(6,0,392,37),"",13,MILK,true)
 	slot_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	slot_note.text = "First login sets a local password.\nUse a game-only password."
+	note.hide()
 	_utilities()
 	if name_edit.text.is_empty(): name_edit.grab_focus()
 	else: password.grab_focus()
 
+func _message(line: String) -> void:
+	slot_note.text = line
+	slot_note.get_parent().visible = not line.is_empty()
+
+func _exit_or_back() -> void:
+	if signup: _switch_login()
+	else: get_tree().quit()
+
+func _switch_login() -> void:
+	if pending or working.is_started(): return
+	signup = not signup
+	challenge = ""
+	recipient = ""
+	email.clear()
+	email.placeholder_text="Email address"
+	email.accessibility_name=email.placeholder_text
+	email.visible=signup
+	name_edit.get_parent().size.y = 190 if signup else 132
+	toggle_account.visible = not signup
+	cancel_entry.text = "Back" if signup else "Exit"
+	sign_button.text = ("Create" if service.is_empty() else "Send code") if signup else "Start"
+	sign_button.add_theme_font_size_override("font_size",14 if signup else 16)
+	sign_button.size.y=75 if signup else 46
+	cancel_entry.position.y=101 if signup else 72
+	cancel_entry.size.y=sign_button.size.y
+	name_edit.editable=true
+	password.editable=true
+	_message("Local account only · Email will remain unverified" if signup and service.is_empty() else "")
+	if signup and name_edit.text and password.text: email.grab_focus()
+	else: name_edit.grab_focus()
+
+func _busy(value: bool) -> void:
+	pending = value
+	email.editable = not value
+	password.editable = not value and challenge.is_empty()
+	name_edit.editable = password.editable
+	for button in [toggle_account,sign_button,cancel_entry]: button.disabled = value
+
 func accept_profile() -> void:
-	if stage!="login" or working.is_started(): return
+	if stage!="login" or working.is_started() or pending: return
 	var chosen := name_edit.text.strip_edges()
 	if chosen.is_empty() or password.text.is_empty():
-		slot_note.text = "Enter your account and password."
+		_message("Enter your account and password.")
 		return
-	local_profile = chosen
-	var err := working.start(Account.login.bind(Account.location(chosen),password.text))
+	var exists := FileAccess.file_exists(Account.location(chosen))
+	if exists == signup:
+		_message(Account.TAKEN if exists else Account.MISSING)
+		return
+	if signup:
+		if challenge.is_empty():
+			recipient = email.text.strip_edges()
+			if not Account.valid_email(recipient):
+				_message("Enter a valid email address.")
+				email.grab_focus()
+				return
+		elif email.text.length()!=6 or not email.text.is_valid_int():
+			_message("Enter the six-digit code from your email.")
+			return
+		if service:
+			_verify()
+			return
+	_open_account(false)
+
+func _verify() -> void:
+	if not (service.begins_with("https://") or service.begins_with("http://127.0.0.1:")):
+		_message("The verification service needs a secure connection.")
+		return
+	_busy(true)
+	var sending := challenge.is_empty()
+	_message("Sending code…" if sending else "Checking code…")
+	var request := HTTPRequest.new()
+	request.timeout=14
+	request.max_redirects=0
+	request.body_size_limit=4096
+	page.add_child(request)
+	request.request_completed.connect(func(result, status, _headers, body):
+		request.queue_free()
+		_busy(false)
+		var reply = JSON.parse_string(body.get_string_from_utf8()) if result==HTTPRequest.RESULT_SUCCESS and status==200 else null
+		if status!=200 or not reply is Dictionary:
+			if status==429: _message("Too many attempts. Try again later.")
+			elif status==400 and not sending: _message("Code incorrect or expired. Go back to request a new one.")
+			else: _message("Cannot reach the mail service. Please try again.")
+			return
+		if sending and reply.get("challenge") is String and not reply.challenge.is_empty():
+			challenge=reply.challenge
+			_busy(false)
+			sign_button.text="Verify"
+			email.clear()
+			email.placeholder_text="Email code"
+			email.accessibility_name=email.placeholder_text
+			email.grab_focus()
+			_message("Check your email for a six-digit code.")
+		elif not sending and is_same(reply.get("verified"),true):
+			_open_account(true)
+		else: _message("Verification failed. Try again."))
+	var payload := {"email":recipient} if sending else {"challenge":challenge,"code":email.text}
+	var err := request.request(service+("/send" if sending else "/check"),["Content-Type: application/json"],HTTPClient.METHOD_POST,JSON.stringify(payload))
+	if err!=OK:
+		request.queue_free()
+		_busy(false)
+		_message("Cannot contact the verification service.")
+
+func _open_account(verified: bool) -> void:
+	local_profile = name_edit.text.strip_edges()
+	var err := working.start(Account.login.bind(Account.location(local_profile),password.text,recipient if signup else "",verified))
 	password.clear()
 	if err != OK:
-		slot_note.text = "Could not start sign-in. Try again."
+		_message("Could not start sign-in. Try again.")
 		return
-	slot_note.text = "Opening local account…"
-	name_edit.editable = false
-	password.editable = false
-	sign_button.disabled = true
+	_message("Creating account…" if signup else "Opening account…")
+	_busy(true)
 
 var _check_in := 0.
 func _refresh_count() -> void:
@@ -232,10 +347,13 @@ func _process(_dt: float) -> void:
 		authenticated = true
 		realm()
 	else:
-		slot_note.text = result if result is String else "Sign-in failed. Try again."
-		name_edit.editable = true
-		password.editable = true
-		sign_button.disabled = false
+		if challenge:
+			challenge = ""
+			email.placeholder_text = "Email address"
+			email.text = recipient
+			sign_button.text = "Send code"
+		_busy(false)
+		_message(result if result is String else "Sign-in failed. Try again.")
 		password.grab_focus()
 
 func _exit_tree() -> void:
@@ -472,7 +590,10 @@ func _ask_delete(index: int) -> void:
 	cancel.grab_focus()
 
 func _unhandled_input(event: InputEvent) -> void:
-	if stage == "delete" and event.is_action_pressed("ui_cancel"):
+	if stage=="login" and signup and event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		_switch_login()
+	elif stage == "delete" and event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
 		slots()
 

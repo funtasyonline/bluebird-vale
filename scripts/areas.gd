@@ -295,6 +295,7 @@ func wild_at(position: Vector2) -> bool:
 			if position.distance_to(points[key].pos) < 170: return false
 		return walkable(position)
 	if id == "gion": return Gion.wild_at(position)
+	if id in Grasslands.HOME: return Grasslands.wild_at(self,position)
 	return id == "village" and MEADOW.has_point(position)
 
 func _point(key: String, title: String, pos: Vector2, size: Vector2, approach: Vector2, kind: String) -> void:

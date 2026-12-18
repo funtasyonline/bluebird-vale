@@ -128,7 +128,7 @@ func _top() -> void:
 			books.hide()
 			for j in 2:
 				var pick := Art.keycap(books,Rect2(4,4+43*j,40,40),"",["Card book","Doll book"][j],_album.bind(j==1))
-				S.tex(pick,Rect2(2,2,36,36),preload("res://scripts/keepsakes.gd").icon("doll:dark_sheep" if j else "card:fox"))
+				preload("res://scripts/keepsakes.gd").menu_icon(pick,j==1)
 		if key=="journal": b.name="Journal"
 		if i==0:
 			unread = S.label(b,Rect2(20,21,20,17),"",13,S.GOLD,true,true)
@@ -322,6 +322,7 @@ func _create_map() -> void:
 	var rect := Rect2(7,76,_map_width(),132) if mode!=1 else Rect2((size.x-624)/2,100,624,344)
 	map_panel = S.plate(self,rect,"azure")
 	if mode == 0 and panels.is_inside_tree(): move_child(map_panel,panels.get_index())
+	map_panel.set_meta("layout_key","overview" if mode==1 else "minimap")
 	var map_title := S.titlebar(map_panel,"",set_map.bind(2))
 	map_title.clip_text = true
 	map_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS

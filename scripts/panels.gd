@@ -19,7 +19,7 @@ const Actor = preload("res://scripts/actor.gd")
 const TITLES = {"bag":"Inventory", "status":"Attributes", "level":"Level Up", "work":"Class skills",
 	"book":"Pet List", "collection":"Pet Collection"}
 const PET_ROWS := 3
-const PET_ROLE_ICONS = {"combat":"pet_slime", "arms":"strike", "armor":"guard", "magic":"magic", "soul":"spirit", "walk":"flee"}
+const PET_ROLE_ICONS = {"combat":"kitten", "arms":"strike", "armor":"guard", "magic":"magic", "soul":"spirit", "walk":"flee"}
 const GEAR_ROLES = {"weapon":"arms","chest":"armor"}
 const PET_EFFECTS = [
 	"Strength raises physical attack and Arms damage.",
@@ -95,17 +95,14 @@ func _ready() -> void:
 	_resize()
 
 func _resize() -> void:
-	var old_width := size.x
 	size = get_viewport_rect().size
 	for key in windows:
 		var f: Panel = windows[key]
 		if key == "bag":
-			f.position.x += size.x - old_width + f.size.x - _bag_size().x
 			f.size = _bag_size()
 			_render(key)
-		elif key == "work":
-			f.position.y = minf(f.position.y, size.y - f.size.y - 110)
-		f.position = f.position.clamp(Vector2.ZERO, size - f.size)
+			f.position = Vector2(size.x-f.size.x-8,66)
+		S.fit_window(f,key in ["status","book"])
 
 func _bag_size() -> Vector2:
 	return Vector2(266 if size.x < 940 else 304, 460 if size.y < 670 else 524)
@@ -155,6 +152,7 @@ func toggle(which: String) -> void:
 				pet_page = PetPage.STATS
 
 	windows[which] = S.plate(self, bounds, "vellum")
+	windows[which].set_meta("layout_key",which)
 	_render(which)
 
 func _close(which: String) -> void:
@@ -226,16 +224,15 @@ func _render(key: String) -> void:
 		caption = ""
 	elif key == "status":
 		caption = STATUS_LABELS[_status_page]
-		f.position.y = minf(f.position.y,size.y-f.size.y-78)
 	elif key == "collection" or (key == "book" and not profile.roster.is_empty()):
 		if key == "book" and inspected_pet not in profile.roster:
 			inspected_pet = profile.pet if profile.pet in profile.roster else profile.roster[0]
-		# Keep the roster beside the detail sheet, clear of Inventory at 800×600.
+		if key=="book" and pet_page in [PetPage.SKILLS,PetPage.ACCESSORIES]: caption = "Pet Skills" if pet_page==PetPage.SKILLS else "Accessories"
 		var height := 322 if key == "collection" else 348
 		if key=="book" and not _expanded[key]: height = 72+80*mini(PET_ROWS,profile.roster.size())
 		f.size = Vector2(514 if _expanded[key] else 254,height)
-		f.position.y = minf(f.position.y, size.y - f.size.y - 110)
-	f.position = f.position.clamp(Vector2.ZERO, size - f.size)
+		if key=="book" and pet_page in [PetPage.SKILLS,PetPage.ACCESSORIES]: f.size=Vector2(310,186)
+	S.fit_window(f,key in ["book","status"])
 	S.titlebar(f, caption, _close.bind(key))
 	if key == "bag":
 		_inventory(f)
@@ -254,7 +251,7 @@ func _render(key: String) -> void:
 			)
 		"book", "collection":
 			_pet_list(f, key)
-			if key == "book" and not profile.roster.is_empty():
+			if key == "book" and not profile.roster.is_empty() and pet_page in [PetPage.STATS,PetPage.FUNCTIONS]:
 				var upkeep := S.label(f,Rect2(8,f.size.y-31,f.size.x-16,24),"",12,S.GOLD,true,true)
 				upkeep.add_theme_stylebox_override("normal",S.frame("slot"))
 				upkeep.name = "PetUpkeep"
@@ -279,7 +276,7 @@ func refresh_pet_upkeep() -> void:
 	line.tooltip_text += "Resting pets share 1 MP per %d combined levels, up to %d MP (%d MP total).\n" % [Data.REST_LEVELS_PER_MP,Data.REST_MP_CAP,plan.reserve_mp]
 	line.tooltip_text += "You keep %d%% of enemy XP before bonuses. Only active pets earn battle XP." % share
 
-const ATTR_ICONS := ["skills","flee","wisdom","charm","luck","health"]
+const ATTR_ICONS := ["skills","bullseye","tome","paw","luck","vitality"]
 const STATUS_LABELS := ["Character Status","Normal Skills","Magical Skills","Battle row"]
 const SkillDrag = preload("res://scripts/skill_drag.gd")
 const SkillIcons = preload("res://scripts/skill_icons.gd")
@@ -316,35 +313,51 @@ func _status(f: Panel) -> void:
 		_skill_rows(body)
 		return
 	var summary := S.plate(f,Rect2(9,31,302,81),"inset")
-	var title := S.label(summary,Rect2(13,6,226,24),"",18,S.GOLD,false,true)
+	var job := profile.current_class()
+	var insignia: String = "diploma" if job.begins_with("Apprentice ") else preload("res://scripts/badges.gd").MARKS.get(job,"leaf")
+	var badge := S.plate(summary,Rect2(11,11,41,41),"slot")
+	S.tex(badge,Rect2(3,3,35,35),S.Paint.icon(insignia))
+	var title := S.label(summary,Rect2(62,5,180,25),"",18,S.GOLD,false,true)
 	title.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	title.text=profile.hero_name
-	var path := S.label(summary,Rect2(13,30,226,20),profile.race+"   ·   "+profile.current_class(),13,S.CREAM)
+	var path := S.label(summary,Rect2(62,29,180,21),"",12,S.CREAM)
 	path.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-	S.label(summary,Rect2(13,52,98,21),"Level %d"%profile.level,13,S.GOLD,false,true)
-	S.bar(summary,Rect2(87,59,144,7),profile.xp,profile.xp_needed(),Color("4dd3b2"))
+	path.text=profile.race+"  ·  "+job
+	path.tooltip_text=path.text
+	path.mouse_filter=MOUSE_FILTER_PASS
+	S.label(summary,Rect2(12,53,76,20),"Lv. %d"%profile.level,13,S.GOLD,false,true)
+	var gauge:=S.bar(summary,Rect2(63,60,226,8),profile.xp,profile.xp_needed(),Color("49be95"))
+	gauge.mouse_filter=MOUSE_FILTER_PASS
+	gauge.tooltip_text="%d/%d XP"%[profile.xp,profile.xp_needed()]
 	var pts := profile.unspent_points()
-	var raise := Art.keycap(summary,Rect2(249,21,40,40),"growth","Allocate attributes · %d available"%pts,toggle.bind("level"),"gold" if pts else "pearl")
+	var raise := Art.keycap(summary,Rect2(249,11,40,40),"growth","Allocate attributes · %d available"%pts,toggle.bind("level"),"gold" if pts else "pearl")
 	raise.name="Allocate"
 	raise.accessibility_name="Level Up"
 	var values := profile.stats()
-	var extras := [["Next level",maxi(0,profile.xp_needed()-profile.xp)],["HP","%d / %d"%[profile.hp,profile.max_hp()]],
-		["MP","%d / %d"%[profile.mp,profile.max_mp()]],["Food","%d / 100"%profile.satiety],
-		["Damage",Combat.Physical.rating(profile)],["Defense",Combat.EnemyCombat.defense_rating(profile)]]
+	var extras := [["HP","%d/%d"%[profile.hp,profile.max_hp()]],["MP","%d/%d"%[profile.mp,profile.max_mp()]],
+		["Food","%d/100"%profile.satiety],["Damage",Combat.Physical.rating(profile)],
+		["Defense",Combat.EnemyCombat.defense_rating(profile)],["Next level",maxi(0,profile.xp_needed()-profile.xp)]]
+	var divider:=ColorRect.new()
+	divider.color=Color("a9683e42")
+	S.place(body,divider,Rect2(109,7,1,162))
 	for i in 6:
-		var y := 6+i*28
+		var y := 4+i*28
 		if i%2==0:
 			var band := ColorRect.new()
 			band.color=Color("97552610")
 			band.mouse_filter=Control.MOUSE_FILTER_IGNORE
-			S.place(body,band,Rect2(1,y-1,275,26))
-		S.tex(body,Rect2(6,y,23,23),S.texture(ATTR_ICONS[i]))
-		S.label(body,Rect2(36,y,38,23),Data.ATTRIBUTES[i],13,S.INK,false,true)
-		S.label(body,Rect2(78,y,34,23),str(values[i]),14,S.INK)
-		S.label(body,Rect2(116,y,76,23),extras[i][0],13,S.INK,false,true)
-		S.label(body,Rect2(191,y,84,23),str(extras[i][1]),13,S.INK)
-	S.label(body,Rect2(8,175,112,23),"AP %d · %s"%[pts,"Front" if profile.front_row() else "Back"],13,S.INK,false,true)
-	S.label(body,Rect2(116,175,156,23),"Cash     %d"%profile.gion_coins,13,S.INK,false,true)
+			S.place(body,band,Rect2(3,y,271,27))
+		S.tex(body,Rect2(8,y+1,24,24),S.texture(ATTR_ICONS[i]))
+		S.label(body,Rect2(38,y,35,26),Data.ATTRIBUTES[i],12,S.INK,false,true)
+		_value(body,Rect2(66,y,33,26),str(values[i]),14)
+		S.label(body,Rect2(121,y,72,26),extras[i][0],12,S.INK)
+		_value(body,Rect2(185,y,83,26),str(extras[i][1]),13)
+	var footer:=S.plate(body,Rect2(4,177,268,24),"slot")
+	S.label(footer,Rect2(8,0,57,24),"%d AP"%pts,12,S.GOLD,false,true)
+	S.label(footer,Rect2(67,0,84,24),"Front row" if profile.front_row() else "Back row",12,S.CREAM,true)
+	S.tex(footer,Rect2(159,3,18,18),S.Paint.icon("coin"))
+	var coins:=S.label(footer,Rect2(181,0,78,24),str(profile.gion_coins),12,S.GOLD)
+	coins.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 	for id in profile.buffs:
 		var y := 204 + 24*effect_clocks.size()
 		var active := S.plate(body,Rect2(4,y,269,23),"slot")
@@ -353,6 +366,16 @@ func _status(f: Panel) -> void:
 		effect_clocks[id] = S.label(active,Rect2(211,0,54,22),"",12,S.GOLD,true)
 	body.custom_minimum_size.y = 203+24*effect_clocks.size()
 	refresh_timers(int(Time.get_unix_time_from_system()))
+
+func _value(body: Control, rect: Rect2, text: String, px: int) -> void:
+	var value:=S.label(body,rect,"",px,S.INK,false,true)
+	value.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+	if value.get_theme_font("font").get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x>rect.size.x:
+		value.add_theme_font_size_override("font_size",11)
+	value.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	value.text=text
+	value.mouse_filter=MOUSE_FILTER_PASS
+	value.tooltip_text=text
 
 func _skill_rows(body: Control) -> void:
 	var spells := _status_page==2
@@ -380,7 +403,7 @@ func _skill_rows(body: Control) -> void:
 			var progress:=S.bar(panel,Rect2(10,40,151,9),points,maxi(1,limit),Color("9cc84b"))
 			progress.name="Progress"
 			progress.mouse_filter=Control.MOUSE_FILTER_PASS
-			progress.tooltip_text="Maximum level" if rank>=Data.Progression.MAX_LEVEL else "%d XP remaining"%maxi(0,limit-points)
+			progress.tooltip_text="Maximum level" if rank>=Data.Progression.MAX_LEVEL else "%d/%d XP"%[points,limit]
 		var icon:=SkillIcons.place(panel,Rect2(220,5,42,42),row.id).get_parent() as Panel
 		icon.name="SkillButton"
 		icon.mouse_filter=Control.MOUSE_FILTER_PASS
@@ -445,7 +468,7 @@ func _closeup(id:String,key:String) -> void:
 	if f.has_node("PetCloseup"): return
 	if key == "book": inspected_pet=id
 	f.size = Vector2(514,280)
-	f.position.x = minf(f.position.x,size.x-f.size.x)
+	S.fit_window(f,key=="book")
 	_clear(f)
 	S.titlebar(f,TITLES[key],_close.bind(key))
 	var viewer:=Closeup.new()
@@ -492,9 +515,8 @@ func _pet_list(f: Panel, key: String) -> void:
 	if key == "book" and pet_page in [PetPage.SKILLS,PetPage.ACCESSORIES] and inspected_pet in profile.roster:
 		var lessons := PetLessons.new()
 		lessons.name = "PetLessons"
-		S.place(f,lessons,Rect2(6,28,502,286))
+		S.place(f,lessons,Rect2(6,28,298,152))
 		lessons.closed.connect(_inspect_pet.bind(inspected_pet,key))
-		lessons.tab.connect(func(gear: bool): _lessons(key,gear))
 		lessons.updated.connect(func(message: String):
 			refresh()
 			changed.emit(message))
@@ -551,7 +573,7 @@ func _pet_list(f: Panel, key: String) -> void:
 		var title: String = info.name if collection else profile.pet_name(id)
 		var row := S.plate(rows, Rect2(origin.x,origin.y+i*step,228,step-3), "jade" if selected else "slot")
 		_portrait(row, Vector2(27,45 if collection else 55), species, known)
-		if known:
+		if known and collection:
 			var view:=Button.new()
 			S.place(row,view,Rect2(2,2,55,45 if collection else 71))
 			view.name="Inspect_"+id
@@ -563,8 +585,7 @@ func _pet_list(f: Panel, key: String) -> void:
 			view.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
 			for state in ["hover","pressed"]:
 				view.add_theme_stylebox_override(state,S.box(Color("ffd88714"),S.GOLD,6,1))
-			if collection: view.pressed.connect(_closeup.bind(id,key))
-			else: view.pressed.connect(_inspect_pet.bind(id,key))
+			view.pressed.connect(_closeup.bind(id,key))
 		if collection:
 			S.label(row, Rect2(150,5,74,23), "#%02d" % (i+1), 13, S.GOLD, true, true)
 		if not known:
@@ -577,7 +598,7 @@ func _pet_list(f: Panel, key: String) -> void:
 		var status := role.capitalize() + ("*" if reason != "" else "")
 		if collection: S.label(row, Rect2(2,46,55,20), status, 11, S.PALE if role=="rest" else S.GOLD, true)
 		if reason != "": row.tooltip_text = "Paused. " + reason
-		var name_tag := S.label(row,Rect2(58,3,90 if collection else 107,20),title,12 if title.length()>9 else 14,S.GOLD,false,true)
+		var name_tag := S.label(row,Rect2(58,3,90 if collection else 83,20),title,12 if title.length()>9 else 14,S.GOLD,false,true)
 		name_tag.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		name_tag.mouse_filter = MOUSE_FILTER_PASS
 		name_tag.tooltip_text = title + "  ·  " + info.name + "\n" + info.description
@@ -588,13 +609,19 @@ func _pet_list(f: Panel, key: String) -> void:
 			S.label(row,Rect2(58,44,90,18),"Bond %d" % stats.bond,12,S.PALE)
 			S.button(row,Rect2(150,34,74,24),"View",_closeup.bind(id,key))
 			continue
-		S.label(row,Rect2(58,20,111,17),"Lv. %d    HP %d/%d" % [stats.level,stats.hp,stats.max_hp],11,S.CREAM)
-		var zoom := S.icon(row,Rect2(169,7,25,25),"inspect","View "+title+" up close",_closeup.bind(id,key))
+		S.label(row,Rect2(58,21,79,17),"Lv. %d" % stats.level,11,S.CREAM)
+		var plus := Art.keycap(row,Rect2(140,7,25,25),"status","Show "+title+"’s stats",_inspect_pet.bind(id,key))
+		plus.name = "Inspect_"+id
+		var zoom := Art.keycap(row,Rect2(168,7,25,25),"inspect","View "+title+" up close",_closeup.bind(id,key))
 		zoom.name = "Closeup_"+id
 		zoom.accessibility_name=zoom.tooltip_text
 		var opened: bool=_expanded[key] and selected and showing_functions
-		var more:=S.button(row,Rect2(197,7,25,25),"‹" if opened else "›",_function_details.bind(id),opened)
-		more.add_theme_font_size_override("font_size",20)
+		var more:=Art.keycap(row,Rect2(196,7,25,25),"","Functions",_function_details.bind(id),"gold" if opened else "pearl")
+		more.draw.connect(func():
+			var points:=PackedVector2Array([Vector2(10,6),Vector2(16,12.5),Vector2(10,19)])
+			if opened: points=PackedVector2Array([Vector2(15,6),Vector2(9,12.5),Vector2(15,19)])
+			more.draw_polyline(points,S.INK,4.2,true)
+			more.draw_polyline(points,Color("fff1a2"),2.3,true))
 		more.name="Functions_"+id
 		more.tooltip_text=("Hide" if opened else "Show")+" function details for "+title
 		more.accessibility_name=more.tooltip_text
@@ -635,13 +662,16 @@ func _pet_sheet(f: Panel, key: String, info: Dictionary, stats: Dictionary) -> v
 		return
 	sheet.tooltip_text = "Pet HP carries over between battles. Skills use your MP."
 	var record: Dictionary = profile.pet_progress[inspected_pet]
-	var edit := Art.field(sheet,Rect2(6,3,123,23),info.name,Data.PetStats.NAME_LIMIT)
+	var edit := Art.field(sheet,Rect2(6,3,185,23),info.name,Data.PetStats.NAME_LIMIT)
 	edit.name = "PetNickname"
 	edit.text = record.nickname
 	edit.accessibility_name = "Companion nickname"
 	edit.tooltip_text = "Owner · %s\n%s · %s\nClear to restore the species name." % [record.owner,record.origin,Data.Areas.TITLES.get(record.location,record.location)]
-	edit.text_submitted.connect(_rename_pet)
-	S.button(sheet,Rect2(132,3,61,23),"Rename",func(): _rename_pet(edit.text))
+	edit.text_submitted.connect(func(value):
+		edit.accept_event()
+		edit.release_focus()
+		_rename_pet.call_deferred(value))
+	edit.tooltip_text += "\nPress Enter to save a name."
 	S.button(sheet,Rect2(195,3,60,23),"★" if record.favorite else "Favorite",_favorite_pet,record.favorite).tooltip_text = "Toggle favorite"
 	var xp := _pet_meter(sheet, 7, "XP", stats.xp, stats.next_xp, "xp")
 	xp.tooltip_text = "%d XP to the next level." % (stats.next_xp-stats.xp) if stats.next_xp else "Maximum level reached."
@@ -673,8 +703,7 @@ func _pet_sheet(f: Panel, key: String, info: Dictionary, stats: Dictionary) -> v
 		S.label(line, Rect2(6,0,82,25), moves[i], 12, S.CREAM)
 		S.label(line, Rect2(64,0,56,25), str(values[i]), 13, S.GOLD, true, true)
 	S.button(sheet,Rect2(7,210,100,25),"Skills",_lessons.bind(key,false),true)
-	var equipment: String = "Accessories" if stats.accessory == "" else stats.accessory
-	S.button(sheet,Rect2(110,210,144,25),equipment,_lessons.bind(key,true))
+	S.button(sheet,Rect2(110,210,144,25),"Accessories",_lessons.bind(key,true)).tooltip_text=stats.accessory
 
 func _heal_pet() -> void:
 	var healed := profile.heal_pet(inspected_pet)
@@ -922,15 +951,13 @@ func _bind_use(b: Button, key: String, worn := false) -> void:
 		if gear.has("hit_rate"): b.tooltip_text += "\nHit rating   %d" % gear.hit_rate
 	if note != "": b.tooltip_text += "\n" + note
 	if id in Data.CAPSULES:
-		b.tooltip_text += "\nGion Store  ·  Caravan goods\nUsed only on a successful catch."
+		b.tooltip_text += "\nGion Store\nUsed only on a successful catch."
 	elif id in Data.Buffs.ITEMS:
-		b.tooltip_text += "\nGion Store  ·  Tonics and dolls"
 		var reason := Data.Buffs.error(profile.buffs,id,int(Time.get_unix_time_from_system()))
 		if reason: b.tooltip_text += "\n" + reason
 	elif id in Data.CustomItems.items:
 		var row: Dictionary = Data.CustomItems.items[id]
 		if row.description != "" and row.description != note: b.tooltip_text += "\n" + row.description
-		if not row.get("archived",false): b.tooltip_text += "\nGion Store  ·  Caravan goods"
 	elif id in Data.Loot.GEAR:
 		b.tooltip_text += "\n" + Data.Loot.GEAR[id].rarity + "  ·  " + Data.Loot.sources(id)
 	elif id in Data.ShopGear.ITEMS:

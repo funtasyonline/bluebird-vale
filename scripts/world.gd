@@ -636,6 +636,8 @@ func _physics_process(delta: float) -> void:
 				_start(Areas.DUNGEON_PETS.keys().pick_random())
 			elif area.id=="gion":
 				_start(Data.PetStats.GION.pick_random())
+			elif area.id in Areas.Grasslands.HOME:
+				_start(Areas.Grasslands.pool(area.id,hero.position).pick_random())
 			else:
 				_start("hare" if last_species=="fox" else "fox")
 			return

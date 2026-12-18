@@ -329,7 +329,12 @@ func login_for_test(account := "Guest", key := "local test fixture") -> void:
 	check(game.entry.stage=="login","Open with account and password")
 	game.entry.name_edit.text = account
 	game.entry.password.text = key
-	press(game.entry,"Start")
+	var create := not FileAccess.file_exists(preload("res://scripts/local_account.gd").location(account))
+	if create:
+		game.entry.service = ""
+		press(game.entry,"Create an account")
+		game.entry.email.text = "test@example.invalid"
+	press(game.entry,"Create" if create else "Start")
 	await wait_for_login()
 	check(game.entry.stage=="realm","Login opens server selection")
 

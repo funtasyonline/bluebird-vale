@@ -22,20 +22,23 @@ func run() -> void:
 	await _capture("walk-and-run",people)
 	for unit in people: unit.free()
 	for label in stage.find_children("*","Label",false,false): label.free()
-	var pets: Array[Actor] = []
-	for species in Data.PETS:
-		var n := pets.size()
-		var unit := _actor(stage,species,stage.size*Vector2(.1+.2*(n%5),.411+.46*floori(n/5.)),stage.size.y*.139)
-		_exercise(unit)
-		if species=="dark_sheep": _sheep(unit)
-		pets.append(unit)
-	for pace in 2:
-		for unit in pets:
-			unit.running = pace==1
-			unit._run_progress = float(pace)
-			_pose(unit,1,1.19)
-		await _capture("pets-running" if pace else "pets-walking",pets)
-	for unit in pets: unit.free()
+	# Keep all actors on camera. Offscreen actors skip pose updates.
+	for page in range(0,Data.PETS.size(),10):
+		var pets: Array[Actor] = []
+		for species in Data.PETS.keys().slice(page,page+10):
+			var n := pets.size()
+			var unit := _actor(stage,species,stage.size*Vector2(.1+.2*(n%5),.411+.46*floori(n/5.)),stage.size.y*.139)
+			_exercise(unit)
+			if species=="dark_sheep": _sheep(unit)
+			pets.append(unit)
+		for pace in 2:
+			for unit in pets:
+				unit.running = pace==1
+				unit._run_progress = float(pace)
+				_pose(unit,1,1.19)
+			var suffix := "" if page==0 else "-%d" % page
+			await _capture(("pets-running" if pace else "pets-walking")+suffix,pets)
+		for unit in pets: unit.free()
 	var bounds: Array[Actor]=[]
 	for row in 3:
 		for phase in 5:

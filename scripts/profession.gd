@@ -158,7 +158,8 @@ static func field_error(p, id: String) -> String:
 			if p.hp <= p.prayer_cost(): return "You need more HP to pray."
 	match row.effect:
 		"dark_ritual":
-			if p.area not in ["gion","village"] or p.quest != "complete": return "Use in Gion or Bluebird Village."
+			if p.quest != "complete" or (p.area not in ["gion","village"] and p.area not in Areas.Grasslands.HOME):
+				return "Use in the grasslands, Gion or Bluebird Village."
 			if p.area=="gion" and Areas.Gion.sheltered(p.spot): return "Leave the village gates to start a battle."
 		"chaos_gate","rainbow_bridge","town_portal":
 			if p.quest != "complete": return "Finish the Village Head’s errand first."

@@ -25,7 +25,7 @@ const NAMES = {
 	"robemaking":"Robe Making", "shieldmaking":"Shield Making", "shoemaking":"Shoe Making"
 }
 # The gathering tools follow Item_Pages/tokenuses.php in the local guide.
-# Workshop tools are part of the station, never taken from the player's bag.
+# Each instructor stocks the tools for their own trades.
 const TOOLS = {
 	"farming":"Scissors", "fishing":"Fishing Pole", "harvesting":"Herb Digger",
 	"hunting":"Hunting Knife", "mining":"Pickaxe", "woodcutting":"Woodcutting Axe",
@@ -109,10 +109,10 @@ static func tool(skill: String, index := 0) -> String:
 # The global recipe index is also used when older inventories are loaded.
 # Geography is checked here and again at completion, never by deleting rows.
 const RESOURCE_SITES = {
-	"farming":{"Apple":"farming","Peach":"farming","Sheep Wool":"wool","Rice":"rice"},
+	"farming":{"Apple":"farming","Peach":"farming","Sheep Wool":"wool","Rice":"rice","Bamboo Shoot":"rice"},
 	"fishing":{"Fish":"fishing","Carp":"fishing"},
-	"harvesting":{"Ginger":"harvesting","Old Ginger":"harvesting","Pinellia":"harvesting","Yellow Herb":"harvesting"},
-	"hunting":{"Chicken":"hunting","Meat":"hunting"},
+	"harvesting":{"Ginger":"harvesting","Old Ginger":"harvesting","Pinellia":"harvesting","Yellow Herb":"harvesting","Honey":"harvesting"},
+	"hunting":{"Chicken":"hunting","Meat":"hunting","Deer Meat":"hunting"},
 	"woodcutting":{"Bamboo":"woodcutting","Rattan":"woodcutting","Poplar":"woodcutting"}
 }
 const TUITION = {"apothecary":["Shell Herb",20],"brewing":["Rice",10],"cooking":["Mutton",10],

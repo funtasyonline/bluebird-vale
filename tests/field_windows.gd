@@ -34,7 +34,7 @@ func run() -> void:
 	var panels = game.hud.panels
 	var book: Panel = panels.windows.book
 	var bag: Panel = panels.windows.bag
-	check(not book.get_rect().intersects(bag.get_rect()),"Roster clears equipment")
+	check(book.get_rect().get_center().distance_to(panels.size*.5)<1,"Roster opens centered")
 	check(panels.bag_grid.get_child_count()==p.bag_capacity(),"One scrollable grid for every slot")
 	for button in panels.bag_grid.get_children().slice(0,16):
 		check(bag.get_global_rect().encloses(button.get_global_rect()),"Bag contains cell")

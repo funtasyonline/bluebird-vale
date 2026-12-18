@@ -6,6 +6,16 @@ const Pets = preload("res://scripts/pet_stats.gd")
 # Independent level 17 calculations from the mob_data dump and Mobs/Mob.cs.
 # MobDataID, six attributes, damage, hit, dodge, defense, unscaled HP.
 const AT_17 := {
+	"metal_rat":[12,[19,24,23,19,23,19],39,127,47,191,239],
+	"earth_hedgehog":[8,[28,23,14,14,21,26],57,122,44,261,298],
+	"metal_spider":[15,[24,21,28,17,19,17],49,112,40,171,222],
+	"earth_butterfly":[14,[21,26,17,21,21,19],43,137,47,191,239],
+	"metal_wolf":[21,[23,23,23,21,17,23],47,122,40,231,273],
+	"earth_lion":[20,[28,24,17,23,19,24],57,127,43,241,281],
+	"fire_bull":[28,[29,17,17,21,19,23],59,92,36,231,273],
+	"earth_poli":[32,[17,17,23,23,23,23],35,92,40,231,273],
+	"fire_crab":[41,[23,19,19,21,21,24],47,102,40,241,281],
+	"mud_eagle":[38,[23,24,23,17,17,23],47,127,41,231,273],
 	"earth_slime":[1,[17,14,26,23,24,21],35,77,38,211,256],
 	"wood_rat":[2,[16,26,24,19,19,21],33,137,45,211,256],
 	"water_spider":[3,[21,23,26,19,19,21],43,122,42,211,256],
@@ -27,14 +37,14 @@ func check(ok: bool, message: String) -> void:
 		push_error(message)
 
 func _initialize() -> void:
-	check(Enemies.TEMPLATES.size() == AT_17.size(),"Ten ordinary mob templates")
-	for id in Pets.GION + Pets.LEGACY:
+	check(Enemies.TEMPLATES.size() == AT_17.size() and Enemies.TEMPLATES.has_all(Pets.SPECIES.keys()),"Every mob template")
+	for id in Pets.SPECIES:
 		var s := Enemies.sheet(id,17)
 		var actual := [s.template_id,s.attributes,s.damage,s.hit,s.dodge,s.defense,Enemies.base_hp(17,s.attributes[5])]
 		check(actual == AT_17.get(id,[]),"%s level 17 stats %s" % [id,actual])
 		check(s.maximum == int(AT_17[id][6] * 1.45),id + " Vale HP multiplier")
 		check(s.element == Pets.SPECIES[id].element,id + " element")
-		check(s.magic_enabled == (id in Pets.LEGACY),id + " magic eligibility")
+		check(s.magic_enabled == (id in Pets.LEGACY or id in ["metal_rat","earth_butterfly"]),id + " magic eligibility")
 		check(s.level == 17 and s.attributes == Enemies.attributes_at(id,17),id + " requested level")
 	_gion()
 	_high_levels()

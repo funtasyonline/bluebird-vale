@@ -4,10 +4,6 @@ extends Node2D
 const FORESHORTEN := Vector2(1,.51)
 const LIME := [Color("e9d5b3"),Color("f1e1c7"),Color("e7d3be"),Color("fae8c8"),Color("eddbc5")]
 const CUT := [Color("968298"),Color("b69aaa"),Color("cdb7be"),Color("c0aabb")]
-const INK:=Color("563f58")
-const GOLD:=Color("edb858")
-const LIGHT:=Color("fff1ad")
-const FOAM:=Color("d1fffc")
 const CENTER:=Vector2(0,-49)
 var kind:="spring"
 var width:=206.
@@ -52,7 +48,17 @@ static func glaze(item:CanvasItem,amount:float) -> void:
 	item.material=surface
 
 func _ready() -> void:
-	glaze(self,.115)
+	var marble := Sprite2D.new()
+	marble.texture = preload("res://assets/gion/spring_maze.png")
+	marble.region_enabled = true
+	marble.region_rect = Rect2(928,36,828,794)
+	marble.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	marble.scale = Vector2.ONE * .25
+	marble.position = Vector2(-1,-99)
+	var water := ShaderMaterial.new()
+	water.shader = preload("res://assets/gion/spring.gdshader")
+	marble.material = water
+	add_child(marble)
 	add_child(spray)
 	spray.draw.connect(_water)
 	var onscreen:=VisibleOnScreenNotifier2D.new()
@@ -66,82 +72,32 @@ func _process(dt:float) -> void:
 	seconds+=dt
 	spray.queue_redraw()
 
-func _oval(at:Vector2,r:float,c:Color) -> void:
-	draw_set_transform(at,0,FORESHORTEN)
-	draw_circle(Vector2.ZERO,r,c,true,-1,true)
-	draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
-
 func _draw() -> void:
-	for i in 6: _oval(CENTER+Vector2(7,1),119-i*3,Color("51363319"))
-	for band in [[0,104,INK],[-4,103,CUT[1]],[-8,101,CUT[3]],[-10,99,INK],[-12,97,GOLD],[-15,96,INK],[-19,95,CUT[0]],[-24,95,CUT[1]],[-26,99,INK],[-29,99,GOLD],[-31,99,LIGHT],[-33,101,INK]]:
-		_oval(CENTER+Vector2(0,band[0]),band[1],band[2])
-	for i in 13:
-		var a:float=(i+.5)*PI/13.
-		var stud:=CENTER+Vector2(96*cos(a),48*sin(a)-21)
-		draw_circle(stud,4,INK)
-		draw_circle(stud,3,GOLD)
-		draw_circle(stud-Vector2.ONE,1.5,LIGHT)
-	# The front of the lower bowl receives a soft afternoon shadow.
-	draw_set_transform(CENTER+Vector2(0,-22),0,FORESHORTEN)
-	for i in 11:
-		draw_arc(Vector2.ZERO,94.+i*.27,.12,1.42,48,Color("35233819"),2.,true)
-	draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
-	var pool:=CENTER+Vector2(0,-34)
-	draw_set_transform(pool,0,FORESHORTEN)
-	ring(self,82,100,24,[Color("ead4d1"),Color("d2bdcb"),Color("fff0dc")])
-	draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
-	_oval(pool,82,Color("28516a"))
-	_oval(pool+Vector2(0,3),79,Color("2087a5"))
-	_oval(pool+Vector2(0,5),74,Color("34bacc"))
-	for i in 16:
-		_oval(pool+Vector2(-.36*i,6),72-i*2.4,Color("34bacc").lerp(Color("8be6d0"),i/15.))
-	draw_set_transform(pool,0,FORESHORTEN)
-	for i in 9:
-		draw_arc(Vector2.ZERO,42+i*4,(i*7)%9*.58,(i*7)%9*.58+.44,32,Color("ecfffe8a"),1.9,true)
-	draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
-	for band in [[2,33,Color("367984")],[0,30,INK],[-3,29,GOLD],[-6,27,LIGHT],[-8,24,CUT[0]],[-11,22,CUT[2]],[-14,18,GOLD]]:
-		_oval(pool+Vector2(0,band[0]),band[1],band[2])
-	draw_colored_polygon(PackedVector2Array([Vector2(-18,-97),Vector2(-12,-112),Vector2(-18,-136),Vector2(18,-136),Vector2(12,-112),Vector2(18,-97)]),INK)
-	for i in range(-2,3):
-		draw_line(Vector2(i*6,-97),Vector2(i*4,-123),[CUT[0],CUT[2],Color("f7ddd8"),CUT[2],CUT[0]][i+2],5,true)
-	for band in [[116,17,INK],[120,20,GOLD],[124,26,INK],[128,32,CUT[1]],[133,36,INK],[136,36,GOLD],[138,36,LIGHT],[138,30,Color("19819d")],[136,28,Color("57dadd")]]:
-		_oval(Vector2(0,-band[0]),band[1],band[2])
-	for side in [-1,1]:
-		for i in 7:
-			var angle:float=.35+i*.14
-			var p:=Vector2(side*cos(angle)*102,-60+sin(angle)*49)
-			for j in 2:
-				draw_set_transform(p,side*(i+.75*j),Vector2(1,.52))
-				draw_circle(Vector2(6,0),9,Color("466347") if j==0 else Color("7f9f48"))
-				draw_line(Vector2.ZERO,Vector2(11,0),Color("afce69"),1.6)
-			draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
-			if i%3==1:
-				for j in 5: draw_circle(p+Vector2.from_angle(j*TAU/5)*4,3.4,Color("fff4ef"))
-				draw_circle(p,3,GOLD)
+	draw_set_transform(CENTER,0,FORESHORTEN)
+	for i in 6: draw_circle(Vector2(4,2),112-i*3,Color("38281c16"))
 
 func _water() -> void:
-	for i in 6:
-		var a:=TAU*(i+.5)/6.0
-		var d:=Vector2.from_angle(a)*FORESHORTEN
-		var lip:=d*27-Vector2(0,136)
-		var end:=d*58-Vector2(0,80)
-		var arc:=PackedVector2Array()
-		for j in 17:
-			var t:=j/16.
-			arc.append(lip.lerp(end,t)-Vector2(0,123*t*(1-t)))
-		spray.draw_polyline(arc,Color("179abac6"),4.8,true)
-		spray.draw_polyline(arc,Color("affefaec"),2.5,true)
-		var phase:=fposmod(seconds*1.85+i*.29,1.)
-		spray.draw_circle(arc[int(phase*16)],2.,Color.WHITE)
-		spray.draw_set_transform(end,0,FORESHORTEN)
-		spray.draw_arc(Vector2.ZERO,5+phase*10,0,TAU,26,Color(1,1,1,1-phase),2,true)
-		spray.draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
-	for i in range(-2,3):
-		var jet:=PackedVector2Array()
-		for j in 19:
-			var t:=j/18.
-			jet.append(Vector2(i*11*t,-137-(54-abs(i)*10+sin(seconds*3+i)*3)*4*t*(1-t)))
-		spray.draw_polyline(jet,Color("4bc7db"),5,true)
-		spray.draw_polyline(jet,FOAM,2.6,true)
-		var drop:=fposmod(seconds*1.26+i*.31,1.)
-		spray.draw_circle(Vector2(i*14*drop,-140-(65-abs(i)*9)*4*drop*(1-drop)),2,Color.WHITE)
+	# The three visible spillways are painted at different depths.
+	for side: int in [-1,0,1]:
+		var lip := Vector2(36*side,-124 if side==0 else -131)
+		var end := Vector2(40*side,-63 if side==0 else -75)
+		for j in 12:
+			var seed := float(j)*5.3+side*3.1
+			var t := fposmod(seconds*(1.62+.12*cos(seed))+seed,1.)
+			var at := lip.lerp(end,t*t)+Vector2(sin(seed)*3.5,0)
+			var opacity := sin(t*PI)*(.45+.22*cos(seed))
+			spray.draw_line(at,at+Vector2(0,2.+6.*t),Color(.82,1,1,opacity),.75,true)
+			var splash := end + Vector2(cos(seed)*t*9.,-sin(t*PI)*(.5+5.*absf(sin(seed)))+t*2.)
+			spray.draw_circle(splash,.5+opacity,Color(.9,1.,1.,1.-t),true,-1,true)
+		spray.draw_set_transform(end,0,Vector2(1,.42))
+		for j in 2:
+			var t := fposmod(seconds*1.22+side*.27+j*.5,1.)
+			spray.draw_arc(Vector2.ZERO,7+t*12,0,TAU,40,Color(.78,1,1,.87*(1-t)),1.1,true)
+		spray.draw_set_transform(Vector2.ZERO)
+	for i in 10:
+		var theta := .21+i*.30
+		var at := Vector2(-62*cos(theta),-81.+27.*sin(theta))
+		var power := pow(maxf(0.,sin(seconds*2.5+i*4.26)),8.)
+		for axis in [Vector2.UP,Vector2.RIGHT]:
+			var ray: Vector2 = axis*power*(3. if axis==Vector2.UP else 1.9)
+			spray.draw_line(at-ray,at+ray,Color(1,1,.84,power),1.1,true)
