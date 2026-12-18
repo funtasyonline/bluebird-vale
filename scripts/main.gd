@@ -49,7 +49,14 @@ var _previous_mode := 0
 
 const Options = preload("res://scripts/options.gd")
 func _ready() -> void:
-	get_tree().root.theme = preload("res://assets/vale/valley.tres")
+	# The project theme loads before Godot imports fonts on a clean checkout.
+	# Bind the typefaces when the game starts, after the import has finished.
+	var theme:=preload("res://assets/vale/valley.tres")
+	var body:=FontVariation.new()
+	body.base_font=preload("res://assets/fonts/Nunito.ttf")
+	body.variation_opentype={2003265652:675} # wght
+	theme.default_font=body
+	theme.set_font("font","Button",S.DISPLAY_FACE)
 	Options.load_settings()
 	add_child(preload("res://scripts/music.gd").new())
 	for shape in [Input.CURSOR_ARROW,Input.CURSOR_POINTING_HAND]:
@@ -125,9 +132,21 @@ func enter_world(traveler: Data) -> void:
 	_build_area()
 	if is_instance_valid(entry):
 		entry.advance_loading(4)
+		var arriving := entry.stage=="loading"
 		entry.hide()
 		entry.queue_free()
 		entry = null
+		if arriving:
+			var curtain := ColorRect.new()
+			curtain.name="ArrivalFade"
+			curtain.color=Color("100e19")
+			curtain.mouse_filter=Control.MOUSE_FILTER_IGNORE
+			curtain.z_index=30
+			ui.add_child(curtain)
+			curtain.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			var reveal := curtain.create_tween()
+			reveal.tween_property(curtain,"color:a",0.,.68).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+			reveal.tween_callback(curtain.queue_free)
 	log_line("Welcome, %s." % profile.hero_name)
 	if profile.testing_skills():
 		log_line("Test save · Ctrl+X for all skills. Use Dark Ritual beyond the village gates.")
@@ -370,6 +389,9 @@ func interact(key: String) -> void:
 		log_line("Speak to the healer before leaving.")
 		return
 	if profile.hp>0 and info.kind in ["npc","site","door"] and Data.Stories.talk(self,key): return
+	if profile.area in Areas.Grasslands.HOME and info.has("description"):
+		dialog(info.title,info.description)
+		return
 	match info.kind:
 		"work":
 			var resource: String={"rice":"Rice","wool":"Sheep Wool"}.get(key,"")

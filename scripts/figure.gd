@@ -43,6 +43,8 @@ var carry_hand := 0
 var off_hand := -1
 var holds_book := false
 var robe_hem: MeshInstance3D
+var mantle: Node3D
+var pouch: Node3D
 var is_rowan := false
 var traveler := false
 var long_skirt := false
@@ -449,9 +451,9 @@ func _pet() -> void:
 	for i in 4:
 		legs.append(body.get_node("Leg%d" % i))
 
-func pose(stride: float, walking: bool, time: float, hit: float, walk_progress := float(walking)) -> void:
+func pose(stride: float, walking: bool, time: float, hit: float, walk_progress := float(walking), run := 0.) -> void:
 	if local_pet:
-		local_pet.pose(stride,walking,time,hit)
+		local_pet.pose(stride,walking,time,hit,run if walking else 0.)
 		return
 	if traveler:
 		var blink_time := fmod(time + 0.55, 4.17)
@@ -459,41 +461,51 @@ func pose(stride: float, walking: bool, time: float, hit: float, walk_progress :
 		eyes.scale.y = lerpf(1.0, 0.106, blink)
 		if painted_face:
 			painted_face.set_shader_parameter("blink", blink)
-		_traveler_pose(stride, smoothstep(0.0, 1.0, walk_progress), time, hit)
+		_traveler_pose(stride, smoothstep(0.0, 1.0, walk_progress), time, hit, run)
 		return
-	eyes.scale.y = 0.106 if fmod(time + 0.47, 4.17) < 0.122 else 1.0
+	var eyelid:=fposmod(time+.55,4.17)
+	eyes.scale.y=1.-.894*smoothstep(0.,.069,eyelid)*(1.-smoothstep(.114,.225,eyelid))
 	if kind == "slime":
 		var bounce := maxf(0, sin(stride)) if walking else pow(maxf(0, sin(time * 2.18)), 4.0) * 0.32
 		var squash := maxf(0, -sin(stride)) if walking else sin(time * 3.3) * 0.31
 		var stretch := 0.103 * bounce - 0.148 * squash - 0.23 * absf(hit)
 		body.scale = Vector3(1 - stretch * 0.6, 1 + stretch, 1 - stretch * 0.6)
-		body.position.y = bounce * 0.24
+		body.position.y = bounce * (.24+.18*run*float(walking))
+		body.rotation.x = .15*run*sin(stride-.6) if walking else 0.
 		body.position.z = hit * 0.193
 	elif kind in ["fox", "hare"]:
-		_pet_pose(stride, walking, time, hit)
+		_pet_pose(stride, walking, time, hit, run if walking else 0.)
 	else:
 		_villager_pose(stride, walking, time, hit)
 
-func _pet_pose(stride: float, walking: bool, time: float, hit: float) -> void:
+func _pet_pose(stride: float, walking: bool, time: float, hit: float, run: float) -> void:
 	var fox := kind == "fox"
 	var wave := sin(stride) if walking else 0.0
 	var hop := maxf(0.0, wave) if walking else 0.47 * pow(maxf(0.0, sin(time * 2.02)), 8.0)
 	body.position.y = absf(wave) * 0.091 if fox else hop * 0.274 + maxf(0.0, -wave) * 0.104
+	body.position.y += run*hop*(.149 if fox else .13)
 	chest.position.y = 0.523 + sin(time * 3.16) * 0.019
 	body.position.z = hit * 0.155
-	chest.rotation.x = (wave * 0.132 if not fox else 0.0) + hit * 0.32
+	chest.rotation.x = (wave * 0.132 if not fox else 0.0) + hit * 0.32 + run*.18*cos(stride)
 	head.rotation.y = 0.21 * sin(time * 1.84) - .075 if not walking else 0.0
 	head.rotation.x = (-.11 if fox else -.065) + .088 * sin(time * 2.915) + hit * .33
-	tail.rotation.x = -0.91 + 0.147 * sin(time * 4.27)
-	tail.rotation.z = sin(time * 4.01) * 0.557 + 0.19
+	tail.rotation.x = -0.91 + 0.147 * sin(time * 4.27) + run*(.38+.22*sin(stride-.48))
+	tail.rotation.z = sin(time * 4.01) * (0.557-.32*run) + 0.19 + .18*wave
 	for i in range(2):
 		var side := i * 2 - 1
 		ears[i].rotation.z = -side * ((0.271 if fox else 0.215) + 0.18 * pow(maxf(0, sin(time * 3.13 + i)), 6))
-		ears[i].rotation.x = (-0.23 if fox else -0.465) - 0.36 * hop + 0.105 * sin(time * 2.17 + i)
+		ears[i].rotation.x = (-0.23 if fox else -0.465) - 0.36 * hop + 0.105 * sin(time * 2.17 + i) - run*(.32+.24*sin(stride-.46))
 	for i in legs.size():
 		var direction := (1 if i in [0, 3] else -1) if fox else (-1 if i < 2 else 1)
-		legs[i].rotation.x = direction * wave * 0.643
-		legs[i].position.y = 0.483 + maxf(0, direction * cos(stride)) * 0.118 if walking else 0.483
+		# Change from a diagonal trot to a bound with staggered landing.
+		var phase := stride + (0. if i<2 else PI) + .27*(i%2)
+		var extension := lerpf(direction*wave*.53,sin(phase)*.84,run)
+		var lift := lerpf(maxf(0.,direction*cos(stride))*.118,maxf(0.,cos(phase))*.196,run)
+		legs[i].rotation.x = -extension
+		legs[i].position.y = .483
+		if walking:
+			var foot := body.transform*(legs[i].transform*Vector3(0,-.483,.08))
+			legs[i].position.y += lift + run*hop*.09 - foot.y
 
 func _place_foot(i: int, offset: Vector3, pitch: float, yaw: float) -> void:
 	var thigh := -knees[i].position.y
@@ -506,7 +518,8 @@ func _place_foot(i: int, offset: Vector3, pitch: float, yaw: float) -> void:
 	knees[i].rotation.x = bend
 	feet[i].basis = (legs[i].basis * knees[i].basis).transposed() * Basis.from_euler(Vector3(pitch, yaw, 0))
 
-func _traveler_pose(stride: float, walk: float, time: float, hit: float) -> void:
+func _traveler_pose(stride: float, walk: float, time: float, hit: float, run: float) -> void:
+	var sprint := walk*run
 	var idle := 1.0 - walk
 	var wave := sin(stride) * walk
 	var passing := cos(stride)
@@ -518,14 +531,23 @@ func _traveler_pose(stride: float, walk: float, time: float, hit: float) -> void
 	var sway := 0.0 if using_tool else 0.044 * shift - 0.042 * passing * walk
 	var travel := wave * (1.0 - 0.26 * passing * passing)
 	var drop := 0.018 + 0.104 * travel * travel
+	# The running center of mass dips on the supporting leg, then rises
+	# through the brief flight between one foot leaving and the next landing.
+	drop = lerpf(drop,.114*passing*passing-.033,sprint)
 	body.position = Vector3(sway * body.scale.x, -drop * body.scale.y, hit * 0.116)
-	var turn := 0.106 * wave + 0.049 * shift - 0.005
+	var turn := (0.106+.085*run) * wave + 0.049 * shift - 0.005
 	var windup := hit * (0.28 if carry_hand == 1 else -0.28)
 	chest.position.y = 1.1 + 0.018 * breath
-	chest.rotation = Vector3(0.078 * walk - 0.022 * breath + hit * 0.337, turn + windup, 0.42 * sway)
+	chest.rotation = Vector3(0.056 * walk + sprint*(.186+.04*cos(2.*stride)) - 0.022 * breath + hit * 0.337, turn + windup, 0.42 * sway)
 	var nod := 0.037 * sin(breath_phase - 0.42) * idle + 0.018 * wave * wave
-	head.rotation = Vector3(-0.15 - 0.051 * walk + nod, 0.134 * idle - turn * 0.77 + 0.24 * glance,
+	head.rotation = Vector3(-0.15 - 0.036 * walk - .146*sprint + nod, 0.134 * idle - turn * 0.77 + 0.24 * glance,
 			-0.28 * sway - 0.047 * glance)
+	if mantle:
+		# Delay the light cloth behind the shoulders. The leather bag moves
+		# only a little around its loop on the belt.
+		mantle.rotation=Vector3(.38+.038*breath+.116*walk+.154*sprint+.062*walk*sin(2.*stride-.6),-.09*wave,.034*wave)
+		pouch.rotation.x=-.13-.053*walk*(1.+cos(2.*stride-.42))
+		pouch.rotation.z=-.09+.1*wave
 	if robe_hem:
 		robe_hem.rotation.x = -chest.rotation.x * 0.88
 		robe_hem.rotation.y = -chest.rotation.y * 0.82
@@ -541,6 +563,13 @@ func _traveler_pose(stride: float, walk: float, time: float, hit: float) -> void
 			side * (0.405 * travel - 0.055 * idle) - lift * 0.046
 		)
 		var toe_roll := lift * (0.11 - 0.29 * side * wave)
+		if sprint>0.:
+			var phase := passing*side
+			var airborne := smoothstep(-.55,.85,phase)
+			var rise := .18*smoothstep(-.52,.22,phase)+airborne*(.185-.124*side*wave)
+			offset.z += sprint*(side*(.496*wave-.405*travel)-.103*airborne)
+			offset.y += sprint*(rise-lift*(.129-.031*side*wave))
+			toe_roll=lerpf(toe_roll,airborne*(.53-.52*side*wave),sprint)
 		_place_foot(i, offset, toe_roll, (-0.64 if i == 0 else 0.36) * idle)
 		if robe_hem:
 			robe_hem.set_blend_shape_value(i, clampf(side * wave + 0.62 * lift, 0.0, 1.0))
@@ -563,6 +592,12 @@ func _traveler_pose(stride: float, walk: float, time: float, hit: float) -> void
 			arm.rotation = Vector3(0.074 * idle + 0.39 * swing + 0.028 * rest, 0,
 					side * ((0.216 if model_id in ["Kilroy","Teddy","Faye"] else 0.157) + 0.047 * walk + 0.022 * rest))
 			elbow.rotation = Vector3(-0.31 + 0.12 * swing - 0.035 * rest, 0, 0)
+		if sprint>0.:
+			if (armed and i==carry_hand) or i==off_hand:
+				arm.rotation.x+=sprint*(.11*swing-.13)
+			else:
+				arm.rotation.x+=sprint*(.41+.36*swing)
+				elbow.rotation.x-=sprint*(.94+.13*swing)
 		if i == carry_hand:
 			arm.rotation.x -= maxf(0, hit) * 1.08
 

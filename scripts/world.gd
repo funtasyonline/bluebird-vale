@@ -15,6 +15,8 @@ const S = preload("res://scripts/skin.gd")
 const Navigation = preload("res://scripts/field_navigation.gd")
 const CELL = Navigation.CELL
 const SPEED = 212.0
+const WALK_SPEED = SPEED * .56
+const SERVICE_ROLES = ["mentor","guildmaster","modrey","trainer","naco"]
 const FIRST_ENCOUNTER := Vector2(135,215)
 const NEXT_ENCOUNTER := Vector2(164,258)
 var profile: Data
@@ -62,6 +64,8 @@ func _ready() -> void:
 	var environment: Node2D
 	if area.id == "gion":
 		environment = preload("res://scripts/gion_ground.gd").new(area)
+	elif area.id in Areas.Grasslands.HOME:
+		environment = preload("res://scripts/grassland_ground.gd").new(area)
 	else:
 		environment = Landscape.new(area)
 	environment.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
@@ -69,8 +73,13 @@ func _ready() -> void:
 	if area.style=="meadow": add_child(preload("res://scripts/breeze.gd").new())
 	add_child(depth)
 	depth.y_sort_enabled = true
-	var scenery := GionProp if area.id == "gion" else Prop
+	var scenery := GionProp if area.id == "gion" or area.id in Areas.Grasslands.HOME else Prop
 	for s in area.scenery:
+		if s.has("monument"):
+			var landmark:=preload("res://scripts/grassland_landmark.gd").new(s.kind,s.pos,s.width)
+			depth.add_child(landmark)
+			large.append(landmark)
+			continue
 		if s.kind=="palisade":
 			depth.add_child(preload("res://scripts/palisade.gd").new(s.pos,s.span))
 			continue
@@ -95,6 +104,7 @@ func _ready() -> void:
 			depth.add_child(ruin)
 			continue
 		var prop: Prop = scenery.new(s.kind,s.pos,s.width,s.flip)
+		if s.has("tint"): prop.sprite.self_modulate=s.tint
 		depth.add_child(prop)
 		if s.kind=="healer" or (area.id=="gion_12" and s.kind=="desk"):
 			var sign := Sprite2D.new()
@@ -160,7 +170,8 @@ func _ready() -> void:
 			# Arrivals stand inside this portal, with their name above them.
 			above = 122 if t.pos.y>=150 else -30
 		if area.id=="gion" and t.has("number"): above=84 if t.number==24 else 22
-		var label_at: Vector2 = t.get("front",t.pos)
+		if key in ["gion_20","gion_21"] or (area.id in Areas.Grasslands.HOME and not t.has("front")): above=108
+		var label_at: Vector2 = t.get("front",t.get("sign",t.pos))
 		var label := S.label(self,Rect2(label_at-Vector2(127,above+16),Vector2(254,22)),"",12,S.CREAM,true,true)
 		if key in Areas.CustomNPCs.npcs: label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		label.z_index = 4
@@ -185,6 +196,8 @@ func _ready() -> void:
 	nav.setup(area)
 	if area.id=="gion":
 		camera.offset=Vector2(0,-48)
+	elif area.id in Areas.Grasslands.HOME:
+		camera.offset=Vector2(0,-85)
 	elif area.id in Areas.ROOM_PARENTS:
 		camera.offset=Vector2(0,-86)
 	elif area.id=="town":
@@ -198,7 +211,7 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_fit_camera)
 	_fit_camera()
 	relocate(profile.spot)
-	if area.id in ["gion","village"]:
+	if area.id in ["gion","village"] or area.id in Areas.Grasslands.HOME:
 		daylight = Daylight.new(area)
 		add_child(daylight)
 		daylight.update_time(profile.minutes,0.,hero.position)
@@ -247,6 +260,7 @@ func _follow_pets(delta: float) -> void:
 	_roam_time += delta
 	for role in followers:
 		var actor: Actor = followers[role]
+		actor.running=hero.running
 		if role=="walk":
 			var home: Vector2 = actor.get_meta("anchor")
 			var dest: Vector2 = actor.get_meta("dest",home)
@@ -261,7 +275,7 @@ func _follow_pets(delta: float) -> void:
 			actor.walk=actor.position.distance_to(dest)>1
 			if actor.walk:
 				actor.step_direction(dest-actor.position)
-				actor.position=actor.position.move_toward(dest,delta*41.)
+				actor.position=actor.position.move_toward(dest,delta*(75. if actor.running else 41.))
 			continue
 		var heading := Vector2(sin(hero.facing*PI/4),cos(hero.facing*PI/4))
 		var goal := hero.position
@@ -275,7 +289,8 @@ func _follow_pets(delta: float) -> void:
 			actor.position=goal
 		actor.walk = actor.position.distance_to(goal)>2
 		actor.facing = hero.facing
-		actor.position=actor.position.move_toward(goal,delta*maxf(265.,actor.position.distance_to(goal)*8.))
+		var pace:=265. if actor.running else 150.
+		actor.position=actor.position.move_toward(goal,delta*maxf(pace,actor.position.distance_to(goal)*8.))
 
 func walk_in_sight() -> bool:
 	var a: Actor = followers.get("walk")
@@ -303,6 +318,8 @@ func refresh() -> void:
 			t.title = host[0]+" · "+host[1]
 			if units[key].model != host[5]: units[key].setup(host[5],Actor.field_height(host[5]),host[6])
 		var caption: String = t.title
+		if t.kind=="npc" and key not in SERVICE_ROLES:
+			caption=caption.get_slice(" · ",0)
 		if t.kind=="npc" and " · " in caption:
 			caption = caption.replace(" · ","\n")
 			if label.size.y<34:
@@ -436,7 +453,7 @@ func _at(p: Vector2) -> String:
 		if area.points[key].kind != "wild" and area.points[key].hit.has_point(p): return key
 	# Only the visible text is clickable, not the entire label layout.
 	for key in area.points:
-		if area.points[key].kind not in ["work","npc","site"] and not key.begins_with("portal_"): continue
+		if area.points[key].kind not in ["work","npc","site"] and not key.begins_with("portal_") and key not in ["gion_20","gion_21","north_gion","south_gion"]: continue
 		var label: Label = signs[key]
 		if not label.visible or label.modulate.a < .5: continue
 		var size := label.get_minimum_size()
@@ -530,6 +547,9 @@ func steer_to(ground: Vector2) -> void:
 		navigate(ground)
 
 func _physics_process(delta: float) -> void:
+	hero.running=profile.preferences.run
+	if following and party and party.following in party.peers:
+		hero.running=party.peers[party.following].get("running",true)
 	if blocked or profile.prayer_ticks>0: return
 	if steering:
 		if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or get_viewport().gui_get_hovered_control():
@@ -544,7 +564,7 @@ func _physics_process(delta: float) -> void:
 	if not hero.walk:
 		return
 	var previous := hero.position
-	var step := SPEED*delta*(1.12 if following else 1.)
+	var step := (SPEED if hero.running else WALK_SPEED)*delta*(1.12 if following else 1.)
 	while step>0.0 and not path.is_empty():
 		var target := path[0]
 		var diff := target-hero.position
@@ -680,7 +700,8 @@ func _draw() -> void:
 				draw_circle(Vector2(x,728),6,Color("#ffce72"))
 			draw_polyline(PackedVector2Array([Vector2(697,730),Vector2(768,745),Vector2(839,730)]),Color("#ffc778"),3.5,true)
 	if _cursor != "" and _names:
-		var focus: Vector2 = area.approach_point(_cursor) if _cursor in area.thresholds else area.points[_cursor].pos
+		var mark:Dictionary=area.points[_cursor]
+		var focus: Vector2 = area.approach_point(_cursor) if _cursor in area.thresholds else mark.get("sign",mark.pos)
 		draw_set_transform(focus,0,Vector2(1,0.42))
 		draw_arc(Vector2.ZERO,25,0,TAU,40,Color("#4a302c98"),4,true)
 		draw_arc(Vector2.ZERO,25,0,TAU,40,Color("#fff19d"),2,true)

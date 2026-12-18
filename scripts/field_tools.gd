@@ -23,6 +23,7 @@ var body: TextEdit
 var page := 0
 var album_dolls := false
 var album_page := 0
+var album_enlarged := false
 
 func setup(owner_hud) -> void:
 	hud = owner_hud
@@ -50,8 +51,8 @@ func open(key: String) -> void:
 	close()
 	current = key
 	move_to_front()
-	var height: int = {"keys":454,"channel":207,"mask":238,"motions":285,"emotes":285,"settings":350,"mail":313,"write":298,"letter":283,"album":380,"friends":241}.get(key,210)
-	var width: int = {"channel":154,"mask":171,"friends":312,"album":457}.get(key,364)
+	var height: int = {"keys":454,"channel":207,"mask":238,"motions":285,"emotes":285,"settings":390,"mail":313,"write":298,"letter":283,"album":496,"friends":241}.get(key,210)
+	var width: int = {"channel":154,"mask":171,"friends":312,"album":646}.get(key,364)
 	var bounds := Vector2(width,height)
 	var at := (size-bounds)*.5
 	if key in ["channel","mask"]: at = Vector2(6,size.y-76-height)
@@ -62,7 +63,9 @@ func open(key: String) -> void:
 	at = at.clamp(Vector2.ZERO,size-bounds)
 	frame = S.plate(parent,Rect2(at.round(),bounds),"indigo")
 	if not in_battle: frame.set_meta("close_tool",close)
-	S.titlebar(frame,TITLES[key],close)
+	var title: String=TITLES[key]
+	if key=="album": title="Doll cabinet" if album_dolls else "Card album"
+	S.titlebar(frame,title,close)
 	match key:
 		"mail": _mail()
 		"write": _write()
@@ -89,21 +92,34 @@ func _options(key: String) -> void:
 		_option("names","Character names",34)
 		_option("objective","Quest shortcut",66)
 		_option("mask","Chat mask",98)
+		S.label(frame,Rect2(22,131,136,28),"Movement",13,S.CREAM)
+		for i in 2:
+			var active: bool=profile.preferences.run==bool(i)
+			var gait := S.button(frame,Rect2(163+92*i,131,88,28),"Run" if i else "Walk",_toggle.bind("run"),active)
+			gait.name="Run" if i else "Walk"
+			gait.disabled=active
+			if active:
+				gait.add_theme_stylebox_override("disabled",S.bevel("sky"))
+				gait.add_theme_color_override("font_disabled_color",Color.WHITE)
 		for i in 2:
 			var group: String = ["Sound","Music"][i]
-			var y := 134+i*30
+			var y := 175+i*30
 			S.label(frame,Rect2(22,y,86,25),group,13,S.CREAM)
 			var slider := HSlider.new()
 			slider.name=group
 			slider.value=Options.volume(group)
 			slider.step=1
-			slider.value_changed.connect(func(v): Options.set_volume(group,v))
-			S.place(frame,slider,Rect2(115,y,225,25))
-		S.button(frame,Rect2(17,203,160,32),"Hotkeys",open.bind("keys"))
-		S.button(frame,Rect2(187,203,160,32),"Display",_act.bind("display"))
-		S.button(frame,Rect2(17,242,330,30),"NPC guide",_act.bind("guide"))
-		S.button(frame,Rect2(17,279,330,32),"Log out",_act.bind("switch"),true)
-		_line(315,"Alt + Enter toggles fullscreen")
+			var value:=S.label(frame,Rect2(303,y,44,25),"%d%%"%slider.value,12,S.GOLD,true)
+			slider.value_changed.connect(func(v):
+				Options.set_volume(group,v)
+				value.text="%d%%"%v
+			)
+			S.place(frame,slider,Rect2(115,y,184,25))
+		S.button(frame,Rect2(17,243,160,32),"Hotkeys",open.bind("keys"))
+		S.button(frame,Rect2(187,243,160,32),"Display",_act.bind("display"))
+		S.button(frame,Rect2(17,282,330,30),"NPC guide",_act.bind("guide"))
+		S.button(frame,Rect2(17,319,330,32),"Log out",_act.bind("switch"),true)
+		_line(355,"Alt + Enter toggles fullscreen")
 	else:
 		var channels := Data.CHANNELS+["System"]
 		for i in channels.size():
@@ -159,7 +175,7 @@ func _option(key: String,caption: String,y: int) -> void:
 	var enabled: bool = profile.preferences[key]
 	var button := S.button(frame,Rect2(x,y,w,26),"On" if enabled else "Off",_toggle.bind(key),enabled)
 	button.accessibility_name = caption+" · "+button.text
-	if compact: button.add_theme_stylebox_override("normal",S.frame("jade" if enabled else "inset"))
+	button.add_theme_stylebox_override("normal",S.bevel("sky" if enabled else "inset"))
 
 func _toggle(key: String) -> void:
 	if in_battle:
@@ -186,38 +202,30 @@ func _expression(key: String) -> void:
 		S.label(b,Rect2(2,33,79,22),id,12,S.CREAM,true)
 
 func _album() -> void:
-	var art=preload("res://scripts/keepsakes.gd")
+	const ArtBook=preload("res://scripts/keepsakes.gd")
 	var kind := "doll" if album_dolls else "card"
 	var found := profile.album(kind)
-	var ids := Data.PETS.keys()
+	var ids := ArtBook.INDEX
 	album_page=clampi(album_page,0,ids.size()-1)
-	S.label(frame,Rect2(14,34,192,28),"%s book   %d / %d"%[kind.capitalize(),found.size(),ids.size()],17,S.GOLD,true,true)
-	for i in ids.size():
-		var id: String=ids[i]
-		var known := id in found
-		var b := S.button(frame,Rect2(17+(i%3)*63,72+floori(i/3.)*61,57,55),"",_pick_collectible.bind(i),i==album_page)
-		b.tooltip_text=Data.PETS[id].name if known else "Uncollected"
-		var icon := S.tex(b,Rect2(2,2,52,51),art.icon(kind+":"+id))
-		if not known:
-			if album_dolls: icon.modulate=Color.BLACK
-			else: icon.texture=art.card_back()
-	var species: String=ids[album_page]
-	var owned := species in found
-	art.display(frame,species,album_dolls,owned)
-	S.button(frame,Rect2(16,325,49,32),"‹",_turn_album.bind(-1)).disabled=album_page==0
-	S.label(frame,Rect2(65,325,93,32),"%d / %d"%[album_page+1,ids.size()],14,S.CREAM,true)
-	S.button(frame,Rect2(158,325,47,32),"›",_turn_album.bind(1)).disabled=album_page==ids.size()-1
+	ArtBook.overview(frame,album_dolls,found,_pick_collectible)
+	if album_enlarged:
+		ArtBook.detail(frame,album_page,album_dolls,ids[album_page] in found,_return_to_album)
+		frame.set_meta("close_tool",_return_to_album)
+	for direction in [-1,1]:
+		var x:=84 if album_enlarged else 30
+		var y:=230 if album_enlarged else 430
+		var b:=S.button(frame,Rect2(x if direction<0 else 598-x,y,48,36),"‹" if direction<0 else "›",_pick_collectible.bind(album_page+direction))
+		b.add_theme_font_size_override("font_size",22)
+		b.accessibility_name=("Previous " if direction<0 else "Next ")+kind
+		b.disabled=album_page+direction not in range(ids.size())
 
 func _pick_collectible(index: int) -> void:
 	album_page=index
+	album_enlarged=true
 	open("album")
 
-func _turn_album(delta: int) -> void:
-	album_page+=delta
-	open("album")
-
-func _album_tab(dolls: bool) -> void:
-	album_dolls = dolls
+func _return_to_album() -> void:
+	album_enlarged=false
 	open("album")
 
 var _presence := ""

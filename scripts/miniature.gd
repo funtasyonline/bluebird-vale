@@ -34,6 +34,7 @@ static func _brush(tint: Color, roughness := 1.0, swatch := "") -> ShaderMateria
 		brush.set_shader_parameter("leather", swatch in HIDE)
 		brush.set_shader_parameter("brass", swatch in ["Gold","Gilt","Antique","Pigment_865028"])
 		brush.set_shader_parameter("fur", swatch in FUR)
+		brush.set_shader_parameter("eye",swatch.begins_with("Iris") or swatch=="Eye")
 	return brush
 
 # Keep the artist's shadows and highlights relative to the base swatch.

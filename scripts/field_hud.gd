@@ -96,6 +96,7 @@ func _top() -> void:
 	satiety_hint = Control.new()
 	S.place(top,satiety_hint,Rect2(59,40,160,19))
 	level_button = Art.keycap(top,Rect2(227,5,51,51),"","Level Up",action.emit.bind("level"),"gold")
+	level_button.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	level_button.accessibility_name = "Level Up"
 	level_button.draw.connect(_draw_level)
 	level_button.hide()
@@ -138,7 +139,7 @@ func _top() -> void:
 			b.gui_input.connect(_request_input.bind(key))
 	quest = S.button(self,Rect2(size.x*.5-156,67,312,26),"",action.emit.bind("objective"))
 	quest.set_anchors_preset(PRESET_CENTER_TOP)
-	quest.add_theme_stylebox_override("normal",S.box(Color("#3c2317ec"),Color("#bc9d68d0"),5))
+	quest.add_theme_stylebox_override("normal",S.box(Color("#162739ec"),Color("#bc9d68d0"),5))
 	quest.add_theme_font_size_override("font_size",12)
 	quest.add_theme_color_override("font_color",Color("#ffdc94"))
 	quest.clip_text=true
@@ -149,7 +150,7 @@ func _draw_level() -> void:
 	var b := level_button
 
 	var shine := Color("fff6bc") if level_phase%2==0 else Color("f4bf56")
-	b.draw_texture_rect(S.emblem("gold rising wing"),Rect2(5,-1,41,36),false,shine)
+	b.draw_texture_rect(S.Paint.icon("medal"),Rect2(5,-1,41,36),false,shine)
 	b.draw_string(S.DISPLAY_FACE,Vector2(2,45),"LV UP",HORIZONTAL_ALIGNMENT_CENTER,47,12,Color("fff3bf"))
 
 func _request_input(event: InputEvent,key: String) -> void:
@@ -158,16 +159,13 @@ func _request_input(event: InputEvent,key: String) -> void:
 		if not world.profile.toggle_preference(key): panels.changed.emit(world.profile.error_message)
 		refresh()
 
-func _album(dolls: bool, page := 0) -> void:
+func _album(dolls: bool, page := -1) -> void:
 	books.hide()
 	for tool in _tools:
 		if tool.current=="album": tool.close()
-	show_tool("album")
-	tools.album_dolls=dolls
-	tools.album_page=page
-	tools.open("album")
+	show_tool("album",dolls,page)
 
-func show_tool(key: String) -> void:
+func show_tool(key: String, dolls := false, page := -1) -> void:
 	if is_instance_valid(books): books.hide()
 	if key in requests:
 		player_action.emit(key)
@@ -188,6 +186,10 @@ func show_tool(key: String) -> void:
 		available.party_slots = tools.party_slots
 		available.post = tools.post
 	tools = available
+	if key=="album":
+		tools.album_dolls=dolls
+		tools.album_page=maxi(0,page)
+		tools.album_enlarged=page>=0
 	tools.open(key)
 
 func _register_tool(window: Tools) -> void:
@@ -326,6 +328,7 @@ func _create_map() -> void:
 	map_title.text = "Area overview" if mode==1 else Areas.TITLES[world.area.id]
 	if world.area.id in Areas.CustomMaps.exits: map_title.get_parent().tooltip_text = Areas.TITLES[world.area.id]
 	map_view = MapView.new()
+	map_view.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	map_view.world=world
 	map_view.overview=mode==1
 	map_view.selected.connect(_route)

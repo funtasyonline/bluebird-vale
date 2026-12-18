@@ -28,6 +28,8 @@ const RECT = {
 	"desk":["registry",0,0,768,327],"books":["civic",487,395,321,424],"lamp":["civic",950,394,182,426],
 	"closed":["civic",60,930,304,267],"open":["civic",471,880,300,320],"stairs":["civic",860,820,375,430],
 	"fruit":["trade",0,69,605,566],"wares":["trade",609,70,645,565],
+	# The old editor saved market stands as "stall".
+	"stall":["trade",609,70,645,565],
 	"bridge":["trade",5,728,686,440],"stores":["trade",694,700,541,481]
 }
 const GION_BUILDINGS := ["homes","square","market","craft"]

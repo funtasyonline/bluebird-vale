@@ -249,8 +249,13 @@ static func build(a) -> void:
 		if row.size()>5: landing = Vector2(row[5],row[6])*TILE
 		var building := number<=19
 		var front: Vector2 = pin + FRONT_OFFSETS.get(number,Vector2.ZERO)*UNIT
-		var kind := "door" if number in [10,23] else "site"
+		var kind := "door" if number in [10,20,21,23] else "site"
 		a._point(key(number),row[2],pin,Vector2(width*.79,width*.79),landing-pin,kind)
+		if number==21:
+			# Place the sign beside the trail where it clears the corner map.
+			front=pin+Vector2(127,126)
+			a.points[key(number)].sign=front
+			a.points[key(number)].hit=Rect2(front-Vector2(44,102),Vector2(88,110))
 		if building:
 			_front_garden(a,number,front,width)
 			_building(a,key(number),row[3],front,width,number in MIRRORED)
@@ -262,7 +267,7 @@ static func build(a) -> void:
 			a._add(row[3],front.x,front.y,width,Vector2(width*.7,width*.25))
 		a.points[key(number)].number=number
 		# Outer signposts lead through encounter territory.
-		if not building and kind == "site": a.points[key(number)].overland = true
+		if not building and number!=23: a.points[key(number)].overland = true
 	a._add("spring",FOUNTAIN.x*UNIT,FOUNTAIN.y*UNIT,275,Vector2(255,139))
 	# Horizontal collision slices follow the irregular pond shoreline.
 	var bank := vertices(SHORE)

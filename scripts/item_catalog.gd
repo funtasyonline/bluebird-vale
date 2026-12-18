@@ -27,53 +27,25 @@ const GEAR_ITEMS = {
 	"trail_boots":{"slot":"feet", "job":"Journeyman", "visual":"trail_boots", "name":"Trail Boots", "note":"Leather with folded cuffs"}
 }
 
+const Goods = preload("res://scripts/goods_art.gd")
 const GEAR_ICONS = {
-	"sword":preload("res://assets/gear/oak.svg"),
-	"staff":preload("res://assets/gear/willow.svg"),
-	"dagger":preload("res://assets/gear/trail.svg"),
-	"armour":preload("res://assets/gear/armour.svg"),
-	"robe":preload("res://assets/gear/robe.svg"),
-	"jerkin":preload("res://assets/gear/jerkin.svg"),
-	"ring":preload("res://assets/gear/ring.svg"),
-	"soldier_gloves":preload("res://assets/gear/soldier_gloves.svg"),
-	"soldier_boots":preload("res://assets/gear/soldier_boots.svg"),
-	"diviner_gloves":preload("res://assets/gear/diviner_gloves.svg"),
-	"diviner_boots":preload("res://assets/gear/diviner_boots.svg"),
-	"trail_gloves":preload("res://assets/gear/trail_gloves.svg"),
-	"trail_boots":preload("res://assets/gear/trail_boots.svg"),
-	"wayfarer_tunic":preload("res://assets/gear/wayfarer_tunic.svg"),
-	"wayfarer_gloves":preload("res://assets/gear/wayfarer_gloves.svg"),
-	"wayfarer_boots":preload("res://assets/gear/wayfarer_boots.svg"),
-	"wayfarer_staff":preload("res://assets/gear/wayfarer_staff.svg"),
-	"hat":preload("res://assets/gear/hat.svg"),
-	"helm":preload("res://assets/gear/helm.svg"),
-	"diadem":preload("res://assets/gear/diadem.svg"),
-	"necklace":preload("res://assets/gear/necklace.svg"),
-	"shield":preload("res://assets/gear/shield.svg"),
-	"book":preload("res://assets/gear/book.svg")
+	"sword":"broadsword","staff":"wand","dagger":"dagger","armour":"armour",
+	"robe":"robe","jerkin":"jerkin","ring":"ring","axe":"axe","blade":"blade",
+	"soldier_gloves":"glove","soldier_boots":"boots",
+	"diviner_gloves":"whiteglove","diviner_boots":"boot.purple",
+	"trail_gloves":"redglove.bronze","trail_boots":"boot",
+	"wayfarer_tunic":"shirt","wayfarer_gloves":"whiteglove.bronze",
+	"wayfarer_boots":"boots.bronze","wayfarer_staff":"staff",
+	"hat":"hat","helm":"helmet","diadem":"crown","necklace":"pendant","shield":"guard","book":"book"
 }
 
-# Row-major 64 px cells, shared with battle rewards and vendors.
-const LOOT_ATLAS = preload("res://assets/gear/loot.svg")
 const LOOT_ICONS := [
 	"Apple","Copper Ore","Silk Cocoon","Coal","Crystal Ore","Cow Skin",
 	"Sheep Wool","Ginger","Meat","Peach","orchard_ring","lucky_ring",
 	"ore_ring","tide_charm","moon_charm","ember_ring","sun_pendant",
 ]
-static var _loot_icons := {}
 
 static func icon(id: String) -> Texture2D:
-	if id=="Apple": return S.emblem("red apple")
-	if id in ["Copper Ore","Coal","Crystal Ore","Silk Cocoon","Sheep Wool","Meat","Peach"]:
-		return S.emblem({"Copper Ore":"orange rock","Coal":"steel rock","Crystal Ore":"violet crystal","Silk Cocoon":"steel loop","Sheep Wool":"steel spiral","Meat":"red roast","Peach":"pink apple"}[id])
-	var cell := LOOT_ICONS.find(id)
-	if cell >= 0:
-		if not _loot_icons.has(id):
-			var texture := AtlasTexture.new()
-			texture.atlas = LOOT_ATLAS
-			texture.region = Rect2((cell%6)*64,floori(cell/6.0)*64,64,64)
-			texture.filter_clip = true
-			_loot_icons[id] = texture
-		return _loot_icons[id]
-	if id in GEAR_ICONS: return GEAR_ICONS[id]
-	return S.texture(id)
+	if id in GEAR_ICONS: return S.Paint.icon(GEAR_ICONS[id])
+	var design:=Goods.design(id)
+	return S.Paint.icon(design) if not design.is_empty() else S.texture(id)

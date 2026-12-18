@@ -9,7 +9,8 @@ const PALETTES = {
 }
 static var styles := {}
 static func face(finish: String) -> StyleBox:
-	if finish not in PALETTES: return S.frame(finish)
+	if finish not in PALETTES:
+		return S.bevel(finish) if finish in S.FINISHES else S.frame(finish)
 	if styles.has(finish): return styles[finish]
 	var tex := GradientTexture2D.new()
 	tex.width = 12
@@ -76,7 +77,7 @@ static func field(parent: Node,r: Rect2,hint: String,limit: int) -> LineEdit:
 
 static func meter(parent: Node,r: Rect2,fill: String) -> ProgressBar:
 	var gauge := S.bar(parent,r,0,100,Color.WHITE)
-	gauge.add_theme_stylebox_override("background",S.box(Color("#29180f"),Color("#855637"),2))
+	gauge.add_theme_stylebox_override("background",S.box(Color("#0b1626"),Color("#966f43"),2))
 	gauge.add_theme_stylebox_override("fill",face(fill))
 	return gauge
 

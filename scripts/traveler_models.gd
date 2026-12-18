@@ -62,8 +62,7 @@ static func _species_head(head: Node3D, kind: String, id: String) -> void:
 		for i in part.mesh.get_surface_count():
 			var source := part.mesh.surface_get_material(i)
 			var tag := source.resource_name
-			if tag in ["Gold","Gilt","Antique","Jade","Brass","Trim","Honey"]: continue
-			if tag.begins_with("Pigment_") and tag!="Pigment_713029": continue
+			if tag.begins_with("Pigment_") and tag not in FACE_PIGMENTS: continue
 			var arrays := part.mesh.surface_get_arrays(i)
 			var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 			for v in points.size():
@@ -91,7 +90,7 @@ static func _species_head(head: Node3D, kind: String, id: String) -> void:
 						p.y -= smoothstep(.26,.46,-p.z)*(.32 if id=="Elias" else .12)
 					else:
 						p.x *= 1. + high*.10
-						p.y -= high*(.121 if id=="Kilroy" else .06)
+						p.y -= high*(.018 if id=="Kilroy" else .044)
 				points[v] = p
 			arrays[Mesh.ARRAY_VERTEX] = points
 			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
@@ -123,6 +122,12 @@ static func _features(f, hair: Color, skin: Color, id: String) -> void:
 		f.arms[i].scale = Vector3(1.13,.936,1.14) if dwarf else Vector3(.93,1.042,.93)
 
 
+# Ribbons, flowers, braid ties and hairpins belong to their specific
+# sculpt, alongside the modeled lips. Keep them across hair dye changes.
+const FACE_PIGMENTS := [
+	"Pigment_713029","Pigment_c1324e","Pigment_c53530","Pigment_fff2c5",
+	"Pigment_77aa9a","Pigment_b8393d","Pigment_992f35","Pigment_bb3936"
+]
 static var clean_heads:Dictionary={}
 static func _fit_human_head(head: Node3D, id: String) -> void:
 	var part:=head.get_node("Head_Art") as MeshInstance3D
@@ -131,8 +136,7 @@ static func _fit_human_head(head: Node3D, id: String) -> void:
 		for i in part.mesh.get_surface_count():
 			var source:=part.mesh.surface_get_material(i)
 			var tag:=source.resource_name
-			if tag in ["Gold","Gilt","Antique","Jade","Brass","Trim","Honey"]: continue
-			if tag.begins_with("Pigment_") and tag!="Pigment_713029": continue
+			if tag.begins_with("Pigment_") and tag not in FACE_PIGMENTS: continue
 			var arrays:=part.mesh.surface_get_arrays(i)
 			var points:PackedVector3Array=arrays[Mesh.ARRAY_VERTEX]
 			for v in points.size():
@@ -267,8 +271,8 @@ static func tailor(f,look:Array,dye:Color,skin:Color,gear:Dictionary,hair:Color)
 				var arch:=.309 if id=="Rose" else .332
 				f.stripe(f.head,Vector3(side*.058,.276,.361),Vector3(side*.202,arch,.314),.024,brow)
 		if iris.mesh.get_surface_count()>=4:
-			iris.set_surface_override_material(2,f._brush(hazel.darkened(.59),.32))
-			iris.set_surface_override_material(3,f._brush(hazel,.27))
+			iris.set_surface_override_material(2,f._brush(hazel.darkened(.56),.32,"Iris"))
+			iris.set_surface_override_material(3,f._brush(hazel,.27,"Iris"))
 		if id in ["Tobi","Kale"] and not gear.has("head"): _hairline(f,id,hair)
 	# The split collar and woven trim sit on the base layer only. Armor
 	# replaces this entire surface without changing the equipment sockets.
@@ -278,7 +282,7 @@ static func tailor(f,look:Array,dye:Color,skin:Color,gear:Dictionary,hair:Color)
 		"Kilroy":Color("872f33"),"Teddy":Color("365d68"),"Faye":Color("a64662"),"Ariel":Color("565389")
 	}.get(id,Color("38698c"))
 	if dye!=Color("31549d"): accent=accent.lerp(dye,.56)
-	var piping := Color("e9b44e")
+	var piping := Color("e7af4b")
 	binding = accent
 	if plain:
 		f.chest.get_node("Shirt/Shirt_Art").hide()
@@ -296,8 +300,8 @@ static func tailor(f,look:Array,dye:Color,skin:Color,gear:Dictionary,hair:Color)
 			var tip := Vector3(side*.036,.298,.281)
 			f.stripe(f.chest,under,tip,.062,accent)
 			f.stripe(f.chest,under+Vector3(0,.014,.024),tip+Vector3(0,0,.02),.012,piping)
-		f.oval(f.chest,0,.348,.285,.137,.128,.056,piping)
-		f.oval(f.chest,0,.353,.312,.087,.089,.037,accent.lightened(.16))
+		f.oval(f.chest,0,.348,.285,.147,.147,.056,piping)
+		f.oval(f.chest,0,.353,.312,.088,.098,.045,accent.lightened(.16))
 		f.oval(f.chest,-.014,.373,.334,.024,.025,.012,white)
 		if f.kind=="human" and id!="Faith":
 			_cloth(f,f.chest,[Vector3(-.058,.382,.284),Vector3(.023,.362,.269)],cocoa,0.,"Hide")
@@ -323,16 +327,22 @@ static func tailor(f,look:Array,dye:Color,skin:Color,gear:Dictionary,hair:Color)
 			var k:=.352 if id=="Faith" else (.39 if id=="Lucee" else .465)
 			var r:=.524 if id in ["Faith","Lucee","Faye"] else .461
 			var shade:=cocoa if id=="Faith" else linen
-			var folds:=.064 if id=="Faith" else (.029 if id=="Lucee" else .008)
+			var folds:=.064 if id=="Faith" else (.048 if id=="Lucee" else .023)
 			_cloth(f,f.chest,[Vector3(-k,r,.385),Vector3(-k+.04,r-.006,.38),
 				Vector3(-k*.33,.408,.296),Vector3(.028,.359,.262)],shade,folds)
 			_cloth(f,f.chest,[Vector3(-k,r+.006,.392),Vector3(-k+.038,r+.004,.389)],binding,folds)
+			# A narrow inlaid border runs around the lower skirt.
+			_cloth(f,f.chest,[Vector3(-k+.038,r+.004,.388),Vector3(-k+.054,r+.002,.388)],piping,folds,"Gold")
+		else:
+			var depth := .315 if id=="Rose" else .284
+			_cloth(f,f.chest,[Vector3(-length+.039,hip+.001,depth),Vector3(-length+.054,hip-.004,depth-.005)],piping,0.,"Gold")
 		if id=="Faith":
 			_cloth(f,f.chest,[Vector3(-.043,.38,.282),Vector3(.027,.36,.266)],fabric)
 		elif f.kind!="human":
 			# Tuck the belt back into the tunic above the flared skirt.
 			_cloth(f,f.chest,[Vector3(-.045,.371,.269),Vector3(-.037,.397,.296),
 				Vector3(.023,.372,.277),Vector3(.041,.321,.238)],binding if f.kind=="elf" else boots)
+		_trim_tunic(f,id,accent,piping,linen)
 	for i in 2:
 		var suffix:="L" if i==0 else "R"
 		var upper:Node3D=f.arms[i]
@@ -345,7 +355,10 @@ static func tailor(f,look:Array,dye:Color,skin:Color,gear:Dictionary,hair:Color)
 			lower.get_node("Elbow"+suffix+"_Art").hide()
 			f.oval(upper,0,-.14,0,.216,.459 if bare_arms else .375,.213,skin)
 			f.oval(lower,0,-.157,.003,.177,.451,.181,skin)
-			if not bare_arms:
+			if bare_arms:
+				_cloth(f,upper,[Vector3(-.209,.119,.119),Vector3(-.166,.122,.122)],accent)
+				_cloth(f,upper,[Vector3(-.166,.122,.122),Vector3(-.147,.118,.118)],piping,0.,"Gold")
+			else:
 				var short_sleeve:=id in ["Hazel","Lucee"]
 				var stop:=.194 if short_sleeve else .335
 				_cloth(f,upper,[Vector3(-stop,.127,.135),Vector3(-stop*.61,.153,.15),
@@ -362,7 +375,7 @@ static func tailor(f,look:Array,dye:Color,skin:Color,gear:Dictionary,hair:Color)
 							Vector3(-.11,.152,.153),Vector3(.055,.125,.137)],sleeves)
 						cuff=.111
 					else:
-						_cloth(f,lower,[Vector3(-end,cuff,.97*cuff),Vector3(-end*.7,cuff*.97,cuff),Vector3(.055,.125,.137)],sleeves)
+						_cloth(f,lower,[Vector3(-end,cuff,.97*cuff),Vector3(-end*.7,cuff*.97,cuff),Vector3(-.038,.127,.132),Vector3(.024,.109,.109),Vector3(.058,.017,.017)],sleeves)
 					_cloth(f,lower,[Vector3(-end,cuff+.009,cuff+.008),Vector3(-end+.046,cuff+.014,cuff+.012)],binding)
 					_cloth(f,lower,[Vector3(-end+.043,cuff+.015,cuff+.013),Vector3(-end+.058,cuff+.014,cuff+.012)],piping,0.,"Gold")
 		if short_legs and plain:
@@ -394,4 +407,56 @@ static func tailor(f,look:Array,dye:Color,skin:Color,gear:Dictionary,hair:Color)
 			f.oval(foot,0,-.035,.093,size,.204,.468,boots)
 			f.oval(foot,0,-.109,.093,size+.006,.064,.476,boots.darkened(.4))
 			if tall or id=="Faye":
-				_cloth(f,shin,[Vector3(rim-.063,width+.017,.16),Vector3(rim,width+.03,.172)],boots.lightened(.14))
+				_cloth(f,shin,[Vector3(rim-.063,width+.017,.16),Vector3(rim,width+.03,.172)],boots.lightened(.14),0.,"Hide")
+			var cuff := rim-.025 if tall else ankle+.02
+			var out := width+.038 if tall else width+.011
+			_cloth(f,shin,[Vector3(cuff-.038,out,.173),Vector3(cuff+.005,out,.173)],Color("935933"),0.,"Hide")
+			_cloth(f,shin,[Vector3(cuff+.005,out,.174),Vector3(cuff+.018,out,.173)],Color("d9a660"),0.,"Gold")
+			var side := -1. if i==0 else 1.
+			f.oval(shin,side*out*.61,cuff-.02,.146,.059,.063,.038,piping)
+			f.oval(foot,0,-.078,.091,size+.012,.041,.47,Color("93603e"))
+
+# The collar, shoulder mantle and pouch are mounted on the chest
+# socket, so they follow the breathing, combat and carrying poses together.
+static func _trim_tunic(f, id: String, accent: Color, piping: Color, linen: Color) -> void:
+	var deep:=accent.darkened(.38)
+	var bright:=accent.lightened(.18)
+	var back: Node3D=f.joint(f.chest,Vector3(0,.26,-.212))
+	f.mantle=back
+	var height:=.453 if f.kind=="elf" else .298 if f.kind=="dwarf" else .36
+	back.rotation.x=.38
+	# Layered hood, with a turned-over seam and a gold clasp at its tip.
+	_cloth(f,back,[Vector3(-height,.042,.039),Vector3(-height*.72,.221,.074),
+		Vector3(-.057,.339,.109),Vector3(.101,.369,.15),
+		Vector3(.199,.308,.109),Vector3(.225,.172,.076)],accent,.045)
+	_cloth(f,back,[Vector3(.082,.362,.154),Vector3(.133,.369,.152),
+		Vector3(.192,.311,.121),Vector3(.229,.191,.082)],bright)
+	_cloth(f,back,[Vector3(.067,.363,.155),Vector3(.085,.367,.157)],piping,0.,"Gold")
+	f.oval(back,0,-height,-.027,.092,.122,.09,piping)
+	# A small enamel clasp catches the light when turning away.
+	f.oval(back,0,-.047,-.109,.096,.135,.029,piping)
+	f.oval(back,0,-.047,-.127,.058,.088,.028,deep)
+	f.oval(back,-.006,-.032,-.142,.025,.029,.016,Color("fff8ce"))
+	# Keep the neckline clear of the face on the shorter models.
+	for side in [-1.,1.]:
+		var seam:=Vector3(side*.232,.352,.211)
+		var end:=Vector3(side*.10,.282,.277)
+		f.stripe(f.chest,seam,end,.029,deep)
+		f.stripe(f.chest,seam+Vector3(0,.012,.012),end+Vector3(0,.012,.012),.014,piping)
+	# A shaped inset down the tunic front with an edge of piping.
+	if id not in ["Tobi","Kilroy","Teddy","Faye","Ariel"]:
+		for side in [-1.,1.]:
+			var top:=Vector3(side*.089,.305,.248)
+			var waist:=Vector3(side*.046,.041,.255)
+			f.stripe(f.chest,top,waist,.022,deep)
+			f.stripe(f.chest,top+Vector3(0,0,.009),waist+Vector3(0,0,.009),.012,piping)
+		for y in [.194,.115]:
+			f.oval(f.chest,0,y,.247,.043,.043,.03,piping)
+	# Flapped belt pouch with the opening angled out around the left hip.
+	var pouch: Node3D=f.joint(f.chest,Vector3(-.245,-.036,.237))
+	f.pouch=pouch
+	pouch.rotation=Vector3(-.13,-.70,-.09)
+	var hide:=Color("895334").lerp(linen,.046)
+	_cloth(f,pouch,[Vector3(-.131,.059,.036),Vector3(-.105,.113,.068),Vector3(-.036,.12,.077),Vector3(.042,.11,.064),Vector3(.061,.078,.047)],hide,0.,"Hide")
+	_cloth(f,pouch,[Vector3(-.047,.115,.077),Vector3(-.028,.123,.087),Vector3(.034,.121,.082),Vector3(.067,.091,.06),Vector3(.074,.018,.018)],hide.lightened(.18),0.,"Hide")
+	f.oval(pouch,0,-.034,.085,.058,.06,.029,piping)
