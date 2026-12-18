@@ -51,14 +51,15 @@ void fragment() {
 	vec3 key=normalize(vec3(-.54,.78,.51));
 	vec3 half_light=normalize(key+VIEW);
 	float curve = max(0.,dot(half_light,n));
-	float diffuse=smoothstep(-.68,.98,dot(n,key));
+	float diffuse=smoothstep(-.72,.98,dot(n,key));
+	diffuse=mix(diffuse,smoothstep(.29,.52,diffuse),.16);
 	float edge=pow(1.-clamp(n.z,0.,1.),2.);
 	float soft=pow(curve,11.);
 	float sharp=pow(curve,56.);
 	float rim=edge*smoothstep(-.26,.74,n.y-.76*n.x);
 	vec3 honey=vec3(1.,.83,.55);
 	vec3 sky=vec3(.64,.88,1.);
-	vec3 bounce=vec3(.57,.48,.53)+vec3(.061,.025,.015)*max(0.,-n.y);
+	vec3 bounce=vec3(.54,.50,.606)+vec3(.106,.045,.025)*max(0.,-n.y);
 	vec3 color=paint*mix(bounce,vec3(1.12,1.067,1.025),diffuse);
 	float grain=fract(54.278*fract(dot(local,vec3(23.13,9.8,61.36))))-.5;
 	if (finish > 15.5) {
@@ -80,7 +81,12 @@ void fragment() {
 	} else if (finish < 4.5) {
 		color=paint*(1.+.14*diffuse+flare*.42)+.035*soft;
 	} else if (finish < 5.5) {
-		color=paint*(.92+.12*diffuse)+sky*(.033*rim+.064*sharp);
+		// A curved, cool reflection travels across the enamel eyes as the
+		// head turns. Keep the tiny modeled catchlights above it.
+		float eye_shine = smoothstep(.34,.59,n.y)*(1.-smoothstep(.6,.82,n.y));
+		color=paint*(.92+.12*diffuse)+sky*(.047*rim+.083*sharp);
+		color+=vec3(.041,.077,.14)*eye_shine*max(0.,n.z);
+		color+=honey*.067*pow(max(0.,dot(n,normalize(vec3(.18,-.73,.85)))),11.);
 	} else if (finish < 6.5) {
 		color = paint*(.90+.17*diffuse+.32*flare)+honey*.12*soft;
 	} else if (finish < 7.5) {
@@ -107,8 +113,8 @@ void fragment() {
 		p+=.11*sin(p.yzx*3.1+cos(p.zxy*1.52))+.038*sin(p.zxy*10.5);
 		vec3 cell=faults(p);
 		float width=molten?.083:(rock?.037:.031);
-		float seam=1.-smoothstep(width*.6,width*1.3+aa*.23,cell.y-cell.x);
-		float intensity=clamp(1.25-aa*.86,.06,1.);
+		float seam=1.-smoothstep(width*.52,width*1.50+aa*.32,cell.y-cell.x);
+		float intensity=clamp(1.04-aa*.79,.04,1.);
 		float strength=(molten?1.:clamp(.72+.42*sin(p.y+p.x-2.*p.z),.12,1.));
 		float crack=seam*strength*intensity;
 		if (molten) {
@@ -117,15 +123,16 @@ void fragment() {
 			color+=vec3(.71,.104,.01)*heat+grain*.03;
 			color=mix(color,vec3(1.24,.40+heat*.3+flare*.28,.029),crack);
 		} else if (dark) {
-			color+=vec3(.20,.19,.35)*soft+sky*.12*sharp;
+			color+=vec3(.18,.17,.31)*soft+sky*.15*sharp+vec3(.023,.022,.047)*diffuse;
 			color+=vec3(.31,.26,.86)*(crack*(.96+.28*sin(TIME*2.+local.y*4.)+flare)+rim*.65);
 		} else if (frost) {
 			color*=vec3(.88,1.,1.03)*(.78+.36*cell.z);
 			color+=sky*(.15*soft+.33*sharp+.24*edge);
-			color=mix(color,vec3(.034,.152,.30),.9*crack);
+			color=mix(color,vec3(.014,.206,.35),.64*crack);
+			color+=sky*.34*(1.-smoothstep(.024,.092,abs(cell.y-cell.x-.103)))*intensity*diffuse;
 			color+=vec3(.24,.37,.46)*smoothstep(.66,.77,cell.z)*max(0.,n.y);
 		} else if (marble) {
-			color=mix(color,vec3(.115,.086,.17),crack*.97);
+			color=mix(color,vec3(.184,.118,.176),crack*.71);
 			color+=grain*.04;
 		} else if (rock) {
 			color*=vec3(.93,1.02,1.09)*(.82+.26*cell.z);
@@ -136,6 +143,11 @@ void fragment() {
 			color+=grain*.088+honey*.08*soft;
 		}
 	}
+	// Cool reflected sky and a lavender bounce separate the horns and
+	// paws from the body without flattening the vertex-painted recesses.
+	float sky_edge=smoothstep(.12,.85,n.x+.55*n.y)*edge;
+	float fill=1.-smoothstep(.03,.66,n.y);
+	color+=vec3(.128,.19,.264)*sky_edge + vec3(.025,.013,.029)*fill*edge;
 	// Keep separation in silver, water and warm ivory under direct light.
 	vec3 glare=max(vec3(0.),color-.82);
 	color=min(color,vec3(.82))+.19*(1.-exp(-glare/.19));

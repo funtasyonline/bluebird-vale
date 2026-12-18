@@ -182,7 +182,7 @@ func _broadcast(command := "", recipient := -1, message := "") -> void:
 		"x":world.hero.position.x,"y":world.hero.position.y,"busy":world.blocked,
 		"leader":following,"pending":_pending,"target":_leader_session,
 		"members":members,"accept":profile.preferences.Party,"trade":profile.preferences.Trade,
-		"level":profile.level,"profession":profile.current_class()
+		"level":profile.level,"profession":profile.current_class(),"running":world.hero.running
 	}).to_utf8_buffer()
 	for id in 3:
 		if id == profile.slot or (recipient != -1 and id != recipient): continue
@@ -216,9 +216,10 @@ func _process(delta: float) -> void:
 			# Arrival at a portal or a respawn should never animate through walls.
 			actor.position = peer.at
 			diff = Vector2.ZERO
+		actor.running=peer.get("running",true)
 		actor.walk = diff.length() > 1.
 		if actor.walk: actor.step_direction(diff)
-		actor.position = actor.position.move_toward(peer.at,world.SPEED*delta*1.3)
+		actor.position = actor.position.move_toward(peer.at,(world.SPEED if actor.running else world.WALK_SPEED)*delta*1.3)
 		actor.visible = not world._in_battle and peer.area == profile.area
 		peer.label.visible = world._names or selected == peer.data.slot
 
@@ -246,6 +247,7 @@ func _receive(id: int, packet: Dictionary) -> void:
 	peer.age = 0.
 	peer.busy = packet.busy
 	peer.accept = packet.accept
+	peer.running=packet.get("running",true)!=false
 	if packet.get("trade") is bool: peer.data.preferences.Trade=packet.trade
 	var title=packet.get("profession")
 	var level=packet.get("level")

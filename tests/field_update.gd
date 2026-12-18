@@ -39,6 +39,13 @@ func run() -> void:
 	p._take_stack("Fish Fillet",12)
 	p._take_stack("Fish Fillet#1",28)
 	game.enter_world(p)
+	var curtain: ColorRect=game.ui.get_node("ArrivalFade")
+	check(curtain.color.a>.95,"The field begins behind an opaque curtain")
+	for tick in 22: await process_frame
+	check(curtain.color.a>.1 and curtain.color.a<.9,"Fade smoothly into the world")
+	await shot("fade-in")
+	for tick in 27: await process_frame
+	check(not is_instance_valid(curtain),"No transition layer remains")
 	await _settle()
 	var w = game.world
 	var panels = game.hud.panels

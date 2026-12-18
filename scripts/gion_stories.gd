@@ -143,6 +143,10 @@ static func destination(p,id: String) -> String:
 
 static func target(p,id: String) -> String:
 	var key:=destination(p,id)
+	if p.area in p.Areas.Grasslands.RETURN:
+		if p.area=="north" and id=="birthday" and key=="gion_21": return "earth_temple"
+		if p.area=="south" and id=="secret" and key=="gion_20": return "fire_temple"
+		return p.Areas.Grasslands.RETURN[p.area]
 	if p.area=="dungeon": return "up"
 	if p.area=="village": return "hall"
 	var inside:=key in ["head","clerk"]
@@ -298,6 +302,12 @@ static func talk(game,key: String,asked:=false) -> bool:
 	if p.quest!="complete" or (p.area not in ["town","gion"] and p.area!=key): return false
 	var selected: String=p.tracked_quest
 	if selected in ROUTES and destination(p,selected)==key and ":" in contact(p,selected):
+		if key in ["gion_20","gion_21"]:
+			var visit:=func():
+				game.close_modal()
+				game._travel(key)
+			game.dialog(ROUTES[selected][0],goal(p,selected)+". You can explore the grassland. This quest is on hold until the next contact arrives.","Visit grassland",visit)
+			return true
 		game.dialog(ROUTES[selected][0],goal(p,selected)+". This road continues beyond the prototype. Your place in the quest is saved.")
 		if key=="bluebird": S.button(game.modal.get_child(0),Rect2(20,127,221,31),"Visit Bluebird",game._take_portal)
 		return true

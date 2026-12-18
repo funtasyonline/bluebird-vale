@@ -21,9 +21,14 @@ const ELEVATION := 0.42
 const FOCUS := 1.15
 const ACTION_SECONDS := 0.24
 const WALK_BLEND_SECONDS := 0.15
-const WALK_RATE := TAU * 2.1
+const WALK_RATE := TAU * 1.64
+const RUN_RATE := TAU * 2.42
 
 var walk := false
+# The mover owns the requested gait. The pose eases between the two
+# cycles at the current foot phase, including on a mid-stride toggle.
+var running := false
+var _run_progress := 0.0
 var down := 0.:
 	set(value):
 		down = clampf(value,0.,1.)
@@ -102,7 +107,7 @@ func _stage() -> void:
 			void vertex(){ tint = COLOR; }
 			void fragment() {
 				vec2 step_uv = fwidth(UV);
-				vec2 d = max(TEXTURE_PIXEL_SIZE * 1.42, step_uv * .68);
+				vec2 d = max(TEXTURE_PIXEL_SIZE * .86, step_uv * .84);
 				vec4 p = texture(TEXTURE, UV);
 				float rim = texture(TEXTURE, UV + vec2(d.x, 0.0)).a + texture(TEXTURE, UV - vec2(d.x, 0.0)).a
 					+ texture(TEXTURE, UV + vec2(0.0, d.y)).a + texture(TEXTURE, UV - vec2(0.0, d.y)).a;
@@ -112,8 +117,9 @@ func _stage() -> void:
 				vec4 samples = texture(TEXTURE,UV + tap) + texture(TEXTURE,UV - tap)
 					+ texture(TEXTURE,UV + vec2(tap.x,-tap.y)) + texture(TEXTURE,UV + vec2(-tap.x,tap.y));
 				p = mix(p,samples*.25,.62);
-				float a = p.a + (1.0-p.a) * min(0.94, rim * 0.58);
-				COLOR = vec4(mix(vec3(0.128,0.069,0.102), p.rgb, p.a), a) * tint;
+				float a = p.a + (1.0-p.a) * min(0.96, rim * 0.57);
+				vec3 border = vec3(.136,.074,.114);
+				COLOR = vec4(mix(border,p.rgb,smoothstep(.13,.92,p.a)), a) * tint;
 			}
 		""")
 		# Both gradients share a quad. A dense pool under the feet fades into
@@ -160,11 +166,18 @@ func _resize_portrait() -> void:
 	var width := 384 if work_skill != "" else 336 if model == "fox" or model in Figure.LocalPets.IDS else 256
 	var samples := 1.5 if big else 1.
 	var player := model in Figure.Models.LOOKS and persona.is_empty()
+	var animal := model in Figure.PETS or model in Figure.LocalPets.IDS
 	if player:
 		var screen_height := get_viewport().get_window().size.y
 		var target := maxf(_height/118.,screen_height/850.)
 		samples = clampf(ceilf(target*2.)*.5,1.5,3.)
-	portrait.msaa_3d = Viewport.MSAA_4X if player else Viewport.MSAA_2X
+	elif animal and (_height>68. or big):
+		# Keep small species as sharp as the taller player on trading cards.
+		# The shortest models use the least of the orthographic frame.
+		var pet_size: float=HEIGHTS[model]
+		var scale_factor:=maxf(1.,get_viewport().get_window().size.y/900.)
+		samples=clampf(ceilf(_height*scale_factor*FRUSTUM*3.4/(288.*pet_size))*.5,1.5,3.)
+	portrait.msaa_3d = Viewport.MSAA_4X if player or (animal and samples>1.) else Viewport.MSAA_2X
 	portrait.size = Vector2i(roundi(width*samples),roundi(288*samples))
 	# Lift the crop for taller silhouettes, including a geared elf's plume.
 	# Offset the sprite by the same projected amount so the soles stay put.
@@ -336,12 +349,13 @@ func _process(delta: float) -> void:
 	if not figure or not is_visible_in_tree():
 		return
 	_age += delta
-	var blending := _walk_progress != float(walk)
+	var blending := _walk_progress != float(walk) or (walk and _run_progress != float(running))
+	_run_progress = move_toward(_run_progress,float(running),delta/.18) if walk else float(running)
 	_walk_progress = move_toward(_walk_progress, float(walk), delta / WALK_BLEND_SECONDS) if figure.traveler else float(walk)
 	if _walk_progress > 0.0:
-		var rate := 15.5
+		var rate := lerpf(10.65,16.8,_run_progress)
 		if figure.traveler:
-			rate = TAU * 1.75 if preview else WALK_RATE / figure.body.scale.z
+			rate = lerpf(WALK_RATE,RUN_RATE,_run_progress) / figure.body.scale.z
 		_stride = fmod(_stride + delta * rate * _walk_progress, TAU)
 	var changing := (down>0. and down<1.) or _hit != 0.0 or _gesture_time>0.0 or prayer_pose > 0. or cast_weight>0.
 	if walk or work_motion or prayer_pose>0 or cast_weight>0:
@@ -371,7 +385,7 @@ func _pose() -> void:
 	figure.rotation.y = facing * PI / 4 + preview_yaw
 	var time := (_age + phase) * (1.35 if preview and not figure.traveler else 1.0)
 	if figure.traveler: figure.body.rotation.x = 0.
-	figure.pose(_stride, walk, 0. if down>0. else time, _hit*(1.-down), _walk_progress)
+	figure.pose(_stride, walk, 0. if down>0. else time, _hit*(1.-down), _walk_progress, _run_progress)
 	if down>0. and figure.traveler:
 		_on_back()
 	elif work_motion:

@@ -19,7 +19,7 @@ func traveler() -> Data:
 
 func route_cases(p:Data) -> void:
 	check(Routes.ROUTES.size()==20,"Twenty staged chains alongside three local errands and the tutorial")
-	for label in Icons.MARKS.keys()+Icons.CELLS.keys()+Icons.COMMANDS:
+	for label in Icons.ICONS.keys()+Icons.CELLS.keys()+Icons.S.SUBJECTS.keys()+["growth"]:
 		var icon:=Icons.icon(label)
 		check(icon!=null and icon.get_width()>=64 and Icons.icon(label)==icon,"Icon "+label)
 	for key in Store.STOCK:

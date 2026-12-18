@@ -37,24 +37,25 @@ static var frames := {}
 # Shared surfaces for the field, menus and the battle dock. These are drawn
 # at the output resolution so the one-pixel outlines survive display changes.
 const FINISHES = {
+	"spell":["245cb2","f8d889",6], "technique":["ad303e","f8d889",6],
 	"honey":["ffdb91","cb7e39",8], "honey_hover":["ffe9a5","fff0bb",8], "honey_down":["f1ab5a","c17736",8],
 	"ocean":["2c585c","dea65e",8], "ocean_hover":["3c7775","ffdd99",8], "ocean_down":["1b414b","cca363",8],
-	"indigo":["3a2936","edc47b",10],
-	"azure":["4f3540","edc47b",9],
+	"indigo":["222c40","e5b972",10],
+	"azure":["28384a","dfb270",9],
 	"ivory":["f3d49a","bd864c",5],
 	"paper":["fff0ca","c39454",7],
-	"key":["704037","bf8759",6],
-	"sky":["35726a","8de5cf",6],
-	"amber":["985021","ffd388",6],
+	"key":["3e5164","ac9067",6],
+	"sky":["197275","9ee5cb",6],
+	"amber":["984723","ffc77c",6],
 	"ruby":["702e24","ce8854",5],
 	"jade":["285954","d6b77c",5],
-	"inset":["30212e","906052",5],
-	"slot":["483038","996450",5],
-	"rim":["352633fa","d3a771",8],
-	"glass":["603d26","ab7a49",5],
-	"well":["301d15","815735",4],
-	"gold":["24605c","ffd388",6],
-	"pearl":["684034","e7b068",6]
+	"inset":["152130","937655",5],
+	"slot":["2d3a4b","967751",5],
+	"rim":["202b3bfa","d3a771",8],
+	"glass":["32445b","b99358",5],
+	"well":["162137","987445",5],
+	"gold":["14555a","ffd388",6],
+	"pearl":["324459","dfa95f",6]
 }
 const DISPLAY_FACE = preload("res://assets/fonts/BreeSerif.ttf")
 
@@ -87,7 +88,12 @@ static func bevel(key: String) -> StyleBoxTexture:
 			var q := (Vector2(x,y)-Vector2(15.5,15.5)).abs()-Vector2.ONE*(16.-radius)
 			var inset := radius-q.max(Vector2.ZERO).length()-minf(0.,maxf(q.x,q.y))
 			var t := float(y)/31.
-			var c := fill.lightened((.055 if outer else .17)*(1.-t)).darkened((.06 if outer else .22)*t)
+			var c := fill.lightened((.075 if outer else .18)*(1.-t)).darkened((.11 if outer else .24)*t)
+			if key=="gold":
+				c=Color("298283").lerp(Color("10363e"),t)
+			if key in ["slot","inset","well"]:
+				c=fill.darkened(.25*(1.-t)).lightened(.07*t)
+			if key=="ruby": c=Color("bd5142").lerp(Color("661e29"),t)
 			if key.begins_with("honey") or key.begins_with("ocean"):
 				var sun:=key.begins_with("honey")
 				c=fill.lightened(.22*(1.-t)).darkened((.04 if sun else .18)*t)
@@ -95,9 +101,9 @@ static func bevel(key: String) -> StyleBoxTexture:
 				if y>27: c=c.darkened(.15)
 			if key=="paper": c=Color("fff3d2").lerp(Color("edcc95"),t)
 			elif not outer and y<12: c=c.lightened(.09*(1.-y/12.))
-			if inset < 1.: c = Color("532833")
+			if inset < 1.: c = Color("462637") if key=="paper" else Color("100f1e")
 			elif inset < 2.: c = edge.lightened(.42*(1.-t)).darkened(.16*t)
-			elif outer and inset < 3.: c = edge.darkened(.34)
+			elif outer and inset < 3.: c = edge.darkened(.23+.22*t)
 			elif inset < 4. and outer: c = c.lightened(.18)
 			elif y < 5: c = c.lightened(.13)
 			c.a *= clampf(inset+.45,0.,1.)
@@ -112,7 +118,7 @@ static func bevel(key: String) -> StyleBoxTexture:
 
 static func plate(parent: Node, r: Rect2, key: String) -> Panel:
 	var tile := Panel.new()
-	tile.add_theme_stylebox_override("panel", bevel(key) if key in ["indigo","azure","paper","rim"] else frame(key))
+	tile.add_theme_stylebox_override("panel", bevel(key) if key in ["indigo","azure","paper","rim","inset","slot","jade"] else frame(key))
 	place(parent, tile, r)
 	if key in ["azure","indigo","paper","rim"]:
 		tile.draw.connect(_binding.bind(tile,key=="paper"))
@@ -123,6 +129,12 @@ static func _binding(tile: Panel, paper: bool) -> void:
 	var w:=tile.size.x
 	var h:=tile.size.y
 	if w<44 or h<18: return
+	if not paper and h>80:
+		# Draw just outside the lip so shadows also work for draggable panels.
+		for i in range(7,0,-1):
+			var outside:=Rect2(Vector2(0,i*.48),tile.size).grow(i*.65)
+			var shade:=box(Color.TRANSPARENT,Color(.025,.03,.065,.023+.08*(1.-i/7.)),10+i,1)
+			tile.draw_style_box(shade,outside)
 	var trim:=Color("8f582777") if paper else Color("ffe1a957")
 	tile.draw_line(Vector2(7,2),Vector2(w-7,2),trim,1.)
 	tile.draw_line(Vector2(6,h-2),Vector2(w-6,h-2),Color("26130780"),1.)
@@ -185,7 +197,16 @@ static func emblem(recipe: String) -> Texture2D:
 	if not glyph_cache.has(recipe): glyph_cache[recipe] = Emblems.paint(recipe)
 	return glyph_cache[recipe]
 
+const Paint = preload("res://scripts/painted.gd")
+const SUBJECTS = {
+	"bag":"backpack","satchel":"backpack","work":"forge","map":"map","book":"paw","herb":"apple",
+	"strike":"sword","guard":"shield","magic":"flame","skills":"fist","skill":"fist",
+	"flee":"sprint","egg":"egg","money":"pouch","wisdom":"gem","luck":"clover",
+	"charm":"heart","health":"heal","sun":"sun","moon":"moon","dove":"dove",
+	"stone":"stone","capsule_2":"capsule_2","capsule_3":"capsule_3","paw":"paw"
+}
 static func texture(key: String) -> Texture2D:
+	if key in SUBJECTS: return Paint.icon(SUBJECTS[key])
 	if key in GLYPHS: return emblem(GLYPHS[key])
 	return load("res://assets/%s.png" % key)
 
@@ -226,12 +247,28 @@ static func icon(parent: Node, r: Rect2, key: String, tip: String, callback: Cal
 	b.tooltip_text = tip
 	return b
 
+static func _title_trim(top: Panel, title: Label) -> void:
+	var center:=top.size.x*.5
+	var measured:=title.get_theme_font("font").get_string_size(title.text,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x
+	var start:=ceilf(measured*.5)+11.
+	if center-start<38: return
+	for direction in [-1.,1.]:
+		var x: float=center+direction*start
+		top.draw_line(Vector2(x,11),Vector2(center+direction*(center-28.),11),Color("f8db9373"),1.,true)
+		var diamond:=PackedVector2Array([Vector2(x-3,11),Vector2(x,8),Vector2(x+3,11),Vector2(x,14)])
+		top.draw_colored_polygon(diamond,GOLD)
+		top.draw_circle(Vector2(x,10.5),1.,CREAM)
+
 static func titlebar(parent: Control, title: String, close: Callable, drag: bool = true) -> Label:
 	var top := plate(parent, Rect2(3, 3, parent.size.x - 6, 22), "key")
 	top.add_theme_stylebox_override("panel",bevel("gold"))
-	var caption := label(top, Rect2(5, 0, top.size.x - 27, 22), title, 14, CREAM, true, true)
+	var caption := label(top, Rect2(24, 0, top.size.x - 48, 22), title, 14, CREAM, true, true)
+	caption.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	if title!="": top.draw.connect(_title_trim.bind(top,caption))
 	var x := button(top, Rect2(top.size.x - 23, 1, 21, 20), "×", close, true)
 	x.add_theme_stylebox_override("normal", bevel("ruby"))
+	x.add_theme_font_size_override("font_size",16)
+	x.accessibility_name="Close"
 	if drag:
 		top.mouse_default_cursor_shape = Control.CURSOR_MOVE
 		top.gui_input.connect(func(e):

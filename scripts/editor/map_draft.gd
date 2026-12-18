@@ -5,7 +5,7 @@ const Areas = preload("res://scripts/areas.gd")
 const GROUPS = {
 	"Nature": ["oak","cherry","pine","bush","flowers","stones","apple","old_oak","fir","sakura","crown","elm","azalea","hedge","daisy"],
 	"Village": ["cottage","inn","forge","hall","fruit","wares","stores","sign","fountain","fence","cedar_lantern","bridge","cow","sheep"],
-	"Town": ["rose","leaf","moss","acorn","council","deli","healer","stall","butcher","farm","tailor","tavern","carpenter","armorer","fish","willow","smith"],
+	"Town": ["rose","leaf","moss","acorn","council","deli","healer","store","butcher","farm","tailor","tavern","carpenter","armorer","fish","willow","smith"],
 	"Indoors": ["table","chair","plant","books","desk","lamp","closed","open","stairs"]
 }
 const WIDTHS = {

@@ -216,7 +216,7 @@ var minutes := 8*60
 var preferences := {
 	"Party":true,"Trade":true,"PvP":true,"mask":true,"names":true,"objective":true,
 	"Local chat":true,"Whisper chat":true,"Party chat":true,"Guild chat":true,"System chat":true,"Global chat":true,"Market chat":true,
-	"pet_bar":false
+	"pet_bar":false,"run":true
 }
 var bindings := [["","","","","","","",""],["","","","","","","",""]]
 var friends := []
@@ -753,6 +753,7 @@ func objective() -> String:
 			var link := Areas.link_to(self,Areas.objective(self))
 			return "Travel to " + Areas.TITLES[link[1]]
 		if area in Areas.ROOM_PARENTS: return "Step outside into " + Areas.TITLES[Areas.ROOM_PARENTS[area]]
+		if area in Areas.Grasslands.RETURN: return "Return to Gion"
 		return {"town":"Step outside into Gion", "dungeon":"Climb back to Town Center",
 			"gion":"Explore Gion", "village":"Explore Bluebird Village"}[area]
 	if egg:

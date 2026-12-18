@@ -1,6 +1,8 @@
 extends Control
 const Areas = preload("res://scripts/areas.gd")
 const WorkSite = preload("res://scripts/work_site.gd")
+const Scenery = preload("res://scripts/props.gd")
+const Landmark = preload("res://scripts/grassland_landmark.gd")
 const PAVING = preload("res://assets/vale/stonework.webp")
 const GRASS = preload("res://assets/vale/surfaces.png")
 signal selected(key: String)
@@ -10,6 +12,7 @@ var scale_factor: float
 var origin: Vector2
 var overview := false
 var dungeon_rows := {}
+var landmarks := {}
 
 func _show_pin(key: String) -> bool:
 	# The dungeon's numbered healer is a milestone in its own legend.
@@ -20,9 +23,11 @@ func _show_pin(key: String) -> bool:
 func _draw() -> void:
 	if not is_instance_valid(world): return
 	var area: Areas = world.area
-	draw_rect(Rect2(Vector2.ZERO,size),Color("#241810"))
+	draw_rect(Rect2(Vector2.ZERO,size),Color("#142236"))
+	landmarks.clear()
 	var bounds := Rect2(area.floor_outline[0],Vector2.ZERO)
 	for p in area.floor_outline: bounds = bounds.expand(p)
+	if area.id in Areas.Grasslands.HOME: bounds=Rect2(Vector2.ZERO,area.bounds)
 	scale_factor = minf((size.x-16)/bounds.size.x,(size.y-16)/bounds.size.y)
 	origin = (size-bounds.size*scale_factor)*0.5-bounds.position*scale_factor
 	var poly := PackedVector2Array()
@@ -31,6 +36,20 @@ func _draw() -> void:
 	for point in area.floor_outline:
 		poly.append(origin+point*scale_factor)
 		uv.append(tile+(point-bounds.position)/bounds.size*.49)
+	# The walkable edge stops short of the shoreline. Paint the bank
+	# underneath it so the space between land and water stays continuous.
+	if area.id in Areas.Grasslands.HOME:
+		var bank:=PackedVector2Array()
+		var coast:=Areas.Grasslands.vertices(Areas.Grasslands.SHORE[area.id])
+		if area.id=="north":
+			bank.append(origin+Vector2(24,72)*Areas.Grasslands.UNIT*scale_factor)
+			bank.append(origin+Vector2(797,72)*Areas.Grasslands.UNIT*scale_factor)
+			bank.append(origin+coast[1]*scale_factor)
+		else:
+			bank.append(origin+Vector2(508,403)*Areas.Grasslands.UNIT*scale_factor)
+			bank.append(origin+Vector2(525,457)*Areas.Grasslands.UNIT*scale_factor)
+		for point in coast.slice(2): bank.append(origin+point*scale_factor)
+		draw_colored_polygon(bank,Color("afa86a"))
 	var border := poly + PackedVector2Array([poly[0]])
 	draw_polyline(border,Color("#564032"),3.5,true)
 	draw_colored_polygon(poly,Color("69974a" if area.id=="gion" else {"meadow":"48634b","hall":"885739","dungeon":"635982"}[area.style]))
@@ -43,6 +62,8 @@ func _draw() -> void:
 		draw_rect(Rect2(origin+Areas.POND.position*scale_factor,Areas.POND.size*scale_factor),Color("#4fbed7"))
 	if area.id=="gion":
 		_gion()
+	elif area.id in Areas.Grasslands.HOME:
+		_grassland(area)
 	else:
 		for rect in area.blocks:
 			if rect.size.x>60 or area.id in Areas.CustomMaps.exits: draw_rect(Rect2(origin+rect.position*scale_factor,rect.size*scale_factor),Color("#382b3d98"))
@@ -68,7 +89,9 @@ func _draw() -> void:
 				var pin := str(point.number)
 				draw_string(font,at+Vector2(-7,3.2),pin,HORIZONTAL_ALIGNMENT_CENTER,14,9,Color("#28222b"))
 			continue
+		var illustrated: bool=overview and key in Landmark.REGIONS and area.id in Areas.Grasslands.HOME
 		var color := Color("#83e8ec")
+		if area.id in Areas.Grasslands.HOME and point.kind=="site": color=Color("eec48b")
 		if point.kind=="door": color=Color("#9de19a") if Areas.can_travel(world.profile,key) else Color("#eb7867")
 		if point.kind=="chest":
 			if key in world.profile.claimed: continue
@@ -77,14 +100,19 @@ func _draw() -> void:
 			draw_arc(at,6.5,0,TAU,20,Color("#593618"),3.5,true)
 			draw_arc(at,6.5,0,TAU,20,S_GOLD,1.65,true)
 		var radius := 4.0 if overview else 2.4
-		draw_circle(at,radius+1,Color("#39241a"),true,-1,true)
-		draw_circle(at,radius,color,true,-1,true)
+		if not illustrated:
+			draw_circle(at,radius+1,Color("#39241a"),true,-1,true)
+			draw_circle(at,radius,color,true,-1,true)
 		if overview and (area.id!="gion" or key.begins_with("portal_")):
 			var title: String = point.title.split(" · ")[0]
 			if point.kind=="door" and not Areas.can_travel(world.profile,key): title+=" (locked)"
 			var width := get_theme_default_font().get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,11).x
 			var above: bool = at.y >= size.y-22 or (area.id == "village" and key in area.thresholds)
 			var offset := Vector2(clampf(at.x-width/2,1,size.x-width),at.y-9 if above else at.y+16)
+			if area.id in Areas.Grasslands.HOME:
+				var caption:=Rect2(offset-Vector2(4,11),Vector2(width+8,15))
+				draw_style_box(preload("res://scripts/skin.gd").box(Color("132338db"),Color("fcd78080"),4),caption)
+				landmarks[key]=caption.merge(Rect2(at-Vector2(12,22 if illustrated else 7),Vector2(24,27 if illustrated else 14)))
 			draw_string_outline(get_theme_default_font(),offset,title,HORIZONTAL_ALIGNMENT_LEFT,-1,11,3,Color("#301c13"))
 			draw_string(get_theme_default_font(),offset,title,HORIZONTAL_ALIGNMENT_LEFT,-1,11,Color.WHITE)
 	var hero: Vector2 = origin + world.hero.position*scale_factor
@@ -105,6 +133,62 @@ func _dungeon_pin(at: Vector2, key: String, goal: bool) -> void:
 	draw_circle(at,8.5,Color("#938272" if opened else "#fff2d5"),true,-1,true)
 	var number := "✓" if opened else "2" if chest else "1"
 	draw_string(get_theme_default_font(),at+Vector2(-9,4),number,HORIZONTAL_ALIGNMENT_CENTER,18,12,Color("#382316"))
+
+func _grassland(area: Areas) -> void:
+	var k:=Areas.Grasslands.UNIT*scale_factor
+	var water:=PackedVector2Array()
+	for p in Areas.Grasslands.vertices(Areas.Grasslands.SHORE[area.id]):
+		water.append(origin+p*scale_factor)
+	draw_colored_polygon(water,Color("408d9c"))
+	draw_polyline(water,Color("91d9bf"),1.,true)
+	if area.id=="south":
+		for field in Areas.Grasslands.FLOWERS:
+			var patch:=Rect2(origin+field.position*k,field.size*k)
+			for i in (104 if overview else 8):
+				var p:=patch.get_center()+Vector2(sin(i*2.4),cos(i*2.4))*patch.size*.52*sqrt((i+1.)/(104. if overview else 8.))
+				draw_circle(p,maxf(1.,k*(6.+3.*cos(i))),Color("e8d2573b"))
+				if overview: draw_circle(p,1.,Color("fff77894"))
+		for field in Areas.Grasslands.FARMS:
+			var garden:=Rect2(origin+field.position*k,field.size*k)
+			draw_rect(garden,Color("a27042"))
+			for row in range(4,roundi(garden.size.y),4):
+				draw_line(garden.position+Vector2(1,row),garden.position+Vector2(garden.size.x-1,row),Color("d8c97e"),2.)
+	var trails: Array[PackedVector2Array]=[]
+	var widths:=PackedFloat32Array()
+	for road in Areas.Grasslands.ROADS[area.id]:
+		var route:=PackedVector2Array()
+		for v in Areas.Grasslands.vertices(road,1):
+			route.append(origin+v.clamp(Vector2.ZERO,area.bounds)*scale_factor)
+		var width:=maxf(1,road[0]*1.8*k)
+		if overview: draw_polyline(route,Color("8b6348"),width+1.5,true)
+		trails.append(route)
+		widths.append(width)
+	for i in trails.size():
+		draw_polyline(trails[i],Color("e8bd83"),widths[i],true)
+		if overview:
+			for end in [trails[i][0],trails[i][-1]]:
+				draw_circle(end,widths[i]*.5,Color("e8bd83"),true,-1,true)
+	for prop in area.scenery:
+		var pos:Vector2=origin+prop.pos*scale_factor
+		if prop.kind in Areas.Grasslands.TREES or prop.kind=="sakura":
+			if overview:
+				_draw_prop(prop.kind,pos,prop.width*scale_factor*1.04)
+			else: draw_circle(pos,1.4,Color("416435"))
+		elif overview and prop.kind in ["wares","fruit","farm"]:
+			_draw_prop(prop.kind,pos,22.)
+		elif overview and prop.has("monument"):
+			var rect: Rect2=Landmark.REGIONS[prop.kind]
+			var w:=15. if prop.kind=="harvest" else 28.
+			var h:=w*rect.size.y/rect.size.x
+			draw_texture_rect_region(Landmark.ART,Rect2(pos-Vector2(w*.5,h-3),Vector2(w,h)),rect)
+
+func _draw_prop(key: String, at: Vector2, width: float) -> void:
+	var cell: Array=Scenery.RECT[key]
+	if not Scenery.sheets.has(cell[0]): return
+	var sprite:=Rect2(cell[1],cell[2],cell[3],cell[4])
+	var extent:=sprite.size*width/sprite.size.x
+	var box:=Rect2(at-extent*Vector2(.5,.68),extent)
+	draw_texture_rect_region(Scenery.sheets[cell[0]],box,sprite)
 
 func _dungeon_key(goal: String) -> void:
 	var font := get_theme_default_font()
@@ -165,6 +249,8 @@ func _work_at(pos: Vector2) -> String:
 	return ""
 
 func _get_tooltip(at: Vector2) -> String:
+	for id in landmarks:
+		if landmarks[id].has_point(at): return "Walk to "+world.area.points[id].title
 	for id in dungeon_rows:
 		if dungeon_rows[id].has_point(at): return "Walk to "+world.area.points[id].title
 	var key := _work_at(at)
@@ -172,6 +258,11 @@ func _get_tooltip(at: Vector2) -> String:
 
 func _gui_input(event: InputEvent) -> void:
 	if not event is InputEventMouseButton or not event.pressed or event.button_index!=MOUSE_BUTTON_LEFT: return
+	for id in landmarks:
+		if landmarks[id].has_point(event.position):
+			accept_event()
+			selected.emit(id)
+			return
 	for id in dungeon_rows:
 		if dungeon_rows[id].has_point(event.position):
 			accept_event()
@@ -201,8 +292,8 @@ func _gui_input(event: InputEvent) -> void:
 	if not key.is_empty():
 		accept_event()
 		selected.emit(key)
-	elif world.area.id == "gion" and scale_factor > 0:
+	elif (world.area.id == "gion" or world.area.id in Areas.Grasslands.HOME) and scale_factor > 0:
 		var destination: Vector2 = (event.position-origin)/scale_factor
-		if world.area.wild_at(destination):
+		if world.area.wild_at(destination) or (world.area.id in Areas.Grasslands.HOME and world.area.walkable(destination)):
 			accept_event()
 			grass_selected.emit(destination)

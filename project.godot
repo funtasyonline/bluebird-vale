@@ -32,6 +32,7 @@ dungeon_percent=100
 
 [gui]
 
+theme/custom="res://assets/vale/valley.tres"
 timers/tooltip_delay_sec=0.68
 
 [loot]

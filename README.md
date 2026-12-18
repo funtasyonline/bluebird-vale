@@ -8,6 +8,8 @@ Sign in over the illustrated kingdom map, choose a server and select a traveler 
 
 **Jump straight into Gion** with [Play Gion.cmd](Play%20Gion.cmd) on Windows or open [Gion.tscn](scenes/Gion.tscn) in Godot 4.8 and press **F6**. This uses an isolated preview traveler. Press **Ctrl+N** to walk to a numbered pin or choose a destination from the map legend. [View all 25 landmarks](docs/funtasy/Gion-map.webp).
 
+**Visit the grasslands** from Gion. Take the northwest road at **#21** for [Northern Grassland](docs/funtasy/north-overview.png), or the south road at **#20** for [Southern Grassland](docs/funtasy/south-overview.png). Open the map and select the Earth Temple or Fire Temple to walk there. Follow the Gion sign in the southeast of the northern map or on the east edge of the southern map to return. Both areas are open for exploration without random encounters. Other regional roads and the Slime Maze remain closed.
+
 A playable, offline Godot 4.8 prototype. Create a traveler, answer the village head, hatch a companion and step into Gion.
 
 **Create maps, items and NPCs** with [Edit Content.cmd](Edit%20Content.cmd) or press **F6** on [ContentEditor.tscn](scenes/ContentEditor.tscn). Link maps with two-way portals, customize items and place characters who offer dialogue, quests and shops. Save each tab, then **Playtest** with a temporary traveler. [See the editor guide and screenshots](docs/content-editor.md).
@@ -88,7 +90,9 @@ Press **Ctrl+X** to browse class paths. The skill book covers all 23 classes. Ca
 
 **Test all skills** starts **Off** at server selection. The regular skill book lists learned techniques. To preview every class, switch testing **On**. This mode uses separate saves. New test travelers start in Gion with a pet and access to all 23 classes. Open **Ctrl+X** and select **Diviner → Mage** to try Fireball and Blizzard. Switch testing **Off** before choosing SnowWhite to play the regular tutorial and resume normal saves. [See how test saves work](docs/classes.md#testing-all-skills).
 
-Left-click to move or interact. Click the objective for directions. **I** opens Inventory and **P** opens the Pet List. Drag each window by its title bar and use **Esc** to dismiss the front window. With no windows open, **Esc** asks you to save and log out. **F2** hides the interface. Settings includes sound and music volume, chat mask and a Hotkeys editor.
+Left-click to move or interact. Click the objective for directions. **I** opens Inventory and **P** opens the Pet List. Drag each window by its title bar and use **Esc** to dismiss the front window. With no windows open, **Esc** asks you to save and log out. **F2** hides the interface. Choose **Settings → Movement** to switch between **Run** and **Walk**. Run keeps the original travel speed. Walk moves at 56% of that speed. Your traveler remembers the setting, and your companion changes gait with you.
+
+Settings includes a chat mask, a Hotkeys editor and separate sound and music controls. This build has sound effects and no background track assigned. To enable music, set `audio/vale/background_track` to the resource path of an imported track you have permission to use.
 
 | [Inventory and Pet List](docs/funtasy/field/inventory-roster.webp) | [Close view](docs/funtasy/field/close-view.webp) |
 | --- | --- |
@@ -161,6 +165,8 @@ Choose **Compact**, **Balanced** or **Large** for the interface. Field zoom adju
 
 Open the book at the top right, then choose the card or doll below it. Each defeated creature has separate chances to drop its card (1%) or doll (0.5%). You can adjust `loot/card_chance` and `loot/doll_chance` in `project.godot`. Creatures that flee or are captured do not roll these drops.
 
+Select a miniature in the [album](docs/funtasy/card-album.png) to open a full-size illustrated card. Select a figure on the shelf to see the doll in its display case. Use the arrows to browse or click outside the display to return to the collection.
+
 Right-click a copy in Inventory to file it permanently. The confirmation lets you cancel. To sell a spare, right-click a nearby traveler first, then choose **Trade** on the item. They have 30 seconds to buy it for 25 coins. Unclaimed items return to your bag.
 
 ## Try a group battle
@@ -199,4 +205,4 @@ Create two characters on one local profile to try pigeon mail. Right-click the p
 | **Newbie Dungeon** | **Pet battle** |
 | ![Recover the gear chests](docs/funtasy/dungeon.webp) | ![Confirm a weakened fox as the target](docs/funtasy/battle.webp) |
 | **Attribute points** | **Cards and dolls** |
-| ![Allocate three points after leveling up](docs/funtasy/milestone2/attributes.png) | ![Browse the doll album](docs/funtasy/album.webp) |
+| ![Open the graph in Attributes to allocate points](docs/funtasy/attributes.png) | ![Browse the doll cabinet](docs/funtasy/doll-shelf.png) |

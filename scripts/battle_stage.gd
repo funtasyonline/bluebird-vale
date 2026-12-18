@@ -143,6 +143,7 @@ func _spawn(key: String,model: String,point: Vector2,height: int,cap := 0,player
 	rings[key] = ring
 	var unit := Actor.new()
 	units.add_child(unit)
+	unit.running=true
 	unit.position=point
 	unit.phase=actors.size()*.37
 	unit.show_magic_orb=player!=null

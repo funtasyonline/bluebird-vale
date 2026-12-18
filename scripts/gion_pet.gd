@@ -88,7 +88,7 @@ static func _gesture(time:float, cycle:float, duration:float) -> float:
 	return sin(PI*u)*sin(PI*u)
 
 var _pulse:=0.
-func pose(stride:float,walking:bool,time:float,hit:float) -> void:
+func pose(stride:float,walking:bool,time:float,hit:float,run:=0.) -> void:
 	var wave:=sin(stride) if walking else 0.
 	var spring:=wave*wave
 	var idle:=sin(time*2.76)
@@ -96,11 +96,13 @@ func pose(stride:float,walking:bool,time:float,hit:float) -> void:
 	var force:=maxf(0.,hit)
 	var recoil:=maxf(0.,-hit)
 	var t:=absf(hit)
-	eyes.scale.y=.072 if fmod(time+.47,4.17)<.116 else 1.
+	var eyelid:=fposmod(time+.55,4.17)
+	eyes.scale.y=1.-.928*smoothstep(0.,.066,eyelid)*(1.-smoothstep(.12,.224,eyelid))
 	head.position=base+Vector3(0,.014*idle+.026*spring,0)
 	head.rotation=Vector3(.048*idle+.21*hit-.042,.05*drift,.032*wave)
-	body.position=Vector3(0,.047*spring,.18*hit)
-	body.rotation=Vector3(.088*hit,0,.042*wave)
+	body.position=Vector3(0,(.047+.042*run)*spring,.18*hit)
+	body.rotation=Vector3(.088*hit+run*(.08+.047*cos(stride)),0,.042*wave)
+	head.rotation.x-=.081*run
 	crest.position=mark
 	var still:=0. if walking else clampf(1.-t*8.,0.,1.)
 	var breath:=_gesture(time,4.1,1.35)*still
@@ -115,8 +117,13 @@ func pose(stride:float,walking:bool,time:float,hit:float) -> void:
 	for i in legs.size():
 		var leg:=legs[i]
 		var phase:=stride+PI*(i%2) if legs.size()==2 else stride+PI*((i%2+floori(i/2.0))%2)
+		if legs.size()==4 and run>0.:
+			# Gather front and back pairs into a canter. The outside hoof leads.
+			phase+=run*(.34-PI)*(i%2)
 		var lift:=maxf(0.,cos(phase)) if walking else 0.
-		var step:=sin(phase) if walking else 0.
+		# The legs point down the Y axis. A negative X rotation swings
+		# a lifted paw forward along the model's positive Z axis.
+		var step:=-sin(phase)*(1.+.43*run) if walking else 0.
 		leg.position=rests[i]
 		if legs.size()>4:
 			leg.rotation=Vector3(.163*step,(1 if i%2 else -1)*.238*step,.07*lift*(-1 if i%2 else 1))
@@ -129,7 +136,8 @@ func pose(stride:float,walking:bool,time:float,hit:float) -> void:
 			# airborne part of the step and the full attack/recoil arc.
 			var contact:=body.transform*(leg.transform*soles[i])
 			var high:=.108 if legs.size()>4 else .085
-			leg.position.y+=(high*lift-contact.y)*(1.-t)
+			var flight:=run*(.044*spring if legs.size()<=4 else 0.)
+			leg.position.y+=((high+run*.047)*lift+flight-contact.y)*(1.-t)/maxf(.85,body.transform.basis.y.y)
 	for i in flaps.size():
 		var side:=1 if i==0 else -1
 		flaps[i].rotation.z=side*(.084*idle+.154*wave+.14*hit)
@@ -139,7 +147,7 @@ func pose(stride:float,walking:bool,time:float,hit:float) -> void:
 			head.position.y=base.y+.012*idle
 			head.rotation.z+=.047*drift
 			head.rotation.x-=.072
-			tail.rotation.x=.084*idle+.134*spring+.18*hit
+			tail.rotation.x=.084*idle+.134*spring+.18*hit+run*(.24+.15*sin(stride-.58))
 			tail.rotation.y=.18*drift+.076*wave
 			crest.rotation.x=.114*idle+.17*wave
 			# Nose tests the breeze, then the bud responds.
@@ -148,12 +156,13 @@ func pose(stride:float,walking:bool,time:float,hit:float) -> void:
 			tail.rotation.z=.32*still*_gesture(time-.33,3.75,1.18)
 			flaps[1].rotation.z+=.20*sniff*sin(time*17.)
 		"metal_slug":
-			var stretch:=.064*wave+.022*idle
+			var stretch:=(.064+.059*run)*wave+.022*idle
 			body.scale=Vector3(1.-stretch*.43,1.-stretch*.6,1.+stretch)
 			body.position.y=.009*spring
+			body.rotation.x=.021*run*wave
 			head.position.z+=.063*wave
 			head.rotation.x=head.rotation.x*.46-.118
-			crest.rotation.x=-.036*idle+.056*wave-.079*force
+			crest.rotation.x=-.036*idle+.056*wave-.079*force+.04*run*sin(stride-.24)
 			for i in 2:
 				flaps[i].rotation.z=0.
 				flaps[i].rotation.x=.103*sin(time*2.52+i*1.24)+.24*force
@@ -175,7 +184,7 @@ func pose(stride:float,walking:bool,time:float,hit:float) -> void:
 		"fire_beetle":
 			# Elytra stay open. The actual flight wings lie between them.
 			for i in 2:
-				var spread:=.061*idle+.093*spring+.194*force
+				var spread:=.061*idle+.093*spring+.194*force+run*(.226+.106*sin(stride*2.))
 				flaps[i].rotation=Vector3(-.13*force,0.,spread*(1 if i==0 else -1))
 			head.rotation.x-=.31*force
 			crest.position.y+=.033*idle+.112*force
@@ -188,7 +197,7 @@ func pose(stride:float,walking:bool,time:float,hit:float) -> void:
 			var slump:=still*(_gesture(time,4.65,1.68)-.47*_gesture(time-1.48,4.65,.79))
 			var squash:=.027*idle+.112*wave-.124*t-.19*slump
 			body.scale=Vector3(1.-squash*.49,1.+squash,1.-squash*.42)
-			body.position.y+=maxf(0.,wave)*.182
+			body.position.y+=maxf(0.,wave)*(.182+.178*run)
 			head.position.y=base.y+.008*idle
 			head.rotation*=.46
 			head.rotation.x-=.043
@@ -199,7 +208,7 @@ func pose(stride:float,walking:bool,time:float,hit:float) -> void:
 			head.rotation.x+=.16*force-.05*spring-.163
 			crest.rotation.z=.091*drift+.21*wave
 			crest.rotation.x=-.051*idle-.16*spring-.36*force
-			tail.rotation.x=.219*idle
+			tail.rotation.x=.219*idle+.247*run*sin(stride-.8)
 			# Proud chin lift, with the pendant lagging behind.
 			var toss:=still*_gesture(time,5.3,1.9)
 			head.rotation.x-=.209*toss
@@ -211,7 +220,7 @@ func pose(stride:float,walking:bool,time:float,hit:float) -> void:
 		"dark_sheep":
 			crest.position+=Vector3(.022*drift,.028*idle+.042*force,0.)
 			crest.rotation.z=.041*drift+.055*wave
-			crest.rotation.x=.051*idle+.078*spring+.14*force
+			crest.rotation.x=.051*idle+.078*spring+.14*force+run*(.18+.125*sin(stride-.42))
 			head.rotation.x-=.065*idle+.098
 			# Watch over one shoulder as the fleece billows.
 			head.rotation.y-=.31*breath

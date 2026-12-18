@@ -1,6 +1,7 @@
 extends RefCounted
 ## The field, map and guide all use these world coordinates. Points are at the feet.
 const Gion = preload("res://scripts/gion.gd")
+const Grasslands = preload("res://scripts/grasslands.gd")
 const Rooms=preload("res://scripts/gion_rooms.gd")
 const CustomMaps = preload("res://scripts/custom_maps.gd")
 const CustomNPCs = preload("res://scripts/custom_npcs.gd")
@@ -68,6 +69,10 @@ const ORIGINAL_NPCS = {
 }
 static var NPCS := ORIGINAL_NPCS.duplicate()
 const LINKS = {
+	"gion_21":["gion","north",Grasslands.HOME.north],
+	"gion_20":["gion","south",Grasslands.HOME.south],
+	"north_gion":["north","gion",Vector2(10,30)*Gion.TILE],
+	"south_gion":["south","gion",Vector2(34,388)*Gion.TILE],
 	"stairs":["town","dungeon",Vector2(384,432)],
 	"up":["dungeon","town",Vector2(1284,456)],
 	"street":["town","gion",Gion.HOME],
@@ -118,6 +123,9 @@ var scenery: Array[Dictionary] = []
 var blocks: Array[Rect2] = []
 
 static func _static_init() -> void:
+	HOME.merge(Grasslands.HOME)
+	TITLES.north=Gion.PINS[20][2]
+	TITLES.south=Gion.PINS[19][2]
 	for room in Rooms.ROOMS:
 		ROOM_PARENTS[room] = "gion"
 		TITLES[room]="Orchard Cottage" if room=="orchard_cottage" else Gion.PINS[room.right(2).to_int()-1][2]
@@ -184,7 +192,7 @@ static func can_travel(p, via: String) -> bool:
 		return p.quest=="complete" and not link_to(p,via).is_empty()
 	if not LINKS.has(via) or LINKS[via][0] != p.area:
 		return false
-	if via in ["street","hall","center","bluebird"]:
+	if via in ["street","hall","center","bluebird"] or LINKS[via][1] in Grasslands.HOME or p.area in Grasslands.HOME:
 		return p.quest == "complete"
 	return via == "up" or p.quest != "new"
 
@@ -219,6 +227,7 @@ static func objective(p) -> String:
 		var next: String = p.Quests.target(p)
 		if next != "": return next
 		if p.area in CustomMaps.exits: return CustomMaps.exits[p.area]
+		if p.area in Grasslands.RETURN: return Grasslands.RETURN[p.area]
 		if p.area=="gion": return "ranger"
 		return "street" if p.area == "town" else "up" if p.area == "dungeon" else "trainer"
 	if p.area == "town":
@@ -243,6 +252,9 @@ func _init(area: String, include_custom := true):
 		"gion":
 			style = "meadow"
 			Gion.build(self)
+		"north","south":
+			style = "meadow"
+			Grasslands.build(self)
 		_:
 			if area in Rooms.ROOMS: Rooms.build(self)
 			elif area in VILLAGE_ROOMS:

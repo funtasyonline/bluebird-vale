@@ -302,8 +302,8 @@ func _status(f: Panel) -> void:
 		b.accessibility_name = STATUS_LABELS[i]
 		if i==3:
 			var front := profile.front_row()
-			S.tex(b,Rect2(4,3,24,25),S.emblem("gold shield" if front else "jade paw"))
-			S.tex(b,Rect2(20,18,19,19),S.emblem("jade paw" if front else "gold shield"))
+			S.tex(b,Rect2(4,3,24,25),S.Paint.icon("shield" if front else "paw"))
+			S.tex(b,Rect2(20,18,19,19),S.Paint.icon("paw" if front else "shield"))
 			b.tooltip_text = ("Front row" if front else "Back row")+" · Click to swap with pet\nFront hits harder and takes more physical damage."
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -317,18 +317,28 @@ func _status(f: Panel) -> void:
 		_skill_rows(body)
 		return
 	var summary := S.plate(f,Rect2(9,31,302,81),"inset")
-	S.label(summary,Rect2(13,5,272,26),profile.hero_name,19,S.GOLD,false,true).text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	S.label(summary,Rect2(13,31,274,20),profile.race+"   ·   "+profile.current_class(),14,S.CREAM)
-	S.label(summary,Rect2(13,51,157,23),"Level %d"%profile.level,14,S.GOLD,false,true)
+	var title := S.label(summary,Rect2(13,6,226,24),"",18,S.GOLD,false,true)
+	title.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	title.text=profile.hero_name
+	var path := S.label(summary,Rect2(13,30,226,20),profile.race+"   ·   "+profile.current_class(),13,S.CREAM)
+	path.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	S.label(summary,Rect2(13,52,98,21),"Level %d"%profile.level,13,S.GOLD,false,true)
+	S.bar(summary,Rect2(87,59,144,7),profile.xp,profile.xp_needed(),Color("4dd3b2"))
 	var pts := profile.unspent_points()
-	var raise := S.button(summary,Rect2(166,47,128,27),"Level Up   +%d"%pts,toggle.bind("level"),pts>0)
-	raise.tooltip_text = "Assign attribute points"
+	var raise := Art.keycap(summary,Rect2(249,21,40,40),"growth","Allocate attributes · %d available"%pts,toggle.bind("level"),"gold" if pts else "pearl")
+	raise.name="Allocate"
+	raise.accessibility_name="Level Up"
 	var values := profile.stats()
 	var extras := [["Next level",maxi(0,profile.xp_needed()-profile.xp)],["HP","%d / %d"%[profile.hp,profile.max_hp()]],
 		["MP","%d / %d"%[profile.mp,profile.max_mp()]],["Food","%d / 100"%profile.satiety],
 		["Damage",Combat.Physical.rating(profile)],["Defense",Combat.EnemyCombat.defense_rating(profile)]]
 	for i in 6:
 		var y := 6+i*28
+		if i%2==0:
+			var band := ColorRect.new()
+			band.color=Color("97552610")
+			band.mouse_filter=Control.MOUSE_FILTER_IGNORE
+			S.place(body,band,Rect2(1,y-1,275,26))
 		S.tex(body,Rect2(6,y,23,23),S.texture(ATTR_ICONS[i]))
 		S.label(body,Rect2(36,y,38,23),Data.ATTRIBUTES[i],13,S.INK,false,true)
 		S.label(body,Rect2(78,y,34,23),str(values[i]),14,S.INK)
@@ -719,35 +729,28 @@ func choose_pet(id: String) -> void:
 
 func item_icon(key: String) -> Texture2D:
 	var id := Data.base_id(key)
-	if id in Data.Buffs.ITEMS and Data.Buffs.ITEMS[id].has("pool"):
-		return S.texture("sun" if Data.Buffs.ITEMS[id].pool=="HP" else "moon")
 	if id in Data.ShopGear.ITEMS: return GearIcons.icon(id)
 	if id in Data.CustomItems.items: return Data.CustomItems.icon(Data.CustomItems.items[id].icon)
 	if Data.collectible(id): return preload("res://scripts/keepsakes.gd").icon(id)
-	if Data.Work.is_work_tool(id):
-		var tool := id.trim_prefix("Special ")
-		return S.emblem({"Pickaxe":"steel hammer rock","Fishing Pole":"sky fish loop","Woodcutting Axe":"steel axe","Scissors":"gold cut","Hoe":"earth hammer leaf","Hunting Knife":"steel blade","Herb Digger":"green leaf hammer"}.get(tool,"gold hammer"))
-	if id in LOOT_ICONS: return Catalog.icon(id)
-	if id in ["Rice","Wheat","Sorghum","Barley"]: return S.emblem("gold grain")
-	if id in ["Chicken","Mutton","Deer Meat"]: return S.emblem("orange roast")
-	# A restricted item still needs its own icon in the inventory.
+	var design:=Catalog.Goods.design(id)
+	if not design.is_empty(): return S.Paint.icon(design)
 	var visual: String = Data.gear_item(id,profile.job).get("visual","")
-	if visual in ["axe","blade"]:
-		return preload("res://scripts/skill_icons.gd").texture(visual+"_skill")
-	if visual in GEAR_ICONS: return GEAR_ICONS[visual]
-	if id in Data.CAPSULES: return Art.texture(id)
-	if id == "herb": return Catalog.icon("Apple")
-	if id == "egg": return S.texture(id)
-	var where := Data.Work.find_item(id)
-	if not where.is_empty():
-		var symbols := {"farming":"green leaf", "fishing":"sky fish","hunting":"earth roast","harvesting":"jade leaf","woodcutting":"earth timber","mining":"steel rock","metalworking":"steel hammer","weaving":"pink loop","gemcutting":"purple crystal"}
-		if where[0] in symbols: return S.emblem(symbols[where[0]])
-		match where[0]:
-			"cooking": return Art.texture("eat")
-			"apothecary": return S.emblem("red flask")
-			"brewing": return S.emblem("violet flask")
-			_: return Art.texture("work")
+	if visual in GEAR_ICONS: return Catalog.icon(visual)
 	return S.texture("bag")
+
+# Faint compass rose under the rotating equipment model.
+func _compass(sheet: Panel) -> void:
+	var center := sheet.size*Vector2(.5,.50)
+	var radius := sheet.size.y*.385
+	var gold:=Color("a16c2b35")
+	for r in [radius,radius-4.,radius*.57]:
+		sheet.draw_arc(center,r,0.,TAU,80,gold,1.,true)
+	for i in 16:
+		var dir:=Vector2.from_angle(i*TAU/16.)
+		var tip:=center+dir*radius*(1.09 if i%4==0 else .88 if i%2==0 else .68)
+		for side in [-1,1]:
+			var foot:=center+dir.rotated(side*PI/16.)*radius*.47
+			sheet.draw_colored_polygon(PackedVector2Array([center,foot,tip]),gold if side==1 else Color("fffce377"))
 
 func _inventory(f: Panel) -> void:
 	var w := f.size.x
@@ -758,6 +761,7 @@ func _inventory(f: Panel) -> void:
 	_balance = S.label(f,Rect2(w-79,2,50,22),"",12,S.GOLD)
 	_balance.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	var sheet := S.plate(f, Rect2(9,28,w-18,152+lifted), "paper")
+	sheet.draw.connect(_compass.bind(sheet))
 	var doll := Actor.new()
 	sheet.add_child(doll)
 	var height := (94 if profile.race == "Dwarf" else 110) + roundi(lifted*.74)
@@ -797,7 +801,8 @@ func _inventory(f: Panel) -> void:
 		var x := 7 + (i/3)*int(stats.size.x*.5)
 		var y := 4 + (i%3)*19
 		S.label(stats,Rect2(x,y,61,19),facts[i][0],12,S.INK)
-		S.label(stats,Rect2(x+59,y,67,19),str(facts[i][1]),12,S.INK,false,true)
+		var value:=S.label(stats,Rect2(x+57,y,stats.size.x*.5-66,19),str(facts[i][1]),12,S.INK,false,true)
+		value.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	stats.tooltip_text = "%s  ·  Lv. %d %s\nSTR %d   DEX %d   INT %d\nCHA %d   LUK %d   CON %d" % ([profile.hero_name,profile.level,profile.current_class()] + attrs)
 	_bag_view = ScrollContainer.new()
 	_bag_view.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -843,7 +848,7 @@ func _equipment_grid(sheet: Panel) -> void:
 		var b := S.button(sheet,Rect2(pos,Vector2.ONE*(side-1)),"",select_item.bind(id,true),false,ItemSlot.new())
 		b.add_theme_stylebox_override("normal",S.frame("slot"))
 		b.add_theme_stylebox_override("disabled",S.frame("slot"))
-		var art := S.tex(b,Rect2(Vector2(3,3),Vector2.ONE*(side-7)),item_icon(id) if equipped else GEAR_ICONS[SLOT_ART[slot]])
+		var art := S.tex(b,Rect2(Vector2(3,3),Vector2.ONE*(side-7)),item_icon(id) if equipped else Catalog.icon(SLOT_ART[slot]))
 		if not equipped:
 			art.modulate = Color(.85,.88,.94,.70)
 			art.material = preload("res://assets/vale/empty_gear.tres")
