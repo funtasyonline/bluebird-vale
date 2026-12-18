@@ -50,7 +50,8 @@ static func keycap(parent: Node,r: Rect2,icon: String,tip: String,callback: Call
 	b.tooltip_text = tip
 	b.accessibility_name = tip.get_slice("\n",0)
 	if icon!="":
-		var tile:=S.tex(b,Rect2(Vector2(2,2),r.size-Vector2(4,4)),texture(icon))
+		var inset := 4. if icon=="book" else 2.
+		var tile:=S.tex(b,Rect2(Vector2.ZERO,r.size).grow(-inset),texture(icon))
 		tile.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	return b
 

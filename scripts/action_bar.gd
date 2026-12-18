@@ -17,6 +17,12 @@ var tabs: Array[Button] = []
 var battle := false
 var locked := false
 var _dragging_skill := false
+var _activating := -1
+var _aim_action := ""
+var _pressed_slot := -1
+var _halo: Panel
+var _pulse: Tween
+var _tab_mark := ColorRect.new()
 
 func build(p: Data,in_battle := false) -> void:
 	profile = p
@@ -38,7 +44,49 @@ func build(p: Data,in_battle := false) -> void:
 		slots.append(b)
 	for i in 2:
 		tabs.append(Art.keycap(self,Rect2(315+i*26,-26,25,24),["traveler_face","paw"][i],["Traveler skills","Pet skills"][i],switch.bind(i)))
+	_tab_mark.color = Color("ffdd78")
+	_tab_mark.mouse_filter = MOUSE_FILTER_IGNORE
+	_tab_mark.size = Vector2(13,2)
+	if battle:
+		var edge := StyleBoxFlat.new()
+		edge.draw_center = false
+		edge.set_border_width_all(2)
+		edge.border_color = Color("fffba1")
+		edge.set_corner_radius_all(6)
+		edge.shadow_color = Color("ffbc12ec")
+		edge.shadow_size = 6
+		_halo = Panel.new()
+		_halo.add_theme_stylebox_override("panel",edge)
+		_halo.mouse_filter = MOUSE_FILTER_IGNORE
+		backing.add_child(_halo)
 	refresh()
+
+# Keep the highlight on the actual slot pressed, even with duplicate shortcuts.
+# Menu selections can use the first matching shortcut on the visible bar.
+func aim(command: String) -> void:
+	_aim_action = command
+	_pressed_slot = _activating
+	_place_halo()
+
+func _place_halo() -> void:
+	if not battle: return
+	var bindings: Array = profile.bindings[bar]
+	var index := bindings.find(_aim_action) if _aim_action != "" else -1
+	if index >= 0 and _pressed_slot >= 0 and bindings[_pressed_slot] == _aim_action:
+		index = _pressed_slot
+	_halo.visible = index >= 0
+	if not _halo.visible:
+		if _pulse: _pulse.kill()
+		_pulse = null
+		return
+	var bounds := slots[index].get_rect()
+	_halo.position = bounds.position
+	_halo.size = bounds.size
+	if not _pulse:
+		_halo.modulate.a = 1.
+		_pulse = _halo.create_tween().set_loops().set_trans(Tween.TRANS_SINE)
+		_pulse.tween_property(_halo,"modulate:a",.65,.42)
+		_pulse.tween_property(_halo,"modulate:a",1.,.42)
 
 func _accept_skill(_position: Vector2, data: Variant) -> bool:
 	return data is SkillDrag and data.profile == profile and bar == data.bar and not locked \
@@ -73,9 +121,11 @@ func _face(b: Button, id: String) -> void:
 		b.add_theme_stylebox_override("pressed",Art.face("well"))
 
 func refresh() -> void:
-	for i in 2:
-		tabs[i].add_theme_stylebox_override("normal",Art.face("sky") if i==bar else Art.face("rim"))
-		tabs[i].self_modulate = Color.WHITE if i==bar else Color("#cbccd8")
+	if _tab_mark.get_parent() != tabs[bar]:
+		if _tab_mark.get_parent(): _tab_mark.get_parent().remove_child(_tab_mark)
+		tabs[bar].add_child(_tab_mark)
+		_tab_mark.position = Vector2(6,21)
+	_place_halo()
 	for i in 8:
 		var b := slots[i]
 		for child in b.get_children():
@@ -148,7 +198,9 @@ func activate(index: int) -> void:
 		notice.emit("%s is only available outside battle." % Data.Skills.get_skill(command.substr(5)).name)
 		return
 	if not command.is_empty():
+		_activating = index
 		chosen.emit(command)
+		_activating = -1
 
 func assign(id: String, index: int) -> void:
 	# Preserve the pre-battle checkpoint until the player returns to the field.

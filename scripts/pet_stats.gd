@@ -70,7 +70,7 @@ const SPECIES = {
 		"name":"Fire Crab","element":"Fire",
 		"base":HATCH_STATS, "growth":"CON", "secondary":"STR", "moves":["Pincer Snap","Magma Surge"]},
 	"mud_eagle":{"description":"It watches for movement from a high perch before diving feet first.","color":"704637",
-		"name":"Mud Eagle","element":"Earth",
+		"name":"Earth Vulture","element":"Earth",
 		"base":HATCH_STATS, "growth":"LUK", "secondary":"DEX", "moves":["Talon Dive","Dust Squall"]},
 }
 const ADVANTAGE = {"Water":"Fire","Fire":"Metal","Metal":"Wood","Wood":"Earth","Earth":"Water","Light":"Dark","Dark":"Light"}

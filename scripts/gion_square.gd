@@ -49,12 +49,10 @@ static func glaze(item:CanvasItem,amount:float) -> void:
 
 func _ready() -> void:
 	var marble := Sprite2D.new()
-	marble.texture = preload("res://assets/gion/spring_maze.png")
-	marble.region_enabled = true
-	marble.region_rect = Rect2(928,36,828,794)
+	marble.texture = preload("res://assets/gion/fountain.png")
 	marble.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	marble.scale = Vector2.ONE * .25
-	marble.position = Vector2(-1,-99)
+	marble.scale = Vector2.ONE * .155
+	marble.position = Vector2(0,-80.7)
 	var water := ShaderMaterial.new()
 	water.shader = preload("res://assets/gion/spring.gdshader")
 	marble.material = water
@@ -76,11 +74,41 @@ func _draw() -> void:
 	draw_set_transform(CENTER,0,FORESHORTEN)
 	for i in 6: draw_circle(Vector2(4,2),112-i*3,Color("38281c16"))
 
+func _jets() -> void:
+	# Five jets fan out from the lotus. The stream, moving highlights and
+	# falling beads share a ballistic path, with spray above the crest.
+	var source := Vector2(0,-142)
+	for i in range(-2,3):
+		var end := Vector2(i*15.+(4. if i==0 else 0.),-135.+(2-absi(i))*2.5)
+		var rise := 53.-absf(i)*10.+sin(seconds*3.+i)*2.8
+		var path := PackedVector2Array()
+		for j in 25:
+			var t := j/24.
+			path.append(source.lerp(end,t)-Vector2(0,rise*4.*t*(1.-t)))
+		spray.draw_polyline(path,Color("42c9e09a"),4.7,true)
+		spray.draw_polyline(path,Color("a5f7ffce"),2.6,true)
+		for j in 9:
+			var t := fposmod(seconds*(1.25+.08*absi(i))+i*.34+j*.19,1.)
+			var arc := 4.*t*(1.-t)
+			var spread := Vector2(sin(j*3.7+i)*4.5,-(j%3)*4.)
+			var point := source.lerp(end,t)+(spread-Vector2(0,rise))*arc
+			spray.draw_circle(point,.93+.35*cos(float(j)),Color(1,1,1,.91),true,-1,true)
+			# Light catches short sections of the stream as the jet turns.
+			var idx := floori(t*24.)
+			spray.draw_line(path[idx],path[idx+1],Color(1.,1.,1.,.93),1.35,true)
+			var foam := Vector2(cos(j*4.5)*t*6.,-sin(PI*t)*(3.+j*.5))
+			spray.draw_circle(end+foam,1.1,Color(.85,1.,1.,1.-t),true,-1,true)
+		var phase := fposmod(seconds*1.8+i*.26,1.)
+		spray.draw_set_transform(end,0.,FORESHORTEN)
+		spray.draw_arc(Vector2.ZERO,2.+phase*7.,0.,TAU,24,Color(.88,1,1,1.-phase),1.4,true)
+		spray.draw_set_transform(Vector2.ZERO)
+
 func _water() -> void:
+	_jets()
 	# The three visible spillways are painted at different depths.
 	for side: int in [-1,0,1]:
-		var lip := Vector2(36*side,-124 if side==0 else -131)
-		var end := Vector2(40*side,-63 if side==0 else -75)
+		var lip := Vector2(37*side,-124 if side==0 else -131)
+		var end := Vector2(41*side,-62 if side==0 else -75)
 		for j in 12:
 			var seed := float(j)*5.3+side*3.1
 			var t := fposmod(seconds*(1.62+.12*cos(seed))+seed,1.)

@@ -4,6 +4,7 @@ const S = preload("res://scripts/skin.gd")
 const Work = preload("res://scripts/work_skills.gd")
 const Buffs = preload("res://scripts/foe_buffs.gd")
 const ShopGear = preload("res://scripts/gion_equipment.gd")
+const PetStats = preload("res://scripts/pet_stats.gd")
 const CustomItems = preload("res://scripts/custom_items.gd")
 const CustomNPCs = preload("res://scripts/custom_npcs.gd")
 const PAGE_SIZE := 12
@@ -17,12 +18,14 @@ static func price(p,item: String) -> int:
 	if Work.is_work_tool(item): return Work.TOOL_PRICE
 	if item in Buffs.ITEMS: return Buffs.bundle_price(item)
 	if item in ShopGear.ITEMS: return ShopGear.ITEMS[item].price
+	if item in PetStats.ACCESSORIES: return PetStats.ACCESSORIES[item].price
 	if item in p.CAPSULE_PRICES: return p.CAPSULE_PRICES[item]
 	if item in ["Sheep Skin","Sheep Wool"]: return 2*Work.price(item)
 	var row: Dictionary = CustomItems.items.get(item,{})
 	return 0 if row.is_empty() or row.get("archived",false) else int(row.price)
 
 static func stock(merchant: String) -> Array:
+	if merchant=="trainer": return PetStats.ACCESSORIES.keys()
 	if merchant.is_empty(): merchant="gion_09"
 	var goods: Array = SUPPLIES.get(merchant,[]).duplicate()
 	for trade in Work.lessons(merchant):
@@ -103,6 +106,10 @@ static func open(game,notice:="",page:=0,merchant:="gion_09",back:=Callable()) -
 				reason="Already owned"
 		elif id in p.CAPSULES:
 			detail="Pet Lv. 1–%d"%p.CAPSULES[id]
+		elif id in PetStats.ACCESSORIES:
+			var accessory: Dictionary=PetStats.ACCESSORIES[id]
+			detail="Pet Lv. %d   ·   +%d %s"%[accessory.level,accessory.bonus,p.ATTRIBUTES[accessory.attribute]]
+			tip+="\nDrag from Inventory to your pet’s Accessories slot."
 		elif id in CustomItems.items: tip+="\n"+CustomItems.items[id].description
 		if reason.is_empty() and p.gion_coins<cost: reason="Not enough coins"
 		S.tex(row,Rect2(6,5,37,37),game.hud.panels.item_icon(id))

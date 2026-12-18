@@ -74,6 +74,8 @@ func _visit_region(p: Data,id: String) -> void:
 	var sage: String="earth_sage" if id=="north" else "fire_sage"
 	check(w.daylight!=null and a.style=="meadow","Outdoor lights and seasons")
 	check(w.walkable(w.hero.position) and w.hero.position.distance_to(Plans.HOME[id])<.1,"Restore landing point")
+	check(w.hero.facing == 0,"Face straight ahead after entering "+id)
+	await shot(id+"-arrival")
 	check(w._at(p.spot).is_empty() and a.in_reach(back,a.approach_point(back)),"Arrive clear of the return post")
 	check(Areas.objective(p)==back and not p.objective().is_empty(),"Directions to Gion")
 	for key in a.points:

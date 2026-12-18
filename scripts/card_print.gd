@@ -40,18 +40,14 @@ const RIM := """
 
 const FRONT := """
 <path fill="url(#paper)" stroke="url(#foil)" stroke-width="2" d="M17 56H283V391Q272 391 270 403H30Q28 391 17 391Z"/>
-<path fill="none" stroke="#b5743b" stroke-width="1.5" d="M24 336V387L36 397H264L276 387V336"/>
+<path fill="none" stroke="#b5743b" stroke-width="1.5" d="M24 319V383L36 395H264L276 383V319"/>
 <path fill="url(#foil)" d="M14 49H286V319H14Z"/>
-<path fill="#4a2633" d="M16 51H284V317H16Z"/>
+<path fill="#4a2633" d="M16 51H284V318H16Z"/>
 <path fill="none" stroke="url(#foil)" d="M20 45H280"/>
-<path fill="url(#foil)" d="M21 29Q27 28 28 21Q29 28 35 29Q29 30 28 37Q27 30 21 29Z"/>
-<path fill="#552c33" d="M30 302H270L261 314L270 328H30L39 314Z"/>
-<path fill="url(#gilt)" stroke="#643021" stroke-width="1.2" d="M34 299H266L257 312L266 325H34L43 312Z"/>
-<path fill="url(#enamel)" stroke="#643021" stroke-width="2" d="M68 296Q150 286 232 296V324Q150 316 68 324Z"/>
-<path fill="none" stroke="url(#foil)" stroke-width="2.5" d="M68 296Q150 286 232 296V324Q150 316 68 324Z"/>
-<path fill="url(#foil)" d="M80 308L85 303L90 308L85 313ZM210 308L215 303L220 308L215 313Z"/>
-<path fill="none" stroke="#af7330" stroke-width="1" d="M80 390H136M164 390H220"/>
-<path fill="url(#gilt)" d="M137 390Q147 388 150 381Q153 388 163 390Q153 391 150 399Q147 391 137 390Z"/>
+<path fill="url(#gilt)" stroke="#784223" stroke-width="1.5" d="M43 379H257L248 389L257 400H43L52 389Z"/>
+<path fill="#733717" d="M77 397L91 400L77 404ZM223 397L209 400L223 404Z"/>
+<rect x="76" y="372" width="148" height="32" rx="6" fill="url(#enamel)" stroke="#532c28" stroke-width="3"/>
+<rect x="77" y="373" width="146" height="30" rx="5" fill="none" stroke="url(#foil)" stroke-width="2"/>
 """
 
 const BACK := """
@@ -75,9 +71,8 @@ const CORNER := """
 """
 
 const MINI_TEXT := """
-<circle cx="260" cy="29" r="16" fill="url(#foil)"/>
-<path stroke="#fffce0" stroke-width="9" d="M61 29H214M104 307H196"/>
-<path stroke="#925221" stroke-width="6" d="M48 345H252M62 361H238M91 377H209"/>
+<path stroke="#fffce0" stroke-width="9" d="M77 29H223M115 388H185"/>
+<path stroke="#925221" stroke-width="6" d="M51 337H249M80 354H220"/>
 """
 
 static func print_card(tint: Color, portrait: Image = null, miniature := false) -> Texture2D:
@@ -98,9 +93,9 @@ static func print_card(tint: Color, portrait: Image = null, miniature := false) 
 		push_error("Could not render the keepsake card.")
 		return null
 	if portrait:
-		# A borderless illustration sits between the top title and element ribbon.
-		var slot := Rect2i(18,53,264,240) if miniature else Rect2i(27,80,396,360)
-		var artwork := portrait.get_region(Rect2i(0,0,portrait.get_width(),roundi(portrait.get_width()*10./11.)))
+		# Both print sizes use the entire square illustration.
+		var slot := Rect2i(18,53,264,264) if miniature else Rect2i(27,80,396,396)
+		var artwork := portrait.duplicate() as Image
 		artwork.resize(slot.size.x,slot.size.y,Image.INTERPOLATE_LANCZOS)
 		image.blit_rect(artwork,Rect2i(Vector2i.ZERO,slot.size),slot.position)
 	image.fix_alpha_edges()

@@ -15,7 +15,7 @@ func setup(p: Data, id: String, gear: bool) -> void:
 	pet = id
 	var record: Dictionary = p.pet_progress[id]
 	S.button(self,Rect2(7,4,65,26),"Back",closed.emit)
-	var panel := S.plate(self,Rect2(5,36,288,107),"paper")
+	var panel := S.plate(self,Rect2(5,36,size.x-10,107),"paper")
 	if gear:
 		_accessories(panel,record.accessory)
 		return
@@ -49,39 +49,34 @@ func _use(event: InputEvent, skill: int) -> void:
 	updated.emit("%s used %s." % [profile.pet_name(pet),Actions.row(skill).name] if ok else profile.error_message)
 
 func _accessories(panel: Panel, item: String) -> void:
-	# One equipped item per pet. Click the well to choose a replacement.
-	var slot := S.button(panel,Rect2(20,23,60,60),"",_choose.bind(panel,item))
+	var slot := S.plate(panel,Rect2(11,23,60,60),"slot")
 	slot.name = "AccessorySlot"
-	slot.add_theme_stylebox_override("normal",S.bevel("slot"))
-	slot.tooltip_text = "Choose an accessory"
+	slot.set_drag_forwarding(_grab.bind(slot,item),_can_equip,_drop)
+	slot.tooltip_text = "Drag a pet accessory here from Inventory.\nKai sells accessories in Bluebird Village."
 	if item:
 		S.tex(slot,Rect2(4,4,52,52),S.Paint.icon(Goods.design(item)))
-		slot.tooltip_text = item+"\n"+profile.item_note(item)+"\nClick to change · Right-click to remove"
-		slot.gui_input.connect(func(e):
-			if e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_RIGHT and e.pressed:
-				accept_event()
-				_equip(""))
-	S.label(panel,Rect2(98,26,175,22),"Equipped",12,S.INK)
-	S.label(panel,Rect2(98,48,181,30),item if item else "None",16,S.INK,false,true)
+		slot.tooltip_text = item+"\n"+profile.item_note(item)+"\nDrag back to Inventory to remove."
+	S.label(panel,Rect2(82,26,132,22),"Equipped",12,S.INK)
+	S.label(panel,Rect2(82,48,132,30),item if item else "None",14,S.INK,false,true)
 
-func _choose(panel: Panel, active: String) -> void:
-	for child in panel.get_children():
-		panel.remove_child(child)
-		child.queue_free()
-	var i := 0
-	for item: String in Data.PetStats.ACCESSORIES:
-		var gear: Dictionary = Data.PetStats.ACCESSORIES[item]
-		var owned := profile.bag_count(item)>0
-		var equipped := active==item
-		var b := S.button(panel,Rect2(17+(i%5)*52,6+floori(i/5.0)*49,46,46),"",_equip.bind("" if equipped else item),equipped)
-		b.name = "Choose%d"%i
-		b.tooltip_text = "%s · Lv. %d\n%s\n"%[item,gear.level,profile.item_note(item)]
-		b.tooltip_text += "Remove" if equipped else ("Equip" if owned else "Buy and equip · %d coins"%gear.price)
-		b.disabled = profile.pet_progress[pet].level<gear.level or (not equipped and not owned and profile.gion_coins<gear.price)
-		S.tex(b,Rect2(2,2,42,42),S.Paint.icon(Goods.design(item))).modulate.a = .48 if b.disabled else 1.
-		i+=1
+func _grab(_at: Vector2, slot: Panel, item: String) -> Variant:
+	if not item or profile.pet_progress[pet].accessory != item: return null
+	var preview := TextureRect.new()
+	preview.texture = S.Paint.icon(Goods.design(item))
+	preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	preview.size = Vector2(40,40)
+	slot.set_drag_preview(preview)
+	return {"pet_slot":self,"key":item}
 
-func _equip(item: String) -> void:
-	var ok := profile.set_pet_accessory(pet,item)
-	var message := "Equipped %s." % item if item else "Accessory returned to your bag."
+func _can_equip(_at: Vector2, data: Variant) -> bool:
+	return data is Dictionary and data.get("bag") is Control and data.bag.is_ancestor_of(self) \
+		and data.get("key") is String and Data.base_id(data.key) in Data.PetStats.ACCESSORIES \
+		and profile.stack_count(data.key)>0 and profile.bag_slots[data.key]==data.get("slot")
+
+func _drop(at: Vector2, data: Variant) -> void:
+	if _can_equip(at,data): exchange(data.key)
+
+func exchange(key: String, index := -1) -> void:
+	var ok := profile.set_pet_accessory(pet,key,index)
+	var message := "Equipped %s." % Data.base_id(key) if key else "Accessory returned to your bag."
 	updated.emit(message if ok else profile.error_message)

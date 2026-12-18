@@ -6,6 +6,7 @@ const FADE_IN := 0.32
 
 var cover := ColorRect.new()
 var sweep := AudioStreamPlayer.new()
+var fanfare := AudioStreamPlayer.new()
 var variant := -1
 var _sounds: Array[AudioStreamWAV] = []
 const WIPE = """
@@ -36,6 +37,9 @@ func _ready() -> void:
 	add_child(sweep)
 	sweep.bus = "Sound"
 	sweep.volume_db = -10.
+	add_child(fanfare)
+	fanfare.bus = "Music"
+	fanfare.stream = preload("res://assets/audio/victory.wav")
 	var shader := Shader.new()
 	shader.code = WIPE
 	cover.material = ShaderMaterial.new()
@@ -63,6 +67,13 @@ func play(change_view: Callable, windup := 0., entering := true) -> void:
 	# Start a fresh tween so a slow frame cannot skip past the blackout.
 	await _fade_to(0.0,FADE_IN,HOLD)
 	hide()
+
+func victory(change_view: Callable) -> void:
+	# Keep the cue alive across the scene change and finish at field reveal.
+	var cheers := maxf(0.,fanfare.stream.get_length()-FADE_OUT-HOLD-FADE_IN)
+	if DisplayServer.get_name()!="headless": fanfare.play()
+	await play(change_view,cheers,false)
+	fanfare.stop()
 
 func rescue(profile, change_view: Callable) -> void:
 	show()

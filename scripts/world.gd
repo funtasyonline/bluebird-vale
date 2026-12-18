@@ -183,7 +183,7 @@ func _ready() -> void:
 			_hover_tags[key] = label
 			label.hide()
 	depth.add_child(hero)
-	hero.facing = 1 if profile.area == "town" else 2
+	hero.facing = 0
 	var name_tag := S.label(hero, Rect2(-90,-94,180,19),profile.hero_name,12,Color("#fff492"),true,true)
 	name_tag.add_theme_constant_override("outline_size",4)
 	name_tag.z_index = 4
