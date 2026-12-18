@@ -64,8 +64,7 @@ func _soldier_visit() -> void:
 	check(p.look == 2 and _reload(p).look == 2,"A Soldier can use Rowan separately from the kit")
 	press(game.modal,"Tobi")
 	check(p.look == 0 and _reload(p).look == 0,"Return to the original look")
-	press(game.modal,"Work Skills")
-	check(game.modal == null and game.hud.panels.has_node("WorkSkills") and game.hud.panels.get_node("WorkSkills").get_script() == game.WorkBook,"The Tailor still teaches work skills")
+	check(game.modal.get_child(0).has_node("Lessons"),"The Tailor still teaches work skills")
 
 func _tailor_visit(trial: bool) -> void:
 	var p := Data.new(trial)

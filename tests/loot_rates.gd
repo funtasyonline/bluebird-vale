@@ -122,7 +122,7 @@ func _herbs() -> void:
 	_rates(0,0,0,1)
 	_herb_victory([],"Even guaranteed herbs require a primary item")
 	_rates(1,0,0,1)
-	_herb_victory(["Apple","herb"],"High luck adds one herb when both rolls succeed")
+	_herb_victory(["Apple","Apple"],"High luck adds one herb when both rolls succeed")
 
 func _herb_victory(expected: Array, label: String) -> void:
 	var p := Data.new()
@@ -134,4 +134,4 @@ func _herb_victory(expected: Array, label: String) -> void:
 	fight.enemy_hp = 1
 	var won := fight.resolve("attack") and fight.outcome == "Victory"
 	var ids := fight.drops.map(func(drop): return drop.id)
-	check(won and ids == expected and p.herbs == herbs + expected.count("herb"),label)
+	check(won and ids == expected and p.herbs == herbs + expected.count("Apple"),label)

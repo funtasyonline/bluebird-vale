@@ -30,6 +30,7 @@ func route_cases(p:Data) -> void:
 		test.rest()
 		test.reputation=3500
 		test.gion_coins=87000
+		test.herbs=0 # The delivery check starts without apples.
 		test.work_xp.farming=39*Data.Work.XP_PER_LEVEL
 		test.errands.katz=3
 		test.story_flags.absent=1
@@ -122,7 +123,7 @@ func run() -> void:
 		press(game.modal,"Sell one")
 		press(game.modal,"Confirm sale")
 		var sold:=_resume()
-		check(sold.gion_coins==200 and sold.bag_count("Apple")==0,"The store pays one coin for an apple and saves the sale")
+		check(sold.gion_coins==199+game.Vendor.price("Apple") and sold.bag_count("Apple")==Data.HEALER_RESERVE.herb,"Sell only the surplus apple and save the sale")
 		game.close_modal()
 		game.interact("gion_09")
 	press(game.modal,"Caravan goods")
@@ -130,7 +131,7 @@ func run() -> void:
 	await shot("gion-store")
 	var price:=Store.price(p,"Honey")
 	press(game.modal,"%d coins"%price)
-	check(p.gion_coins==200-price and _resume().bag_count("Honey")==1,"Bought Honey survives reload")
+	check(p.gion_coins==199+game.Vendor.price("Apple")-price and _resume().bag_count("Honey")==1,"Bought Honey survives reload")
 	game.close_modal()
 	await _visit("courtyard")
 	w=game.world

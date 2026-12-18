@@ -70,11 +70,10 @@ func run() -> void:
 	await _visit(SHOP)
 	if check(game.modal != null,"Speak to the smith inside the workshop"):
 		await shot("smith-dialogue")
-		press(game.modal,"Work Skills")
-		if check(game.modal == null and game.hud.panels.has_node("WorkSkills") and game.hud.panels.get_node("WorkSkills").get_script() == game.WorkBook,"Open the blacksmith lessons"):
-			await shot("smith-lessons")
-			press(game.hud.panels.get_node("WorkSkills"),"Learn Metal Working")
-			check("metalworking" in p.work_xp and "metalworking" in _resume().work_xp,"Save the local lesson")
+		check(game.modal.get_child(0).has_node("Lessons"),"Blacksmith teaches directly")
+		await shot("smith-lessons")
+		press(game.modal,"Learn Metal Working")
+		check("metalworking" in p.work_xp and "metalworking" in _resume().work_xp,"Save the local lesson")
 		await tap(KEY_ESCAPE)
 	await _visit(Areas.Rooms.DOOR)
 	w = game.world

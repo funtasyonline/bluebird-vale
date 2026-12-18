@@ -20,7 +20,7 @@ const JOBS := {
 		"description":"Call a companion from your Pet List and win a battle in Gion. Each participating pet gains 2 extra Bond for this quest.",
 		"kind":"train","species":"earth_slime","total":1,"goal":"Win with a pet",
 		"xp":24,"coins":25,"item":"herb","amount":3,
-		"thanks":"Your companion knows it can trust you. Take these Wild Apples for the next stretch of road."
+		"thanks":"Your companion knows it can trust you. Take these Apples for the next stretch of road."
 	},
 	"beastlore":{
 		"title":"A Second Companion","category":"Beastlore","giver":"ranger","requires":["companion"],
@@ -31,7 +31,7 @@ const JOBS := {
 	},
 	"nets":{
 		"title":"Thread for the Nets","category":"Delivery","giver":"angler",
-		"description":"The fishing boats tore their nets. Defeat Water Spiders south of Lily Pond for two Silk Cocoons, or bring your own from Inventory.",
+		"description":"The fishing boats tore their nets. Defeat Water Spiders south of the fishing pond for two Silk Cocoons, or bring your own from Inventory.",
 		"kind":"delivery","species":"water_spider","material":"Silk Cocoon","total":2,"goal":"Bring Silk Cocoons",
 		"xp":32,"coins":35,"item":"tide_charm",
 		"thanks":"Two good lengths of silk will hold through the season. Wear this charm on the water."

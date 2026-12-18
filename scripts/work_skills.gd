@@ -28,7 +28,7 @@ const NAMES = {
 # Workshop tools are part of the station, never taken from the player's bag.
 const TOOLS = {
 	"farming":"Scissors", "fishing":"Fishing Pole", "harvesting":"Herb Digger",
-	"hunting":"Hunting Knife", "mining":"Pickaxe", "woodcutting":"Lumber Axe",
+	"hunting":"Hunting Knife", "mining":"Pickaxe", "woodcutting":"Woodcutting Axe",
 	"apothecary":"Pestle", "brewing":"Mash Paddle", "cooking":"Ladle",
 	"gemcutting":"Diamond File", "metalworking":"Tongs", "weaving":"Shuttle",
 	"abacus":"Beading Rod", "axe":"Forge Hammer", "blade":"Polishing Pad",
@@ -39,6 +39,18 @@ const TOOLS = {
 	"helmetmaking":"Doming Mallet", "carpentry":"Wood Plane", "leathermaking":"Leather Roller",
 	"robemaking":"Tailor's Shears", "shieldmaking":"Paintbrush", "shoemaking":"Cobbler's Awl"
 }
+const DURABILITY := 200
+const TOOL_PRICE := 10
+static func is_work_tool(item: String) -> bool:
+	return item=="Hoe" or item in TOOLS.values() or (item.begins_with("Special ") and item.trim_prefix("Special ") in TOOLS.values())
+
+static func supplies(skill: String) -> Array:
+	var tools := [TOOLS[skill]]
+	if skill=="farming": tools.append("Hoe")
+	if skill in GROUPS.Gathering and RECIPES[skill].any(func(row):return row[1]>=80):
+		tools.append("Special "+TOOLS[skill])
+	return tools
+
 const FIELD_CROPS = ["Rice","Cotton","Wheat","Flax","Sorghum","Bamboo Shoot"]
 # Trades with no dedicated guild in town share a related local workshop.
 # Gatherers study at a building, then practice at the outdoor site.
@@ -107,7 +119,7 @@ const TUITION = {"apothecary":["Shell Herb",20],"brewing":["Rice",10],"cooking":
 	"metalworking":["Copper Ore",10],"weaving":["Sheep Wool",10]}
 
 static func local_trade(skill: String) -> bool:
-	return skill in NAMES and skill not in ["mining","gemcutting"]
+	return skill in NAMES
 
 static func local_recipe(skill: String, index: int) -> bool:
 	if not local_trade(skill) or index<0 or index>=RECIPES[skill].size(): return false
@@ -163,6 +175,8 @@ static func work_error(profile, area, skill: String, index: int) -> String:
 	if not at_station(profile,area,skill,index): return "Go to the work site in Gion."
 	var row: Array = RECIPES[skill][index]
 	if level(profile,skill) < row[1]: return "Requires level %d." % row[1]
+	var needed := tool(skill,index)
+	if profile.durability(needed)<=0: return "Need "+needed
 	if profile.bag_count(row[0]) >= MAX_ITEM_COUNT: return "Item quantity limit reached."
 	for item in row[2]:
 		if profile.bag_count(item) < row[2][item]: return "Need %d × %s" % [row[2][item],item]

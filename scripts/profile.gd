@@ -83,14 +83,14 @@ const V11_FIELDS = V10_FIELDS + ["apprentice","food_ticks","food_healing","food_
 const V12_FIELDS = V11_FIELDS + ["base_hp","base_mp","old_origin","mastery","mastery_seed"]
 const V13_FIELDS = V12_FIELDS + ["buffs"]
 const FIELDS = V13_FIELDS + ["faith","goodwill","cart_pet"]
-const CHANNELS = ["Local","Whisper","Party","Guild"]
+const CHANNELS = ["Local","Whisper","Party","Guild","Global","Market"]
 const REQUESTS = ["Party","Trade","PvP"]
 # The original item key is also a save field, a quest reward and a shortcut.
 const CAPSULES := {"stone":20, "capsule_2":40, "capsule_3":60}
 const CAPSULE_PRICES := {"stone":50, "capsule_2":250, "capsule_3":750}
 const HERB_PRICE := 20
 # Legacy saves use "herb" for the healer's supply slot. Keep that ID and
-# its stack positions while treating the supply as an edible Wild Apple.
+# its stack positions while treating the supply as an edible Apple.
 const HEALER_RESERVE := {"herb":3, "stone":5}
 const HERO_ACTIONS = ["skill","strike","guard","stone","capsule_2","capsule_3","wave","map","bag"]
 const PET_ACTIONS = ["Assist","Guard","pet_skill","pet_spell","book"]
@@ -215,13 +215,38 @@ var meals := 0 # Retained only to load older save files.
 var minutes := 8*60
 var preferences := {
 	"Party":true,"Trade":true,"PvP":true,"mask":true,"names":true,"objective":true,
-	"Local chat":true,"Whisper chat":true,"Party chat":true,"Guild chat":true,"System chat":true,
+	"Local chat":true,"Whisper chat":true,"Party chat":true,"Guild chat":true,"System chat":true,"Global chat":true,"Market chat":true,
 	"pet_bar":false
 }
 var bindings := [["","","","","","","",""],["","","","","","","",""]]
 var friends := []
 var inbox := []
 var dolls := []
+# Optional fields keep older traveler saves loadable.
+var life := {}
+func front_row() -> bool:
+	return life.get("front",false)
+
+func swap_rows() -> bool:
+	var previous := _snapshot()
+	life.front = not front_row()
+	return _commit(previous)
+
+func walk_time(visible: bool, seconds: int) -> String:
+	var id := active_pet("walk")
+	if id.is_empty(): return ""
+	var record: Dictionary = pet_progress[id]
+	var before: int = record.bond
+	if visible:
+		PetStats.intimacy(record,seconds/120.0,"Walk")
+	else:
+		var elapsed: int = life.get("away",0)+seconds
+		PetStats.reduce_bond(record,floori(elapsed/600.0),"Out of sight")
+		life.away = elapsed%600
+	if record.bond > before: return bond_message(id,before)
+	if record.bond < before: return "%s lost Bond while out of sight."%pet_name(id)
+	return ""
+
 # Fixed for the lifetime of the traveler, including saves after a realm switch.
 var _skill_test: bool
 
@@ -232,10 +257,10 @@ func testing_skills() -> bool:
 	return _skill_test
 
 func begin_traveler() -> void:
+	stones = 0
 	if testing_skills(): return
 	job = ""
 	herbs = 0
-	stones = 0
 	meals = 0
 	hp = max_hp()
 	mp = max_mp()
@@ -260,7 +285,7 @@ func enroll(path: String) -> bool:
 	return _commit(previous)
 
 func current_class() -> String:
-	if job == "": return "Untrained"
+	if job == "": return "Commoner"
 	if apprentice: return "Apprentice " + job_title(job)
 	if advanced: return Skills.PATHS[job][specialization]
 	return job if specialization.is_empty() else specialization
@@ -355,9 +380,9 @@ func trade_herb(buying: bool, area_data) -> bool:
 			or spot.distance_to(area_data.points.market.landing) > 15:
 		return _reject("Visit Sora at the Bluebird Village market.")
 	var price := herb_price(buying)
-	if buying and herbs >= Work.MAX_ITEM_COUNT: return _reject("You cannot carry any more Wild Apples.")
+	if buying and herbs >= Work.MAX_ITEM_COUNT: return _reject("You cannot carry any more Apples.")
 	if buying and gion_coins < price: return _reject("Not enough coins.")
-	if not buying and herbs <= HEALER_RESERVE.herb: return _reject("Keep the three Wild Apples supplied by the healer.")
+	if not buying and herbs <= HEALER_RESERVE.herb: return _reject("Keep the three Apples supplied by the healer.")
 	var previous := _snapshot()
 	herbs += 1 if buying else -1
 	gion_coins += -price if buying else price
@@ -375,6 +400,20 @@ func study(area_data, skill: String) -> bool:
 	work_xp[skill]=0
 	return _commit(previous)
 
+func durability(tool: String) -> int:
+	if bag_count(tool)==0: return 0
+	return clampi(life.get("uses",{}).get(tool,Work.DURABILITY),0,Work.DURABILITY)
+
+func buy_tool(field, skill: String, tool: String) -> bool:
+	if not Work.can_study(self,field,skill) or tool not in Work.supplies(skill): return _reject("Visit the instructor.")
+	if bag_count(tool)>0: return _reject("You already have a "+tool+".")
+	if gion_coins<Work.TOOL_PRICE: return _reject("You need %d coins."%Work.TOOL_PRICE)
+	var previous := _snapshot()
+	gion_coins-=Work.TOOL_PRICE
+	if life.has("uses"): life.uses.erase(tool)
+	add_stack(tool)
+	return _commit(previous)
+
 # Check the station and ingredients again at completion. Nothing is reserved
 # up front, so stopping partway through a cycle never costs materials.
 func complete_work(area_data, skill: String, index: int) -> bool:
@@ -382,6 +421,14 @@ func complete_work(area_data, skill: String, index: int) -> bool:
 	if not reason.is_empty(): return _reject(reason)
 	var previous := _snapshot()
 	var row: Array = Work.RECIPES[skill][index]
+	var tool := Work.tool(skill,index)
+	var left := durability(tool)-1
+	if left==0:
+		_take_stack(tool)
+		if life.has("uses"): life.uses.erase(tool)
+	else:
+		if not life.has("uses"): life.uses={}
+		life.uses[tool]=left
 	for input in row[2]:
 		_take_stack(input,row[2][input],false)
 	add_crafted_item(row[0])
@@ -392,10 +439,20 @@ static func item_effect(id: String) -> Dictionary:
 	if id in CustomItems.items: return CustomItems.effect(CustomItems.items[id])
 	return Work.effect(id)
 
-func consume_work_item(key: String) -> bool:
+func item_error(key: String) -> String:
+	var effect := item_effect(base_id(key))
+	if effect.is_empty() or stack_count(key)<1: return "Item unavailable."
+	if effect.has("buff"): return Buffs.error(buffs,effect.buff,int(Time.get_unix_time_from_system()))
+	if effect.has("food"): return "You are full." if satiety>=100 else ""
+	if hp>=max_hp() or not effect.has("hp"):
+		if mp>=max_mp() or not effect.has("mp"): return "Nothing to restore."
+	return ""
+
+func consume_work_item(key: String, persist := true) -> bool:
+	if hp==0: return _reject("Speak to the hospital healer first.")
 	var effect := item_effect(base_id(key))
 	if effect.is_empty() or stack_count(key) < 1: return _reject("That item is unavailable.")
-	if effect.has("buff"): return _use_buff(key,effect.buff)
+	if effect.has("buff"): return _use_buff(key,effect.buff,persist)
 	var serving: int = effect.get("food",0)
 	if serving > 0 and satiety >= 100: return _reject("You are full.")
 	var health := hp if serving > 0 else mini(max_hp(),hp+effect.get("hp",0))
@@ -407,15 +464,15 @@ func consume_work_item(key: String) -> bool:
 	hp = health
 	mp = mana
 	if serving > 0: _digest(food-satiety,effect.get("hp",serving))
-	return _commit(previous)
+	return not persist or _commit(previous)
 
-func _use_buff(key: String, id: String) -> bool:
+func _use_buff(key: String, id: String, persist := true) -> bool:
 	var now := int(Time.get_unix_time_from_system())
 	expire_buffs(now)
 	var previous := _snapshot()
 	if not Buffs.activate(buffs,id,now): return _reject(Buffs.error(buffs,id,now))
 	_take_stack(key)
-	return _commit(previous)
+	return not persist or _commit(previous)
 
 func expire_buffs(now := int(Time.get_unix_time_from_system())) -> bool:
 	var changed := false
@@ -496,7 +553,7 @@ func advance_time(count: int, rng: RandomNumberGenerator = null) -> void:
 		# Field minutes advance once per second. Honor every crossed hour
 		# even if a frame advances multiple prayer, food or upkeep ticks.
 		var elapsed := mini(count,60 - minutes % 60)
-		_pulse(elapsed)
+		if hp>0: _pulse(elapsed)
 		minutes += elapsed
 		count -= elapsed
 		if pet_roles.has("soul") and soul_seconds_left(pet_roles.soul) == 0:
@@ -504,7 +561,7 @@ func advance_time(count: int, rng: RandomNumberGenerator = null) -> void:
 			var id: String = pet_roles.soul
 			_end_soul(id)
 			pet_progress[id].soul_ready -= minutes - expiry
-		if minutes % 60 == 0:
+		if minutes % 60 == 0 and hp>0:
 			if rng == null: rng = RandomNumberGenerator.new()
 			_hourly_recovery(rng)
 
@@ -662,6 +719,16 @@ func max_mp() -> int:
 	var amount := permanent_mp() + equipment_bonus("max_mp")
 	return amount if buffs.is_empty() else Buffs.max_mp(amount,buffs,int(Time.get_unix_time_from_system()))
 
+func treatment_price() -> int:
+	return mini(gion_coins,maxi(1,floori(gion_coins*.05))) if level>10 else 0
+
+func treat() -> bool:
+	if area!="gion_12": return _reject("Visit the hospital.")
+	var previous := _snapshot()
+	gion_coins-=treatment_price()
+	rest()
+	return _commit(previous)
+
 func rest() -> void:
 	prayer_ticks = 0
 	food_ticks = 0
@@ -672,7 +739,7 @@ func rest() -> void:
 	mp = max_mp()
 	for record in pet_progress.values(): record.hp = record.max_hp
 	herbs = maxi(herbs, HEALER_RESERVE.herb)
-	stones = maxi(stones, HEALER_RESERVE.stone)
+
 
 func objective() -> String:
 	if quest == "new":
@@ -779,6 +846,7 @@ static func _stack_slots(id: String, count: int) -> int:
 
 func bag_count(key: String) -> int:
 	var id := base_id(key)
+	if id=="Apple": return herbs
 	match id:
 		"egg": return int(egg)
 		"herb": return herbs
@@ -788,7 +856,11 @@ func bag_count(key: String) -> int:
 func quantity(key: String) -> int:
 	return bag_count(key) + int(is_equipped(base_id(key)))
 
+static func bag_key(key: String) -> String:
+	return "herb"+key.substr(5) if base_id(key)=="Apple" else key
+
 func stack_count(key: String) -> int:
+	key=bag_key(key)
 	if key not in bag_slots: return 0
 	var index := _stack_index(key)
 	var id := base_id(key)
@@ -859,8 +931,27 @@ func _resize_stacks(id: String, before: int, after: int, key := "") -> void:
 		bag_slots[_stack_key(id,i)] = index
 		index += 1
 
+static func collectible(id: String) -> bool:
+	return id.count(":")==1 and id.get_slice(":",0) in ["card","doll"] and id.get_slice(":",1) in PETS
+
+func album(kind: String) -> Array:
+	return dolls if kind=="doll" else life.get("cards",[])
+
+func file_collectible(key: String) -> bool:
+	var id:=base_id(key)
+	if not collectible(id) or not stack_count(key): return _reject("This collectible is unavailable.")
+	var species:=id.get_slice(":",1)
+	if species in album(id.get_slice(":",0)): return _reject("Already in the book. You can trade this copy.")
+	var previous:=_snapshot()
+	_take_stack(key)
+	if id.begins_with("card:"):
+		if not life.has("cards"): life.cards=[]
+		life.cards.append(species)
+	else: dolls.append(species)
+	return _commit(previous)
+
 static func _non_recipe_stock(id: String) -> bool:
-	return id in ["capsule_2","capsule_3"] or id in Loot.GEAR or id in ShopGear.ITEMS or id in CustomItems.items or id in Buffs.ITEMS or id in PetStats.ACCESSORIES
+	return collectible(id) or Work.is_work_tool(id) or id in ["capsule_2","capsule_3"] or id in Loot.GEAR or id in ShopGear.ITEMS or id in CustomItems.items or id in Buffs.ITEMS or id in PetStats.ACCESSORIES
 
 static func is_stock(id: String) -> bool:
 	return _non_recipe_stock(id) or not Work.find_item(id).is_empty()
@@ -890,6 +981,7 @@ func _valid_affixes() -> bool:
 	return true
 
 func add_stack(id: String, count := 1) -> int:
+	if id=="Apple": id="herb"
 	if count <= 0 or (id not in ["herb","stone"] and not is_stock(id)): return 0
 	var before := bag_count(id)
 	var kept := mini(count,Work.MAX_ITEM_COUNT - before)
@@ -902,6 +994,7 @@ func add_stack(id: String, count := 1) -> int:
 	return kept
 
 func _take_stack(key: String, count := 1, exact := true) -> void:
+	key=bag_key(key)
 	var id := base_id(key)
 	var before := bag_count(id)
 	if key not in bag_slots or count < 1 or count > before or (exact and count > stack_count(key)): return
@@ -914,17 +1007,20 @@ func _take_stack(key: String, count := 1, exact := true) -> void:
 
 func item_name(key: String) -> String:
 	var id := base_id(key)
-	if id in Buffs.ITEMS or id in PetStats.ACCESSORIES: return id
+	if collectible(id): return PETS[id.get_slice(":",1)].name+" "+id.get_slice(":",0).capitalize()
+	if Work.is_work_tool(id) or id in Buffs.ITEMS or id in PetStats.ACCESSORIES: return id
 	if id in CustomItems.items: return CustomItems.items[id].name
 	if id in CAPSULES: return "Capsule %d" % int(CAPSULES[id] / 20.0)
 	if id in stacks and not _non_recipe_stock(id): return id
 	if id == "weapon" and specialization in Profession.WEAPONS: return Profession.WEAPONS[specialization]
 	var item := gear_item(id,job)
 	if not item.is_empty(): return item.name
-	return {"egg":"Beast Egg", "herb":"Wild Apple"}.get(id, id.capitalize())
+	return {"egg":"Beast Egg", "herb":"Apple"}.get(id, id.capitalize())
 
 func item_note(key: String, worn := false) -> String:
 	var id := base_id(key)
+	if collectible(id): return "Rare · Right-click to trade or add to book"
+	if Work.is_work_tool(id): return "Tool · %d / %d durability"%[durability(id),Work.DURABILITY]
 	if id in PetStats.ACCESSORIES:
 		var gear: Dictionary = PetStats.ACCESSORIES[id]
 		var note := "Pet Lv. %d  ·  +%d %s" % [gear.level,gear.bonus,ATTRIBUTES[gear.attribute]]
@@ -960,6 +1056,7 @@ func _snapshot() -> Dictionary:
 	state.contracts = contracts
 	state.tracked_quest = tracked_quest
 	state.work_xp = work_xp
+	state.life = life
 	for key in FIELDS:
 		# Restoring a snapshot also restores its slots. Skip the supply
 		# setters so a rollback cannot resize the old layout mid-restore.
@@ -1118,7 +1215,6 @@ func _hatch_starter() -> void:
 	egg = false
 	bag_slots.erase("egg")
 	hatched_species = egg_roll
-	if hatched_species not in dolls: dolls.append(hatched_species)
 	recruit(hatched_species, "Hatched")
 	_assign_pet(roster.back(),"combat")
 
@@ -1208,6 +1304,7 @@ func _combine_stacks(source: String, target: String) -> void:
 			break
 
 func move_item(id: String, index: int) -> bool:
+	id=bag_key(id)
 	if stack_count(id) <= 0 or index < 0 or index >= bag_size:
 		return _reject("That move is unavailable.")
 	var other = bag_slots.find_key(index)
@@ -1275,6 +1372,10 @@ func _end_soul(id: String) -> void:
 func _assign_pet(id: String, role: String) -> void:
 	var previous := pet_role(id)
 	if previous == role: return
+	if role=="walk":
+		life.walk_area = area
+		life.walk_at = spot
+		life.away = 0
 	if previous == "soul": _end_soul(id)
 	if role == "soul":
 		if pet_roles.has("soul"): _end_soul(pet_roles.soul)
@@ -1507,7 +1608,7 @@ func favorite_pet(id: String) -> bool:
 func walk_pet(distance: float, rng: RandomNumberGenerator = null) -> String:
 	if distance <= 0.0 or not is_finite(distance): return ""
 	var gained := PackedStringArray()
-	for id in [pet,pet_for_role("walk")]:
+	for id in [pet]:
 		if id == "": continue
 		var message := _travel_bond(id,distance,rng)
 		if message: gained.append(message)
@@ -1651,6 +1752,7 @@ func save_profile() -> Error:
 	cfg.set_value("gion","coins",gion_coins)
 	cfg.set_value("gion","reputation",reputation)
 	cfg.set_value("work","xp",work_xp)
+	cfg.set_value("field","life",life)
 	var definitions := {}
 	for id in stacks.keys() + equipment.values():
 		if id in CustomItems.items: definitions[id] = CustomItems.items[id]
@@ -1744,6 +1846,19 @@ func load_profile(which: int) -> bool:
 	return false
 
 func _read_inventory(cfg: ConfigFile, version: int) -> bool:
+	var saved_life = cfg.get_value("field","life",{})
+	if not saved_life is Dictionary or not saved_life.get("front",false) is bool or not saved_life.get("away",0) is int or not saved_life.get("walk_at",Vector2.ZERO) is Vector2: return false
+	if saved_life.has("sale"):
+		var sale=saved_life.sale
+		if not sale is Dictionary or not sale.get("tag") is String or not sale.get("id") is String or not collectible(sale.id) or not sale.get("until") is int or sale.get("buyer") not in range(3): return false
+	if not saved_life.get("receipts",[]) is Array: return false
+	if not saved_life.get("cards",[]) is Array: return false
+	for species in saved_life.get("cards",[]):
+		if species not in PETS or saved_life.cards.count(species)!=1: return false
+	if not saved_life.get("uses",{}) is Dictionary: return false
+	for tool in saved_life.get("uses",{}):
+		if not tool is String or not Work.is_work_tool(tool) or not saved_life.uses[tool] is int or not saved_life.uses[tool] in range(1,Work.DURABILITY+1): return false
+	life = saved_life
 	var old := version < 8
 	var progress = cfg.get_value("work","xp",{})
 	if cfg.has_section("work") and (not cfg.has_section_key("work","xp") or cfg.has_section_key("work","items") != old):
@@ -1822,7 +1937,16 @@ func _read_inventory(cfg: ConfigFile, version: int) -> bool:
 			if next == bag_size: bag_size += BAG_PAGE_SIZE
 			bag_slots[key] = next
 			next += 1
-	return linked == 0
+	if linked!=0: return false
+	if stacks.has("Apple"):
+		var apples: int=stacks.Apple
+		if apples+herbs>Work.MAX_ITEM_COUNT: return false
+		for key in bag_slots.keys():
+			if base_id(key)=="Apple": bag_slots.erase(key)
+		stacks.erase("Apple")
+		split_counts.erase("Apple")
+		herbs+=apples
+	return true
 
 func _read_equipment(saved: Dictionary, version: int) -> bool:
 	equipment = {}
@@ -2001,7 +2125,7 @@ func _read_traveler(cfg: ConfigFile) -> bool:
 		xp = data.call("xp",0)
 		if base_hp < 1 or base_mp < 1 or xp < 0 or xp > xp_needed(): return false
 		if xp == xp_needed() and level < Progression.MAX_LEVEL: return false
-		hp = clampi(data.call("hp",max_hp()),1,max_hp())
+		hp = clampi(data.call("hp",max_hp()),0 if data.call("area","")=="gion_12" else 1,max_hp())
 		mp = clampi(data.call("mp",max_mp()),0,max_mp())
 	area = data.call("area","village")
 	nickname = str(data.call("nickname","")).left(16)
@@ -2039,7 +2163,7 @@ func _read_traveler(cfg: ConfigFile) -> bool:
 		spot = START if area == "town" else Vector2(680,864)
 		# Don't reveal a legacy egg until its one-time roll is safely on disk.
 		return save_profile() == OK
-	if area not in Areas.HOME or (area not in ["town","dungeon"] and quest != "complete") or (area == "dungeon" and quest == "new"):
+	if area not in Areas.HOME or (area not in ["town","dungeon","gion_12"] and quest != "complete") or (area == "dungeon" and quest == "new"):
 		area = "town"
 		spot = START
 	return true

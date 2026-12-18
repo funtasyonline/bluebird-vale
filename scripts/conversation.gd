@@ -8,7 +8,7 @@ const MENU = ["status","work_skills","book","friends","bag","map","emotes","moti
 const HISTORY_HEIGHT := 147
 const RAIL_TOP := HISTORY_HEIGHT + 3
 const TIPS = ["Attributes · Ctrl+Z","Work Skills · W","Pets · P","Friends","Inventory · I","Map · Ctrl+N","Emotes","Motions","Settings"]
-const COLORS = {"Local":"fff0ce","Party":"89f8df","Whisper":"ffb4de","Guild":"b4d0ff","System":"ffdc86"}
+const COLORS = {"Local":"fff0ce","Party":"89f8df","Whisper":"ffb4de","Guild":"b4d0ff","System":"ffdc86","Global":"a3e2ff","Market":"f6c883"}
 var profile: Data
 var channel := "Local"
 var edit: LineEdit
@@ -78,7 +78,7 @@ func select(value: String) -> void:
 	channel = value
 	selector.tooltip_text = value + " · Select channel"
 	selector.accessibility_name = selector.tooltip_text
-	badge.texture = Art.texture({"Local":"chat","Whisper":"mail","Party":"Party","Guild":"Guild"}[channel])
+	badge.texture = Art.texture({"Local":"chat","Whisper":"mail","Party":"Party","Guild":"Guild","Global":"map","Market":"money"}[channel])
 	edit.placeholder_text = "Message %s…" % value.to_lower() if value!="Local" else "Local message…"
 
 func whisper(traveler: String) -> void:

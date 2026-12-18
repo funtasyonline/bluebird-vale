@@ -80,8 +80,7 @@ func run() -> void:
 		await _visit(key)
 		if check(game.modal!=null,"Talk inside "+key):
 			if key=="gion_04":
-				press(game.modal,"Work Skills")
-				press(game.hud.panels.get_node("WorkSkills"),"Learn Farming")
+				press(game.modal,"Learn Farming")
 				check("farming" in p.work_xp,"Learn at the indoor counter")
 			game.close_modal()
 		check(game.world.navigate(Vector2(779,722)),"Walk through the south exit "+key)

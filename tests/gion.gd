@@ -140,7 +140,8 @@ func run() -> void:
 	await _visit("gion_12")
 	check(p.area=="gion_12" and game.modal==null,"Enter directly")
 	await _visit("gion_12")
-	check(p.hp==p.max_hp() and game.modal!=null,"Healer works")
+	press(game.modal,"Heal")
+	check(p.hp==p.max_hp() and game.modal==null,"Healer works")
 	game.close_modal()
 	await _visit("courtyard")
 	var starter := _resume()
@@ -161,7 +162,10 @@ func run() -> void:
 	if check(game.arena!=null,"Gion wild encounter"):
 		game.arena.fight.outcome="Defeated"
 		await game.return_from_battle()
-		check(p.spot==Areas.Gion.HOME and p.area=="gion","Gion recovery")
+		check(p.hp==0 and p.area=="gion_12" and _resume().hp==0 and not game.receipt,"Hospital checkpoint")
+		await _visit("gion_12")
+		press(game.modal,"Heal")
+		await _visit("courtyard")
 	await _visit("center")
 	check(p.area=="town","Town Center entrance")
 	await _visit("street")
@@ -175,7 +179,7 @@ func run() -> void:
 	check(Data.save_root==preview_dir and game.profile.area=="gion","Preview starts in its own folder")
 	var preview_file: String=game.profile.file_path()
 	game.dispatch("switch")
-	press(game.modal,"Save and switch travelers")
+	press(game.modal,"Log out")
 	await process_frame
 	check(FileAccess.file_exists(preview_file),"Switch saves the preview traveler")
 	check(Data.save_root==test_dir and game.entry!=null,"Normal slots visible after leaving preview")

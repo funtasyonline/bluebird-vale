@@ -30,6 +30,7 @@ func _ready() -> void:
 	p.spot=Areas.Gion.HOME
 	p.recruit(Data.PetStats.GION.pick_random())
 	p.rest()
+	p.stones=0
 	enter_world(p)
 
 # The party shortcut opens two distinct preview slots at walking distance.
@@ -52,11 +53,10 @@ func _party_preview(slot: int) -> void:
 		p.job = "Soldier" if slot == 0 else "Diviner"
 		p.equipment = p.starter_equipment()
 		p.recruit("wood_rat" if slot == 0 else "water_spider")
-		p.add_stack("capsule_2",3)
-		p.add_stack("capsule_3",2)
 	p.area = "gion"
 	p.spot = Areas.Gion.HOME + Vector2(46*slot,0)
 	p.rest()
+	p.stones=0
 	if p.save_profile() != OK:
 		push_error(p.error_message)
 		Data.save_root = _regular_folder

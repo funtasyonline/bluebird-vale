@@ -15,6 +15,7 @@ const WIDTH := 250
 const LIST_WIDTH := 312
 const ROW_HEIGHT := 36
 const MAX_ROWS := 7
+var item_icon: Callable
 var choices: Array[Button] = []
 var round_no := 0
 var companion := false
@@ -50,17 +51,30 @@ func show_list(key: String, fight: Combat, pet: String, hero_order := "") -> voi
 		return
 	var p := fight.profile
 	var capsules := Combat.CAPSULE_ORDERS.keys().filter(func(order): return p.bag_count(Combat.CAPSULE_ORDERS[order]) > 0)
-	_open(TITLES[key],WIDTH,{"magic":150,"skills":150,"pets":min(345,90+32*p.roster.size()),"bag":maxi(96,76 + 67*capsules.size())}[key])
+	for item in p.bag_slots:
+		if not p.item_effect(p.base_id(item)).is_empty(): capsules.append("use:"+item)
+	_open(TITLES[key],WIDTH,{"magic":150,"skills":150,"pets":min(345,90+32*p.roster.size()),"bag":clampi(74 + 37*capsules.size(),112,345)}[key])
 	match key:
 		"bag":
-			for i in capsules.size():
-				var order: String = capsules[i]
-				var item: String = Combat.CAPSULE_ORDERS[order]
-				row(32+67*i,order,p.item_name(item),"× %d"%p.bag_count(item),"Wild pets Lv. 1–%d" % Data.CAPSULES[item],fight.unavailable(order))
-				var button: Button = choices.back()
-				S.tex(button,Rect2(5,2,27,27),preload("res://scripts/hud_art.gd").texture(item))
-				button.tooltip_text = p.item_note(item) + "\n" + choices.back().tooltip_text
-			hint(int(size.y)-42,"No capsules in your inventory" if capsules.is_empty() else "Choose a capture capsule",S.GOLD)
+			var scroll := ScrollContainer.new()
+			scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+			scroll.follow_focus=true
+			S.place(self,scroll,Rect2(9,33,WIDTH-18,size.y-72))
+			var list := VBoxContainer.new()
+			scroll.add_child(list)
+			for order: String in capsules:
+				var item: String = Combat.CAPSULE_ORDERS.get(order,order.substr(4))
+				var b := choice(Rect2(),p.item_name(item),order)
+				b.reparent(list,false)
+				b.custom_minimum_size=Vector2(212,33)
+				SkillIcons.align_row(b,37,43)
+				var why := fight.unavailable(order)
+				b.disabled=why!=""
+				b.tooltip_text=why if b.disabled else p.item_note(item)
+				var icon: Texture2D = item_icon.call(item) if item_icon.is_valid() else S.emblem("red flask")
+				S.tex(b,Rect2(4,2,29,29),icon)
+				S.label(b,Rect2(169,2,39,29),"×%d"%p.stack_count(item),12,S.GOLD,true)
+			hint(int(size.y)-39,"No usable items" if capsules.is_empty() else "Use an item",S.GOLD)
 		"pets":
 			if p.roster.is_empty():
 				hint(63,"You have no companions yet.",S.GOLD)
@@ -120,6 +134,8 @@ func _pet_list(key: String, fight: Combat, pet: String, order: String) -> void:
 		var cost := fight.order_cost(action)
 		var b := choice(Rect2(),"%s    ·    %d MP"%[move.name,cost],action)
 		b.reparent(list,false)
+		SkillIcons.place_pet(b,Rect2(5,3,ROW_HEIGHT-10,ROW_HEIGHT-10),move)
+		SkillIcons.align_row(b,ROW_HEIGHT)
 		preload("res://scripts/skill_drag.gd").attach_pet(b,p,move,action.substr(4).to_int())
 		b.custom_minimum_size.y = ROW_HEIGHT-4
 		b.disabled = not reason.is_empty()

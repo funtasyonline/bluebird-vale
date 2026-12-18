@@ -164,6 +164,7 @@ func _journey() -> void:
 	if not check(game.arena and game.arena.fight.species=="wood_rat","Journal leads to the right encounter"): return
 	var arena = game.arena
 	var fight: Combat = arena.fight
+	var initial_apples := p.quantity("Apple")
 	var previous_growth := p.random_growth.duplicate()
 	var previous_hp := p.max_hp()
 	var previous_mp := p.max_mp()
@@ -184,19 +185,20 @@ func _journey() -> void:
 	check(fight.player_xp==234 and fight.coins_awarded==7 and fight.drops.size()>=2 and p.quantity("orchard_ring")==1,"Show real gear, materials, coins and XP")
 	check(p.level==2 and fight.growth_awarded.values().reduce(func(total,n):return total+n,0)==3 and fight.free_awarded==3,"Show level gains")
 	var pools := "Max HP +%d    ·    Max MP +%d" % [p.max_hp()-previous_hp,p.max_mp()-previous_mp]
-	check(game.receipt.find_children("*","Label",true,false).any(func(row): return row.text==pools),"Show actual maximum gains on the battle receipt")
+	check(not game.receipt.find_children("*","Label",true,false).any(func(row): return row.text==pools or row.text.contains("Round ")),"Level gains stay in chat")
 	check(game.hud.conversation.history.get_parsed_text().count("Level %d" % p.level)==1,"Return to the field with one level announcement")
 	check(fight.quest_updates.size()==2 and Journal.progress(p,"orchard")==1,"Both active objectives advanced")
 	var saved := _resume()
-	check(saved.contracts==p.contracts and saved.random_growth==p.random_growth and saved.quantity("Apple")==1,"Saved while popup is open")
+	check(saved.contracts==p.contracts and saved.random_growth==p.random_growth and saved.quantity("Apple")==initial_apples+1,"Saved while popup is open")
 	var old := p._snapshot()
 	await game.return_from_battle()
 	fight._reward()
 	check(old==p._snapshot() and game.modal.find_children("BattleRewards","Panel",true,false).size()==1,"Repeated callback pays once")
-	press(game.receipt,"Spend attribute points")
+	press(game.receipt,"Continue")
 	await until_revealed()
 	await _settle()
-	if not check(game.hud.panels.windows.has("level"),"Spend shortcut opens Level Up"): return
+	await click_control(game.hud.level_button)
+	if not check(game.hud.panels.windows.has("level"),"Level button opens Level Up"): return
 	# The receipt temporarily hides chat. Recheck after dismissal and retry.
 	_check_level_chat(p,previous_growth,previous_hp,previous_mp)
 	await shot("attributes")
@@ -225,7 +227,7 @@ func _journey() -> void:
 	await shot("retry")
 	Data.save_root = test_dir
 	press(game.receipt,"Retry save")
-	check(_resume().quantity("Apple")==2,"Retry saves drops once")
+	check(_resume().quantity("Apple")==initial_apples+2,"Retry saves drops once")
 	press(game.receipt,"Continue")
 	await until_revealed()
 	game.world.relocate(game.world.area.points.host.landing)

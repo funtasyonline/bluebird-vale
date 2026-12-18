@@ -19,6 +19,7 @@ func _check(value: bool, description: String) -> void:
 
 func _player(job: String, path: String, level: int) -> Data:
 	var p := Data.new()
+	p.life.front=true
 	p.job = job
 	p.specialization = path
 	p.level = level

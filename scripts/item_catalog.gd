@@ -63,6 +63,9 @@ const LOOT_ICONS := [
 static var _loot_icons := {}
 
 static func icon(id: String) -> Texture2D:
+	if id=="Apple": return S.emblem("red apple")
+	if id in ["Copper Ore","Coal","Crystal Ore","Silk Cocoon","Sheep Wool","Meat","Peach"]:
+		return S.emblem({"Copper Ore":"orange rock","Coal":"steel rock","Crystal Ore":"violet crystal","Silk Cocoon":"steel loop","Sheep Wool":"steel spiral","Meat":"red roast","Peach":"pink apple"}[id])
 	var cell := LOOT_ICONS.find(id)
 	if cell >= 0:
 		if not _loot_icons.has(id):

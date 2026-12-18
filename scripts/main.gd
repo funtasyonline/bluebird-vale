@@ -47,7 +47,11 @@ var cue := preload("res://scripts/battle_sound.gd").new()
 var _elapsed := 0.0
 var _previous_mode := 0
 
+const Options = preload("res://scripts/options.gd")
 func _ready() -> void:
+	get_tree().root.theme = preload("res://assets/vale/valley.tres")
+	Options.load_settings()
+	add_child(preload("res://scripts/music.gd").new())
 	for shape in [Input.CURSOR_ARROW,Input.CURSOR_POINTING_HAND]:
 		Input.set_custom_mouse_cursor(preload("res://assets/vale/pointer.svg"),shape,Vector2(2,2))
 	add_child(party)
@@ -130,7 +134,7 @@ func enter_world(traveler: Data) -> void:
 
 func _build_area() -> void:
 	_clear_area()
-	if profile.area not in Areas.HOME or (profile.area not in ["town","dungeon"] and profile.quest!="complete") or (profile.area=="dungeon" and profile.quest=="new"):
+	if profile.area not in Areas.HOME or (profile.area not in ["town","dungeon","gion_12"] and profile.quest!="complete") or (profile.area=="dungeon" and profile.quest=="new"):
 		profile.area="town"
 		profile.spot=Data.START
 	world = World.new()
@@ -145,13 +149,14 @@ func _build_area() -> void:
 		log_line(message)
 		hud.panels.refresh())
 	world.found_herb.connect(func():
-		_changed("Picking · Found a Wild Apple.")
+		_changed("Picking · Found an Apple.")
 		hud.panels.refresh())
 	world.invalid_ground.connect(log_line.bind("Choose open ground."))
 	hud=Hud.new()
 	hud.world=world
 	ui.add_child(hud)
 	hud.tools.party_slots = party_slots
+	hud.panels.review_collectible.connect(_review_collectible)
 	party.attach()
 	hud.filters_changed.connect(func(): hud.conversation.render(logs))
 	hud.action.connect(dispatch)
@@ -175,6 +180,7 @@ func _say(channel: String,message: String,recipient: String) -> void:
 		author = "To "+recipient
 	elif channel in ["Party","Guild"]:
 		author += " (local preview)"
+	else: party.chat(channel,message)
 	log_line(author+" · "+message,channel)
 	hud.chat.clear()
 	hud.chat.release_focus()
@@ -221,6 +227,13 @@ func _process(delta: float) -> void:
 		_tick_effects(int(Time.get_unix_time_from_system()))
 	if arena or battle_fade.visible: return
 	if display.is_open(): return
+	if profile.prayer_ticks and not is_instance_valid(prayer):
+		world.freeze(true)
+		world.freeze(modal!=null)
+		prayer = PrayerCast.new()
+		prayer.looping = true
+		prayer.finished.connect(world.refresh,CONNECT_ONE_SHOT)
+		world.hero.add_child(prayer)
 	if work_session and not modal: work_session.advance(delta)
 	_clock_elapsed += delta
 	if _clock_elapsed>=1.0:
@@ -232,6 +245,13 @@ func _process(delta: float) -> void:
 		var previous_mp := profile.mp
 		var before_roles := [profile.pet,profile.pet_roles.duplicate()]
 		profile.advance_time(tick)
+		var walk_log := profile.walk_time(world.walk_in_sight(),tick)
+		if walk_log:
+			log_line(walk_log)
+			hud.panels.refresh()
+		if not profile.prayer_ticks and is_instance_valid(prayer) and not prayer.is_queued_for_deletion():
+			prayer.finish()
+			prayer = null
 		var role_changed := before_roles != [profile.pet,profile.pet_roles]
 		if role_changed: world.refresh()
 		world.refresh_markers()
@@ -346,7 +366,10 @@ func interact(key: String) -> void:
 	if profile.area=="gion" and key in Areas.Rooms.ROOMS:
 		_travel(key)
 		return
-	if info.kind in ["npc","site","door"] and Data.Stories.talk(self,key): return
+	if profile.hp==0 and key!="gion_12":
+		log_line("Speak to the healer before leaving.")
+		return
+	if profile.hp>0 and info.kind in ["npc","site","door"] and Data.Stories.talk(self,key): return
 	match info.kind:
 		"work":
 			var resource: String={"rice":"Rice","wool":"Sheep Wool"}.get(key,"")
@@ -356,11 +379,9 @@ func interact(key: String) -> void:
 				_pet_lesson("Ravel")
 				return
 			if info.number==12:
-				profile.rest()
-				cue.cue("heal")
-				_changed("Rested and restocked at the Gion healer.")
-				hud.panels.refresh()
-				if save(): dialog(info.title,"Health, mana and food restored. Your travel supplies have been replenished.","Thanks",close_modal)
+				var fee := profile.treatment_price()
+				dialog("Hospital · Healer","I can restore your health, mana and your companions.\nTreatment is free through level 10.","Heal · %d coins"%fee if fee else "Heal",_treatment)
+				if profile.hp<=0: return
 			elif info.number>19:
 				var gate := "This trail leaves Gion. The next region is not open in this build."
 				if info.number==22 and profile.level<16: gate="The swamp guard admits travelers from level 16. Frog Swamp is not open yet."
@@ -377,9 +398,7 @@ func interact(key: String) -> void:
 			else:
 				dialog(info.title,Areas.Gion.NOTES[info.number-1] if key!=profile.area else Areas.Rooms.greeting(key))
 			var lessons := Work.lessons(key)
-			if not lessons.is_empty() and modal:
-				var narrow := key=="gion_08" or key in Data.ShopGear.STOCK
-				S.button(modal.get_child(0),Rect2(13,127,117 if narrow else 221,31),"Work Skills",_work_book.bind(lessons[0]))
+			if not lessons.is_empty() and modal: _instructor(lessons)
 			if key=="gion_08" and profile.quest=="complete" and Data.Stories.requirement(profile,"deeca")=="" and Data.Stories.step(profile,"deeca")==0:
 				S.button(modal.get_child(0),Rect2(137,127,112,31),"Meet Deeca",Data.Stories.talk.bind(self,key,true))
 		"door":
@@ -435,9 +454,9 @@ func interact(key: String) -> void:
 			elif key=="keeper":
 				profile.rest()
 				cue.cue("heal")
-				_changed("Ivo restored your HP, MP, Wild Apples and capsules.")
+				_changed("Ivo restored your HP, MP and Apples.")
 				hud.panels.refresh()
-				if save(): dialog(info.title,"You and your companion are ready for the road. I’ve packed Wild Apples and capsules, too.","Thanks",close_modal,"keeper")
+				if save(): dialog(info.title,"You and your companion are ready for the road. I’ve packed some Apples, too.","Thanks",close_modal,"keeper")
 			else: dialog(info.title,Areas.TALK[key],"Continue",close_modal,key if world.units[key] is Actor else "")
 
 func _pet_lesson(teacher: String) -> void:
@@ -509,6 +528,50 @@ func notify_level(level_gains: Array[Dictionary]) -> void:
 			step.level,", ".join(attributes),step.hp,step.mp])
 	log_line("%d points to spend in Attributes (F12)." % (level_gains.size() * Data.FREE_POINTS_PER_LEVEL))
 	hud.panels.refresh()
+
+func _instructor(lessons: Array, offset := 0, reply := "") -> void:
+	var card := modal.get_child(0)
+	var old := card.get_node_or_null("Lessons")
+	if old:
+		card.remove_child(old)
+		old.queue_free()
+	var count := mini(4,lessons.size()-offset)
+	var height := 57+count*43
+	var panel := S.plate(card,Rect2(0,-height-3,488,height),"indigo")
+	panel.name="Lessons"
+	S.label(panel,Rect2(14,3,360,24),"Lessons & tools    ·    %d coins"%profile.gion_coins,14,S.GOLD,false,true)
+	if lessons.size()>4:
+		S.button(panel,Rect2(378,4,45,22),"‹",_instructor.bind(lessons,offset-4)).disabled=offset==0
+		S.button(panel,Rect2(429,4,45,22),"›",_instructor.bind(lessons,offset+4)).disabled=offset+4>=lessons.size()
+	for i in count:
+		var skill: String=lessons[offset+i]
+		var y := 29+i*43
+		var known := skill in profile.work_xp
+		var tuition: Array=Work.TUITION.get(skill,[])
+		var learn := S.button(panel,Rect2(10,y,209,29),("Learned · " if known else "Learn ")+Work.NAMES[skill],_lesson.bind(lessons,offset,skill,""),not known)
+		learn.disabled=known
+		learn.clip_text=true
+		if not known and not tuition.is_empty(): learn.tooltip_text="Bring %d × %s"%[tuition[1],tuition[0]]
+		var tools := Work.supplies(skill)
+		for j in tools.size():
+			var name_of_tool: String=tools[j]
+			var w := 252./tools.size()
+			var at := Rect2(226+j*w,y,w-3,29)
+			var buy := S.button(panel,at,name_of_tool,_lesson.bind(lessons,offset,skill,name_of_tool))
+			buy.disabled=profile.bag_count(name_of_tool)>0
+			buy.tooltip_text="%s · %d coins · %d uses"%[name_of_tool,Work.TOOL_PRICE,Work.DURABILITY]
+			buy.add_theme_font_size_override("font_size",11 if tools.size()>1 else 13)
+			buy.clip_text=true
+	S.label(panel,Rect2(11,height-30,466,24),reply if reply else "Select a tool to buy it   ·   %d coins   ·   %d uses"%[Work.TOOL_PRICE,Work.DURABILITY],12,S.PALE,true)
+
+func _lesson(lessons: Array, offset: int, skill: String, tool: String) -> void:
+	var success := profile.study(world.area,skill) if tool=="" else profile.buy_tool(world.area,skill,tool)
+	var result := profile.error_message
+	if success:
+		result="Learned "+Work.NAMES[skill] if tool=="" else "Purchased "+tool
+		_changed(result)
+		hud.panels.refresh()
+	_instructor(lessons,offset,result)
 
 func _equipment_shop(key: String, title: String) -> void:
 	var diviner := key == "gion_05" and profile.job == "Diviner"
@@ -583,7 +646,7 @@ func _vendor(key: String) -> void:
 	)
 
 func _herb_shop() -> void:
-	dialog("Sora   ·   Wild Apples", "%d coins    •    %d Wild Apples\nKeep three apples for the road. I’ll buy any extras." % [profile.gion_coins,profile.herbs], "Close", close_modal)
+	dialog("Sora   ·   Apples", "%d coins    •    %d Apples\nKeep three apples for the road. I’ll buy any extras." % [profile.gion_coins,profile.herbs], "Close", close_modal)
 	var card := modal.get_child(0)
 	card.get_node("Dialogue").size.y = 60
 	S.button(card, Rect2(25,127,212,31),"Sell items",_vendor.bind("market"))
@@ -593,7 +656,7 @@ func _herb_shop() -> void:
 
 func _trade(buying: bool) -> void:
 	if not profile.trade_herb(buying,world.area):
-		dialog("Wild Apples",profile.error_message,"Return to Sora",_herb_shop)
+		dialog("Apples",profile.error_message,"Return to Sora",_herb_shop)
 		return
 	_changed()
 	hud.panels.refresh()
@@ -639,6 +702,7 @@ func _cast_field(id: String, destination := "") -> void:
 	if arena or battle_fade.visible: return
 	var row := Data.Skills.get_skill(id)
 	if world.following and row.effect in ["dark_ritual","rainbow_bridge","town_portal","home_portal","bridge_of_light","chaos_gate"]: return
+	if profile.prayer_ticks or profile.hp<=0: return
 	if not profile.cast_field(id,destination):
 		log_line(profile.error_message)
 		return
@@ -646,7 +710,10 @@ func _cast_field(id: String, destination := "") -> void:
 		"prayer":
 			if hud.panels.skill_book: hud.panels.toggle("work")
 			if is_instance_valid(prayer): prayer.queue_free()
+			world.freeze(true)
+			world.freeze(false)
 			prayer = PrayerCast.new()
+			prayer.looping = true
 			prayer.finished.connect(world.refresh,CONNECT_ONE_SHOT)
 			world.hero.add_child(prayer)
 			cue.cue("prayer")
@@ -675,8 +742,22 @@ func _field_animation(row: Dictionary) -> void:
 	await fx.play()
 	fx.queue_free()
 
+func _treatment() -> void:
+	if not profile.treat():
+		dialog("Hospital",profile.error_message)
+		return
+	close_modal()
+	cue.cue("heal")
+	_changed("Your party has recovered.")
+	hud.panels.refresh()
+	if profile.quest!="complete":
+		profile.area="town"
+		profile.spot=Data.START
+		save()
+		_build_area()
+
 func _travel(key: String) -> void:
-	if work_session: return
+	if work_session or profile.hp<=0 or profile.prayer_ticks: return
 	if not Areas.can_travel(profile,key):
 		var line := "Speak to the Village Head by the jade desk to start your first errand."
 		if profile.quest=="active": line = "The street is still closed. Collect all three chests and hatch your Beast Egg, then report to the Village Head."
@@ -922,9 +1003,59 @@ func dispatch(key: String) -> void:
 		"Assist","Guard","pet_skill","pet_spell":
 			log_line("Use this during your pet’s action in battle.")
 		"chat": hud.chat.grab_focus()
-		"switch": dialog("Traveler","Return to server selection and choose a different traveler?","Save and switch travelers",to_entry)
+		"switch": _logout()
+
+func _review_collectible(key: String) -> void:
+	if arena or profile.stack_count(key)<1: return
+	var id := Data.base_id(key)
+	var kind := id.get_slice(":",0)
+	var owned := id.get_slice(":",1) in profile.album(kind)
+	_open_modal()
+	var f:=S.plate(modal,Rect2((modal.size-Vector2(360,188))*.5,Vector2(360,188)),"indigo")
+	f.set_anchors_preset(Control.PRESET_CENTER)
+	S.titlebar(f,profile.item_name(id),close_modal,false)
+	S.tex(f,Rect2(16,40,70,70),hud.panels.item_icon(id))
+	var msg:="Add to your %s book? This is permanent. You cannot take it out or trade it afterward."%kind
+	if owned: msg="You already own this one. Keep this copy in your inventory or trade it to a nearby traveler."
+	var line:=S.label(f,Rect2(100,29,244,92),"",14,S.CREAM)
+	line.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	line.text=msg
+	var sell:=S.button(f,Rect2(11,139,102,32),"Trade",_trade_copy.bind(key))
+	sell.disabled=not party.can_trade()
+	S.label(f,Rect2(10,112,340,20),"Right-click a nearby player first to trade" if sell.disabled else "Trade this copy for 25 coins",12,S.PALE,true)
+	S.button(f,Rect2(120,139,99,32),"Cancel",close_modal)
+	S.button(f,Rect2(226,139,123,32),"Add to book",_file_copy.bind(key),true).disabled=owned
+
+func _trade_copy(key: String) -> void:
+	close_modal()
+	party.offer(key)
+
+func _file_copy(key: String) -> void:
+	close_modal()
+	if profile.file_collectible(key):
+		hud.panels.refresh_inventory()
+		_changed(profile.item_name(key)+" added to your book.")
+		hud._album(key.begins_with("doll:"),Data.PETS.keys().find(Data.base_id(key).get_slice(":",1)))
+	else: log_line(profile.error_message)
+
+func _logout() -> void:
+	_open_modal()
+	var box := S.plate(modal,Rect2((modal.size-Vector2(300,133))*.5,Vector2(300,133)),"indigo")
+	box.set_anchors_preset(Control.PRESET_CENTER)
+	S.titlebar(box,"Log out",close_modal,false)
+	S.label(box,Rect2(8,32,284,38),"Save and log out?",17,S.CREAM,true,true)
+	S.button(box,Rect2(18,81,125,32),"Cancel",close_modal)
+	S.button(box,Rect2(157,81,125,32),"Log out",_confirm_logout,true)
+
+func _confirm_logout() -> void:
+	if not save():
+		dialog("Could not save",profile.error_message)
+		return
+	signed_in_as=""
+	to_entry()
 
 func start_battle(species: String) -> void:
+	if profile.hp<=0 or profile.prayer_ticks: return
 	if arena or battle_fade.visible or work_session or world.following: return
 	if profile.area == "dungeon":
 		if profile.quest == "new" or species not in Areas.DUNGEON_PETS: return
@@ -961,6 +1092,9 @@ func _show_battle(species: String, extra_levels := 0) -> void:
 func return_from_battle() -> void:
 	if battle_fade.visible or not arena or arena.busy or arena.fight.outcome.is_empty(): return
 	var result:=arena.fight
+	if result.outcome=="Defeated":
+		await battle_fade.rescue(profile,_hospital)
+		return
 	var show_receipt:=arena.returning and result.outcome!="Escaped"
 	await battle_fade.play(_show_field,0.,false)
 	if not show_receipt:
@@ -977,11 +1111,25 @@ func _dismiss_receipt(spend: bool) -> void:
 	close_modal()
 	if spend: dispatch("level")
 
+func _hospital() -> void:
+	arena.restore_dock()
+	arena.hide()
+	arena.queue_free()
+	arena=null
+	party.leave()
+	profile.hp=0
+	profile.food_ticks=0
+	profile.food_healing=0
+	profile.food_rate=0.
+	profile.prayer_ticks=0
+	profile.area="gion_12"
+	profile.spot=Vector2(756,542)
+	_build_area()
+	log_line("Speak to the healer to recover.")
+	if not save(): dialog("Could not save",profile.error_message)
+
 func _show_field() -> void:
 	var fight := arena.fight
-	if fight.outcome=="Defeated":
-		profile.rest()
-		world.relocate(Areas.HOME[profile.area])
 	arena.restore_dock()
 	arena.hide()
 	arena.queue_free()
@@ -995,12 +1143,14 @@ func _show_field() -> void:
 	for id in fight.captured_ids: log_line("%s joined your companions." % profile.pet_name(id))
 	for line in fight.quest_updates: log_line(line)
 	notify_level(fight.level_gains)
+	if fight.free_awarded>0: log_line("Level up · +%d attribute points to spend"%fight.free_awarded)
 	world.refresh()
 
 func _unhandled_key_input(e: InputEvent) -> void:
 	if not (e is InputEventKey and e.pressed and not e.echo) or not world or arena or display.is_open(): return
 	var focus := get_viewport().gui_get_focus_owner()
 	if focus is LineEdit or focus is TextEdit: return
+	var action := Options.action_for(e.keycode)
 	if e.keycode==KEY_ESCAPE:
 		if receipt: receipt._exit(false)
 		elif modal: close_modal()
@@ -1008,21 +1158,21 @@ func _unhandled_key_input(e: InputEvent) -> void:
 		elif hud.mode==1: hud.set_map(0)
 		elif not hud.panels.close_top(): dispatch("switch")
 	elif modal:
-		if e.keycode==KEY_J and modal.get_child(0) is Journal: close_modal()
+		if action=="Journal" and modal.get_child(0) is Journal: close_modal()
 		else: return
-	elif e.keycode>=KEY_1 and e.keycode<=KEY_8: hud.bar.activate(e.keycode-KEY_1)
-	elif e.keycode == KEY_ENTER:
+	elif action.begins_with("Slot ") and not e.ctrl_pressed: hud.bar.activate(action.right(1).to_int()-1)
+	elif e.keycode == KEY_ENTER or action=="Chat":
 		if focus is Button and hud.panels.is_ancestor_of(focus): return
 		hud.chat.grab_focus()
 	elif e.ctrl_pressed and CTRL_KEYS.has(e.keycode): dispatch(CTRL_KEYS[e.keycode])
-	elif e.keycode>=KEY_F5 and e.keycode<=KEY_F12:
-		dispatch("quick_map" if e.keycode==KEY_F7 else FIELD_KEYS[e.keycode-KEY_F5])
-	elif e.keycode==KEY_I: dispatch("bag")
-	elif e.keycode==KEY_J and not e.ctrl_pressed: dispatch("journal")
-	elif e.keycode==KEY_W and not e.ctrl_pressed: dispatch("work_skills")
-	elif e.keycode==KEY_P: dispatch("book")
-	elif e.keycode==KEY_M: dispatch("quick_map")
-	elif e.keycode==KEY_F2:
+	elif action in ["Inventory","Pets","Journal","Map","Friends","Work skills","Attributes"]:
+		dispatch({"Inventory":"bag","Pets":"book","Journal":"journal","Map":"quick_map","Friends":"friends","Work skills":"work_skills","Attributes":"status"}[action])
+	elif action in ["Attack","Techniques","Defend","Use item","Capture","Change pet","Run","Chat"]:
+		var which := Options.binding(action)
+		if which not in range(KEY_F5,KEY_F12+1): return
+		var index: int = Options.DEFAULTS[action]-KEY_F5
+		dispatch("quick_map" if index==2 else FIELD_KEYS[index])
+	elif action=="Interface":
 		hud.visible=not hud.visible
 		world.show_tags(hud.visible and profile.preferences.names)
 	else: return

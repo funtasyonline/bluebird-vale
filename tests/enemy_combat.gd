@@ -70,6 +70,7 @@ func _attacks() -> void:
 		var e := Stats.sheet("wood_rat",entry[0])
 		check(Monster.melee_power(e) == entry[1],"Wood Rat melee at %d" % entry[0])
 	var p := Data.new()
+	p.life.front=true
 	p.level = 200
 	p.rest()
 	var c := Combat.new(p,"light_bull",1,[],0,rolls(13))
@@ -85,6 +86,7 @@ func _attacks() -> void:
 
 func _defend() -> void:
 	var p := Data.new()
+	p.life.front=true
 	p.level = 30
 	p.rest()
 	var c := Combat.new(p,"wood_rat")
@@ -100,6 +102,7 @@ func _defend() -> void:
 
 func _modifiers() -> void:
 	var p := Data.new()
+	p.life.front=true
 	p.growth[1] = 7 - p.stats()[1]
 	p.growth[4] = 5 - p.stats()[4]
 	var c := Combat.new(p,"wood_rat",1,[],0,rolls(13))
@@ -147,6 +150,7 @@ func _armor() -> void:
 
 func _actions() -> void:
 	var p := Data.new()
+	p.life.front=true
 	p.level = 17
 	# Preserve the reference attacker's STR and DEX across growth rolls.
 	p.growth[0] = 49 - p.stats()[0]

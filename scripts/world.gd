@@ -33,6 +33,7 @@ var party
 var following := false
 var working := false
 var work_tag: Label
+const Badges = preload("res://scripts/badges.gd")
 var _fishing_line: Node2D
 var hero := Actor.new()
 var camera := Camera2D.new()
@@ -74,7 +75,9 @@ func _ready() -> void:
 			depth.add_child(preload("res://scripts/palisade.gd").new(s.pos,s.span))
 			continue
 		if s.kind=="bed":
-			depth.add_child(preload("res://scripts/gion_bed.gd").new(s.pos,s.width))
+			var bed := preload("res://scripts/gion_bed.gd").new(s.pos,s.width)
+			bed.clinic=area.id=="gion_12"
+			depth.add_child(bed)
 			continue
 		if s.kind=="spring":
 			var fountain:=preload("res://scripts/gion_square.gd").new()
@@ -85,8 +88,20 @@ func _ready() -> void:
 			depth.add_child(fountain)
 			large.append(fountain)
 			continue
+		if s.kind=="portal" and area.id=="gion":
+			var ruin := preload("res://scripts/waystone.gd").new()
+			ruin.position=s.pos
+			ruin.scale=Vector2.ONE*s.width/208.
+			depth.add_child(ruin)
+			continue
 		var prop: Prop = scenery.new(s.kind,s.pos,s.width,s.flip)
 		depth.add_child(prop)
+		if s.kind=="healer" or (area.id=="gion_12" and s.kind=="desk"):
+			var sign := Sprite2D.new()
+			sign.texture=preload("res://assets/vale/clinic.svg")
+			sign.position=Vector2(6,-.64*prop.height) if s.kind=="healer" else Vector2(0,-36)
+			sign.scale=Vector2.ONE*(.67 if s.kind=="healer" else .33)
+			prop.add_child(sign)
 		if prop.height > 112: large.append(prop)
 	for key in area.points:
 		var t: Dictionary = area.points[key]
@@ -160,6 +175,7 @@ func _ready() -> void:
 	name_tag.add_theme_constant_override("outline_size",4)
 	name_tag.z_index = 4
 	signs["hero"] = name_tag
+	Badges.place(name_tag,profile)
 	# This status stays visible independently of ordinary nameplates and F2.
 	work_tag = S.label(hero,Rect2(-42,0,84,22),"Working",14,Color("#ffe598"),true,true)
 	work_tag.add_theme_stylebox_override("normal",S.box(Color("#123643f2"),Color("#f4cb77"),10))
@@ -203,6 +219,7 @@ func _fit_camera() -> void:
 func _sync_pets() -> void:
 	for role in ["combat","walk"]:
 		var id := profile.active_pet(role)
+		if role=="walk" and profile.life.get("walk_area",profile.area)!=profile.area: id=""
 		var actor: Actor = followers.get(role)
 		if actor and actor.get_meta("owner_pet") != id:
 			actor.hide()
@@ -214,6 +231,11 @@ func _sync_pets() -> void:
 		actor.set_meta("owner_pet",id)
 		actor.set_meta("arriving",true)
 		actor.position = hero.position
+		if role=="walk":
+			var center: Vector2 = profile.life.get("walk_at",profile.spot)
+			if not center.is_finite() or not walkable(center): center=hero.position
+			actor.set_meta("anchor",center)
+			actor.position = center
 		actor.visible = not _in_battle
 		depth.add_child(actor)
 		var species := profile.pet_species(id)
@@ -225,32 +247,50 @@ func _follow_pets(delta: float) -> void:
 	_roam_time += delta
 	for role in followers:
 		var actor: Actor = followers[role]
-		var offset := Vector2(-51,23)
 		if role=="walk":
-			offset = Vector2(84+cos(_roam_time*1.2)*28,sin(_roam_time*.9)*57)
-		var goal := hero.position+offset
-		if not walkable(goal) or not clear_segment(hero.position,goal):
-			goal = hero.position
-			for side in [Vector2(50,25),Vector2(-50,25),Vector2(-44,-34),Vector2(44,-34)]:
-				if walkable(hero.position+side) and clear_segment(hero.position,hero.position+side):
-					goal = hero.position+side
-					break
-		if actor.get_meta("arriving",false) or actor.position.distance_to(hero.position)>250 or not clear_segment(actor.position,goal):
+			var home: Vector2 = actor.get_meta("anchor")
+			var dest: Vector2 = actor.get_meta("dest",home)
+			if _roam_time >= actor.get_meta("next",0.0):
+				actor.set_meta("next",_roam_time+randf_range(2.8,6.))
+				for i in 10:
+					var at := home+Vector2.from_angle(randf()*TAU)*randf_range(46.,148.)*Vector2(1,.68)
+					if walkable(at) and clear_segment(actor.position,at):
+						dest=at
+						actor.set_meta("dest",at)
+						break
+			actor.walk=actor.position.distance_to(dest)>1
+			if actor.walk:
+				actor.step_direction(dest-actor.position)
+				actor.position=actor.position.move_toward(dest,delta*41.)
+			continue
+		var heading := Vector2(sin(hero.facing*PI/4),cos(hero.facing*PI/4))
+		var goal := hero.position
+		for angle in [0.,.6,-.6,1.2,-1.2,1.8,-1.8,PI]:
+			var at := hero.position-heading.rotated(angle)*Vector2(55,41)
+			if walkable(at) and clear_segment(hero.position,at):
+				goal=at
+				break
+		if actor.get_meta("arriving",false) or actor.position.distance_to(hero.position)>195 or not clear_segment(actor.position,goal):
 			actor.set_meta("arriving",false)
-			actor.position = goal
-			actor.step_direction(hero.position-goal)
-		var diff := goal-actor.position
-		actor.walk = diff.length() > (5 if actor.walk else 16)
-		if actor.walk:
-			actor.step_direction(diff)
-			actor.position = actor.position.move_toward(goal,delta*clampf(diff.length()*5,58,330))
+			actor.position=goal
+		actor.walk = actor.position.distance_to(goal)>2
+		actor.facing = hero.facing
+		actor.position=actor.position.move_toward(goal,delta*maxf(265.,actor.position.distance_to(goal)*8.))
+
+func walk_in_sight() -> bool:
+	var a: Actor = followers.get("walk")
+	if not a or not a.visible: return false
+	var center := a.get_global_transform_with_canvas()*Vector2(0,-a._height*.5)
+	return get_viewport_rect().has_point(center)
+
 
 func refresh() -> void:
 	_sync_pets()
 	var model := profile.race.to_lower()
 	hero.setup(model,Actor.field_height(model),profile.dye,profile)
 	signs["hero"].position.y = -roundi(hero.overhead_height())-22
-	work_tag.position.y = signs["hero"].position.y - 23
+	Badges.place(signs.hero,profile)
+	work_tag.position.y = signs["hero"].position.y - 40
 	for key in chests:
 		chests[key].set_kind("open" if key in profile.claimed else "closed")
 	var target := Areas.objective(profile)
@@ -262,7 +302,13 @@ func refresh() -> void:
 			var host := Areas.npc_for(key,profile)
 			t.title = host[0]+" · "+host[1]
 			if units[key].model != host[5]: units[key].setup(host[5],Actor.field_height(host[5]),host[6])
-		var caption: String = t.title.get_slice(" · ",0) if t.kind=="npc" and area.id=="gion" and key!="mentor" else t.title
+		var caption: String = t.title
+		if t.kind=="npc" and " · " in caption:
+			caption = caption.replace(" · ","\n")
+			if label.size.y<34:
+				label.position.y -= 14
+				label.size.y = 36
+				label.add_theme_constant_override("line_spacing",-2)
 		var col := Color("#f3eed6")
 		if t.kind == "work": col = Color("#aaffe1")
 		if t.kind == "door":
@@ -327,7 +373,7 @@ func clear_segment(a: Vector2, b: Vector2) -> bool:
 	return nav.clear_segment(a,b)
 
 func navigate(point: Vector2, intent := "") -> bool:
-	if blocked or following: return false
+	if blocked or following or profile.prayer_ticks>0: return false
 	var route := nav.route(hero.position,point)
 	if route.is_empty():
 		invalid_ground.emit()
@@ -346,7 +392,7 @@ func lock_follow(value: bool) -> void:
 	queue_redraw()
 
 func follow_to(at: Vector2, gap: float) -> void:
-	if not following or blocked: return
+	if not following or blocked or profile.prayer_ticks>0: return
 	if hero.position.distance_to(at) <= gap and clear_segment(hero.position,at):
 		path.clear()
 		return
@@ -401,11 +447,19 @@ func _unhandled_input(event: InputEvent) -> void:
 	if blocked or not visible or not (event is InputEventMouseButton and event.pressed): return
 	var point: Vector2 = get_global_transform_with_canvas().affine_inverse()*event.position
 	if event.button_index == MOUSE_BUTTON_RIGHT:
+		for actor: Actor in followers.values():
+			if actor.visible and Rect2(actor.position-Vector2(actor._height*.48,actor._height),Vector2(actor._height*.96,actor._height+6)).has_point(point):
+				var id: String = actor.get_meta("owner_pet")
+				if profile.set_pet_role(id,"rest"):
+					_sync_pets()
+					pet_bond.emit("%s is resting."%profile.pet_name(id))
+				get_viewport().set_input_as_handled()
+				return
 		hero.step_direction(point-hero.position)
 		if party: party.select_at(point)
 		get_viewport().set_input_as_handled()
 		return
-	if following: return
+	if following or profile.prayer_ticks>0: return
 	if event.button_index==MOUSE_BUTTON_LEFT:
 		steering = event.button_index == MOUSE_BUTTON_LEFT and _at(point).is_empty() and walkable(point)
 		hold_time = 0.0
@@ -476,7 +530,7 @@ func steer_to(ground: Vector2) -> void:
 		navigate(ground)
 
 func _physics_process(delta: float) -> void:
-	if blocked: return
+	if blocked or profile.prayer_ticks>0: return
 	if steering:
 		if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or get_viewport().gui_get_hovered_control():
 			steering = false

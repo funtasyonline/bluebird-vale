@@ -29,7 +29,7 @@ const GLYPHS = {
 	"sun":"gold sun", "moon":"sky moon", "strike":"steel sword", "guard":"sky shield",
 	"skill":"orange fist", "skills":"orange fist", "magic":"red flame", "egg":"pink orb star",
 	"herb":"green leaf", "stone":"sky orb", "chat":"gold speak", "log":"gold speak",
-	"smile":"gold heart", "money":"gold pouch coin", "flee":"earth boot wing"
+	"smile":"gold heart", "money":"gold pouch coin", "flee":"jade runner","satchel":"earth satchel","wisdom":"sky crystal","luck":"green clover","charm":"pink heart","health":"jade shield cross"
 }
 static var glyph_cache := {}
 static var frames := {}
@@ -37,24 +37,26 @@ static var frames := {}
 # Shared surfaces for the field, menus and the battle dock. These are drawn
 # at the output resolution so the one-pixel outlines survive display changes.
 const FINISHES = {
-	"indigo":["563126","ffd283",9],
-	"azure":["623d2b","fac47f",7],
+	"honey":["ffdb91","cb7e39",8], "honey_hover":["ffe9a5","fff0bb",8], "honey_down":["f1ab5a","c17736",8],
+	"ocean":["2c585c","dea65e",8], "ocean_hover":["3c7775","ffdd99",8], "ocean_down":["1b414b","cca363",8],
+	"indigo":["3a2936","edc47b",10],
+	"azure":["4f3540","edc47b",9],
 	"ivory":["f3d49a","bd864c",5],
-	"paper":["ffe6ae","cc8640",7],
-	"key":["78472f","da9657",5],
-	"sky":["91562b","ffda93",5],
-	"amber":["8b481e","f7c574",5],
+	"paper":["fff0ca","c39454",7],
+	"key":["704037","bf8759",6],
+	"sky":["35726a","8de5cf",6],
+	"amber":["985021","ffd388",6],
 	"ruby":["702e24","ce8854",5],
 	"jade":["285954","d6b77c",5],
-	"inset":["34202a","a56740",4],
-	"slot":["46291e","ab7044",5],
-	"rim":["492b1cf6","dda464",7],
+	"inset":["30212e","906052",5],
+	"slot":["483038","996450",5],
+	"rim":["352633fa","d3a771",8],
 	"glass":["603d26","ab7a49",5],
 	"well":["301d15","815735",4],
-	"gold":["a35220","ffdb94",5],
-	"pearl":["75442a","e7b068",4]
+	"gold":["24605c","ffd388",6],
+	"pearl":["684034","e7b068",6]
 }
-static var display_face: SystemFont
+const DISPLAY_FACE = preload("res://assets/fonts/BreeSerif.ttf")
 
 static func frame(key: String) -> StyleBoxFlat:
 	if not frames.has(key):
@@ -85,11 +87,19 @@ static func bevel(key: String) -> StyleBoxTexture:
 			var q := (Vector2(x,y)-Vector2(15.5,15.5)).abs()-Vector2.ONE*(16.-radius)
 			var inset := radius-q.max(Vector2.ZERO).length()-minf(0.,maxf(q.x,q.y))
 			var t := float(y)/31.
-			var c := fill.lightened(.13*(1.-t)).darkened(.19*t)
+			var c := fill.lightened((.055 if outer else .17)*(1.-t)).darkened((.06 if outer else .22)*t)
+			if key.begins_with("honey") or key.begins_with("ocean"):
+				var sun:=key.begins_with("honey")
+				c=fill.lightened(.22*(1.-t)).darkened((.04 if sun else .18)*t)
+				if y<5: c=c.lightened(.2)
+				if y>27: c=c.darkened(.15)
+			if key=="paper": c=Color("fff3d2").lerp(Color("edcc95"),t)
+			elif not outer and y<12: c=c.lightened(.09*(1.-y/12.))
 			if inset < 1.: c = Color("532833")
 			elif inset < 2.: c = edge.lightened(.42*(1.-t)).darkened(.16*t)
 			elif outer and inset < 3.: c = edge.darkened(.34)
-			elif y < 5: c = c.lightened(.10)
+			elif inset < 4. and outer: c = c.lightened(.18)
+			elif y < 5: c = c.lightened(.13)
 			c.a *= clampf(inset+.45,0.,1.)
 			image.set_pixel(x,y,c)
 	image.fix_alpha_edges()
@@ -118,7 +128,7 @@ static func _binding(tile: Panel, paper: bool) -> void:
 	tile.draw_line(Vector2(6,h-2),Vector2(w-6,h-2),Color("26130780"),1.)
 	if w<102 or h<55: return
 	for x in [5.,w-5.]:
-		tile.draw_dashed_line(Vector2(x,12),Vector2(x,h-12),trim,1.,3.)
+		tile.draw_line(Vector2(x,14),Vector2(x,h-14),trim*.54,1.)
 		for y in [6.,h-6.]:
 			tile.draw_circle(Vector2(x,y),2.5,Color("5e351b"))
 			tile.draw_circle(Vector2(x,y-.4),1.7,Color("e9af59"))
@@ -139,11 +149,7 @@ static func label(parent: Node, r: Rect2, value: String, px: int = 16, color: Co
 	if center:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if display:
-		if not display_face:
-			display_face = SystemFont.new()
-			display_face.font_names = PackedStringArray(["Georgia", "Liberation Serif", "DejaVu Serif"])
-			display_face.font_weight = 700
-		l.add_theme_font_override("font", display_face)
+		l.add_theme_font_override("font", DISPLAY_FACE)
 	place(parent, l, r)
 	return l
 
@@ -223,7 +229,7 @@ static func icon(parent: Node, r: Rect2, key: String, tip: String, callback: Cal
 static func titlebar(parent: Control, title: String, close: Callable, drag: bool = true) -> Label:
 	var top := plate(parent, Rect2(3, 3, parent.size.x - 6, 22), "key")
 	top.add_theme_stylebox_override("panel",bevel("gold"))
-	var caption := label(top, Rect2(5, 0, top.size.x - 27, 22), title, 13, CREAM, true, true)
+	var caption := label(top, Rect2(5, 0, top.size.x - 27, 22), title, 14, CREAM, true, true)
 	var x := button(top, Rect2(top.size.x - 23, 1, 21, 20), "×", close, true)
 	x.add_theme_stylebox_override("normal", bevel("ruby"))
 	if drag:

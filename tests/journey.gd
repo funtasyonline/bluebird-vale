@@ -32,7 +32,7 @@ func run() -> void:
 	await login_for_test()
 	if game.entry.test_all_skills: press(game.entry,"On")
 	await linger(1.25)
-	press(game.entry,"SnowWhite")
+	press(game.entry,"Server 01")
 	await linger(0.55)
 	await linger(0.4)
 	game.entry.name_edit.text="Rowan"

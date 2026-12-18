@@ -46,6 +46,21 @@ func run() -> void:
 	if not check(party.peers.size() == 2,"Discover both local travelers"):
 		finish()
 		return
+	game.dispatch("friends")
+	var tools=game.hud.tools
+	tools.frame.find_children("*","LineEdit",true,false)[0].text="Elara"
+	press(tools.frame,"Add friend")
+	await _frames()
+	var row:Control=tools.frame.find_child("Presence",true,false).get_parent()
+	check(row.get_node("Presence").text=="Online","Show a live friend's presence")
+	await click_control(row,MOUSE_BUTTON_RIGHT)
+	check(game.hud.conversation.recipient.text=="Elara" and game.hud.conversation.channel=="Whisper","Right click opens whisper")
+	game._say("Whisper","Private","Elara")
+	game._say("Global","Everyone","")
+	game._say("Market","Trading","")
+	await _frames()
+	check(leader.logs.has(["Whisper","Rowan · Private"]) and not third.logs.has(["Whisper","Rowan · Private"]) and leader.profile.inbox.is_empty(),"Whispers arrive live and stay out of mail")
+	check(third.logs.has(["Global","Rowan · Everyone"]) and leader.logs.has(["Market","Rowan · Trading"]),"Global and market reach live travelers")
 	var target: Vector2 = leader.world.hero.position-Vector2(0,22)
 	for key in Data.REQUESTS: game.hud.show_tool(key)
 	check(not game.hud.tools.frame and not game.world.following,"Unselected action does nothing")
@@ -70,6 +85,21 @@ func run() -> void:
 	await click_control(game.hud.requests.PvP)
 	await _frames()
 	check(leader.profile.inbox.size()==2 and third.profile.inbox.is_empty(),"Deliver both invitations only to selected player")
+	leader.profile.gion_coins=50
+	var before_coins: int=game.profile.gion_coins
+	check(game.profile.add_stack("doll:slime")==1 and party.can_trade(),"Carry a tradable doll near a willing buyer")
+	game._review_collectible("doll:slime")
+	await _frames(20)
+	press(game.modal,"Trade")
+	await _frames()
+	if check(leader.modal!=null,"Present offer only to the buyer"):
+		var tag: String=game.profile.life.sale.tag
+		press(leader.modal,"Buy · 25 coins")
+		await _frames(76)
+		check(leader.profile.gion_coins==25 and leader.profile.bag_count("doll:slime")==1,"Receive doll and pay once")
+		check(game.profile.gion_coins==before_coins+25 and game.profile.bag_count("doll:slime")==0 and not game.profile.life.has("sale"),"Seller receives payment and releases reservation")
+		check(leader.party._offered(0,tag).is_empty(),"Consumed offer cannot be accepted twice")
+	check(party.select_at(target),"Reselect the buyer after closing trade")
 	var coins: int = leader.profile.gion_coins + 7
 	leader.profile.gion_coins = coins
 	check(game.hud.tools.post.send("Elara","Meet at the fountain.")=="","Mail an active traveler")

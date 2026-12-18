@@ -69,6 +69,7 @@ func run() -> void:
 			check(fight.events.any(func(e): return e.get("pet_move")==id and e.actor=="pet" and e.pet_magic==(skill>=1141)),"Companion FX "+action)
 			for e in fight.enemies: check(e.species in p.starter_pool,"No legacy pack members")
 		p.rest()
+		p.add_stack("stone")
 		var capture:=Combat.new(p,id)
 		capture.enemy_hp=1
 		capture.rng.seed=13
@@ -157,7 +158,7 @@ func _roster_ui(p: Data) -> void:
 	for i in 3:
 		check(game.hud.tools.album_page==i,"Album page "+str(i+1))
 		await shot("cards-"+str(i))
-		if i<2: press(game.hud.tools.frame,"Next >")
+		if i<2: press(game.hud.tools.frame,"›")
 	game.hud.tools.close()
 	game.encounter_size=7
 	game.world.relocate(game.world.area.points.fire_beetle.landing)

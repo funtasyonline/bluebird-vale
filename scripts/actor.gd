@@ -24,6 +24,10 @@ const WALK_BLEND_SECONDS := 0.15
 const WALK_RATE := TAU * 2.1
 
 var walk := false
+var down := 0.:
+	set(value):
+		down = clampf(value,0.,1.)
+		_frame = -1
 var trip := 0.:
 	set(value):
 		trip = value
@@ -183,6 +187,12 @@ func _draw() -> void:
 	# Project the moving soles onto the same floor as the portrait camera.
 	# Each mark disappears when its paw or boot leaves the floor.
 	var pixels: float = _height / HEIGHTS.get(model, 2.30)
+	if down>.65:
+		for joint in [figure.chest,figure.head]:
+			var floor_at: Vector3=joint.global_position
+			floor_at.y=0.
+			_contact_at(floor_at,Vector2(1.32,.53),pixels)
+		return
 	if figure.local_pet:
 		var pet_rig:=figure.local_pet
 		if pet_rig.soles.is_empty():
@@ -319,8 +329,8 @@ func perform(expression: String) -> void:
 		fx.tween_property(_bubble,"modulate:a",0.,.34).set_delay(.92)
 		fx.tween_callback(_bubble.queue_free)
 	else:
-		_gesture = expression
-		_gesture_time = 1.35
+		_gesture = "" if _gesture==expression else expression
+		_gesture_time = 0. if _gesture.is_empty() else 1.35
 
 func _process(delta: float) -> void:
 	if not figure or not is_visible_in_tree():
@@ -333,8 +343,12 @@ func _process(delta: float) -> void:
 		if figure.traveler:
 			rate = TAU * 1.75 if preview else WALK_RATE / figure.body.scale.z
 		_stride = fmod(_stride + delta * rate * _walk_progress, TAU)
-	var changing := _hit != 0.0 or _gesture_time>0.0 or prayer_pose > 0. or cast_weight>0.
-	_gesture_time = maxf(0.,_gesture_time-delta)
+	var changing := (down>0. and down<1.) or _hit != 0.0 or _gesture_time>0.0 or prayer_pose > 0. or cast_weight>0.
+	if walk or work_motion or prayer_pose>0 or cast_weight>0:
+		_gesture=""
+		_gesture_time=0.
+	elif not _gesture.is_empty():
+		_gesture_time=fposmod(_gesture_time-delta,1.35)
 	_hit = move_toward(_hit, 0.0, delta / ACTION_SECONDS)
 	var fps := 24.0 if walk or work_motion or changing else 12.0 if preview else 7.0
 	if figure.local_pet and not walk and not changing: fps=24. if preview else 16.
@@ -357,8 +371,10 @@ func _pose() -> void:
 	figure.rotation.y = facing * PI / 4 + preview_yaw
 	var time := (_age + phase) * (1.35 if preview and not figure.traveler else 1.0)
 	if figure.traveler: figure.body.rotation.x = 0.
-	figure.pose(_stride, walk, time, _hit, _walk_progress)
-	if work_motion:
+	figure.pose(_stride, walk, 0. if down>0. else time, _hit*(1.-down), _walk_progress)
+	if down>0. and figure.traveler:
+		_on_back()
+	elif work_motion:
 		work_motion.pose(work_time)
 	elif prayer_pose > 0.:
 		_pray(prayer_pose)
@@ -444,6 +460,25 @@ func _pose() -> void:
 	portrait.render_target_update_mode = SubViewport.UPDATE_ONCE
 	shadow.self_modulate.a = 1.0 - 0.45 * smoothstep(0.0, 0.25, figure.body.position.y)
 	queue_redraw()
+
+# Lower the hips as the knees buckle. Rotate the rig around the hips so
+# the shoulders settle behind the feet, with the face pointing upward.
+func _on_back() -> void:
+	var bend := sin(PI*down)
+	var roll := smoothstep(.13,.96,down)
+	var body := figure.body
+	body.rotation.x = -PI*.5*roll
+	body.position=Vector3(0.,.34*roll-.26*bend,1.16*sin(roll*PI*.5))*body.scale
+	figure.rotation.y+=.35*roll
+	figure.chest.rotation=Vector3(.42*bend,0.,0.)
+	figure.head.rotation=Vector3(.16*roll+.18*bend,0.,.13*roll)
+	for i in 2:
+		var side := float(i*2-1)
+		figure.legs[i].rotation=Vector3(-.91*bend-.07*roll,0.,side*.11*roll)
+		figure.knees[i].rotation=Vector3(1.38*bend+.12*roll,0.,0.)
+		figure.feet[i].rotation=Vector3(.08*roll,side*.22*roll,0.)
+		figure.arms[i].rotation=Vector3(-.6*bend-.05*roll,0.,side*(.49*roll+.91*bend))
+		figure.elbows[i].rotation=Vector3(-.19*roll,0.,0.)
 
 func _pray(weight: float) -> void:
 	# Fold the forearms toward the chest in shoulder space. The same local

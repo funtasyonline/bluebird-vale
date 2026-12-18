@@ -92,10 +92,10 @@ func refresh() -> void:
 			icon = SkillIcons.place(b,Rect2(4,3,36,36),row.id)
 		elif id.begins_with("pet:"):
 			var move := Data.PetActions.row(id.substr(4).to_int())
-			icon = S.tex(b,Rect2(4,3,36,36),S.texture("magic" if move.kind=="magic" else "skills"))
+			icon = SkillIcons.place_pet(b,Rect2(4,3,36,36),move)
 		elif id!="":
 			icon = S.tex(b,Rect2(4,3,36,36),Art.texture("book" if id in profile.pet_progress else ICONS.get(id,id)))
-		var number := S.label(b,Rect2(1,1,12,13),str(i+1),10,Color("#f7e2ae") if id else Color("#d4b986"))
+		var number := S.label(b,Rect2(1,1,34,13),OS.get_keycode_string(preload("res://scripts/options.gd").binding("Slot %d"%(i+1))),10,Color("#f7e2ae") if id else Color("#d4b986"))
 		if icon: number.add_theme_constant_override("outline_size",3)
 		var side := "Pet" if bar else "Traveler"
 		var description := _name(id) if id else "Empty · Drag a skill here"

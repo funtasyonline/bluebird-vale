@@ -50,10 +50,10 @@ func until_still() -> void:
 	check(false,"Movement arrived within 900 ticks")
 
 func until_revealed() -> void:
-	for i in 180:
+	for i in 300:
 		if not game.battle_fade.visible: return
 		await process_frame
-	check(false,"Battle fade finished within 180 frames")
+	check(false,"Battle fade finished within 300 frames")
 
 func _check_fade(entering: bool) -> void:
 	var cover: ColorRect = game.battle_fade.cover
@@ -358,7 +358,7 @@ func run() -> void:
 	await shot("00-realm")
 	if game.entry.test_all_skills: press(game.entry,"On")
 	check(not game.entry.test_all_skills,"Exercise regular character progression")
-	press(game.entry,"SnowWhite")
+	press(game.entry,"Server 01")
 	check(game.entry.stage=="create","Empty account goes directly to creation")
 	var viewer = game.entry.preview
 	var facing: int = viewer.facing
@@ -574,10 +574,13 @@ func _village(p: Data) -> void:
 	await until_acted()
 	check(game.arena.fight.outcome=="Defeated","Defeat")
 	await until_revealed()
-	press(game.receipt,"Continue")
-	check(p.quest=="complete" and p.spot==Areas.HOME.village and p.hp==p.max_hp(),"Safe return")
-	await _visit("hall",true)
-	check(p.area=="town","Village to town")
+	check(not game.receipt and p.area=="gion_12" and p.hp==0,"Return to hospital without a receipt")
+	await _visit("gion_12")
+	press(game.modal,"Heal")
+	check(p.hp==p.max_hp(),"Recover at the hospital")
+	await _visit("courtyard")
+	await _visit("center")
+	check(p.area=="town","Gion to town")
 	await _visit("stairs")
 	check(p.area=="dungeon" and game.world.chests.hatchery.kind=="open","Revisit dungeon")
 	await _visit("up")

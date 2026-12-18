@@ -16,6 +16,7 @@ var conversation := preload("res://scripts/conversation.gd").new()
 var bar := preload("res://scripts/action_bar.gd").new()
 const Tools = preload("res://scripts/field_tools.gd")
 var tools := Tools.new()
+var books: Panel
 var _tools: Array[Tools] = []
 var log_text: Panel
 var level_button: Button
@@ -118,6 +119,15 @@ func _top() -> void:
 		var key: String = ["mail","journal","Party","Trade","PvP","album"][i]
 		var tip: String = ["Pigeon mail","Quest journal · J","Join party","Trade","PvP","Cards & dolls"][i]
 		var b := Art.keycap(social,Rect2(6+i*42,6,40,40),key,tip,action.emit.bind(key) if key=="journal" else show_tool.bind(key))
+		if key=="album":
+			b.pressed.disconnect(show_tool.bind("album"))
+			b.pressed.connect(func(): books.visible=not books.visible)
+			books=Art.plate(social,Rect2(212,51,48,94),"rim")
+			books.z_index=5
+			books.hide()
+			for j in 2:
+				var pick := Art.keycap(books,Rect2(4,4+43*j,40,40),"",["Card book","Doll book"][j],_album.bind(j==1))
+				S.tex(pick,Rect2(2,2,36,36),preload("res://scripts/keepsakes.gd").icon("doll:dark_sheep" if j else "card:fox"))
 		if key=="journal": b.name="Journal"
 		if i==0:
 			unread = S.label(b,Rect2(20,21,20,17),"",13,S.GOLD,true,true)
@@ -137,13 +147,10 @@ func _top() -> void:
 
 func _draw_level() -> void:
 	var b := level_button
-	var font := b.get_theme_font("font")
+
 	var shine := Color("fff6bc") if level_phase%2==0 else Color("f4bf56")
-	b.draw_circle(Vector2(25.5,19),12,Color("603322"),true,-1,true)
-	b.draw_circle(Vector2(25.5,19),10,Color("1e6864"),true,-1,true)
-	b.draw_polyline(PackedVector2Array([Vector2(19,21),Vector2(25,14),Vector2(32,21)]),shine,3.5,true)
-	b.draw_string(font,Vector2(2,43),"LV UP",HORIZONTAL_ALIGNMENT_CENTER,47,11,Color("fff3bf"))
-	if level_phase%2==0: b.draw_arc(Vector2(25.5,19),12.5,0,TAU,36,shine,1.6,true)
+	b.draw_texture_rect(S.emblem("gold rising wing"),Rect2(5,-1,41,36),false,shine)
+	b.draw_string(S.DISPLAY_FACE,Vector2(2,45),"LV UP",HORIZONTAL_ALIGNMENT_CENTER,47,12,Color("fff3bf"))
 
 func _request_input(event: InputEvent,key: String) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_RIGHT:
@@ -151,7 +158,17 @@ func _request_input(event: InputEvent,key: String) -> void:
 		if not world.profile.toggle_preference(key): panels.changed.emit(world.profile.error_message)
 		refresh()
 
+func _album(dolls: bool, page := 0) -> void:
+	books.hide()
+	for tool in _tools:
+		if tool.current=="album": tool.close()
+	show_tool("album")
+	tools.album_dolls=dolls
+	tools.album_page=page
+	tools.open("album")
+
 func show_tool(key: String) -> void:
+	if is_instance_valid(books): books.hide()
 	if key in requests:
 		player_action.emit(key)
 		return
@@ -225,7 +242,8 @@ func refresh() -> void:
 	var can_advance: bool = not next_classes.is_empty() and p.level >= next_classes.values()[0]
 	class_hint = "Class change available · Ctrl+X" if can_advance else "Class skills · Ctrl+X"
 	level_button.visible = available > 0
-	level_button.tooltip_text = "%s · %s · Lv %d\nAttributes · %d points available\nEach level grants three random stat points and three to spend.\nCON increases HP growth. INT increases MP growth.\n%s" % [p.hero_name,p.current_class(),p.level,available,class_hint]
+	level_button.tooltip_text = "Level up · %d points available"%available
+	if can_advance: level_button.tooltip_text+="\n"+class_hint
 	if available>0 and not glow:
 		glow = level_button.create_tween().set_loops()
 		glow.tween_callback(func():

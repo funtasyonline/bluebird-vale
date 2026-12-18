@@ -37,7 +37,7 @@ func setup(id:String,level:int, title := "", skills: Array = [], traveler: Data 
 		if i >= skills.size(): continue
 		var move := Data.PetActions.row(skills[i])
 		well.tooltip_text = move.name+"\n"+move.description
-		S.tex(well,Rect2(4,4,32,32),S.texture("magic" if move.kind=="magic" else "skills"))
+		preload("res://scripts/skill_icons.gd").place_pet(well,Rect2(2,2,36,36),move)
 		if traveler and move.battle:
 			preload("res://scripts/skill_drag.gd").attach_pet(well,traveler,move,skills[i])
 	S.button(self,Rect2(287,207,202,28),"Back to list",closed.emit,true)

@@ -3,6 +3,7 @@ extends Control
 ## and its children stop clicks before they can reach the walk controls.
 signal changed(message: String)
 signal drop_egg_requested
+signal review_collectible(key: String)
 signal field_skill(id: String)
 const Data = preload("res://scripts/profile.gd")
 const GearIcons = preload("res://scripts/gear_icons.gd")
@@ -43,7 +44,7 @@ class ItemSlot extends Button:
 	func _make_custom_tooltip(text: String) -> Object:
 		var paper := PanelContainer.new()
 		var style: StyleBoxFlat = S.frame("paper").duplicate()
-		style.set_content_margin_all(10)
+		style.set_content_margin_all(6)
 		paper.add_theme_stylebox_override("panel",style)
 		var lines := VBoxContainer.new()
 		paper.add_child(lines)
@@ -51,10 +52,10 @@ class ItemSlot extends Button:
 		for line in text.split("\n",false):
 			var label := Label.new()
 			label.text = line
-			label.custom_minimum_size.x = 206
+			label.custom_minimum_size.x = 186
 			label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			label.add_theme_color_override("font_color",S.INK)
-			label.add_theme_font_size_override("font_size",15 if i == 0 else 12)
+			label.add_theme_font_size_override("font_size",13 if i == 0 else 11)
 			lines.add_child(label)
 			i += 1
 		return paper
@@ -279,15 +280,15 @@ func refresh_pet_upkeep() -> void:
 	line.tooltip_text += "Resting pets share 1 MP per %d combined levels, up to %d MP (%d MP total).\n" % [Data.REST_LEVELS_PER_MP,Data.REST_MP_CAP,plan.reserve_mp]
 	line.tooltip_text += "You keep %d%% of enemy XP before bonuses. Only active pets earn battle XP." % share
 
-const ATTR_ICONS := ["skills","flee","sun","smile","herb","guard"]
-const STATUS_LABELS := ["Character Status","Normal Skills","Magical Skills","Class skills"]
+const ATTR_ICONS := ["skills","flee","wisdom","charm","luck","health"]
+const STATUS_LABELS := ["Character Status","Normal Skills","Magical Skills","Battle row"]
 const SkillDrag = preload("res://scripts/skill_drag.gd")
 const SkillIcons = preload("res://scripts/skill_icons.gd")
 var _status_page := 0
 
 func _turn_status(index: int) -> void:
 	if index==3:
-		toggle("work")
+		if profile.swap_rows(): _render("status")
 		return
 	_status_page = index
 	_render("status")
@@ -295,10 +296,15 @@ func _turn_status(index: int) -> void:
 func _status(f: Panel) -> void:
 	effect_clocks.clear()
 	for i in 4:
-		var b := Art.keycap(f,Rect2(47+i*59,345,44,40),["status","skills","magic","map"][i],
+		var b := Art.keycap(f,Rect2(47+i*59,345,44,40),["status","skills","magic",""][i],
 			STATUS_LABELS[i],_turn_status.bind(i),"gold" if i==_status_page else "pearl")
 		b.name = "StatusTab%d" % i
 		b.accessibility_name = STATUS_LABELS[i]
+		if i==3:
+			var front := profile.front_row()
+			S.tex(b,Rect2(4,3,24,25),S.emblem("gold shield" if front else "jade paw"))
+			S.tex(b,Rect2(20,18,19,19),S.emblem("jade paw" if front else "gold shield"))
+			b.tooltip_text = ("Front row" if front else "Back row")+" · Click to swap with pet\nFront hits harder and takes more physical damage."
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	var body := Control.new()
@@ -328,7 +334,7 @@ func _status(f: Panel) -> void:
 		S.label(body,Rect2(78,y,34,23),str(values[i]),14,S.INK)
 		S.label(body,Rect2(116,y,76,23),extras[i][0],13,S.INK,false,true)
 		S.label(body,Rect2(191,y,84,23),str(extras[i][1]),13,S.INK)
-	S.label(body,Rect2(8,175,112,23),"AP    %d"%pts,13,S.INK,false,true)
+	S.label(body,Rect2(8,175,112,23),"AP %d · %s"%[pts,"Front" if profile.front_row() else "Back"],13,S.INK,false,true)
 	S.label(body,Rect2(116,175,156,23),"Cash     %d"%profile.gion_coins,13,S.INK,false,true)
 	for id in profile.buffs:
 		var y := 204 + 24*effect_clocks.size()
@@ -717,6 +723,10 @@ func item_icon(key: String) -> Texture2D:
 		return S.texture("sun" if Data.Buffs.ITEMS[id].pool=="HP" else "moon")
 	if id in Data.ShopGear.ITEMS: return GearIcons.icon(id)
 	if id in Data.CustomItems.items: return Data.CustomItems.icon(Data.CustomItems.items[id].icon)
+	if Data.collectible(id): return preload("res://scripts/keepsakes.gd").icon(id)
+	if Data.Work.is_work_tool(id):
+		var tool := id.trim_prefix("Special ")
+		return S.emblem({"Pickaxe":"steel hammer rock","Fishing Pole":"sky fish loop","Woodcutting Axe":"steel axe","Scissors":"gold cut","Hoe":"earth hammer leaf","Hunting Knife":"steel blade","Herb Digger":"green leaf hammer"}.get(tool,"gold hammer"))
 	if id in LOOT_ICONS: return Catalog.icon(id)
 	if id in ["Rice","Wheat","Sorghum","Barley"]: return S.emblem("gold grain")
 	if id in ["Chicken","Mutton","Deer Meat"]: return S.emblem("orange roast")
@@ -901,14 +911,14 @@ func _bind_use(b: Button, key: String, worn := false) -> void:
 		b.tooltip_text += "\n" + Data.Loot.GEAR[id].rarity + "  ·  " + Data.Loot.sources(id)
 	elif id in Data.ShopGear.ITEMS:
 		b.tooltip_text += "\nGion  ·  " + Data.Areas.TITLES[gear.merchant]
-	elif id in profile.stacks:
+	elif id in profile.stacks and not Data.collectible(id) and not Data.Work.is_work_tool(id):
 		b.tooltip_text += "\n" + Data.Work.source(id)
 		var sources := Data.Loot.sources(id)
 		if not sources.is_empty(): b.tooltip_text += "  ·  " + sources
-	b.tooltip_text += "\n" + Vendor.base_price_label(key)
+	if not Data.collectible(id) and not Data.Work.is_work_tool(id): b.tooltip_text += "\n" + Vendor.base_price_label(key)
 	var stackable := Data.stack_limit(id) > 1
 	if stackable: b.tooltip_text += " each"
-	b.tooltip_text += "\n" + _sale_hint(key,worn)
+	if not Data.collectible(id) and not Data.Work.is_work_tool(id): b.tooltip_text += "\n" + _sale_hint(key,worn)
 	if not worn and stackable:
 		b.tooltip_text += "\nStack %d / %d  ·  %d in inventory" % [profile.stack_count(key),Data.STACK_SIZE,profile.bag_count(id)]
 	b.gui_input.connect(func(e):
@@ -994,6 +1004,7 @@ func _refresh_grid() -> void:
 		_bind_use(b,key)
 
 func show_item(key: String) -> void:
+	key=Data.bag_key(key)
 	if not windows.has("bag"): toggle("bag")
 	windows.bag.move_to_front()
 	if profile.bag_slots.has(key):
@@ -1070,6 +1081,7 @@ func select_item(key: String, worn := false) -> void:
 		item_action.text = "In battle"
 		item_action.tooltip_text = note
 		item_action.disabled = true
+	elif Data.collectible(id): item_action.text="Review"
 	elif not effect.is_empty():
 		item_action.text = "Eat" if effect.has("food") else "Use"
 		if effect.has("buff"):
@@ -1085,6 +1097,9 @@ func use_item(key: String, worn := false) -> void:
 	var id := Data.base_id(key)
 	var ok := false
 	var message := ""
+	if Data.collectible(id):
+		review_collectible.emit(key)
+		return
 	if id == "egg":
 		ok = profile.hatch()
 		if ok:

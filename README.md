@@ -78,7 +78,7 @@ The Beast Egg rolls once from Wood Rat, Metal Slug, Water Spider, Fire Beetle an
 
 **Inspect a pet** with the magnifier in Pets or by clicking a portrait in Collection. Drag horizontally to turn it. The arrow buttons turn it 45 degrees. Try **Walk** and **Strike** without leaving town. Only collected Gion pets have [a close-up view](docs/funtasy/gion-closeup.webp).
 
-Open **Attributes → Class skills** or press **Ctrl+X**. The skill book covers all 23 classes. Cast an active technique in the field or in battle to see it in motion. Select a passive in the book to preview its effect. [See the project notes](project.md#gion-companions-and-abilities) for training options and habitats.
+Press **Ctrl+X** to browse class paths. The skill book covers all 23 classes. Cast an active technique in the field or in battle to see it in motion. Select a passive in the book to preview its effect. [See the project notes](project.md#gion-companions-and-abilities) for training options and habitats.
 
 ## Play
 
@@ -88,7 +88,7 @@ Open **Attributes → Class skills** or press **Ctrl+X**. The skill book covers 
 
 **Test all skills** starts **Off** at server selection. The regular skill book lists learned techniques. To preview every class, switch testing **On**. This mode uses separate saves. New test travelers start in Gion with a pet and access to all 23 classes. Open **Ctrl+X** and select **Diviner → Mage** to try Fireball and Blizzard. Switch testing **Off** before choosing SnowWhite to play the regular tutorial and resume normal saves. [See how test saves work](docs/classes.md#testing-all-skills).
 
-Left-click to move or interact. Click the objective for directions. **I** opens Inventory and **P** opens the Pet List. Drag each window by its title bar and use **Esc** to dismiss the front window. **F2** hides the interface.
+Left-click to move or interact. Click the objective for directions. **I** opens Inventory and **P** opens the Pet List. Drag each window by its title bar and use **Esc** to dismiss the front window. With no windows open, **Esc** asks you to save and log out. **F2** hides the interface. Settings includes sound and music volume, chat mask and a Hotkeys editor.
 
 | [Inventory and Pet List](docs/funtasy/field/inventory-roster.webp) | [Close view](docs/funtasy/field/close-view.webp) |
 | --- | --- |
@@ -96,11 +96,11 @@ Left-click to move or interact. Click the objective for directions. **I** opens 
 
 ## Gather and craft in Gion
 
-Use **Ctrl+N** to walk to **#18 Fish Market**. Inside, speak to the fishmonger and choose **Work Skills → Learn Fishing**. Open your book with **W** or click the second icon below chat. The lesson is free. The book only lists recipes your learned trades can make at their current levels. Choose **Fishing → Fish → Walk to site**. At Lily Pond, click **Start**. Each four-second cycle adds a fish to your inventory. The **Working** title stays above your traveler until you press **Stop** to move again.
+Use **Ctrl+N** to walk to **#18 Fish Market**. Inside, speak to the fishmonger, choose **Learn Fishing** and buy a **Fishing Pole**. Open your book with **W** or click the second icon below chat. The lesson is free. The book only lists recipes your learned trades can make at their current levels. Choose **Fishing → Fish → Walk to site**. At the fishing spot, click **Start**. Each four-second cycle adds a fish to your inventory. The **Working** title stays above your traveler until you press **Stop** to move again.
 
-Bring ten Mutton to **#11 Deli** to learn **Cooking**. Try **Processing → Cooking → Fish Fillet** next. Walk to the Deli, then start cooking. Press **I** to open your inventory. Drag items between slots to swap them or combine matching stacks. Scroll for more rows. Drag the traveler left or right to turn, and right-click a meal or gear to use it. Eating fills the yellow Food meter and restores HP over time. A full traveler keeps the food for later. You can drag Work Skills next to Inventory and keep both open. Click an ingredient to open its recipe if you have learned it. The [town map](docs/funtasy/Gion-map.webp) covers seven gathering sites.
+Bring ten Mutton to **#11 Deli** to learn **Cooking** and buy a **Ladle**. Try **Processing → Cooking → Fish Fillet** next. Walk to the Deli, then start cooking. Press **I** to open your inventory. Drag items between slots to swap them or combine matching stacks. Scroll for more rows. Drag the traveler left or right to turn, and right-click a meal or gear to use it. Eating fills the yellow Food meter and restores HP over time. A full traveler keeps the food for later. You can drag Work Skills next to Inventory and keep both open. Click an ingredient to open its recipe if you have learned it. The [town map](docs/funtasy/Gion-map.webp) covers seven gathering sites.
 
-[Watch all 30 trades in action](docs/funtasy/work-animations.mp4). Each site provides the tool shown in the recipe. Pick apples with scissors or till rice with a hoe. Your usual gear reappears when work pauses or you press **Stop**.
+[Watch all 30 trades in action](docs/funtasy/work-animations.mp4). Buy the matching tool from your instructor for 10 coins. Each tool lasts 200 completed cycles. Stopping midway costs no materials or durability. Pick apples with scissors or till rice with a hoe. Your usual gear reappears when work pauses or you press **Stop**.
 
 | [Fishing at Lily Pond](docs/funtasy/working.png) | [Cooking at the Deli](docs/funtasy/work-recipe.png) |
 | --- | --- |
@@ -118,7 +118,7 @@ Press **Ctrl+X** in the field to explore the [class paths and skills](docs/class
 
 At level 10, meet [Orin in Bluebird](docs/funtasy/training/guild.webp), just east of Town Center, and confirm a specialization. Advance again at 60. Your specialization determines which skills you keep. The three errands from Stein, Angie and Katz in Gion give a new traveler enough XP for the first choice.
 
-Press **F6** in battle to see your learned actions. [Drag a skill or spell](docs/funtasy/skill-drag.png) from the skill book or battle menu onto the bottom-right traveler bar to assign keys **1–8**. In **Attributes**, the second button opens Normal Skills, the third opens Magical Skills and the fourth opens the class book. Drag a learned technique from its row to assign it. [Prayer](docs/funtasy/prayer.mp4) is available only outside battle.
+Press **F6** in battle to see your learned actions. [Drag a skill or spell](docs/funtasy/skill-drag.png) from the skill book or battle menu onto the bottom-right traveler bar to assign keys **1–8**. In **Attributes**, the second button opens Normal Skills, the third opens Magical Skills and the fourth swaps the front and back rows with your pet. Ordinary physical damage in both directions is 120% for two front rows, 80% for two back rows and 100% for mixed rows. Drag a learned technique from its row to assign it. [Prayer](docs/funtasy/prayer.mp4) is available only outside battle. You stay in place while the angels repeat their blessing, up to six ticks of five seconds each.
 
 | [Preview a class](docs/funtasy/skills-preview.png) | [Cast a spell](docs/funtasy/advanced-spells.png) |
 | --- | --- |
@@ -130,7 +130,7 @@ Each hatch and successful catch adds an individual companion. In **Pet List**, c
 
 Open **P → portrait → Skills** to find a pet’s teachers, check level requirements or use a learned field ability. Visit **Modrey’s House** in southwest Bluebird for Combo. Visit **Ravel’s House** in Gion (building 13) for Boost or select **Visiting teachers** there for other abilities. Click the portrait to heal an injured companion with your MP. The **Accessories** tab sells carpets and carts and lets you equip stored gear. See [pet growth, training and costs](docs/foe-formulas/vale-pets.md).
 
-Click **Combat** to have a pet follow you and join battles. **Walk** lets a pet roam beside you and gain Bond for free. Click an active function again to turn it off. Combat and support roles cost one traveler MP per pet level to activate. Bond unlocks Arms at 30, Armor at 50, Magic at 60 and Soul at 80.
+Click **Combat** to have your pet follow closely, face your direction and join battles. **Walk** lets a pet explore the area where you released it. It gains about one Bond every two minutes in view and loses one per ten minutes out of sight. Right-click your pet to put it away. Click an active function again to turn it off. Combat and support roles cost one traveler MP per pet level to activate. Bond unlocks Arms at 30, Armor at 50, Magic at 60 and Soul at 80.
 
 | Function | What changes when you assign a pet |
 | --- | --- |
@@ -157,13 +157,23 @@ Choose **Compact**, **Balanced** or **Large** for the interface. Field zoom adju
 | --- | --- |
 | ![Window, interface and field zoom controls](docs/funtasy/display.webp) | ![A traveler and companion below the village hall](docs/funtasy/village.webp) |
 
+## Cards and dolls
+
+Open the book at the top right, then choose the card or doll below it. Each defeated creature has separate chances to drop its card (1%) or doll (0.5%). You can adjust `loot/card_chance` and `loot/doll_chance` in `project.godot`. Creatures that flee or are captured do not roll these drops.
+
+Right-click a copy in Inventory to file it permanently. The confirmation lets you cancel. To sell a spare, right-click a nearby traveler first, then choose **Trade** on the item. They have 30 seconds to buy it for 25 coins. Unclaimed items return to your bag.
+
 ## Try a group battle
 
 ![A party and three companions face a wild pack](docs/funtasy/formation.webp)
 
 Hover over an enemy to highlight its ring. **Click once for your traveler and again for your Combat pet.** The two attacks can hit different targets. If all pets are resting or supporting you, your first action commits immediately. The gold marker shows whose action you are choosing. Press **Esc** to undo an order before the round starts.
 
-After hatching the starter egg, every class can try to catch wild pets. Most classes have less than a 1% chance per attempt. Leave one enemy alive, then use **Item → Capsule**. Dropping below half HP improves the odds. Beastmasters and Beastlords use **Ensnare** for at least a 30% chance on an eligible target. **Entrap** lowers its CHA to improve those odds. [Capsules 1, 2 and 3](https://wmomusic.org/fl1/Ironwolves2020/Guides/oldbeastmasterguide.php) cover levels 1–20, 1–40 and 1–60. The game spends one capsule on a successful catch. **F9** selects Capsule 1. Buy more at **Gion Store #9 → Caravan goods**. Use **F10** to switch pets during a fight.
+After hatching the starter egg, every class can try to catch wild pets. Most classes have less than a 1% chance per attempt. Leave one enemy alive, then use **Item → Capsule**. Dropping below half HP improves the odds. Beastmasters and Beastlords use **Ensnare** for at least a 30% chance on an eligible target. **Entrap** lowers its CHA to improve those odds. [Capsules 1, 2 and 3](https://wmomusic.org/fl1/Ironwolves2020/Guides/oldbeastmasterguide.php) cover levels 1–20, 1–40 and 1–60. The game spends one capsule on a successful catch. **F9** selects Capsule 1. New travelers start without capsules. Buy them at **Gion Store #9 → Caravan goods**. Use **F10** to switch pets during a fight.
+
+Click an ally directly to cast a friendly spell. A fallen party member stays on their back until revived. If the battle ends in defeat, the nurses take you to the hospital at zero HP. Ask the healer for treatment. It is free through level 10 and costs 5% of your coins afterward, with a one-coin minimum if you have money.
+
+Open **Friends** and add a traveler by name. Right-click an online friend to whisper. Use pigeon mail to leave a message for someone offline. Global and Market reach active travelers on the same local profile across areas.
 
 Run **[Play Party.cmd](Play%20Party.cmd)** on Windows for a two-window Gion preview with separate saves. Stand next to the other player, right-click their character and left-click **Party** beside the pigeon. Walk in the leader’s window to see the follower move. Use **Leave party** to walk independently or **Disband** as leader. You can also run separate travelers on the same local profile. Trade and PvP send invitations to the selected nearby player.
 

@@ -193,9 +193,42 @@ static func texture(id: String) -> Texture2D:
 		textures[id] = Art.paint(RECIPES[id])
 	return textures[id]
 
+# Each pet ability keeps the same symbol in the book, battle list and shortcut.
+const PET_ART := {
+	102:"red fist",103:"jade heart",104:"gold blade",105:"purple mask",106:"violet hood",
+	107:"pink star",108:"orange dragon",109:"pink heart",110:"red skull",111:"earth boot",
+	112:"gold heart",113:"red burst",114:"gold sword",115:"steel blade",116:"green peak",
+	117:"violet mask",118:"sky wave",119:"sky sword",120:"orange wave",121:"red flame",
+	122:"green cross",123:"earth rock",126:"violet eye",127:"green skull",130:"pink paw"
+}
+
+static func pet_texture(move: Dictionary) -> Texture2D:
+	var id: int = move.id
+	if not textures.has(id):
+		var art: String = PET_ART.get(int(id/10.),"gold paw")
+		if id%10>1: art+=" star" if id%10==2 else " crown"
+		textures[id]=Art.paint(art)
+	return textures[id]
+
+static func place_pet(parent: Control, rect: Rect2, move: Dictionary) -> TextureRect:
+	return _square(parent,rect,pet_texture(move),move.kind=="magic")
+
 static func place(parent: Control, rect: Rect2, id: String) -> TextureRect:
 	var icon := texture(id)
-	return S.tex(parent,rect,icon) if icon else null
+	if not icon: return null
+	var spell: bool = preload("res://scripts/class_skills.gd").get_skill(id).get("kind","")=="spell"
+	return _square(parent,rect,icon,spell)
+
+static func _square(parent: Control, rect: Rect2, icon: Texture2D, spell: bool) -> TextureRect:
+	var frame := Panel.new()
+	frame.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	var style := S.box(Color("225695" if spell else "9f343c"),Color("f1c575"),5,1)
+	style.shadow_color=Color("2d182b88")
+	style.shadow_size=2
+	frame.add_theme_stylebox_override("panel",style)
+	var side := minf(rect.size.x,rect.size.y)
+	S.place(parent,frame,Rect2(rect.get_center()-Vector2.ONE*side*.5,Vector2.ONE*side))
+	return S.tex(frame,Rect2(Vector2.ONE,frame.size-Vector2.ONE*2),icon)
 
 static func button_face(_row: Dictionary, state: String) -> StyleBox:
 	return S.frame({"hover":"sky","pressed":"amber"}.get(state,"slot"))

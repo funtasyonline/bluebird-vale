@@ -18,6 +18,7 @@ const CUES := {
 static var samples := {}
 
 func _ready() -> void:
+	bus = "Sound"
 	volume_db = -12.0
 	if samples.is_empty():
 		for cue_id in CUES:

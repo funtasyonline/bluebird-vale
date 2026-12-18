@@ -1,6 +1,11 @@
 extends RefCounted
 ## Original 64-unit silhouettes. Each layer is the body, an optional inset and a glint.
-const SHAPES := {
+const SHAPES = {
+	"satchel":["M20 18V13Q20 6 27 6H38Q45 6 45 13V18H39V14Q39 12 37 12H28Q26 12 26 14V18H50Q56 18 57 25L59 48Q59 56 51 56H13Q5 56 5 48L7 25Q8 18 14 18Z","M9 21H55L54 31Q33 46 10 31ZM26 33H38V46H26Z","M12 23H42Q27 27 12 26ZM29 36H35V39H29Z"],
+	"runner":["M32 13A8 8 0 1 0 48 13A8 8 0 1 0 32 13ZM30 22L19 24L10 34Q8 38 13 39L24 31L28 30L23 39L8 50Q4 56 12 57L30 47L35 42L43 46L46 57Q52 61 54 55L52 41L41 34L43 31L50 34L59 25Q61 19 55 20L49 26L39 21Z","M5 19H20L16 23H6ZM3 41H17L12 45H4ZM33 27L38 29L33 37L28 34Z","M35 13Q36 7 42 9L38 13Z"],
+	"clover":["M31 26C9 -2 59 -2 35 26C64 3 65 53 35 33C57 55 33 62 29 38Q26 52 16 58L13 53Q24 47 25 34C-4 53 -3 7 31 26Z","M25 29L31 25L37 29L31 36Z","M26 14Q25 8 33 10L30 12ZM9 26Q13 21 19 25L12 27Z"],
+	"rising":["M32 4L57 30L45 29L45 50L32 58L19 50L19 29L7 30Z","M32 13L44 25L38 24V45L32 49L26 45V24L20 25Z","M30 19L33 16L33 40L30 43Z"],
+	"apple":["M30 18Q25 10 27 5L32 5L34 18C54 5 65 28 51 50Q44 61 32 55Q19 62 11 48C-1 21 12 10 30 18Z","M33 17Q36 3 53 6Q48 19 33 17Z","M13 31C13 24 21 20 24 23Q15 31 17 35Z"],
 	"fish": ["M17 29Q28 10 42 17L48 10 51 21Q61 26 59 34Q53 46 35 46L24 53 24 44Q19 42 15 37L5 44 8 32 5 21Z","M19 36Q38 43 57 32Q50 48 24 42ZM26 27L38 32 28 37ZM47 26a3 3 0 1 0 .1 0Z","M25 24Q32 18 39 21L33 24ZM46 26h2v2h-2Z"],
 	"roast": ["M12 43Q4 40 4 49Q5 55 10 54Q9 61 16 60Q23 59 19 52L30 41C43 47 59 37 58 21C57 4 35 2 23 14Q15 21 21 34Z","M12 42L21 33 31 42 19 53Q21 60 15 59 10 59 11 53Q5 55 5 49 5 42 12 42ZM32 38Q51 34 54 19Q59 41 32 38Z","M25 23Q29 10 43 12Q34 15 31 23ZM36 21L44 14 45 18 39 24Z"],
 	"flask": ["M23 6H41V15H38V24C63 32 58 58 36 59H28C6 58 1 32 26 24V15H23Z","M14 37Q24 31 32 36T51 36C56 61 9 62 14 37ZM24 8H40V14H24Z","M18 38Q22 27 31 28L25 33 22 41ZM24 45A3 3 0 1 1 23.9 45Z"],
@@ -121,9 +126,10 @@ static func raster(defs: String, body: String) -> Texture2D:
 		+ '<defs>'+defs+'</defs><g stroke-linejoin="round" stroke-linecap="round" fill-rule="evenodd">'
 		+ body+'</g></svg>')
 	var im := Image.new()
-	if im.load_svg_from_string(svg,3.0) != OK:
+	if im.load_svg_from_string(svg,4.0) != OK:
 		push_error("Could not rasterize an interface emblem.")
 		return null
+	im.fix_alpha_edges()
 	im.generate_mipmaps()
 	return ImageTexture.create_from_image(im)
 
@@ -135,8 +141,9 @@ static func _shape(key: String, front: String, facet: String, transform: String)
 		front = "spectrum"
 		facet = "band"
 	var s := '<g transform="%s">' % transform
-	s += '<path d="%s" fill="#38202e" stroke="#38202e" stroke-width="7"/>' % layers[0]
-	s += '<path d="%s" fill="url(#%s)" stroke="url(#rim)" stroke-width="1.8"/>' % [layers[0],front]
+	s += '<path d="%s" fill="#3a2134" stroke="#3a2134" stroke-width="6.3"/>' % layers[0]
+	s += '<path d="%s" fill="url(#%s)" stroke="url(#rim)" stroke-width="2.35"/>' % [layers[0],front]
+	s += '<path d="%s" fill="url(#luster)" stroke="url(#edge)" stroke-width="1.25" transform="translate(1.6 1.1) scale(.95)"/>' % layers[0]
 	if layers.size() > 1:
 		s += '<path d="%s" fill="url(#%s)" stroke="#6b3628" stroke-opacity=".55" stroke-width="1.4"/>' % [layers[1],facet]
 	if layers.size() > 2:
@@ -206,6 +213,8 @@ static func paint(recipe: String) -> Texture2D:
 	var colors: Array = PAINT[parts[0]]
 	var defs := gradient("rim","fff9c5","ffe17e","ae5623")
 	defs += gradient("body",colors[0],colors[1],colors[2])
+	defs += gradient("edge","fffcdc",colors[1],"702f3c")
+	defs += '<radialGradient id="luster" cx="33%" cy="22%" r="81%"><stop stop-color="#fffbed" stop-opacity=".62"/><stop offset=".35" stop-color="#fff5cb" stop-opacity=".07"/><stop offset=".76" stop-color="#74213d" stop-opacity=".07"/><stop offset="1" stop-color="#370f36" stop-opacity=".36"/></radialGradient>'
 	defs += gradient("inlay","ffffff",colors[3],"efa03a")
 	defs += gradient("ink","93403a","472136","241731")
 	if parts[1] == "rainbow" or parts[-1] == "rainbow":

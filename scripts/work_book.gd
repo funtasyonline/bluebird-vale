@@ -9,9 +9,9 @@ const Gion = preload("res://scripts/gion.gd")
 const S = preload("res://scripts/skin.gd")
 const Art = preload("res://scripts/hud_art.gd")
 const WINDOW := Vector2(252,438)
-const SPAN := 738
+const SPAN := 524
 var expanded := false
-const PAGE := 10
+const PAGE := 4
 const MINT := Color("#93efd0")
 const LOW := Color("#ffb899")
 var profile
@@ -25,7 +25,6 @@ var directory := false
 var results := []
 var history := []
 var item_icon: Callable
-var search: LineEdit
 var body := Control.new()
 
 func setup(traveler, field, preferred := "", recipe := 0) -> void:
@@ -33,15 +32,10 @@ func setup(traveler, field, preferred := "", recipe := 0) -> void:
 	area = field
 	add_theme_stylebox_override("panel",S.bevel("azure"))
 	S.titlebar(self,"Work Skills",closed.emit)
-	search = Art.field(self,Rect2(9,32,234,26),"Search unlocked items",48)
-	search.clear_button_enabled = true
-	search.accessibility_name = "Search unlocked work items"
-	search.text_changed.connect(_search)
-	search.text_submitted.connect(func(_query): search.release_focus())
 	S.place(self,body,Rect2(Vector2.ZERO,WINDOW))
 	body.mouse_filter = MOUSE_FILTER_IGNORE
 	for id in Work.RECIPES:
-		if not preferred.is_empty() and Work.can_study(profile,area,id): lessons.append(id)
+		if id in profile.work_xp and Work.at_station(profile,area,id): lessons.append(id)
 		if Work.at_station(profile,area,id) and id in profile.work_xp: nearby.append(id)
 	var from_toolbar := preferred.is_empty()
 	if preferred.is_empty():
@@ -69,49 +63,17 @@ func _contain() -> void:
 func _directory() -> void:
 	directory=true
 	results.clear()
-	search.text=""
 	_render()
 
 func _training_list() -> void:
 	var frame:=S.plate(body,Rect2(9,34,234,394),"inset")
 	S.label(frame,Rect2(2,177,230,40),"NO WORK SKILLS LEARNED",13,S.GOLD,true,true)
 
-func _learn() -> void:
-	if profile.study(area,skill):
-		nearby.clear()
-		for id in Work.NAMES:
-			if id in profile.work_xp and Work.at_station(profile,area,id): nearby.append(id)
-		_select(skill,0,true)
-	else:
-		S.label(body,Rect2(265,257,458,40),profile.error_message,12,LOW,true)
-
-func _lesson() -> void:
-	var f:=S.plate(body,Rect2(257,44,476,344),"azure")
-	var number:=Work.teacher(skill).right(2).to_int()
-	var local:=Work.can_study(profile,area,skill)
-	S.label(f,Rect2(6,34,464,32),Gion.PINS[number-1][2],16,S.GOLD,true,true)
-	S.label(f,Rect2(6,82,464,32),Work.NAMES[skill],21,S.CREAM,true,true)
-	var lesson := "Free lesson"
-	var can_pay := true
-	if skill in Work.TUITION:
-		var fee: Array=Work.TUITION[skill]
-		var count: int=profile.bag_count(fee[0])
-		lesson = "Bring %d × %s    ·    You have %d"%[fee[1],fee[0],count]
-		can_pay = count>=fee[1]
-	S.label(f,Rect2(6,126,464,25),lesson,14,MINT if can_pay else LOW,true)
-	S.label(f,Rect2(6,155,464,27),"Practice at "+_place(skill)+".",13,S.CREAM,true)
-	if local:
-		S.button(f,Rect2(116,226,244,38),"Learn "+Work.NAMES[skill],_learn,true).disabled=not can_pay
-	else:
-		S.button(f,Rect2(116,226,244,38),"Walk to teacher",walk.emit.bind(skill,-1),true).disabled=(profile.area!="gion" and profile.area not in profile.Rooms.ROOMS)
-	if not history.is_empty(): S.button(f,Rect2(173,277,130,28),"< Back",_back)
-
 func _select(id: String, recipe := 0, local := false, open_items := true) -> void:
 	expanded = open_items
 	directory=false
 	skill = id
 	index = recipe if Work.available(profile,id,recipe) else 0
-	search.text = ""
 	results.clear()
 	for i in Work.RECIPES[skill].size():
 		if Work.available(profile,skill,i): results.append([skill,i])
@@ -120,25 +82,9 @@ func _select(id: String, recipe := 0, local := false, open_items := true) -> voi
 	if local: group = "Here"
 	_render()
 
-func _search(query: String) -> void:
-	expanded = true
-	query = query.strip_edges()
-	if query.is_empty():
-		_select(skill,index,group=="Here")
-		return
-	results.clear()
-	for id in Work.RECIPES:
-		for i in Work.RECIPES[id].size():
-			if Work.available(profile,id,i) and Work.RECIPES[id][i][0].containsn(query): results.append([id,i])
-	if results.is_empty(): _render()
-	else: _choose(0)
-
 func _choose(at: int) -> void:
 	skill = results[at][0]
 	index = results[at][1]
-	if not search.text.is_empty():
-		for category in Work.GROUPS:
-			if skill in Work.GROUPS[category]: group = category
 	_render()
 
 func _ingredient(item: String) -> void:
@@ -161,7 +107,6 @@ func _render() -> void:
 		body.remove_child(child)
 		child.queue_free()
 	if directory:
-		search.hide()
 		_training_list()
 		return
 	var x := 9
@@ -179,18 +124,10 @@ func _render() -> void:
 		if x>=242:
 			x = 9
 			y += 25
-	search.visible=skill in profile.work_xp
-	if not search.visible: S.label(body,Rect2(8,32,236,26),"Local instructors",14,S.GOLD,true,true)
+	S.label(body,Rect2(9,31,234,25),"Trades",16,S.GOLD,true,true)
 	_trades()
 	if not expanded: return
-	if skill not in profile.work_xp:
-		_lesson()
-		return
-	if results.is_empty():
-		var empty := S.plate(body,Rect2(257,48,474,184),"azure")
-		S.label(empty,Rect2(6,45,462,28),"No matching items",16,S.GOLD,true,true)
-		S.button(empty,Rect2(163,92,148,30),"Clear search",_select.bind(skill,index))
-		return
+	if skill not in profile.work_xp or results.is_empty(): return
 	_products()
 	_details()
 
@@ -221,7 +158,7 @@ func _trades() -> void:
 		S.label(list,Rect2(4,265,226,40),caption,12,S.PALE,true)
 
 func _products() -> void:
-	var list := S.plate(body,Rect2(257,46,215,40+31*mini(PAGE,results.size())),"azure")
+	var list := S.plate(body,Rect2(257,0,264,37+31*mini(PAGE,results.size())),"azure")
 	list.name = "AvailableMaterials"
 	var current := results.find([skill,index])
 	var page := floori(current / float(PAGE))
@@ -240,13 +177,13 @@ func _products() -> void:
 	for i in range(page*PAGE,mini(results.size(),(page+1)*PAGE)):
 		var pair: Array = results[i]
 		var row: Array = Work.RECIPES[pair[0]][pair[1]]
-		var b := S.button(list,Rect2(5,30+(i%PAGE)*31,205,29),"",_choose.bind(i))
+		var b := S.button(list,Rect2(5,30+(i%PAGE)*31,254,29),"",_choose.bind(i))
 		b.add_theme_stylebox_override("normal",S.frame("jade" if i==current else "slot"))
 		b.accessibility_name = row[0]
 		b.tooltip_text = "%s\n%s  ·  Lv. %d" % [row[0],Work.NAMES[pair[0]],row[1]]
 		if item_icon.is_valid(): S.tex(b,Rect2(3,1,27,27),item_icon.call(row[0]))
-		_line(b,Rect2(33,0,139,29),row[0],S.CREAM)
-		S.label(b,Rect2(172,0,29,29),str(profile.bag_count(row[0])),11,MINT,true)
+		_line(b,Rect2(33,0,177,29),row[0],S.CREAM)
+		S.label(b,Rect2(216,0,32,29),str(profile.bag_count(row[0])),11,MINT,true)
 
 func _line(parent: Control, rect: Rect2, caption: String, color: Color) -> void:
 	var line := S.label(parent,rect,"",12,color)
@@ -260,7 +197,7 @@ func _place(id: String) -> String:
 	return "%s  ·  #%d" % [Gion.PINS[number-1][2],number]
 
 func _details() -> void:
-	var panel := S.plate(body,Rect2(477,46,254,344),"azure")
+	var panel := S.plate(body,Rect2(257,42+31*mini(PAGE,results.size()),264,273),"azure")
 	var row: Array = Work.RECIPES[skill][index]
 	var level := Work.level(profile,skill)
 	var xp: int = profile.work_xp.get(skill,0) % Work.XP_PER_LEVEL
@@ -273,8 +210,8 @@ func _details() -> void:
 	S.label(panel,Rect2(60,25,190,18),"Lv. %d    ·    %s" % [level,progress],12,S.CREAM)
 	var meter := Art.meter(panel,Rect2(60,47,181,7),"green")
 	meter.ratio = float(xp)/Work.XP_PER_LEVEL if level<Work.MAX_LEVEL else 1.0
-	var item := S.plate(panel,Rect2(7,62,240,160),"inset")
-	var name_line := S.label(item,Rect2(5,1,230,40),"",14,S.CREAM,true,true)
+	var item := S.plate(panel,Rect2(12,59,240,123),"inset")
+	var name_line := S.label(item,Rect2(5,1,230,24),"",14,S.CREAM,true,true)
 	name_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	name_line.text = row[0]
 	var note: String = profile.item_note(row[0])
@@ -288,22 +225,22 @@ func _details() -> void:
 		note = "May add " + ", ".join(possible)
 	if note.is_empty(): note = "%d sec each" % Work.SECONDS
 	var count: int = profile.bag_count(row[0])
-	var stock := S.label(item,Rect2(3,39,234,21),"Inventory × %d  ·  %s" % [count,note],12,S.PALE,true)
+	var stock := S.label(item,Rect2(3,23,234,18),"Inventory × %d  ·  %s" % [count,note],12,S.PALE,true)
 	if stock.get_minimum_size().x > 234: stock.add_theme_font_size_override("font_size",10)
 	stock.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	stock.mouse_filter = Control.MOUSE_FILTER_PASS
 	stock.tooltip_text = note
 	if gathering:
-		S.label(item,Rect2(5,65,230,20),"No materials needed",13,MINT,true)
-		S.label(item,Rect2(5,91,230,53),"Work repeats until you stop.\nItems go into your inventory.",12,S.CREAM,true)
+		S.label(item,Rect2(5,48,230,20),"No materials needed",13,MINT,true)
+		S.label(item,Rect2(5,68,230,46),"Work repeats until you stop.\nItems go into your inventory.",12,S.CREAM,true)
 	else:
-		S.label(item,Rect2(12,60,141,20),"Materials",11,S.GOLD)
-		S.label(item,Rect2(154,60,78,20),"Have / Need",11,S.GOLD,true)
-		var y := 81
+		S.label(item,Rect2(12,40,141,16),"Materials",11,S.GOLD)
+		S.label(item,Rect2(154,40,78,16),"Have / Need",11,S.GOLD,true)
+		var y := 56
 		for input in row[2]:
 			var have: int = profile.bag_count(input)
 			var need: int = row[2][input]
-			var b := S.button(item,Rect2(6,y,228,24),"",_ingredient.bind(input))
+			var b := S.button(item,Rect2(6,y,228,21),"",_ingredient.bind(input))
 			b.accessibility_name = "Find " + input
 			var source := Work.find_item(input)
 			var distant: bool = not source.is_empty() and not Work.local_recipe(source[0],source[1])
@@ -311,22 +248,22 @@ func _details() -> void:
 			b.disabled=blocked
 			b.tooltip_text = "Find %s  ·  %s" % [input,Work.source(input)]
 			if blocked: b.tooltip_text = "Imported material. Check the Store." if distant else "Learn the required trade and reach the recipe level."
-			if item_icon.is_valid(): S.tex(b,Rect2(4,2,20,20),item_icon.call(input))
-			_line(b,Rect2(28,0,117,24),input,S.CREAM)
-			S.label(b,Rect2(148,0,78,24),"%d / %d" % [have,need],11,LOW if have<need else MINT,true)
-			y += 26
+			if item_icon.is_valid(): S.tex(b,Rect2(5,2,17,17),item_icon.call(input))
+			_line(b,Rect2(28,0,117,21),input,S.CREAM)
+			S.label(b,Rect2(148,0,78,21),"%d / %d" % [have,need],11,LOW if have<need else MINT,true)
+			y += 22
 	var here := Work.at_station(profile,area,skill,index)
 	var reason := Work.work_error(profile,area,skill,index)
 	var label := "Gion  ·  " + _place(skill)
-	S.label(panel,Rect2(5,222,244,20),label,14,S.GOLD,true,true)
-	S.label(panel,Rect2(5,241,244,18),"Tool provided  ·  " + Work.tool(skill,index),12,MINT,true)
+	S.label(panel,Rect2(10,183,244,19),label,14,S.GOLD,true,true)
+	S.label(panel,Rect2(10,201,244,18),"%s · %d / 200"%[Work.tool(skill,index),profile.durability(Work.tool(skill,index))],12,MINT,true)
 	var hint := "Stop to move again." if here else "Walk to this site to begin."
 	if (profile.area!="gion" and profile.area not in profile.Rooms.ROOMS): hint = "Visit Gion to begin work."
 	elif level < row[1]: hint = "Requires skill level %d." % row[1]
 	elif here and reason!="": hint = reason
-	S.label(panel,Rect2(5,258,244,18),hint,12,LOW if here and reason!="" else S.PALE,true)
-	var action := S.button(panel,Rect2(9,277,236,33),"Start" if here else "Walk to site",
+	S.label(panel,Rect2(10,219,244,18),hint,12,LOW if here and reason!="" else S.PALE,true)
+	var action := S.button(panel,Rect2(10,237,244 if history.is_empty() else 154,28),"Start" if here else "Walk to site",
 		start.emit.bind(skill,index) if here else walk.emit.bind(skill,index),true)
 	action.disabled = (profile.area!="gion" and profile.area not in profile.Rooms.ROOMS) or (here and reason!="")
 	if not history.is_empty():
-		S.button(panel,Rect2(9,314,236,24),"‹ Back",_back)
+		S.button(panel,Rect2(168,237,86,28),"‹ Back",_back)

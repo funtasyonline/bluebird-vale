@@ -1,6 +1,5 @@
 extends Node2D
-## Lives on the field actor so the blessing travels with the player. The saved
-## recovery clock is independent of this one-time presentation.
+## Repeat the blessing until the saved recovery clock expires.
 signal finished
 const Actor = preload("res://scripts/actor.gd")
 const Angel = preload("res://scripts/prayer_angel.gd")
@@ -12,6 +11,7 @@ const ROSE := Color("#ff8cad")
 var hero: Actor
 var angels: Array[Angel] = []
 var portraits: Array[Sprite2D] = []
+var looping := false
 var time := 0.
 var blessing := 0.
 
@@ -44,13 +44,15 @@ func _ready() -> void:
 		portraits.append(portrait)
 
 func finish() -> void:
+	set_process(false)
 	hero.prayer_pose = 0.
 	finished.emit()
 	queue_free()
 
 func _process(delta: float) -> void:
 	time += delta
-	if time >= DURATION:
+	if looping: time = fmod(time,DURATION)
+	elif time >= DURATION:
 		finish()
 		return
 	var depart := smoothstep(2.,DURATION,time)

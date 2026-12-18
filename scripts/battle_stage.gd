@@ -28,6 +28,10 @@ var captions := {}
 var rings := {}
 var pads := {}
 var targets: Array[Button] = []
+var falls := {}
+var transitions := {}
+var friends := {}
+var hover_friend := ""
 var indicator := Node2D.new()
 var units := Node2D.new()
 var sound := Sound.new()
@@ -101,7 +105,11 @@ func build(combat: Combat) -> void:
 		var p: Data = players[i]
 		var key := "hero" if i==0 else "ally%d"%(i-1)
 		var model := p.race.to_lower()
-		_spawn(key,model,HEROES[i],_height(model),p.max_hp(),p)
+		var seat: Vector2 = HEROES[i]
+		if p.front_row():
+			seat=pet_places[i]
+			pet_places[i]=HEROES[i]
+		_spawn(key,model,seat,_height(model),p.max_hp(),p)
 		if p.pet!="":
 			var species := p.pet_species(p.pet)
 			_spawn("pet" if i==0 else "buddy%d"%(i-1),species,pet_places[i],_height(species))
@@ -206,6 +214,42 @@ func choose(actor: String, previous := -1, friend := "") -> void:
 		label.text = status.replace("\n",", ")
 	highlight(-1)
 
+func clear_friends() -> void:
+	for b: Button in friends.values():
+		b.hide()
+		b.queue_free()
+	friends.clear()
+	hover_friend=""
+
+func aim_friends(action: String, companion: String) -> void:
+	clear_friends()
+	var pet_cast := action.begins_with("pet:")
+	var pets: bool = action.begins_with("cast:") and fight.profile.Skills.get_skill(action.substr(5)).target=="any_pet"
+	for id: int in fight.friendly_targets(action,companion):
+		var animal := pets or (pet_cast and id<=-5)
+		var key := Combat.Techniques.friend_key((-5 if pet_cast and animal else -2)-id,animal)
+		if not actors.has(key): continue
+		var unit: Actor = actors[key]
+		var b := Button.new()
+		b.name="Aim_"+key
+		b.flat=true
+		b.modulate.a=0
+		b.focus_mode=Control.FOCUS_NONE
+		b.mouse_default_cursor_shape=CURSOR_CROSS
+		b.action_mode=BaseButton.ACTION_MODE_BUTTON_PRESS
+		b.pressed.connect(targeted.emit.bind(id))
+		b.mouse_entered.connect(_friend_hover.bind(key))
+		b.mouse_exited.connect(_friend_hover.bind(""))
+		var hitbox:=Rect2(home[key]-Vector2(34,unit._height),Vector2(68,unit._height+10))
+		if key in falls: hitbox=Rect2(home[key]-Vector2(58,42),Vector2(116,67))
+		S.place(self,b,hitbox)
+		friends[key]=b
+	highlight(-1)
+
+func _friend_hover(key: String) -> void:
+	hover_friend=key
+	highlight(-1)
+
 func _hover(id: int) -> void:
 	# When a target already owns the keyboard, Enter must confirm the gold
 	# ring. Passive inspection must never pull focus from chat or a menu.
@@ -224,11 +268,11 @@ func highlight(id: int) -> void:
 	if hovered>=0 and aiming.get("target","") in ["row","near"]:
 		group = Combat.Techniques.enemy_targets(fight,aiming,hovered)
 	for key in rings:
-		var hot: bool = hovered>=0 and key==fight.enemies[hovered].key
+		var hot: bool = key==hover_friend or (hovered>=0 and key==fight.enemies[hovered].key)
 		var mark: bool = key==queued_friend or (queued>=0 and key==fight.enemies[queued].key)
 		if not group.is_empty() and key.begins_with("foe"):
 			mark = int(key.trim_prefix("foe")) in group
-		var selected: bool = key==active
+		var selected: bool = key not in falls and key==active and friends.is_empty() and aiming.is_empty()
 		rings[key].width = 3.2 if hot else 2.4 if mark or selected else 1.55
 		rings[key].default_color = GOLD if hot or selected else Color("#82f5ff") if mark else PEARL
 		pads[key].color = Color("#ffe96265") if hot else Color("#47e8ff42") if mark else Color("#23333f42")
@@ -262,6 +306,7 @@ func burst(point: Vector2, effect: String, pace: float, element := "") -> void:
 func floating_word(target: Actor,value: String,pace: float,offset := Vector2.ZERO) -> void:
 	var color := Color("#98ffb0") if value.begins_with("+") else S.CREAM
 	var top := -target.overhead_height()-30 if target.magic_orb else -111.
+	if target.down>.5: top=-70.
 	var word := S.label(self,Rect2(target.position+offset+Vector2(-78,top),Vector2(156,32)),value,21,color,true,true)
 	word.add_theme_constant_override("outline_size",5)
 	var rise := create_tween().set_parallel()
@@ -272,8 +317,25 @@ func floating_word(target: Actor,value: String,pace: float,offset := Vector2.ZER
 func _show_life(key: String, alive: bool, pace: float) -> void:
 	# The same ally slot may fall and return in a later round. Its companion
 	# leaves and returns with it. This also covers a foe felled by poison.
-	if pads[key].visible==alive: return
 	var target: Actor = actors[key]
+	if key=="hero" or key.begins_with("ally"):
+		if (key in falls)==alive:
+			var transition: Tween=transitions.get(key)
+			if transition and transition.is_valid(): transition.kill()
+			target.modulate=Color.WHITE
+			target.walk=false
+			if alive: falls.erase(key)
+			else: falls[key]=true
+			if target.magic_orb: target.magic_orb.visible=alive
+			var animation:=create_tween()
+			transitions[key]=animation
+			animation.tween_property(target,"down",0. if alive else 1.,(.46 if alive else .36)*pace).set_trans(Tween.TRANS_SINE)
+			var buddy := "pet" if key=="hero" else "buddy"+key.trim_prefix("ally")
+			if actors.has(buddy):
+				actors[buddy].visible=alive
+				pads[buddy].visible=alive
+		return
+	if pads[key].visible==alive: return
 	pads[key].visible = alive
 	if alive:
 		target.modulate = Color.WHITE
@@ -282,11 +344,6 @@ func _show_life(key: String, alive: bool, pace: float) -> void:
 		var fade := create_tween()
 		fade.tween_property(target,"modulate",Color.TRANSPARENT,.27*pace)
 		fade.tween_callback(target.hide)
-	if key.begins_with("ally"):
-		var buddy := "buddy"+key.trim_prefix("ally")
-		if actors.has(buddy):
-			actors[buddy].visible=alive
-			pads[buddy].visible=alive
 
 func play_events(events: Array[Dictionary], pace: float) -> void:
 	var index := 0
@@ -317,6 +374,10 @@ func play_events(events: Array[Dictionary], pace: float) -> void:
 			await _play_cast(hits,pace)
 		else:
 			await _technique(hits,Data.Skills.get_skill(id),pace)
+
+	for transition: Tween in transitions.values():
+		if transition.is_valid() and transition.is_running(): await transition.finished
+	transitions.clear()
 
 func _melee(hits: Array[Dictionary], pace: float) -> void:
 	var row := Data.Skills.get_skill(hits[0].skill_id)
@@ -355,7 +416,7 @@ func _technique(hits: Array[Dictionary],row: Dictionary,pace: float) -> void:
 	var fx:=Technique.new()
 	for event in hits:
 		var target: Actor=actors[event.target]
-		points.append(target.position+Vector2.UP*target._height*.49)
+		points.append(target.position+Vector2.UP*target._height*(.14 if target.down>0. else .49))
 		fx.heals.append(event.effect=="heal")
 	# A physical technique can inherit the Arms element for this cast only.
 	var element: String = hits[0].get("element","")
@@ -463,7 +524,7 @@ func play_event(event: Dictionary, pace: float) -> void:
 		if ranged:
 			unit.strike()
 			var style := "stone" if event.effect=="seal" else "fire" if event.effect=="fire" else "magic"
-			var center := target.position+Vector2.UP*target._height*.5
+			var center := target.position+Vector2.UP*target._height*(.14 if target.down>0. else .5)
 			await projectile(start+Vector2.UP*unit._height*.54,center,style,pace,event.get("element",""))
 		else:
 			var end := target.position+target.position.direction_to(start)*54

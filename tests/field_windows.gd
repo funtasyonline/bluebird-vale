@@ -100,7 +100,7 @@ func run() -> void:
 			fx.free()
 	a.fight.enemy_hp = 1
 	await click_control(a.commands[4])
-	check(a.command_menu.choices.size() == 3,"Only carried capsules in battle inventory")
+	check(a.command_menu.choices.size() > 3 and a.command_menu.choices.any(func(b):return b.text=="Apple"),"Battle inventory shows food alongside the three capsule tiers")
 	await shot("items")
 	await tap(KEY_ESCAPE)
 	a.fight.rng.seed = 13

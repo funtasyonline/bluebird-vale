@@ -90,6 +90,7 @@ func run() -> void:
 	await click_control(icon.call("walk"))
 	var before: float = p.pet_progress[sheep].bond_fraction
 	p.walk_pet(Data.PetStats.WALK_DISTANCE*10)
+	p.walk_time(w.walk_in_sight(),2)
 	check(p.pet_progress[sheep].bond_fraction!=before,"Walking builds Bond")
 	check(p.pet_battle_xp(sheep,[],1)==0 and _resume().active_pet("walk")==sheep,"Persist Walk without a combat role")
 	panels.close_all()
