@@ -204,8 +204,9 @@ func _say(channel: String,message: String,recipient: String) -> void:
 	hud.chat.clear()
 	hud.chat.release_focus()
 
-func log_line(message: String,channel := "System") -> void:
+func log_line(message: String,channel := "System",level_notice := false) -> void:
 	var line := [channel,message]
+	if level_notice: line.append("level")
 	if logs.is_empty() or logs[-1]!=line: logs.append(line)
 	while logs.size()>80: logs.pop_front()
 	if is_instance_valid(hud): hud.conversation.render(logs)
@@ -367,7 +368,7 @@ func _start_work(skill: String, index: int) -> void:
 		hud.panels.refresh_inventory()
 	)
 	work_session.setup(world,skill,index,hud.panels.item_icon)
-	log_line("%s   ·   %s   ·   Press Stop to move." % [Work.NAMES[skill],work_session.item])
+	log_line("Started "+Work.NAMES[skill].to_lower()+".")
 
 func _stop_work() -> void:
 	if not work_session: return
@@ -425,11 +426,14 @@ func interact(key: String) -> void:
 				S.button(modal.get_child(0),Rect2(137,127,112,31),"Meet Deeca",Data.Stories.talk.bind(self,key,true))
 		"door":
 			if key=="bluebird":
-				dialog("Teleporter",_gate_notice(),"Visit Bluebird",_take_portal)
+				dialog("Bluebird Village",_gate_notice(),"Visit Bluebird",_take_portal)
 			else: _travel(key)
 		"chest": _chest(key)
 		"npc":
 			if world.units[key] is Actor: world.units[key].step_direction(world.hero.position-info.pos)
+			if key in Areas.Temples.TEACHERS:
+				preload("res://scripts/temple_lessons.gd").open(self,key)
+				return
 			if key == "modrey":
 				_pet_lesson("Modrey")
 				return
@@ -493,9 +497,9 @@ func _pet_lesson(teacher: String) -> void:
 
 func _mentor() -> void:
 	if profile.job != "":
-		dialog("Mae · Class trainer","Your path is %s. Orin trains level 10 apprentices near Bluebird Town Center." % profile.current_class(),"Thanks",close_modal,"mentor")
+		dialog("Mae · Class Trainer","Your path is %s. Orin trains level 10 apprentices near Bluebird Town Center." % profile.current_class(),"Thanks",close_modal,"mentor")
 		return
-	dialog("Mae · Class trainer","Choose your apprenticeship. At level 10, visit Orin in Bluebird to specialize.","Close",close_modal,"mentor")
+	dialog("Mae · Class Trainer","Choose your apprenticeship. At level 10, visit Orin in Bluebird to specialize.","Close",close_modal,"mentor")
 	var card := modal.get_child(0)
 	card.get_node("Dialogue").size.y = 53
 	for i in Data.JOBS.size():
@@ -508,7 +512,7 @@ func _offer_path(path: String) -> void:
 
 func _train(path: String) -> void:
 	if not profile.enroll(path):
-		dialog("Mae · Class trainer",profile.error_message)
+		dialog("Mae · Class Trainer",profile.error_message)
 		return
 	close_modal()
 	hud.panels.refresh()
@@ -547,8 +551,8 @@ func notify_level(level_gains: Array[Dictionary]) -> void:
 			if step.gains[i] > 0:
 				attributes.append("%s +%d" % [Data.ATTRIBUTES[i],step.gains[i]])
 		log_line("Level %d  ·  %s  ·  +%d HP, +%d MP" % [
-			step.level,", ".join(attributes),step.hp,step.mp])
-	log_line("%d points to spend in Attributes (F12)." % (level_gains.size() * Data.FREE_POINTS_PER_LEVEL))
+			step.level,", ".join(attributes),step.hp,step.mp],"System",true)
+	log_line("%d points to spend in Attributes (F12)." % (level_gains.size() * Data.FREE_POINTS_PER_LEVEL),"System",true)
 	hud.panels.refresh()
 
 func _instructor(lessons: Array, offset := 0, reply := "") -> void:
@@ -557,34 +561,58 @@ func _instructor(lessons: Array, offset := 0, reply := "") -> void:
 	if old:
 		card.remove_child(old)
 		old.queue_free()
-	var count := mini(4,lessons.size()-offset)
-	var height := 57+count*43
-	var panel := S.plate(card,Rect2(0,-height-3,488,height),"indigo")
-	panel.name="Lessons"
-	S.label(panel,Rect2(14,3,360,24),"Lessons & tools    ·    %d coins"%profile.gion_coins,14,S.GOLD,false,true)
-	if lessons.size()>4:
-		S.button(panel,Rect2(378,4,45,22),"‹",_instructor.bind(lessons,offset-4)).disabled=offset==0
-		S.button(panel,Rect2(429,4,45,22),"›",_instructor.bind(lessons,offset+4)).disabled=offset+4>=lessons.size()
-	for i in count:
-		var skill: String=lessons[offset+i]
-		var y := 29+i*43
+	var page := lessons.slice(offset,offset+4)
+	var heights := []
+	var height := 86
+	for skill in page:
+		var h := 36*Work.supplies(skill).size()
+		if skill in Work.TUITION and skill not in profile.work_xp: h = maxi(h,53)
+		heights.append(h)
+		height += h+4
+	var top := height+5
+	card.set_meta("drag_top",top)
+	card.position.y = maxf(card.position.y,top)
+	var panel := S.plate(card,Rect2(0,-top,488,height),"indigo")
+	panel.name = "Lessons"
+	S.label(panel,Rect2(15,5,183,25),"Lessons",16,S.GOLD,false,true)
+	S.label(panel,Rect2(248,5,108,25),"Tools",16,S.GOLD,false,true)
+	var balance := S.label(panel,Rect2(387,6,84,23),str(profile.gion_coins),13,S.CREAM)
+	balance.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	S.tex(panel,Rect2(444-balance.get_minimum_size().x,7,20,20),S.Paint.icon("coin"))
+	var y := 33
+	for i in page.size():
+		var skill: String = page[i]
+		var h: int = heights[i]
 		var known := skill in profile.work_xp
-		var tuition: Array=Work.TUITION.get(skill,[])
-		var learn := S.button(panel,Rect2(10,y,209,29),("Learned · " if known else "Learn ")+Work.NAMES[skill],_lesson.bind(lessons,offset,skill,""),not known)
-		learn.disabled=known
-		learn.clip_text=true
-		if not known and not tuition.is_empty(): learn.tooltip_text="Bring %d × %s"%[tuition[1],tuition[0]]
-		var tools := Work.supplies(skill)
-		for j in tools.size():
-			var name_of_tool: String=tools[j]
-			var w := 252./tools.size()
-			var at := Rect2(226+j*w,y,w-3,29)
-			var buy := S.button(panel,at,name_of_tool,_lesson.bind(lessons,offset,skill,name_of_tool))
-			buy.disabled=profile.bag_count(name_of_tool)>0
-			buy.tooltip_text="%s · %d coins · %d uses"%[name_of_tool,Work.TOOL_PRICE,Work.DURABILITY]
-			buy.add_theme_font_size_override("font_size",11 if tools.size()>1 else 13)
-			buy.clip_text=true
-	S.label(panel,Rect2(11,height-30,466,24),reply if reply else "Select a tool to buy it   ·   %d coins   ·   %d uses"%[Work.TOOL_PRICE,Work.DURABILITY],12,S.PALE,true)
+		var name_of_trade: String = Work.NAMES[skill]
+		var tuition: Array = Work.TUITION.get(skill,[]) if not known else []
+		var row := S.plate(panel,Rect2(11,y,466,h+1),"inset")
+		var label := ("Learned   " if known else "Learn ") + name_of_trade
+		var learn := S.button(row,Rect2(5,3 if tuition else (h-29)*.5,216,30),label,_lesson.bind(lessons,offset,skill,""),not known)
+		learn.disabled = known
+		if learn.get_minimum_size().x>216: learn.add_theme_font_size_override("font_size",11)
+		learn.clip_text = true
+		if tuition:
+			S.label(row,Rect2(5,33,216,17),"Bring %d × %s" % [tuition[1],tuition[0]],11,S.GOLD,true)
+		var supplies := Work.supplies(skill)
+		for j in supplies.size():
+			var tool: String = supplies[j]
+			var buy := S.button(row,Rect2(228,(h-36*supplies.size())*.5+3+j*36,233,30),"",_lesson.bind(lessons,offset,skill,tool))
+			buy.accessibility_name = tool
+			buy.disabled = profile.bag_count(tool)>0
+			buy.tooltip_text = tool + ("   ·   Owned" if buy.disabled else "   ·   %d coins" % Work.TOOL_PRICE)
+			S.tex(buy,Rect2(4,1,28,28),hud.panels.item_icon(tool))
+			S.label(buy,Rect2(37,0,165 if buy.disabled else 188,30),tool,13,S.PALE if buy.disabled else S.CREAM).text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+			if buy.disabled: S.tex(buy,Rect2(208,5,20,20),S.Paint.icon("backpack"))
+		y += h+4
+	var paged := lessons.size()>4
+	var footer := reply if reply else "Buy a tool for %d coins   ·   %d uses" % [Work.TOOL_PRICE,Work.DURABILITY]
+	var note := S.label(panel,Rect2(14,y+1,374 if paged else 460,39),"",12,S.PALE,not paged)
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.text = footer
+	if paged:
+		S.button(panel,Rect2(397,y+7,37,27),"‹",_instructor.bind(lessons,offset-4)).disabled = offset==0
+		S.button(panel,Rect2(438,y+7,37,27),"›",_instructor.bind(lessons,offset+4)).disabled = offset+4>=lessons.size()
 
 func _lesson(lessons: Array, offset: int, skill: String, tool: String) -> void:
 	var success := profile.study(world.area,skill) if tool=="" else profile.buy_tool(world.area,skill,tool)
@@ -1165,7 +1193,8 @@ func _show_field() -> void:
 	for id in fight.captured_ids: log_line("%s joined your companions." % profile.pet_name(id))
 	for line in fight.quest_updates: log_line(line)
 	notify_level(fight.level_gains)
-	if fight.free_awarded>0: log_line("Level up · +%d attribute points to spend"%fight.free_awarded)
+	for id in fight.pet_levels:
+		log_line("%s reached level %d!"%[profile.pet_name(id),fight.pet_levels[id]],"System",true)
 	world.refresh()
 
 func _unhandled_key_input(e: InputEvent) -> void:

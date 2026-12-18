@@ -5,7 +5,7 @@ render_mode unshaded, cull_back;
 varying vec3 paint;
 varying flat float finish;
 varying vec3 local;
-instance uniform float flare = 0.;
+uniform float flare = 0.;
 
 void vertex() {
 	// glTF stores linear paint. The compatibility renderer shades in sRGB.

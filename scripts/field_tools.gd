@@ -61,7 +61,7 @@ func open(key: String) -> void:
 		if previous.is_finite(): at = previous
 		elif key not in ["channel","mask"]: at += Vector2(22,18)*(parent.get_child_count()%4)
 	at = at.clamp(Vector2.ZERO,size-bounds)
-	frame = S.plate(parent,Rect2(at.round(),bounds),"indigo")
+	frame = S.plate(parent,Rect2(at.round(),bounds),"vellum" if key in ["settings","motions","emotes","friends","keys","album"] else "indigo")
 	if not in_battle: frame.set_meta("close_tool",close)
 	var title: String=TITLES[key]
 	if key=="album": title="Doll cabinet" if album_dolls else "Card album"
@@ -170,7 +170,7 @@ func _option(key: String,caption: String,y: int) -> void:
 	var w := 47 if compact else 99
 	var left := 11 if compact else 22
 	var x := int(frame.size.x)-w-(8 if compact else 21)
-	var tint := Color(hud.conversation.COLORS.get(caption,"fff1c7"))
+	var tint := Color(hud.conversation.COLORS.get(caption,"fff1c7")) if compact else S.INK
 	S.label(frame,Rect2(left,y,x-left-3,26),caption,13,tint)
 	var enabled: bool = profile.preferences[key]
 	var button := S.button(frame,Rect2(x,y,w,26),"On" if enabled else "Off",_toggle.bind(key),enabled)

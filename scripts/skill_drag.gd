@@ -18,12 +18,12 @@ static func attach(source: Control, traveler: Data, row: Dictionary) -> void:
 	source.set_drag_forwarding(start,Callable(),Callable())
 	if source is Panel:
 		source.tooltip_text = "Drag to a traveler shortcut (1–8)." if start.is_valid() else ""
-		source.mouse_default_cursor_shape = Control.CURSOR_DRAG if start.is_valid() else Control.CURSOR_ARROW
+		source.mouse_default_cursor_shape = Control.CURSOR_ARROW
 
 static func attach_pet(source: Control, traveler: Data, row: Dictionary, id: int) -> void:
 	var command := "pet:%d"%id
 	if not traveler.can_bind(1,command): return
-	source.mouse_default_cursor_shape = Control.CURSOR_DRAG
+	source.mouse_default_cursor_shape = Control.CURSOR_ARROW
 	source.set_drag_forwarding(_start.bind(source,traveler,row,command,1),Callable(),Callable())
 
 static func _start(_position: Vector2, source: Control, traveler: Data, row: Dictionary, command: String, side := 0) -> Variant:
@@ -37,6 +37,6 @@ static func _start(_position: Vector2, source: Control, traveler: Data, row: Dic
 	var image: Texture2D = Icons.texture(row.get("id","")) if side==0 else Icons.pet_texture(row)
 	if not image:
 		image = S.emblem("orange flame" if row.get("kind","") in ["magic","spell"] else "red fist")
-	S.tex(preview,Rect2(-16,-16,32,32),image)
+	Icons._square(preview,Rect2(-21,-21,42,42),image,row.get("kind","") in ["magic","spell"])
 	source.set_drag_preview(preview)
 	return drag

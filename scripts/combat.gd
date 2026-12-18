@@ -22,6 +22,7 @@ var participants: Array[String] = []
 var pet_rewards: Array[String] = []
 var pet_xp := {}
 var pet_updates: Array[String] = []
+var pet_levels := {}
 var captured_ids: Array[String] = []
 var round_no := 1
 var outcome := ""
@@ -860,16 +861,18 @@ func _reward_pets(quest_credit: Dictionary, awards: Dictionary) -> void:
 		if trained_xp > 0:
 			pet_xp[id] = trained_xp
 			line += "  +%d XP" % trained_xp
-		var xp_line := line
-		if leveled: line += "  Lv. %d → %d" % [old.level,trained.level]
+		if leveled:
+			pet_levels[id]=trained.level
+			line += "  Lv. %d → %d" % [old.level,trained.level]
+		var before_bond := line
 		if trained.bond > old.bond:
 			line += "  +%d Bond" % (trained.bond - old.bond)
 			if not sources.is_empty(): line += "  ·  " + " · ".join(sources)
 			var unlocked := Data.PetStats.unlocks(old.bond,trained.bond)
 			if not unlocked.is_empty(): line += "  ·  Unlocked " + unlocked
+			pet_updates.append(profile.pet_name(id)+line.trim_prefix(before_bond))
 		if trained_xp > 0 or trained.bond > old.bond:
 			note("hero","hero",line)
 			if leveled:
 				line += "\n" + Data.PetStats.gains(pet_sheets[id],profile.pet_stats(id))
 			pet_rewards.append(line)
-			if line != xp_line: pet_updates.append(profile.pet_name(id)+line.trim_prefix(xp_line))

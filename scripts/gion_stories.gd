@@ -303,11 +303,8 @@ static func talk(game,key: String,asked:=false) -> bool:
 	var selected: String=p.tracked_quest
 	if selected in ROUTES and destination(p,selected)==key and ":" in contact(p,selected):
 		if key in ["gion_20","gion_21"]:
-			var visit:=func():
-				game.close_modal()
-				game._travel(key)
-			game.dialog(ROUTES[selected][0],goal(p,selected)+". You can explore the grassland. This quest is on hold until the next contact arrives.","Visit grassland",visit)
-			return true
+			# The handoff remains tracked while walking through an open exit.
+			return false
 		game.dialog(ROUTES[selected][0],goal(p,selected)+". This road continues beyond the prototype. Your place in the quest is saved.")
 		if key=="bluebird": S.button(game.modal.get_child(0),Rect2(20,127,221,31),"Visit Bluebird",game._take_portal)
 		return true

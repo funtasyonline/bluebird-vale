@@ -46,7 +46,7 @@ func run() -> void:
 
 func _check_names(p: Data) -> void:
 	var signs: Dictionary=game.world.signs
-	check(signs.stein.text=="Stein" and signs.mentor.text=="Mae\nClass trainer","Only service NPCs show a role")
+	check(signs.stein.text=="Stein" and signs.mentor.text=="Mae" and signs.mentor.get_node("Role").text=="(Class Trainer)" and not signs.stein.has_node("Role"),"Only service NPCs show a role")
 	var label: Label=signs.hero
 	for title in Badges.MARKS.keys()+["Apprentice Diviner"]:
 		for level in [1,9,99,200]:
@@ -58,15 +58,45 @@ func _check_names(p: Data) -> void:
 	Badges.place(label,p)
 
 func _check_goods() -> void:
+	const GearArt=preload("res://scripts/gear_icons.gd")
+	const Catalog=preload("res://scripts/item_catalog.gd")
+	var seen := {}
 	for skill in Data.Work.RECIPES:
 		for row in Data.Work.RECIPES[skill]:
-			_check_design(row[0])
+			_check_design(row[0],Goods.design(row[0]),seen)
 	for trade in Data.Work.TOOLS:
-		for tool in Data.Work.supplies(trade): _check_design(tool)
+		for tool in Data.Work.supplies(trade): _check_design(tool,Goods.design(tool),seen)
+	for item in Goods.GOODS:
+		if Data.Work.find_item(item).is_empty(): _check_design(item,Goods.design(item),seen)
+	for item in Data.ShopGear.ITEMS:
+		_check_design(item,GearArt.DESIGNS.get(item,""),seen)
+	for visual in Catalog.GEAR_ICONS:
+		_check_design(visual,Catalog.GEAR_ICONS[visual],seen)
+	if DisplayServer.get_name()!="headless":
+		var rendered:={}
+		for design in seen:
+			var icon:=Goods.Paint.icon(design).get_image()
+			icon.clear_mipmaps()
+			icon.resize(32,32,Image.INTERPOLATE_LANCZOS)
+			var signature:=hash(icon.get_data())
+			check(not rendered.has(signature),"%s duplicates %s at 32 px"%[seen[design],rendered.get(signature,"")])
+			rendered[signature]=seen[design]
+			check(icon.get_used_rect().get_area()>0 and icon.get_pixel(0,0).a<.01,"Visible art on transparency for "+seen[design])
+		print("Verified %d rendered item icons"%rendered.size())
+	var timbers := []
+	for item in ["Bamboo","Rattan","Poplar"]:
+		var shape := Goods.design(item).get_slice(" ",0).get_slice(".",0)
+		check(shape not in timbers,"Distinct silhouette for "+item)
+		timbers.append(shape)
+		if DisplayServer.get_name()=="headless": continue
+		var image := Goods.Paint.icon(shape).get_image()
+		check(image.get_used_rect().get_area()>0 and image.get_pixel(0,0).a==0.0,"Transparent item for "+item)
 
-func _check_design(item: String) -> void:
-	var design:=Goods.design(item)
+func _check_design(item: String,design: String,seen: Dictionary) -> void:
 	if not check(not design.is_empty(),"Icon for "+item): return
+	check(not seen.has(design),"Unique icon for %s (already used by %s)"%[item,seen.get(design,"")])
+	seen[design]=item
+	check(design.get_slice_count(" ")<=2,"At most two layers for "+item)
 	for token in design.split(" "):
 		check(token.get_slice(".",0) in Goods.Paint.REGIONS and ("." not in token or token.get_slice(".",1) in Goods.Paint.INLAYS),"Valid art for "+item+" · "+token)
 

@@ -52,6 +52,11 @@ func run() -> void:
 	check(game.logs.size()==2 and not game.logs[1][1].contains(p.objective()),"No sign-in quest text")
 	check(not w.signs.center.visible and not w.signs.wool.visible,"Hide building and workplace captions at rest")
 	check(w.followers.has("combat") and w.followers.combat.position.distance_to(w.hero.position)>40,"Leave room for both traveler and pet")
+	var mini=game.hud.map_view
+	if DisplayServer.get_name()!="headless":
+		for place in ["gion_03","gion_12","gion_20","bluebird"]:
+			var point: Dictionary=w.area.points[place]
+			check(point.title in mini._get_tooltip(mini.origin+point.pos*mini.scale_factor),"Location tooltip for "+place)
 	game.dispatch("bag")
 	await process_frame
 	var grid: Control = panels.bag_grid
@@ -78,6 +83,17 @@ func run() -> void:
 		await _settle()
 		await shot("normal" if i==1 else "spells")
 		check(status.find_child("Skill_prayer" if i==1 else "Skill_timber_strike",true,false)!=null,"Correct skill category")
+		if i==1:
+			var prayer:=status.find_child("Skill_prayer",true,false) as Control
+			check(prayer.get_node("Progress").tooltip_text=="%d XP remaining"%(p.xp_needed()-p.xp),"Prayer tracks character XP")
+			check(prayer.tooltip_text.is_empty() and "Prayer" in prayer.get_node("SkillButton").tooltip_text,"Prayer details belong on the icon")
+			check(prayer.mouse_default_cursor_shape==Control.CURSOR_ARROW,"Standard cursor before a drag")
+		else:
+			var strike:=status.find_child("Skill_timber_strike",true,false) as Control
+			var tile:=strike.get_node("SkillButton") as Control
+			check(strike.get_node("Cost").text.begins_with("MP") and "Lv." in tile.tooltip_text,"Apprentice spells show only MP under their name")
+			await drag_item(tile,game.hud.bar.slots[4])
+			check(p.bindings[0][4]=="cast:timber_strike","Drag can start on the button itself")
 	panels.close_all()
 	await bind_from_status("timber_strike",2)
 	game.dispatch("book")

@@ -33,7 +33,7 @@ static func _growth() -> Texture2D:
 
 static func icon(key: String) -> Texture2D:
 	if key=="growth": return _growth()
-	if key in S.SUBJECTS: return S.texture(key)
+	if key in S.SUBJECTS or key in S.PET_TILES: return S.texture(key)
 	if key in ICONS: return ICONS[key]
 	if cache.has(key): return cache[key]
 	if key in CELLS:

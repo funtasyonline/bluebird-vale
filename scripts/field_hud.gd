@@ -139,7 +139,7 @@ func _top() -> void:
 			b.gui_input.connect(_request_input.bind(key))
 	quest = S.button(self,Rect2(size.x*.5-156,67,312,26),"",action.emit.bind("objective"))
 	quest.set_anchors_preset(PRESET_CENTER_TOP)
-	quest.add_theme_stylebox_override("normal",S.box(Color("#162739ec"),Color("#bc9d68d0"),5))
+	quest.add_theme_stylebox_override("normal",S.box(Color("#4d2d1cec"),Color("#bc9d68d0"),5))
 	quest.add_theme_font_size_override("font_size",12)
 	quest.add_theme_color_override("font_color",Color("#ffdc94"))
 	quest.clip_text=true
@@ -227,7 +227,7 @@ func _fit_history() -> void:
 	conversation.fit_history(get_viewport_rect().size,bottom)
 
 func _map_width() -> float:
-	return 153.0 if get_viewport_rect().size.x < 900 else 183.0
+	return 174.0 if get_viewport_rect().size.x < 900 else 182.0
 
 func refresh() -> void:
 	var p = world.profile
@@ -326,8 +326,13 @@ func _create_map() -> void:
 	map_title.clip_text = true
 	map_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	map_title.text = "Area overview" if mode==1 else Areas.TITLES[world.area.id]
+	if mode==0:
+		map_title.position.x=7
+		map_title.size.x=rect.size.x-45
+		map_title.add_theme_font_size_override("font_size",12 if map_title.text.length()>16 else 13)
 	if world.area.id in Areas.CustomMaps.exits: map_title.get_parent().tooltip_text = Areas.TITLES[world.area.id]
 	map_view = MapView.new()
+	map_view.clip_contents=true
 	map_view.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	map_view.world=world
 	map_view.overview=mode==1

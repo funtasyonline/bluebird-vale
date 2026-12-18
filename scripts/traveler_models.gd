@@ -288,6 +288,9 @@ static func tailor(f,look:Array,dye:Color,skin:Color,gear:Dictionary,hair:Color)
 		f.chest.get_node("Shirt/Shirt_Art").hide()
 		var length:=.112 if id in ["Ariel","Faith","Lucee","Hazel","Teddy"] else .208
 		var hip:=.411 if id in ["Rose","Teddy"] else .381
+		if skirt:
+			length=.043
+			hip=.323
 		_cloth(f,f.chest,[Vector3(-length,hip,.308 if id=="Rose" else .271),Vector3(.027,.326,.245),
 			Vector3(.142,.281 if short_legs else .315,.225),
 			Vector3(.317,.351,.259),Vector3(.419,.337,.228),
@@ -324,15 +327,16 @@ static func tailor(f,look:Array,dye:Color,skin:Color,gear:Dictionary,hair:Color)
 				for side in [-1.,1.]:
 					f.stripe(f.chest,Vector3(side*.146,.436,.21),Vector3(0,.308,.263),.029,binding)
 		if skirt:
+			f.skirt=f.joint(f.chest,Vector3.ZERO)
 			var k:=.352 if id=="Faith" else (.39 if id=="Lucee" else .465)
 			var r:=.524 if id in ["Faith","Lucee","Faye"] else .461
 			var shade:=cocoa if id=="Faith" else linen
 			var folds:=.064 if id=="Faith" else (.048 if id=="Lucee" else .023)
-			_cloth(f,f.chest,[Vector3(-k,r,.385),Vector3(-k+.04,r-.006,.38),
+			_cloth(f,f.skirt,[Vector3(-k,r,.385),Vector3(-k+.04,r-.006,.38),
 				Vector3(-k*.33,.408,.296),Vector3(.028,.359,.262)],shade,folds)
-			_cloth(f,f.chest,[Vector3(-k,r+.006,.392),Vector3(-k+.038,r+.004,.389)],binding,folds)
+			_cloth(f,f.skirt,[Vector3(-k,r+.006,.392),Vector3(-k+.038,r+.004,.389)],binding,folds)
 			# A narrow inlaid border runs around the lower skirt.
-			_cloth(f,f.chest,[Vector3(-k+.038,r+.004,.388),Vector3(-k+.054,r+.002,.388)],piping,folds,"Gold")
+			_cloth(f,f.skirt,[Vector3(-k+.038,r+.004,.388),Vector3(-k+.054,r+.002,.388)],piping,folds,"Gold")
 		else:
 			var depth := .315 if id=="Rose" else .284
 			_cloth(f,f.chest,[Vector3(-length+.039,hip+.001,depth),Vector3(-length+.054,hip-.004,depth-.005)],piping,0.,"Gold")

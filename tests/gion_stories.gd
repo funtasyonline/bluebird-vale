@@ -19,7 +19,7 @@ func traveler() -> Data:
 
 func route_cases(p:Data) -> void:
 	check(Routes.ROUTES.size()==20,"Twenty staged chains alongside three local errands and the tutorial")
-	for label in Icons.ICONS.keys()+Icons.CELLS.keys()+Icons.S.SUBJECTS.keys()+["growth"]:
+	for label in Icons.ICONS.keys()+Icons.CELLS.keys()+Icons.S.SUBJECTS.keys()+Icons.S.PET_TILES.keys()+["growth"]:
 		var icon:=Icons.icon(label)
 		check(icon!=null and icon.get_width()>=64 and Icons.icon(label)==icon,"Icon "+label)
 	for key in Store.STOCK:
@@ -160,8 +160,9 @@ func run() -> void:
 	check(_resume().tracked_quest=="birthday" and Routes.target(p,"birthday")=="gion_21","Saved regional handoff")
 	w.relocate(w.area.points.gion_21.landing)
 	game.interact("gion_21")
-	check(game.modal!=null and p.stories.birthday==1,"Regional exit explains next stop")
-	game.close_modal()
+	check(game.modal==null and p.area=="north" and p.stories.birthday==1 and Routes.target(p,"birthday")=="earth_temple","Regional exit keeps the quest while crossing")
+	await _visit("north_gion")
+	w=game.world
 	w.relocate(w.area.points.center.landing)
 	await _visit("center")
 	await _visit("head")

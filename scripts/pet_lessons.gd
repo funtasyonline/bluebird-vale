@@ -17,7 +17,7 @@ func setup(p: Data, id: String, gear: bool) -> void:
 	profile = p
 	pet = id
 	var record: Dictionary = p.pet_progress[id]
-	var title := S.label(self,Rect2(4,0,192,28),"%s  ·  Lv. %d" % [p.pet_name(id),record.level],14,S.GOLD)
+	var title := S.label(self,Rect2(4,0,192,28),"%s  ·  Lv. %d" % [p.pet_name(id),record.level],14,S.INK)
 	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	S.button(self,Rect2(198,0,82,27),"Skills",tab.emit.bind(false),not gear).disabled = not gear
 	S.button(self,Rect2(284,0,124,27),"Accessories",tab.emit.bind(true),gear).disabled = gear
@@ -25,7 +25,7 @@ func setup(p: Data, id: String, gear: bool) -> void:
 	var status := "%d / %d slots    ·    Your MP %d    ·    Pet HP %d / %d" % [
 		record.skills.size(),Actions.slots(record.species),p.mp,record.hp,record.max_hp]
 	if gear: status = "%d coins    ·    Equipped    %s" % [p.gion_coins,record.accessory if record.accessory else "None"]
-	S.label(self,Rect2(4,29,494,24),status,13,S.CREAM,true)
+	S.label(self,Rect2(4,29,494,24),status,13,S.INK,true)
 	var scroll := ScrollContainer.new()
 	S.place(self,scroll,Rect2(2,55,498,205))
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -42,7 +42,7 @@ func setup(p: Data, id: String, gear: bool) -> void:
 			if skill not in record.skills: _ability(skill,false)
 	var hint := "Visit the listed teacher. Ravel hosts visiting teachers at Gion #13."
 	if gear: hint = "Equip from your bag or buy with coins. Replaced gear returns to your bag."
-	S.label(self,Rect2(2,262,498,22),hint,12,S.PALE,true)
+	S.label(self,Rect2(2,262,498,22),hint,12,S.INK,true)
 
 func _row(title: String, detail: String, active: bool) -> Panel:
 	var row := S.plate(rows,Rect2(),"jade" if active else "slot")

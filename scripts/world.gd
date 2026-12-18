@@ -16,7 +16,7 @@ const Navigation = preload("res://scripts/field_navigation.gd")
 const CELL = Navigation.CELL
 const SPEED = 212.0
 const WALK_SPEED = SPEED * .56
-const SERVICE_ROLES = ["mentor","guildmaster","modrey","trainer","naco"]
+const SERVICE_ROLES = ["mentor","guildmaster","modrey","trainer","naco","earth_sage","fire_sage"]
 const FIRST_ENCOUNTER := Vector2(135,215)
 const NEXT_ENCOUNTER := Vector2(164,258)
 var profile: Data
@@ -70,6 +70,8 @@ func _ready() -> void:
 		environment = Landscape.new(area)
 	environment.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	add_child(environment)
+	if area.id in Areas.Temples.REGIONS:
+		add_child(Areas.Temples.new(area.id))
 	if area.style=="meadow": add_child(preload("res://scripts/breeze.gd").new())
 	add_child(depth)
 	depth.y_sort_enabled = true
@@ -189,7 +191,7 @@ func _ready() -> void:
 	Badges.place(name_tag,profile)
 	# This status stays visible independently of ordinary nameplates and F2.
 	work_tag = S.label(hero,Rect2(-42,0,84,22),"Working",14,Color("#ffe598"),true,true)
-	work_tag.add_theme_stylebox_override("normal",S.box(Color("#123643f2"),Color("#f4cb77"),10))
+	work_tag.add_theme_stylebox_override("normal",S.box(Color("#55311af2"),Color("#f4cb77"),10))
 	work_tag.z_index = 6
 	work_tag.hide()
 	refresh()
@@ -198,6 +200,8 @@ func _ready() -> void:
 		camera.offset=Vector2(0,-48)
 	elif area.id in Areas.Grasslands.HOME:
 		camera.offset=Vector2(0,-85)
+	elif area.id in Areas.Temples.REGIONS:
+		camera.offset=Vector2(0,-190)
 	elif area.id in Areas.ROOM_PARENTS:
 		camera.offset=Vector2(0,-86)
 	elif area.id=="town":
@@ -227,6 +231,7 @@ func _fit_camera() -> void:
 	# UI density changes logical coordinates. Keep the world framing independent.
 	var view := get_viewport_rect().size
 	camera.zoom = Vector2.ONE * minf(view.x / 800.0, view.y / 600.0) * _field_zoom
+	if area.id in Areas.Temples.REGIONS: camera.zoom*=.76
 	camera.force_update_scroll()
 
 func _sync_pets() -> void:
@@ -287,7 +292,7 @@ func _follow_pets(delta: float) -> void:
 		if actor.get_meta("arriving",false) or actor.position.distance_to(hero.position)>195 or not clear_segment(actor.position,goal):
 			actor.set_meta("arriving",false)
 			actor.position=goal
-		actor.walk = actor.position.distance_to(goal)>2
+		actor.walk = hero.walk or actor.position.distance_to(goal)>2
 		actor.facing = hero.facing
 		var pace:=265. if actor.running else 150.
 		actor.position=actor.position.move_toward(goal,delta*maxf(pace,actor.position.distance_to(goal)*8.))
@@ -318,14 +323,13 @@ func refresh() -> void:
 			t.title = host[0]+" · "+host[1]
 			if units[key].model != host[5]: units[key].setup(host[5],Actor.field_height(host[5]),host[6])
 		var caption: String = t.title
-		if t.kind=="npc" and key not in SERVICE_ROLES:
-			caption=caption.get_slice(" · ",0)
-		if t.kind=="npc" and " · " in caption:
-			caption = caption.replace(" · ","\n")
-			if label.size.y<34:
-				label.position.y -= 14
-				label.size.y = 36
-				label.add_theme_constant_override("line_spacing",-2)
+		if t.kind=="npc":
+			caption=t.title.get_slice(" · ",0)
+			if key in SERVICE_ROLES and " · " in t.title and not label.has_node("Role"):
+				label.position.y -= 26 if key in ["earth_sage","fire_sage"] else 18
+				var role:=S.label(label,Rect2(0,17,label.size.x,18),"("+t.title.get_slice(" · ",1).capitalize()+")",11,Color("98ffd6"),true,true)
+				role.name="Role"
+				role.add_theme_constant_override("outline_size",4)
 		var col := Color("#f3eed6")
 		if t.kind == "work": col = Color("#aaffe1")
 		if t.kind == "door":
@@ -338,6 +342,9 @@ func refresh() -> void:
 		if key == target:
 			caption = "◆   "+caption
 			col = Color("#ffe579")
+		if key=="bluebird": caption=""
+		if key in ["gion_20","gion_21","gion_22","gion_24"] or area.id in Areas.Grasslands.HOME or (area.id in Areas.Temples.REGIONS and t.kind=="door"):
+			caption=t.title
 		label.text = caption
 		label.add_theme_color_override("font_color",col)
 	refresh_markers()
@@ -485,6 +492,11 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func click_world(point: Vector2) -> void:
 	var key := _at(point)
+	if key.is_empty() and not walkable(point):
+		for border in area.crossings:
+			if area.crossings[border].has_point(point):
+				key=border
+				break
 	if key.is_empty(): navigate(point)
 	else: approach(key)
 
@@ -539,6 +551,10 @@ func _aimed_at_door(key: String, point: Vector2) -> bool:
 
 func steer_to(ground: Vector2) -> void:
 	var hit := _at(ground)
+	for border in area.crossings:
+		if area.crossings[border].has_point(ground) and (hit==border or not walkable(ground)):
+			approach(border)
+			return
 	if hit in area.thresholds and _aimed_at_door(hit,ground):
 		ground = area.approach_point(hit)
 	elif not hit.is_empty():
@@ -584,6 +600,14 @@ func _physics_process(delta: float) -> void:
 	# A wilderness map pin counts just like clicking the ground.
 	if following: return
 	if arrival.is_empty():
+		# An open trail spans the whole mouth of the road. Crossing it on
+		# foot also works when steering toward the far edge of the screen.
+		for key in area.crossings:
+			var crossing:=area.crossings[key]
+			if crossing.has_point(hero.position) and not crossing.has_point(previous):
+				path.clear()
+				interact.emit(key)
+				return
 		for key in area.thresholds:
 			var door := area.thresholds[key]
 			if door.has_point(hero.position) and not door.has_point(previous) and _aimed_at_door(key,marker):

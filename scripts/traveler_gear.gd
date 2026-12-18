@@ -130,7 +130,12 @@ static func apply(figure, equipment: Dictionary, job: String, dyes: Dictionary) 
 	for side: String in ["L","R"]:
 		# Cull just the trouser mesh under the full skirt, keeping the
 		# animated knee, ankle, and independent footwear visible.
-		body.find_child("Leg"+side+"_Art",true,false).visible = worn.get("chest") != "robe"
+		var trouser:=body.find_child("Leg"+side+"_Art",true,false) as Node3D
+		trouser.visible = worn.get("chest") != "robe"
+		# The shorter Wayfarer coat exposes the trouser knees. Tuck the
+		# fabric inside the belt without changing any joint or footwear.
+		if worn.get("chest")=="wayfarer_tunic":
+			trouser.scale=Vector3(.88,1.,.79)
 		var hand := body.find_child("Hand"+side,true,false) as Node3D
 		var grip := hand.get_node("Grip"+side) as Node3D
 		var rest := hand.get_node("Rest"+side) as Node3D
@@ -177,6 +182,7 @@ static func _mount(figure, visual: String, pivot: String, scene: PackedScene, dy
 	elif pivot == "Waist":
 		anchor = "Chest"
 		figure.robe_hem = part.find_child("Skirt_Art",true,false)
+		figure.long_skirt = true
 	elif visual == "wayfarer_tunic" and pivot == "Chest":
 		figure.robe_hem = part.find_child("Skirt_Art",true,false)
 	elif visual == "necklace":

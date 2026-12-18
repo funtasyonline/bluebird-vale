@@ -142,6 +142,7 @@ var base_hp := 0
 var base_mp := 0
 var buffs := {}
 var faith := {}
+var temple_lessons := []
 var goodwill := {}
 var cart_pet := ""
 var old_origin := false
@@ -342,6 +343,34 @@ func skill_lock(id: String) -> String:
 
 func knows(id: String) -> bool:
 	return skill_lock(id).is_empty()
+
+# Keep the usual rank unlocks. Once per spell, an elemental teacher can
+# finish the last school rank or offer a practice lesson for a known spell.
+func temple_offer(teacher: String, id: String) -> Dictionary:
+	if teacher not in Areas.Temples.TEACHERS or not at_trainer(teacher): return {}
+	if testing_skills() or apprentice or job!="Diviner" or hp<=0 or id in temple_lessons: return {}
+	var row:=Skills.get_skill(id)
+	if row.is_empty() or row.job not in [specialization,current_class()]: return {}
+	if row not in Skills.temple_spells(Areas.Temples.TEACHERS[teacher],specialization): return {}
+	var school:=Mastery.school(id)
+	var rank:=skill_rank(school)
+	if rank>=Progression.MAX_LEVEL: return {}
+	var learn:=not knows(id)
+	var cost:=Progression.skill_cost(rank)
+	if learn:
+		if row.rank_school!=school or row.rank!=rank+1: return {}
+		cost-=mastery.get(school,{}).get("xp",0)
+	else:
+		cost=maxi(1,roundi(cost*.10))
+	return {"school":school,"xp":cost,"learn":learn}
+
+func study_spell(teacher: String, id: String) -> bool:
+	var offer:=temple_offer(teacher,id)
+	if offer.is_empty(): return _reject("That lesson isn’t available.")
+	var previous:=_snapshot()
+	Mastery.award(self,{offer.school:offer.xp},1.)
+	temple_lessons.append(id)
+	return _commit(previous)
 
 func equipment_error(id: String) -> String:
 	return Profession.equipment_error(self,id)
@@ -1057,6 +1086,7 @@ func _snapshot() -> Dictionary:
 	state.contracts = contracts
 	state.tracked_quest = tracked_quest
 	state.work_xp = work_xp
+	state.temple_lessons=temple_lessons
 	state.life = life
 	for key in FIELDS:
 		# Restoring a snapshot also restores its slots. Skip the supply
@@ -1753,6 +1783,7 @@ func save_profile() -> Error:
 	cfg.set_value("gion","coins",gion_coins)
 	cfg.set_value("gion","reputation",reputation)
 	cfg.set_value("work","xp",work_xp)
+	if not temple_lessons.is_empty(): cfg.set_value("journal","temple_lessons",temple_lessons)
 	cfg.set_value("field","life",life)
 	var definitions := {}
 	for id in stacks.keys() + equipment.values():
@@ -2102,6 +2133,14 @@ func _read_traveler(cfg: ConfigFile) -> bool:
 		if point is Dictionary and point.get("area") is String and point.area.begins_with("map_") and point.area not in Areas.HOME:
 			waypoints.erase(key)
 	if not Profession.valid(self): return false
+	var lessons=cfg.get_value("journal","temple_lessons",[])
+	if not lessons is Array: return false
+	temple_lessons=[]
+	for id in lessons:
+		if not id is String or id in temple_lessons: return false
+		var spell:=Skills.get_skill(id)
+		if spell.is_empty() or spell.job not in [specialization,current_class()] or spell not in Skills.temple_spells(spell.element,specialization): return false
+		temple_lessons.append(id)
 	hatched_species = data.call("hatched_species","")
 	faith = data.call("faith",{}) if version >= 14 else {}
 	for element in faith:

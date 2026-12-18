@@ -19,7 +19,7 @@ Use [the battle sheet](../assets/vale/icons.png) for the light, edge and color t
 
 1. Use the skill ID from [the catalog](../scripts/class_skills.gd) in both [SkillIcons.ICONS and SkillIcons.RECIPES](../scripts/skill_icons.gd). The first maps to painted artwork. The second supplies colors and shapes for the animated effects. Map pet move families under `PET_ART`.
 2. Register each transparent sheet and crop in [Paint.SHEETS and Paint.REGIONS](../scripts/painted.gd). Each design names a base, an optional material from `INLAYS` and an optional smaller accent, as in `flute.jade dragon`. The renderer preserves gold edging and caches the finished 144 px texture with mipmaps. Fireball, Blizzard and Prayer use their original standalone paintings. [Goods](../scripts/goods_art.gd) shares the atlas across tools, equipment and inventory items.
-3. Inspect the 22–26 px rows, 32 px drag preview, 36 px hotbar icons and larger detail cards. Keep each slot number visible. Check the hover, pressed and unavailable states.
+3. Inspect the 22–26 px rows, 42 px square drag preview, 36 px hotbar icons and larger detail cards. Keep each slot number visible. Check the hover, pressed and unavailable states.
 4. Run `godot --path . --resolution 800x600 --fixed-fps 60 --script res://tests/skill_icons.gd -- --shots=/tmp/funtasy-icons` on a graphical display. The test checks transparent corners, duplicate designs at 32 px, saved bindings, combat targeting and a clickable hand-in. Run `tests/skill_drag.gd` with the same options to exercise native drag and drop.
 
 [Battle menu](funtasy/mage-hotbar.png) · [Drag preview](funtasy/skill-drag.png) · [Gion field bar](funtasy/gion-quest-signs.png)

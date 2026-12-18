@@ -13,12 +13,17 @@ uniform bool leather = false;
 uniform bool brass = false;
 uniform bool fur = false;
 uniform bool eye = false;
+uniform float hem_flare = 0.0;
 varying vec3 surface;
 varying float contact;
 varying float stroke;
 varying vec3 wash;
 
 void vertex() {
+	// Open only the fabric below the belt. The braid, lining and gold
+	// edging share the same falloff so they stay sewn to the hem.
+	float knee = smoothstep(.10,.345,-VERTEX.y)*(1.-.46*smoothstep(.36,.85,-VERTEX.y));
+	VERTEX.z *= 1. + hem_flare*knee;
 	surface = VERTEX;
 	contact = COLOR.r;
 	stroke = 1. - COLOR.a;

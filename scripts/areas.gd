@@ -2,6 +2,7 @@ extends RefCounted
 ## The field, map and guide all use these world coordinates. Points are at the feet.
 const Gion = preload("res://scripts/gion.gd")
 const Grasslands = preload("res://scripts/grasslands.gd")
+const Temples = preload("res://scripts/temples.gd")
 const Rooms=preload("res://scripts/gion_rooms.gd")
 const CustomMaps = preload("res://scripts/custom_maps.gd")
 const CustomNPCs = preload("res://scripts/custom_npcs.gd")
@@ -30,6 +31,8 @@ const ORIGINAL_NPCS = {
 	"bern":["Bern","Grandfather","gion",Vector2(49,215)*Gion.TILE,"head","dwarf",2],
 	"fruit":["Goldie","Apprentice","gion",Vector2(52,165)*Gion.TILE,"resident","elf",0],
 	"moore":["Moore","Witch","gion",Vector2(18,48)*Gion.TILE,"witch","human",1],
+	"earth_sage":["Angelica","Earth Witch","earth_temple",Temples.ALTAR,"witch","elf",1],
+	"fire_sage":["Fulami","Fire Witch","fire_temple",Temples.ALTAR,"witch","human",0],
 	"fanny":["Fanny","Courier","gion",Vector2(56,186)*Gion.TILE,"guide","human",2],
 	"rob":["Rob","Watchman","gion",Vector2(49,53)*Gion.TILE,"merchant","dwarf",0],
 	"al":["Al","Herdsman","gion",Vector2(48,187)*Gion.TILE,"keeper","dwarf",1],
@@ -119,6 +122,7 @@ var bounds: Vector2
 var floor_outline: PackedVector2Array
 var points := {}
 var thresholds: Dictionary[String, Rect2] = {}
+var crossings: Dictionary[String, Rect2] = {}
 var scenery: Array[Dictionary] = []
 var blocks: Array[Rect2] = []
 
@@ -126,6 +130,9 @@ static func _static_init() -> void:
 	HOME.merge(Grasslands.HOME)
 	TITLES.north=Gion.PINS[20][2]
 	TITLES.south=Gion.PINS[19][2]
+	for key in Temples.REGIONS:
+		ROOM_PARENTS[key]=Temples.REGIONS[key]
+		TITLES[key]=Temples.title(key)
 	for room in Rooms.ROOMS:
 		ROOM_PARENTS[room] = "gion"
 		TITLES[room]="Orchard Cottage" if room=="orchard_cottage" else Gion.PINS[room.right(2).to_int()-1][2]
@@ -173,6 +180,9 @@ static func npc_for(key: String, p) -> Array:
 	return host
 
 static func link_to(p,via:String) -> Array:
+	if via==Rooms.DOOR and p.area in Temples.REGIONS:
+		var region:String=Temples.REGIONS[p.area]
+		return [p.area,region,Grasslands.ARCHES[region]*Grasslands.UNIT+Grasslands.TEMPLE_STEP]
 	if via in CustomMaps.portals.get(p.area,{}):
 		var door: Dictionary = CustomMaps.portals[p.area][via]
 		return [p.area,door.to,door.landing]
@@ -256,7 +266,8 @@ func _init(area: String, include_custom := true):
 			style = "meadow"
 			Grasslands.build(self)
 		_:
-			if area in Rooms.ROOMS: Rooms.build(self)
+			if area in Temples.REGIONS: Temples.build(self,Rooms.DOOR,TITLES[ROOM_PARENTS[area]])
+			elif area in Rooms.ROOMS: Rooms.build(self)
 			elif area in VILLAGE_ROOMS:
 				var room: Dictionary = VILLAGE_ROOMS[area]
 				Rooms.furnish(self,TITLES.village,room.rug,room.plan)
@@ -293,6 +304,7 @@ func approach_point(key: String) -> Vector2:
 	return thresholds[key].get_center() if key in thresholds else points[key].landing
 
 func in_reach(key: String, at: Vector2) -> bool:
+	if key in crossings and crossings[key].has_point(at): return true
 	if key in thresholds: return thresholds[key].has_point(at)
 	return at.distance_to(points[key].landing) <= 15
 
