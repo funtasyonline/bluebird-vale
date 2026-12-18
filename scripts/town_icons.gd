@@ -4,6 +4,7 @@ const Art = preload("res://scripts/emblems.gd")
 const S = preload("res://scripts/skin.gd")
 const SHEET = preload("res://assets/vale/toolbar.webp")
 const ICONS := {
+	"traveler_face": preload("res://assets/vale/traveler.svg"),
 	"status": preload("res://assets/vale/attributes.svg"),
 	"friends": preload("res://assets/vale/friends.svg"),
 	"Party": preload("res://assets/vale/party.svg"),
@@ -15,7 +16,6 @@ const CELLS := {
 	"Trade": 2,
 	"PvP": 3,
 	"album": 4,
-	"traveler_face": 5,
 	"emotes": 11,
 	"motions": 12,
 	"settings": 13,

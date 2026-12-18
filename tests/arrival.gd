@@ -59,9 +59,21 @@ func run() -> void:
 	e.name_edit.release_focus()
 	check(e.layout==0,"Open Valley is the shipping layout")
 	await shot("login-1")
+	e.name_edit.text = "Hearth"
+	e.password.text = "local test fixture"
+	press(e,"Start")
+	check(not FileAccess.file_exists(Account.location("Hearth")),"Sign in never creates an account")
+	e.service = ""
+	press(e,"Create an account")
+	check(e.password.text=="local test fixture" and e.email.visible,"Shared registration fields")
+	await shot("signup")
+	e.email.text = "no_address"
+	press(e,"Create")
+	check(not e.working.is_started(),"Reject an invalid email")
+	press(e,"Back")
 	await login_for_test("Hearth")
 	var file:=Account.location("hearth")
-	check(FileAccess.file_exists(file) and FileAccess.get_file_as_bytes(file).size()==48,"Local salt and digest saved")
+	check(FileAccess.file_exists(file) and FileAccess.get_file_as_bytes(file).size()==81,"Local salt and digest saved")
 	var hash_before:=FileAccess.get_sha256(file)
 	press(e,"Sign out")
 	e.name_edit.text="hearth"

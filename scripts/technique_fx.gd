@@ -42,6 +42,16 @@ const FAMILIES := {
 	"stone":"quaker avalanche wrath_of_the_land rock_spike atlas"
 }
 const PET_STYLES := {
+	"metal_rat":["slash","steel"],
+	"earth_hedgehog":["shock","stone"],
+	"metal_spider":["web","steel"],
+	"earth_butterfly":["slash","stone"],
+	"metal_wolf":["slash","steel"],
+	"earth_lion":["shock","stone"],
+	"fire_bull":["shock","ember"],
+	"earth_poli":["slash","stone"],
+	"fire_crab":["slash","ember"],
+	"mud_eagle":["slash","stone"],
 	"wood_rat":["slash","bloom"], "metal_slug":["shock","steel"],
 	"water_spider":["web","tide"], "fire_beetle":["slash","ember"],
 	"earth_slime":["shock","stone"], "light_bull":["shock","sun"],
@@ -70,6 +80,16 @@ var turn := 1.
 var rays := 5
 static var silhouettes := {}
 const PET_MARKS := {
+	"metal_rat":["dash","blade"],
+	"earth_hedgehog":["ring","rock"],
+	"metal_spider":["trap","spark"],
+	"earth_butterfly":["wing","vortex"],
+	"metal_wolf":["claw","moon"],
+	"earth_lion":["paw","peak"],
+	"fire_bull":["impact","flame"],
+	"earth_poli":["cut","rock"],
+	"fire_crab":["claw","wisp"],
+	"mud_eagle":["wing","spiral"],
 	"wood_rat":["claw","leaf"],"metal_slug":["shield","blade"],
 	"water_spider":["trap","spiral"],"fire_beetle":["cut","flame"],
 	"earth_slime":["dash","peak"],"light_bull":["fist","bolt"],

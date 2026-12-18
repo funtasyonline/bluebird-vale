@@ -24,6 +24,7 @@ func _counter(p: Data, merchant: String) -> Areas:
 func _stock(merchant: String, required: Array) -> Dictionary:
 	var lines := {}
 	for id in Store.stock(merchant):
+		if Data.Work.is_work_tool(id): continue
 		var item := Data.gear_item(id,"Diviner")
 		if not check(item.get("equip_level") in LEVELS,"Equipment level for " + id): continue
 		var kind: String = item.name.rsplit(" ",true,1)[-1]
@@ -114,26 +115,29 @@ func _visit_shop(shop: String, job: String, level: int, item: String) -> void:
 	await _visit(shop)
 	if not check(game.modal != null,"Talk to the attendant at " + shop): return
 	await shot(shop + "-counter")
-	if not press(game.modal,"Buy equipment"): return
+	if not press(game.modal,"Buy"): return
 	await process_frame
 	await shot(shop + "-gear")
 	var target: Button
 	var offers := 0
 	var available := 0
-	for button in game.modal.find_children("*","Button",true,false):
-		if not button.accessibility_name.begins_with("Buy "): continue
-		offers += 1
-		if not button.disabled: available += 1
-		if button.accessibility_name.begins_with("Buy " + p.item_name(item) + " "): target = button
-	check(offers == Store.stock(shop).size(),"All levels visible at " + shop)
-	check(available == Store.stock(shop).filter(p.can_equip).size(),"Only eligible offers enabled")
+	for page in ceili(Store.stock(shop).size()/float(Store.PAGE_SIZE)):
+		for button in game.modal.find_children("*","Button",true,false):
+			if not button.accessibility_name.begins_with("Buy "): continue
+			offers += 1
+			if not button.disabled: available += 1
+		if page+1<ceili(Store.stock(shop).size()/float(Store.PAGE_SIZE)): press(game.modal,"Next")
+	check(offers == Data.ShopGear.STOCK[shop].size(),"All levels available at " + shop)
+	check(available == Data.ShopGear.STOCK[shop].filter(p.can_equip).size(),"Only eligible gear enabled")
+	Store.open(game,"",floori(Store.stock(shop).find(item)/float(Store.PAGE_SIZE)),shop,game._counter.bind(shop))
+	target = game.modal.find_child("Buy_"+item,true,false)
 	if not check(target != null and not target.disabled,"Available price for " + item): return
 	check(target.tooltip_text.contains(p.item_name(starter)),"Compare the offer to equipped gear")
 	await click_control(target)
 	check(p.bag_count(item) == 1 and _resume().bag_count(item) == 1,"Buy and keep " + item)
 	await shot(shop + "-purchase")
 	press(game.modal,"Back")
-	check(game.modal.get_child(0).has_node("Lessons"),"Keep work lessons at " + shop)
+	check(game.modal.get_child(0).has_node("Choices"),"Keep work lessons at " + shop)
 	await tap(KEY_ESCAPE)
 	game.hud.panels.show_item(item)
 	await shot(shop + "-inventory")

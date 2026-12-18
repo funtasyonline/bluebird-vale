@@ -7,10 +7,12 @@ const PetStats = preload("res://scripts/pet_stats.gd")
 const MagicOrb = preload("res://scripts/magic_orb.gd")
 const SUITS = [Color("#31549d"), Color("#286653"), Color("#ad3942")]
 const HAIR = {"human": Color("#74381f"), "elf": Color("#d9a350"), "dwarf": Color("#9a492b")}
-const HEIGHTS = {"wood_rat":1.69,"metal_slug":1.35,"water_spider":1.46,"fire_beetle":1.79,"earth_slime":1.35,"light_bull":2.11,"dark_sheep":1.81,"human": 2.37, "elf": 2.37, "dwarf": 2.09, "fox": 1.75, "hare": 1.93, "slime": 0.955}
+const HEIGHTS = {"wood_rat":1.69,"metal_slug":1.35,"water_spider":1.46,"fire_beetle":1.79,"earth_slime":1.35,"light_bull":2.11,"dark_sheep":1.81,"human": 2.37, "elf": 2.37, "dwarf": 2.09, "fox": 1.75, "hare": 1.93, "slime": 0.955,
+	"metal_rat":1.53,"earth_hedgehog":1.66,"metal_spider":1.46,"earth_butterfly":1.69,"metal_wolf":2.19,"earth_lion":1.94,"fire_bull":2.23,"earth_poli":1.52,"fire_crab":1.41,"mud_eagle":2.07}
 # Match the Blender lineup. Ears and tails count towards the pet silhouette.
 # HEIGHTS controls portrait framing independently of physical scale.
-const METRES_PER_UNIT = {"wood_rat":.57,"metal_slug":.62,"water_spider":.576,"fire_beetle":.6,"earth_slime":.59,"light_bull":.63,"dark_sheep":.6,"human":.684, "elf":.684, "dwarf":.684, "fox":.485, "hare":.45, "slime":.62}
+const METRES_PER_UNIT = {"wood_rat":.57,"metal_slug":.62,"water_spider":.576,"fire_beetle":.6,"earth_slime":.59,"light_bull":.63,"dark_sheep":.6,"human":.684, "elf":.684, "dwarf":.684, "fox":.485, "hare":.45, "slime":.62,
+	"metal_rat":0.555,"earth_hedgehog":0.565,"metal_spider":0.571,"earth_butterfly":0.571,"metal_wolf":0.62,"earth_lion":0.61,"fire_bull":0.63,"earth_poli":0.563,"fire_crab":0.61,"mud_eagle":0.61}
 const PIXELS_PER_METRE := 44.0
 
 static func field_height(id: String) -> float:

@@ -5,6 +5,11 @@ const UNIT := 7.5
 const HOME := {"north":Vector2(735,335)*UNIT,"south":Vector2(550,254)*UNIT}
 const RETURN := {"north":"north_gion","south":"south_gion"}
 const SIZE := {"north":Vector2(840,416),"south":Vector2(640,480)}
+# West to east. Keep the divisions out of the terrain and map artwork.
+const PACKS := {
+	"north":[["metal_wolf","earth_lion"],["metal_spider","earth_butterfly"],["metal_rat","earth_hedgehog"]],
+	"south":[["fire_crab","mud_eagle"],["fire_bull","earth_poli"]]
+}
 const FLOOR := {
 	"north":[25,56, 68,42, 118,47, 165,36, 222,44, 275,40, 328,50, 409,44, 461,32, 499,39, 577,32, 625,38, 682,30, 726,41, 787,31, 826,15, 812,85, 817,133, 805,190, 817,257, 808,315, 827,384, 813,399, 777,379, 694,365, 598,374, 527,364, 449,373, 396,371, 378,402, 354,401, 355,366, 299,381, 216,373, 150,386, 118,404, 74,401, 18,377, 24,321, 37,274, 46,210, 28,179, 43,142, 28,94],
 	"south":[22,43, 45,25, 112,36, 168,21, 247,28, 268,10, 289,24, 349,22, 440,31, 526,15, 583,21, 613,42, 620,120, 608,166, 626,232, 629,272, 607,323, 618,382, 599,423, 563,439, 492,444, 431,436, 361,452, 278,437, 251,468, 231,468, 209,443, 168,435, 109,427, 52,436, 19,418, 20,343, 34,289, 12,250, 12,210, 32,175, 17,95]
@@ -55,6 +60,20 @@ const GROVES := {
 const TREES := ["old_oak","elm","fir","crown"]
 const SHRUBS := ["hedge","azalea","daisy","stones"]
 static var _masks := {}
+
+static func pool(region: String, at: Vector2) -> Array:
+	if region not in PACKS: return []
+	var bands: Array = PACKS[region]
+	var column := floori(at.x * bands.size() / (SIZE[region].x * UNIT))
+	return bands[clampi(column,0,bands.size()-1)]
+
+static func wild_at(a, at: Vector2) -> bool:
+	# Reuse the exact terrain mask that paints the trails and fields.
+	if not Rect2(Vector2.ZERO,a.bounds).has_point(at) or not a.walkable(at): return false
+	if CROSSINGS[a.id].has_point(at) or at.distance_to(HOME[a.id]) < 140.: return false
+	for point in a.points.values():
+		if at.distance_to(point.landing) < 130.: return false
+	return mask(a.id).get_pixelv(Vector2i(at * 2. / UNIT)) == Color.BLACK
 
 static func vertices(row: Array, start := 0) -> PackedVector2Array:
 	var line := PackedVector2Array()
@@ -154,11 +173,16 @@ static func _frame_temple(a) -> void:
 
 static func _trail_details(a) -> void:
 	if a.id=="north":
+		# A broken spur of the western ridge descends into a little copse.
+		# Keep the north edge of the spur below the steps and the path.
 		var maze:=CAVE*UNIT
-		for i in 5:
-			var at:=maze+Vector2(112+i*46,15+18*i)
-			a._add("stones",at.x,at.y,106-10*i)
-			a._add("hedge",at.x-12,at.y+26,85)
+		for rock in [[86,103,157],[188,133,164],[239,201,107],[282,171,166],[365,147,77],[440,222,104],[264,429,119]]:
+			a._add("stones",maze.x+rock[0],maze.y+rock[1],rock[2],Vector2(rock[2]*.52,rock[2]*.23),rock[0]%2==0)
+		a._add("daisy",maze.x+353,maze.y+174,97)
+		for tree in [["crown",197,325,243],["old_oak",352,407,210],["elm",143,481,213],["fir",241,497,139]]:
+			a._add(tree[0],maze.x+tree[1],maze.y+tree[2],tree[3],Vector2(49,22),tree[1]%2==0)
+		a._add("azalea",maze.x+371,maze.y+441,119)
+		a._add("daisy",maze.x+226,maze.y+338,86)
 		for pair in [[491,202],[470,236],[434,212]]:
 			var p:=Vector2(pair[0],pair[1])*UNIT
 			a._add("daisy",p.x,p.y,82)

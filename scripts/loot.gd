@@ -2,6 +2,7 @@ extends RefCounted
 ## Resolve drops only after clearing a pack. The caller owns the save
 ## transaction, including quest progress, XP and any other combat rewards.
 const Pets = preload("res://scripts/pet_stats.gd")
+const Grasslands = preload("res://scripts/grasslands.gd")
 const F = preload("res://scripts/foe_formulas.gd")
 
 # Vale rolls each optional category once per cleared pack. Project settings
@@ -23,8 +24,27 @@ static func herb_roll(rng: RandomNumberGenerator, luck: int, collector) -> bool:
 
 # The guide lists these as a regional pool, without per-species rates.
 const SUBURBS := ["Mutton","Shell Herb","Ginger","Peach","Coal","Bronze Ore","Apple","Old Ginger","Yellow Herb","Chicken","Pinellia","Fish"]
+const GRASSLANDS := {
+	"north":["Apple","Peach","Chicken","Mutton","Meat","Fish"],
+	"south":["Peach","Mutton","Sheep Wool","Cow Skin","Meat","Crystal Ore","Old Ginger","Yellow Herb","Shell Herb","Carp","Bronze Ore"]
+}
+
+# Both grassland rolls draw from the map's material list. The map guides
+# don't give individual species equipment tables. Card and doll rolls
+# still use each actual defeat, independently of these pack rolls.
+static func _grassland(p, enemies: Array, rng: RandomNumberGenerator, chance: float) -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	var pool: Array = GRASSLANDS[p.area]
+	var local := Grasslands.pool(p.area,p.spot)
+	for foe in enemies:
+		if not _defeated(foe) or foe.species not in local: continue
+		if F.chance(rng,chance):
+			result.append(grant(p,pool[rng.randi_range(0,pool.size()-1)]))
+		break
+	return result
 
 static func regional(p,enemies: Array,rng: RandomNumberGenerator) -> Array[Dictionary]:
+	if p.area in GRASSLANDS: return _grassland(p,enemies,rng,_rate("regional_chance",0.05))
 	var bonus: Array[Dictionary] = []
 	if p.area != "gion": return bonus
 	for foe in enemies:
@@ -75,6 +95,8 @@ static func sources(id: String) -> String:
 	for species in TABLE:
 		var row: Dictionary = TABLE[species]
 		if id == row.gear or id == row.material: names.append(Pets.SPECIES[species].name)
+	if id in GRASSLANDS.north: names.append("Northern Grassland")
+	if id in GRASSLANDS.south: names.append("Southern Grassland")
 	return ", ".join(names)
 
 # Accepted deliveries use actual inventory counts. Each matching kill
@@ -111,6 +133,7 @@ static func collectibles(p, enemies: Array, rng: RandomNumberGenerator) -> Array
 	return result
 
 static func award(p, enemies: Array, rng: RandomNumberGenerator) -> Array[Dictionary]:
+	if p.area in GRASSLANDS: return _grassland(p,enemies,rng,_rate("material_chance",0.20))
 	var drops: Array[Dictionary] = []
 	var rows: Array[Dictionary] = []
 	for enemy in enemies:

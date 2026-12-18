@@ -22,8 +22,18 @@ func route_cases(p:Data) -> void:
 	for label in Icons.ICONS.keys()+Icons.CELLS.keys()+Icons.S.SUBJECTS.keys()+Icons.S.PET_TILES.keys()+["growth"]:
 		var icon:=Icons.icon(label)
 		check(icon!=null and icon.get_width()>=64 and Icons.icon(label)==icon,"Icon "+label)
-	for key in Store.STOCK:
-		check(Store.price(p,key)>0,"Registered stock "+key)
+	for shop in Areas.Rooms.ROOMS:
+		var goods:=Store.stock(shop)
+		for key in goods: check(Store.price(p,key)>0,"Registered stock "+key)
+		for skill in Data.Work.lessons(shop):
+			check(Data.Work.supplies(skill).all(func(tool):return tool in goods),"Matching tools at "+shop)
+		for tool in goods:
+			if Data.Work.is_work_tool(tool):
+				check(Data.Work.lessons(shop).any(func(skill):return tool in Data.Work.supplies(skill)),"Shop sells only its own tools")
+	check(not Store.stock("gion_09").has("Honey") and not Store.stock("gion_09").has("Life Doll"),"No caravan stock")
+	for material in ["Honey","Bamboo Shoot","Deer Meat"]:
+		var source:=Data.Work.find_item(material)
+		check(Data.Work.local_recipe(source[0],source[1]),"Gather "+material)
 	for id in Routes.ROUTES:
 		var test:=traveler()
 		test.level=30
@@ -126,12 +136,15 @@ func run() -> void:
 		check(sold.gion_coins==199+game.Vendor.price("Apple") and sold.bag_count("Apple")==Data.HEALER_RESERVE.herb,"Sell only the surplus apple and save the sale")
 		game.close_modal()
 		game.interact("gion_09")
-	press(game.modal,"Caravan goods")
+	press(game.modal,"Buy")
 	await _settle()
 	await shot("gion-store")
-	var price:=Store.price(p,"Honey")
+	check(not Store.purchase(p,game.world.area,"Honey"),"Honey no longer sold at the general store")
+	var price:=Store.price(p,"stone")
+	var before_stones:=p.bag_count("stone")
 	press(game.modal,"%d coins"%price)
-	check(p.gion_coins==199+game.Vendor.price("Apple")-price and _resume().bag_count("Honey")==1,"Bought Honey survives reload")
+	check(p.gion_coins==199+game.Vendor.price("Apple")-price and _resume().bag_count("stone")==before_stones+1,"Capsule purchase survives reload")
+	p.add_stack("Honey")
 	game.close_modal()
 	await _visit("courtyard")
 	w=game.world

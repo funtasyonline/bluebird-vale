@@ -107,7 +107,7 @@ func _eligible() -> void:
 	check(items[0].count == 1 and items[1].count == 1 and Loot.regional(p,pack,rng).size() == 1,"One item per optional category at 100%")
 	check(Loot.regional(p,_pack("fox"),rng).is_empty(),"Legacy species do not award regional supplies")
 	p.area = "dungeon"
-	check(Loot.regional(p,pack,rng).is_empty(),"Only Gion battles award regional supplies")
+	check(Loot.regional(p,pack,rng).is_empty(),"Dungeon battles have no regional supplies")
 
 func _herbs() -> void:
 	var trader := Data.new()

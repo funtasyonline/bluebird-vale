@@ -225,14 +225,17 @@ const SUBJECTS = {
 	"stone":"stone","capsule_2":"capsule_2","capsule_3":"capsule_3","paw":"paw"
 }
 const PET_ART = preload("res://assets/vale/pet_controls.png")
-const PET_TILES := {"book":Rect2(72,84,515,473),"pet_slime":Rect2(674,68,508,507),
+const FIELD_ART = preload("res://assets/vale/field_icons.png")
+const FIELD_TILES := {"bullseye":Rect2(76,48,525,552),"tome":Rect2(640,91,574,458),
+	"vitality":Rect2(55,696,552,505),"kitten":Rect2(620,680,596,493)}
+const PET_TILES := {"paw":Rect2(72,84,515,473),"book":Rect2(674,68,508,507),"pet_slime":Rect2(674,68,508,507),
 	"spirit":Rect2(75,674,514,519),"inspect":Rect2(665,656,515,551)}
 static func texture(key: String) -> Texture2D:
-	if key in PET_TILES:
+	if key in PET_TILES or key in FIELD_TILES:
 		if not glyph_cache.has(key):
 			var tile:=AtlasTexture.new()
-			tile.atlas=PET_ART
-			tile.region=PET_TILES[key]
+			tile.atlas=PET_ART if key in PET_TILES else FIELD_ART
+			tile.region=PET_TILES[key] if key in PET_TILES else FIELD_TILES[key]
 			tile.filter_clip=true
 			glyph_cache[key]=tile
 		return glyph_cache[key]
@@ -277,6 +280,26 @@ static func icon(parent: Node, r: Rect2, key: String, tip: String, callback: Cal
 	b.tooltip_text = tip
 	return b
 
+# Positions are local to the account. Only an intentional title-bar drag
+# updates them. Resizing or opening a wider subpage never overwrites a choice.
+static var _locations := ConfigFile.new()
+static var _layout_path := ""
+
+static func load_layout(root: String, account: String) -> void:
+	_layout_path = root.path_join(account.strip_edges().to_lower().sha256_text().left(24)+".windows.cfg")
+	_locations.clear()
+	if FileAccess.file_exists(_layout_path): _locations.load(_layout_path)
+
+static func fit_window(panel: Control, center := false) -> void:
+	var key: String = panel.get_meta("layout_key","")
+	var bounds := panel.get_viewport_rect().size
+	var extent := Vector2(panel.get_meta("drag_width",panel.size.x),panel.get_meta("drag_height",panel.size.y))
+	var at := ((bounds-extent)*.5).round() if center else panel.position
+	if key and _locations.has_section_key("windows",key):
+		var remembered: Variant = _locations.get_value("windows",key)
+		if remembered is Vector2 and remembered.is_finite(): at = remembered
+	panel.position = at.clamp(Vector2.ZERO,(bounds-extent).max(Vector2.ZERO))
+
 static func titlebar(parent: Control, title: String, close: Callable, drag: bool = true) -> Label:
 	var top := plate(parent, Rect2(3, 3, parent.size.x - 6, 22), "key")
 	top.add_theme_stylebox_override("panel",bevel("gold"))
@@ -287,11 +310,19 @@ static func titlebar(parent: Control, title: String, close: Callable, drag: bool
 	x.add_theme_font_size_override("font_size",16)
 	x.accessibility_name="Close"
 	if drag:
+		if not parent.has_meta("layout_key"):
+			parent.set_meta("layout_key",title.sha256_text().left(16))
+		fit_window(parent)
 		top.mouse_default_cursor_shape = Control.CURSOR_MOVE
 		top.gui_input.connect(func(e):
 			if e is InputEventMouseMotion and e.button_mask & MOUSE_BUTTON_MASK_LEFT:
 				var lower:=Vector2(0,parent.get_meta("drag_top",0))
 				var footprint:=Vector2(parent.get_meta("drag_width",parent.size.x),parent.get_meta("drag_height",parent.size.y))
 				parent.position=(parent.position+e.relative).clamp(lower,(parent.get_viewport().get_visible_rect().size-footprint).max(lower))
+				_locations.set_value("windows",parent.get_meta("layout_key"),parent.position)
+				top.set_meta("moved",true)
+			elif e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT and not e.pressed and top.has_meta("moved"):
+				top.remove_meta("moved")
+				if _layout_path and _locations.save(_layout_path)!=OK: push_warning("Could not save window locations.")
 		)
 	return caption

@@ -74,18 +74,25 @@ func run() -> void:
 	game.world.relocate(area.points.gion_09.landing)
 	check(not Store.purchase(p,area,"item_book") and not Store.purchase(p,area,"item_missing"),"No archived or invalid purchases")
 	check(not p.can_equip("item_book") and Data.gear_visual("item_book","Diviner") == "book","Template class restriction")
+	check(not Store.purchase(p,area,"item_tea"),"Editor items require an assigned merchant")
+	var custom := "npc_teashop"
+	Store.CustomNPCs.npcs[custom]={"name":"Tea Shop","shop":Items.items.keys()}
+	area.points[custom]=area.points.gion_09.duplicate()
+	area.points[custom].title="Tea Shop"
+	game.world.signs[custom]=game.world.signs.gion_09
 	var before := p._snapshot()
 	Data.save_root = test_dir.path_join("missing")
-	check(not Store.purchase(p,area,"item_tea") and before == p._snapshot(),"Failed save rolls back purchase")
+	check(not Store.purchase(p,area,"item_tea",custom) and before == p._snapshot(),"Failed save rolls back purchase")
 	Data.save_root = test_dir
-	game.interact("gion_09")
-	press(game.modal,"Caravan goods")
-	press(game.modal,"Next")
+	Store.open(game,"",0,custom)
 	press(game.modal,"Next")
 	press(game.modal,"Previous")
 	press(game.modal,"11 coins")
 	press(game.modal,"45 coins")
 	await shot("custom-store")
+	Store.CustomNPCs.npcs.erase(custom)
+	area.points.erase(custom)
+	game.world.signs.erase(custom)
 	game.close_modal()
 	check(_resume().gion_coins == 94 and p.bag_count("item_band") == 1,"Buy new items without leaving their page")
 	var panels = game.hud.panels

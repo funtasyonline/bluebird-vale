@@ -71,7 +71,7 @@ func run() -> void:
 		check(absf(game.hud.quest.get_global_rect().get_center().x-s.x/2)<1.1,"Objective centered")
 		check(is_equal_approx(s.y/game.world.camera.zoom.y,600.),"Fixed scale after resize")
 		check(not game.hud.map_panel.get_global_rect().intersects(game.hud.panels.windows.status.get_global_rect()),"Map clears Attributes")
-		check(not chat.mask.get_global_rect().intersects(game.hud.panels.windows.status.get_global_rect()),"Attributes clear chat history")
+		check(game.hud.panels.windows.status.get_global_rect().get_center().distance_to(s*.5)<1.1,"Attributes stay centered on resize")
 		check(chat.mask.get_global_rect().end.x < s.x*.5-80,"Chat leaves the gate visible")
 	game.hud.panels.close_all()
 	if "--large" in OS.get_cmdline_user_args():

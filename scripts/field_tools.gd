@@ -201,23 +201,32 @@ func _expression(key: String) -> void:
 		else: S.tex(b,Rect2(25,2,33,33),S.Emblems.reaction(id))
 		S.label(b,Rect2(2,33,79,22),id,12,S.CREAM,true)
 
+var _shelf_angles := {}
 func _album() -> void:
 	const ArtBook=preload("res://scripts/keepsakes.gd")
 	var kind := "doll" if album_dolls else "card"
 	var found := profile.album(kind)
 	var ids := ArtBook.INDEX
 	album_page=clampi(album_page,0,ids.size()-1)
-	ArtBook.overview(frame,album_dolls,found,_pick_collectible)
+	var first:=album_page-album_page%ArtBook.PER_PAGE
+	ArtBook.overview(frame,album_dolls,found,_pick_collectible,first,_shelf_angles)
 	if album_enlarged:
-		ArtBook.detail(frame,album_page,album_dolls,ids[album_page] in found,_return_to_album)
+		ArtBook.detail(frame,album_page,album_dolls,ids[album_page] in found,_return_to_album,_shelf_angles)
 		frame.set_meta("close_tool",_return_to_album)
 	for direction in [-1,1]:
 		var x:=84 if album_enlarged else 30
 		var y:=230 if album_enlarged else 430
-		var b:=S.button(frame,Rect2(x if direction<0 else 598-x,y,48,36),"‹" if direction<0 else "›",_pick_collectible.bind(album_page+direction))
+		var target: int = album_page+direction if album_enlarged else first+direction*ArtBook.PER_PAGE
+		var go:=_pick_collectible.bind(target) if album_enlarged else _flip_collection.bind(target)
+		var b:=S.button(frame,Rect2(x if direction<0 else 598-x,y,48,36),"‹" if direction<0 else "›",go)
 		b.add_theme_font_size_override("font_size",22)
-		b.accessibility_name=("Previous " if direction<0 else "Next ")+kind
-		b.disabled=album_page+direction not in range(ids.size())
+		b.name="Previous" if direction<0 else "Next"
+		b.accessibility_name=b.name+" "+(kind if album_enlarged else "page")
+		b.disabled=target not in range(ids.size())
+
+func _flip_collection(first: int) -> void:
+	album_page=first
+	open("album")
 
 func _pick_collectible(index: int) -> void:
 	album_page=index

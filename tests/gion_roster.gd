@@ -155,10 +155,12 @@ func _roster_ui(p: Data) -> void:
 	check(p.pet==initial and p.stories==before.stories and p.roster==before.roster,"Preview does not change companion or progress")
 	game.hud.panels.close_all()
 	game.dispatch("album")
-	for i in 3:
-		check(game.hud.tools.album_page==i,"Album page "+str(i+1))
+	var book=preload("res://scripts/keepsakes.gd")
+	var page_count:=ceili(book.INDEX.size()/float(book.PER_PAGE))
+	for i in page_count:
+		check(game.hud.tools.album_page==i*book.PER_PAGE,"Album page "+str(i+1))
 		await shot("cards-"+str(i))
-		if i<2: press(game.hud.tools.frame,"›")
+		if i+1<page_count: press(game.hud.tools.frame,"›")
 	game.hud.tools.close()
 	game.encounter_size=7
 	game.world.relocate(game.world.area.points.fire_beetle.landing)

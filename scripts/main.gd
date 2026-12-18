@@ -118,6 +118,7 @@ func enter_world(traveler: Data) -> void:
 		signed_in_as = entry.local_profile if entry.authenticated else ""
 		entry.advance_loading(2)
 	profile = traveler
+	S.load_layout(Data.save_root,profile.local_profile)
 	profile.expire_buffs()
 	_effect_second = -1
 	if profile.testing_skills() and profile.quest != "complete":
@@ -401,29 +402,14 @@ func interact(key: String) -> void:
 			if key=="gion_13" and profile.area==key:
 				_pet_lesson("Ravel")
 				return
-			if info.number==12:
-				var fee := profile.treatment_price()
-				dialog("Hospital · Healer","I can restore your health, mana and your companions.\nTreatment is free through level 10.","Heal · %d coins"%fee if fee else "Heal",_treatment)
-				if profile.hp<=0: return
-			elif info.number>19:
+			if info.number>19:
 				var gate := "This trail leaves Gion. The next region is not open in this build."
 				if info.number==22 and profile.level<16: gate="The swamp guard admits travelers from level 16. Frog Swamp is not open yet."
 				dialog(info.title,gate)
-			elif key in Data.ShopGear.STOCK:
-				_equipment_shop(key,info.title)
-			elif key=="gion_09":
-				dialog(info.title,"The caravan has arrived. Browse our supplies or sell goods from your bag at their base price.","Close")
-				var card := modal.get_child(0)
-				card.get_node("Dialogue").size.y = 60
-				S.button(card,Rect2(13,92,147,30),"Caravan goods",Store.open.bind(self),true)
-				S.button(card,Rect2(165,92,160,30),"Tonics and dolls",Store.open.bind(self,"",0,key))
-				S.button(card,Rect2(330,92,138,30),"Sell items",_vendor.bind(key))
+			elif profile.area==key and not Work.lessons(key).is_empty():
+				_counter(key)
 			else:
 				dialog(info.title,Areas.Gion.NOTES[info.number-1] if key!=profile.area else Areas.Rooms.greeting(key))
-			var lessons := Work.lessons(key)
-			if not lessons.is_empty() and modal: _instructor(lessons)
-			if key=="gion_08" and profile.quest=="complete" and Data.Stories.requirement(profile,"deeca")=="" and Data.Stories.step(profile,"deeca")==0:
-				S.button(modal.get_child(0),Rect2(137,127,112,31),"Meet Deeca",Data.Stories.talk.bind(self,key,true))
 		"door":
 			if key=="bluebird":
 				dialog("Bluebird Village",_gate_notice(),"Visit Bluebird",_take_portal)
@@ -555,101 +541,59 @@ func notify_level(level_gains: Array[Dictionary]) -> void:
 	log_line("%d points to spend in Attributes (F12)." % (level_gains.size() * Data.FREE_POINTS_PER_LEVEL),"System",true)
 	hud.panels.refresh()
 
-func _instructor(lessons: Array, offset := 0, reply := "") -> void:
-	var card := modal.get_child(0)
-	var old := card.get_node_or_null("Lessons")
-	if old:
-		card.remove_child(old)
-		old.queue_free()
-	var page := lessons.slice(offset,offset+4)
-	var heights := []
-	var height := 86
-	for skill in page:
-		var h := 36*Work.supplies(skill).size()
-		if skill in Work.TUITION and skill not in profile.work_xp: h = maxi(h,53)
-		heights.append(h)
-		height += h+4
-	var top := height+5
-	card.set_meta("drag_top",top)
-	card.position.y = maxf(card.position.y,top)
-	var panel := S.plate(card,Rect2(0,-top,488,height),"indigo")
-	panel.name = "Lessons"
-	S.label(panel,Rect2(15,5,183,25),"Lessons",16,S.GOLD,false,true)
-	S.label(panel,Rect2(248,5,108,25),"Tools",16,S.GOLD,false,true)
-	var balance := S.label(panel,Rect2(387,6,84,23),str(profile.gion_coins),13,S.CREAM)
-	balance.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	S.tex(panel,Rect2(444-balance.get_minimum_size().x,7,20,20),S.Paint.icon("coin"))
-	var y := 33
-	for i in page.size():
-		var skill: String = page[i]
-		var h: int = heights[i]
-		var known := skill in profile.work_xp
-		var name_of_trade: String = Work.NAMES[skill]
-		var tuition: Array = Work.TUITION.get(skill,[]) if not known else []
-		var row := S.plate(panel,Rect2(11,y,466,h+1),"inset")
-		var label := ("Learned   " if known else "Learn ") + name_of_trade
-		var learn := S.button(row,Rect2(5,3 if tuition else (h-29)*.5,216,30),label,_lesson.bind(lessons,offset,skill,""),not known)
-		learn.disabled = known
-		if learn.get_minimum_size().x>216: learn.add_theme_font_size_override("font_size",11)
-		learn.clip_text = true
-		if tuition:
-			S.label(row,Rect2(5,33,216,17),"Bring %d × %s" % [tuition[1],tuition[0]],11,S.GOLD,true)
-		var supplies := Work.supplies(skill)
-		for j in supplies.size():
-			var tool: String = supplies[j]
-			var buy := S.button(row,Rect2(228,(h-36*supplies.size())*.5+3+j*36,233,30),"",_lesson.bind(lessons,offset,skill,tool))
-			buy.accessibility_name = tool
-			buy.disabled = profile.bag_count(tool)>0
-			buy.tooltip_text = tool + ("   ·   Owned" if buy.disabled else "   ·   %d coins" % Work.TOOL_PRICE)
-			S.tex(buy,Rect2(4,1,28,28),hud.panels.item_icon(tool))
-			S.label(buy,Rect2(37,0,165 if buy.disabled else 188,30),tool,13,S.PALE if buy.disabled else S.CREAM).text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-			if buy.disabled: S.tex(buy,Rect2(208,5,20,20),S.Paint.icon("backpack"))
-		y += h+4
-	var paged := lessons.size()>4
-	var footer := reply if reply else "Buy a tool for %d coins   ·   %d uses" % [Work.TOOL_PRICE,Work.DURABILITY]
-	var note := S.label(panel,Rect2(14,y+1,374 if paged else 460,39),"",12,S.PALE,not paged)
-	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	note.text = footer
-	if paged:
-		S.button(panel,Rect2(397,y+7,37,27),"‹",_instructor.bind(lessons,offset-4)).disabled = offset==0
-		S.button(panel,Rect2(438,y+7,37,27),"›",_instructor.bind(lessons,offset+4)).disabled = offset+4>=lessons.size()
+func _counter(key: String, reply := "") -> void:
+	var greeting:=Areas.Rooms.greeting(key)
+	var options: Array=[]
+	if key=="gion_12":
+		var fee := profile.treatment_price()
+		greeting="I can restore your health, mana and your companions. Treatment is free through level 10."
+		options.append(["Heal · %d coins"%fee if fee else "Heal",_treatment])
+	if profile.hp>0:
+		if key=="gion_09": greeting="Looking for a capsule or a tool? I can also buy goods from your bag."
+		options.append(["Buy",Store.open.bind(self,"",0,key,_counter.bind(key))])
+		if key=="gion_09": options.append(["Sell items",_vendor.bind(key)])
+		if key=="gion_08" and profile.quest=="complete" and Data.Stories.requirement(profile,"deeca")=="" and Data.Stories.step(profile,"deeca")==0:
+			options.append(["Meet Deeca",Data.Stories.talk.bind(self,key,true)])
+		if key=="gion_05":
+			if profile.job=="Diviner": options.append(["View Wayfarer kit" if profile.has_wayfarer_kit() else "Claim Wayfarer kit",_wayfarer_kit])
+			if profile.can_use_rowan():
+				for i in profile.look_count():
+					var style: String=Actor.Figure.Models.variant(profile.race.to_lower(),profile.feminine,i)[0]
+					options.append([style,_tailor_look.bind(i),i==profile.look])
+		for skill in Work.lessons(key):
+			var known: bool = skill in profile.work_xp
+			var caption: String=("Learned  ·  " if known else "Learn ")+Work.NAMES[skill]
+			var tuition: Array=Work.TUITION.get(skill,[])
+			var hint: String="Bring %d × %s"%[tuition[1],tuition[0]] if tuition and not known else ""
+			options.append([caption,_learn_trade.bind(key,skill),known,hint])
+	_open_modal()
+	var extent:=Vector2(470,103+37*ceili(options.size()*.5))
+	var panel:=S.plate(modal,Rect2(((modal.size-extent)*.5).round(),extent),"paper")
+	panel.set_anchors_preset(Control.PRESET_CENTER)
+	panel.set_meta("layout_key","counter")
+	S.titlebar(panel,world.area.points[key].title,close_modal)
+	var line:=S.label(panel,Rect2(22,32,426,50),"",14,S.INK)
+	line.name="Dialogue"
+	line.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	line.text=reply if reply else greeting
+	var choices:=Control.new()
+	choices.name="Choices"
+	S.place(panel,choices,Rect2(16,87,438,extent.y-97))
+	for i in options.size():
+		var option: Array=options[i]
+		var width:=438 if i==options.size()-1 and i%2==0 else 216
+		var b:=S.button(choices,Rect2(222*(i%2),37*floori(i*.5),width,32),option[0],option[1],i==0)
+		if b.get_minimum_size().x>width: b.add_theme_font_size_override("font_size",11)
+		b.disabled=option.size()>2 and option[2]
+		if option.size()>3: b.tooltip_text=option[3]
 
-func _lesson(lessons: Array, offset: int, skill: String, tool: String) -> void:
-	var success := profile.study(world.area,skill) if tool=="" else profile.buy_tool(world.area,skill,tool)
-	var result := profile.error_message
-	if success:
-		result="Learned "+Work.NAMES[skill] if tool=="" else "Purchased "+tool
-		_changed(result)
-		hud.panels.refresh()
-	_instructor(lessons,offset,result)
-
-func _equipment_shop(key: String, title: String) -> void:
-	var diviner := key == "gion_05" and profile.job == "Diviner"
-	var styles := key == "gion_05" and profile.can_use_rowan()
-	var owned := profile.has_wayfarer_kit()
-	var offer := Areas.Rooms.greeting(key)
-	if diviner:
-		offer = "Mix your Wayfarer kit with your Starlight gear." if owned else "Take a tunic, gloves, boots and staff. Swap each separately."
-		if styles: offer += "\nChoose a look or switch back here at any time."
-	elif styles:
-		offer += "\nYou can also change your look here."
-	var back := func():
-		close_modal()
-		interact(key)
-	dialog(title,offer,"Buy equipment",Store.open.bind(self,"",0,key,back))
-	if not diviner and not styles: return
-	var card := modal.get_child(0)
-	card.get_node("Dialogue").size.y = 60
-	if diviner:
-		var caption := "View Wayfarer kit" if owned else "Claim Wayfarer kit"
-		S.button(card,Rect2(20,92,221 if styles else 448,30),caption,_wayfarer_kit,true)
-	if not styles: return
-	var left := 259 if diviner else 20
-	var width := (468-left) / float(profile.look_count())
-	for i in profile.look_count():
-		var style: String = Actor.Figure.Models.variant(profile.race.to_lower(),profile.feminine,i)[0]
-		var button := S.button(card,Rect2(left+i*width,92,width-2,30),style,_tailor_look.bind(i))
-		button.disabled = i == profile.look
+func _learn_trade(key: String, skill: String) -> void:
+	if not profile.study(world.area,skill):
+		_counter(key,profile.error_message)
+		return
+	_changed("Learned "+Work.NAMES[skill])
+	hud.panels.refresh()
+	_counter(key,"You’ve learned %s. I sell the %s here."%[Work.NAMES[skill],Work.TOOLS[skill]])
 
 func _tailor_look(choice: int) -> void:
 	if not profile.change_look(choice):
@@ -774,6 +718,8 @@ func _cast_field(id: String, destination := "") -> void:
 			_field_animation(row)
 			world.freeze(true)
 			var pool := Data.PetStats.GION if profile.area=="gion" else ["fox","hare"]
+			if profile.area in Areas.Grasslands.HOME:
+				pool = Areas.Grasslands.pool(profile.area,profile.spot)
 			await battle_fade.play(_show_battle.bind(pool.pick_random(),5),.66)
 			arena.start_turn()
 			return
@@ -976,6 +922,7 @@ func dialog(title: String, message: String, caption := "Continue", confirm: Call
 	_open_modal()
 	var panel := S.plate(modal,Rect2((modal.size.x-488)/2,modal.size.y-251,488,171),"paper")
 	panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	panel.set_meta("layout_key","dialogue")
 	S.titlebar(panel,title,close_modal)
 	var x := 18
 	if not npc.is_empty():
@@ -1085,7 +1032,7 @@ func _file_copy(key: String) -> void:
 	if profile.file_collectible(key):
 		hud.panels.refresh_inventory()
 		_changed(profile.item_name(key)+" added to your book.")
-		hud._album(key.begins_with("doll:"),Data.PETS.keys().find(Data.base_id(key).get_slice(":",1)))
+		hud._album(key.begins_with("doll:"),preload("res://scripts/keepsakes.gd").INDEX.find(Data.base_id(key).get_slice(":",1)))
 	else: log_line(profile.error_message)
 
 func _logout() -> void:
@@ -1109,6 +1056,10 @@ func start_battle(species: String) -> void:
 	if arena or battle_fade.visible or work_session or world.following: return
 	if profile.area == "dungeon":
 		if profile.quest == "new" or species not in Areas.DUNGEON_PETS: return
+	elif profile.area in Areas.Grasslands.HOME:
+		if profile.quest != "complete" or species not in Areas.Grasslands.pool(profile.area,profile.spot):
+			world.freeze(false)
+			return
 	elif profile.area not in ["gion","village"] or profile.quest!="complete" or species not in Data.PETS: return
 	if profile.area=="gion" and Areas.Gion.sheltered(world.hero.position):
 		if not modal: world.freeze(false)

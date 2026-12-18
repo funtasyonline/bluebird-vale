@@ -1,5 +1,5 @@
 extends RefCounted
-## Teaching and command rules for the ten Vale species. Numeric FOE IDs are
+## Teaching and command rules for Vale species. Numeric FOE IDs are
 ## saved per pet. The final digit is the rank within each teaching chain.
 const F = preload("res://scripts/foe_formulas.gd")
 const Physical = preload("res://scripts/foe_physical.gd")
@@ -9,7 +9,9 @@ const Trainers = preload("res://scripts/foe_pet_trainers.gd")
 
 # mob_data.Pet_Skill_Slots and mob_petskill_map, joined by MobID.
 const SLOTS := {"earth_slime":4,"wood_rat":3,"water_spider":3,"fire_beetle":3,
-	"light_bull":2,"metal_slug":2,"dark_sheep":3,"slime":4,"hare":4,"fox":4}
+	"light_bull":2,"metal_slug":2,"dark_sheep":3,"slime":4,"hare":4,"fox":4,
+	"metal_rat":3,"earth_hedgehog":3,"metal_spider":3,"earth_butterfly":3,"metal_wolf":3,
+	"earth_lion":3,"fire_bull":2,"earth_poli":3,"fire_crab":3,"mud_eagle":3}
 const CHAINS := {
 	"earth_slime":[103,105,106,107,122,123],
 	"wood_rat":[104,106,109,110,113,116,117],
@@ -18,6 +20,16 @@ const CHAINS := {
 	"light_bull":[102,103,105,106,111,112],
 	"metal_slug":[103,105,106,107,109,114,115],
 	"dark_sheep":[105,106,107,109,112,126,127],
+	"metal_rat":[104,106,109,110,113,114,115],
+	"earth_hedgehog":[102,103,105,106,108,113],
+	"metal_spider":[104,106,108,109,110,113],
+	"earth_butterfly":[104,106,107,109,110,122,123],
+	"metal_wolf":[102,104,106,108,110,111],
+	"earth_lion":[102,103,104,106,108,111],
+	"fire_bull":[102,103,105,106,111,112],
+	"earth_poli":[106,107,108,109,110,113],
+	"fire_crab":[102,103,104,106,108,112],
+	"mud_eagle":[102,104,106,108,110,113],
 	"slime":[103,105,106,107,118,119],
 	"hare":[104,105,107,109,111,116,117],
 	"fox":[102,104,106,107,108,110,111,120,121,130]

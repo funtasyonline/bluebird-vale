@@ -168,7 +168,7 @@ func _albums(p: Data) -> void:
 		await _settle()
 		check("dark_sheep" in _resume().album(kind) and p.stack_count(key)==0,"Saved one permanent "+kind)
 		if h.panels.windows.has("bag"): h.panels._close("bag")
-		check(h.tools.current=="album" and h.tools.album_dolls==(kind=="doll") and h.tools.album_page==Data.PETS.keys().find("dark_sheep"),"Show the newly filed copy")
+		check(h.tools.current=="album" and h.tools.album_dolls==(kind=="doll") and h.tools.album_page==preload("res://scripts/keepsakes.gd").INDEX.find("dark_sheep"),"Show the newly filed copy")
 		await shot("owned-"+kind)
 		h.tools.close()
 		p.add_stack(key)

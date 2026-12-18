@@ -134,16 +134,56 @@ func _check_collections(p: Data) -> void:
 		await _settle()
 		await shot("doll-shelf" if dolls else "card-album")
 		for id in Book.INDEX:
+			if Book.INDEX.find(id)==Book.PER_PAGE:
+				await click_control(tools.frame.get_node("Next"))
+				await _settle()
+				check(not tools.album_enlarged and tools.album_page==Book.PER_PAGE,"Turn to grassland collection")
+				await shot("grassland-dolls" if dolls else "grassland-cards")
 			var slot: Button=tools.frame.find_child("Slot_"+id,true,false)
 			if not check(slot!=null,"Miniature for "+id): continue
+			if dolls:
+				await _turn(slot)
+				check(not tools.album_enlarged and slot.doll!=null,"Turn on the shelf without opening "+id)
 			await click_control(slot)
 			await _settle()
 			if not check(tools.album_enlarged and Book.INDEX[tools.album_page]==id,"Inspect "+id): continue
 			if not dolls:
 				var story: Label=tools.frame.find_child("Story",true,false)
 				check(story!=null and story.size.y<=60 and story.get_line_count()<=3,"Card caption fits for "+id)
-			else: check(tools.frame.find_child("DisplayCase",true,false)!=null,"Display case for "+id)
+				if id=="earth_hedgehog": await shot("hedgehog-card")
+				if id=="metal_rat": await shot("metal-rat-card")
+			else:
+				check(tools.frame.find_child("DisplayCase",true,false)!=null,"Display case for "+id)
+				var toy=tools.frame.find_child("Turntable",true,false)
+				if check(toy!=null and toy.doll!=null,"3D toy in display for "+id):
+					var angle: float=toy.doll.rotation.y
+					await _turn(toy)
+					if id=="dark_sheep": await shot("turn-sheep")
+					if id=="metal_rat": await shot("turn-rat")
+					check(tools.album_enlarged and absf(toy.doll.rotation.y-angle)>.25,"Drag within inspection rotates "+id)
 			press(tools.frame,"Back to shelf" if dolls else "Back to album")
 			await _settle()
 			check(not tools.album_enlarged,"Close detail for "+id)
+		await click_control(tools.frame.get_node("Previous"))
+		check(tools.album_page==0 and not tools.album_enlarged,"Return to the Vale collection")
 		tools.close()
+
+func _turn(slot: Button) -> void:
+	var at:=slot.get_global_rect().get_center()
+	var mouse:=InputEventMouseButton.new()
+	mouse.position=at
+	mouse.global_position=at
+	mouse.pressed=true
+	mouse.button_index=MOUSE_BUTTON_LEFT
+	root.push_input(mouse,true)
+	var motion:=InputEventMouseMotion.new()
+	motion.relative=Vector2(slot.size.x*.21,0.)
+	motion.position=at+motion.relative
+	motion.global_position=motion.position
+	motion.button_mask=MOUSE_BUTTON_MASK_LEFT
+	root.push_input(motion,true)
+	mouse.pressed=false
+	mouse.position=motion.position
+	mouse.global_position=motion.position
+	root.push_input(mouse,true)
+	await process_frame

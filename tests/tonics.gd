@@ -3,14 +3,6 @@ extends "res://tests/playtest.gd"
 const Store = preload("res://scripts/gion_store.gd")
 const Vendor = preload("res://scripts/vendor.gd")
 
-func _buy(item: String) -> void:
-	for button in game.modal.find_children("*","Button",true,false):
-		if button.accessibility_name.begins_with("Buy "+item+" for "):
-			check(not button.disabled and button.tooltip_text.contains(Data.Buffs.description(item)),"Describe " + item)
-			await click_control(button)
-			return
-	check(false,"Available for purchase " + item)
-
 func run() -> void:
 	test_dir = OS.get_temp_dir().path_join("vale-tonics-%d-%d" % [OS.get_process_id(),Time.get_ticks_usec()])
 	if DirAccess.make_dir_absolute(test_dir) != OK:
@@ -36,15 +28,10 @@ func run() -> void:
 		check(Data.is_stock(item) and Data.stack_limit(item)==40,"Recognize inventory stock "+item)
 		check(Vendor.price(item)*Store.bundle_size(item) <= Store.price(p,item),"No profitable resale of "+item)
 		check(game.hud.panels.item_icon(item)!=null,"Render item "+item)
-	game.interact("gion_09")
-	press(game.modal,"Tonics and dolls")
-	await _buy("Millennium Elixir")
-	press(game.modal,"Next")
-	await _buy("Life Doll")
-	await _buy("Advanced Magic Doll")
-	game.close_modal()
-	check(p.gion_coins==71000 and p.bag_count("Life Doll")==10 and _resume().bag_count("Advanced Magic Doll")==10,
-		"One tool supplies ten saved activations")
+	for item in ["Millennium Elixir","Life Doll","Advanced Magic Doll"]:
+		check(not Store.purchase(p,game.world.area,item),"Gion does not sell "+item)
+		p.add_stack(item,Store.bundle_size(item))
+	check(p.save_profile()==OK and p.bag_count("Life Doll")==10 and _resume().bag_count("Advanced Magic Doll")==10,"Existing tools retain ten activations")
 	var panels = game.hud.panels
 	for item in ["Life Doll","Advanced Magic Doll","Millennium Elixir"]:
 		panels.show_item(item)

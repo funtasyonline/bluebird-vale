@@ -44,16 +44,11 @@ func run() -> void:
 	if not check(guide != null,"Open the field guide for the selected pet"):
 		finish()
 		return
-	var play_dead := guide.find_child("Lesson1061",true,false) as Panel
-	var combo := guide.find_child("Lesson1041",true,false) as Panel
-	var hide_skill := guide.find_child("Lesson1062",true,false) as Panel
-	check(combo and "Modrey" in combo.tooltip_text and "Bluebird" in combo.tooltip_text,"Combo has a teacher in Bluebird")
-	check(hide_skill and "Pet Lv. 25" in hide_skill.tooltip_text and "Learn Play Dead first." in hide_skill.tooltip_text,"Future ranks show both level and prerequisite")
-	check(guide.find_child("Lesson1031",true,false)==null,"Wood Rats cannot study Heal")
-	check(guide.find_child("Action1061",true,false)==null,"No field button can teach a new move")
-	if check(play_dead and "Audrey" in play_dead.tooltip_text and "Gion #13" in play_dead.tooltip_text,"Show the visiting teacher and playable location"):
-		await click_control(play_dead)
-		check(p.pet_progress[first].skills.is_empty(),"Clicking an eligible lesson cannot teach it")
+	for i in 3:
+		var empty := guide.find_child("PetSkill%d"%i,true,false) as Panel
+		check(empty and empty.tooltip_text=="Empty skill slot","Empty skill well %d"%i)
+	check(guide.find_children("*","Button",true,false).size()==1,"Only Back on skills")
+	await shot("empty-slots")
 	await tap(KEY_ESCAPE)
 	check(not book.has_node("PetLessons") and panels.inspected_pet==first,"Return from the guide to the same pet")
 	p.reward_pet(first,2000000)
@@ -67,22 +62,22 @@ func run() -> void:
 	check(p.mp == mana-2 and p.pet_stats(first).hp==p.pet_stats(first).max_hp,"Owner pays for pet recovery")
 	await click_control(_button(book,"Accessories"))
 	await process_frame
-	await click_control(_button(book,"Buy · 1200"))
+	await shot("accessory")
+	await click_control(book.find_child("AccessorySlot",true,false))
+	await click_control(book.find_child("Choose0",true,false))
 	check(p.pet_stats(first).accessory == "Volks Carpet" and p.gion_coins == 10,"Buy a pet accessory in the field")
-	await click_control(_button(book,"Remove"))
+	await click_control(book.find_child("AccessorySlot",true,false),MOUSE_BUTTON_RIGHT)
 	check(p.bag_count("Volks Carpet")==1 and p.pet_stats(first).accessory=="","Store the previous accessory")
-	await click_control(_button(book,"Equip"))
+	await click_control(book.find_child("AccessorySlot",true,false))
+	await click_control(book.find_child("Choose0",true,false))
 	check(p.pet_stats(first).accessory=="Volks Carpet" and p.bag_count("Volks Carpet")==0 and p.gion_coins==10,"Equip stored gear without paying twice")
+	await click_control(_button(book,"Back"))
 	p.hp = p.max_hp() - 1
 	await click_control(_button(book,"Skills"))
 	await process_frame
-	var upgrade := book.find_child("Lesson1062",true,false) as Panel
-	var timber := book.find_child("Lesson1161",true,false) as Panel
-	var known := book.find_child("Known1041",true,false) as Panel
-	check(known and "Modrey's House" in known.tooltip_text,"Known single ranks retain their teacher location")
-	check(upgrade and "Replaces Play Dead" in upgrade.tooltip_text and not book.find_child("Action1062",true,false),"An eligible upgrade stays read-only in the field")
-	check(timber and "No free learning slots." in timber.tooltip_text,"Full slots prevent a new chain")
-	await click_control(_button(book,"Use"))
+	check(not book.find_child("Lesson*",true,false),"No teacher list on the skills page")
+	await shot("pet-slot-skills")
+	await click_control(book.find_child("PetSkill1",true,false),MOUSE_BUTTON_RIGHT)
 	check(p.hp == p.max_hp() and p.pet_stats(first).hp == 1,"Use a previously learned Transfer HP in the field")
 	check(p.pet_progress[first].skills == [1061,1091,1041],"Using a field ability leaves all ranks intact")
 	await click_control(_button(book,"Back"))
@@ -120,7 +115,9 @@ func run() -> void:
 	await click_control(book.find_child("Inspect_"+second,true,false))
 	var name_edit: LineEdit = book.find_child("PetNickname",true,false)
 	name_edit.text = "Acorn"
-	await click_control(_button(book,"Rename"))
+	await click_control(name_edit)
+	await tap(KEY_ENTER)
+	await process_frame
 	check("Acorn" in game.hud.bar.slots[0].tooltip_text,"Active pet shortcut reflects a rename")
 	await tap(KEY_I)
 	panels.select_item("Fish Fillet")

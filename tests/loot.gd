@@ -54,6 +54,11 @@ func _tables() -> void:
 	var p := Data.new()
 	p.herbs=0
 	for id in Data.PETS:
+		if id not in Data.PetStats.GION and id not in Data.PetStats.LEGACY:
+			# Grasslands use the shared map pool, exercised in grassland_encounters.gd.
+			var regions := Areas.Grasslands.PACKS
+			check((regions.north + regions.south).any(func(band): return id in band),"Map drops for "+id)
+			continue
 		if not check(id in catalog,"Drop table for " + id): continue
 		var row: Dictionary = catalog[id]
 		check(not Data.Work.find_item(row.material).is_empty() and Data.Work.price(row.material) > 0,"Usable ingredient for " + id)
