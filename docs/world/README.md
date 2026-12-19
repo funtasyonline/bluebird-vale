@@ -1,6 +1,6 @@
 # Funtasy Online world atlas
 
-In the game, press **Ctrl+N** to enlarge the area map, then scroll down or choose **World atlas ↓**. The atlas starts at your current area. It shows routes and field notes without moving your traveler.
+In the game, press **Ctrl+N** to enlarge the area map, then choose **World Atlas** at the bottom. It opens a separate, draggable window. The atlas starts at your current area. It shows routes and field notes without moving your traveler.
 
 Open [index.html](index.html) in a browser to use the standalone version. This single file works offline, including the game artwork, fonts and their licenses. Select a landmark to inspect exits, interiors and grassland encounters. **Find a route here** follows the shortest chain of open doors from your chosen starting point. The arrows matter. Bluebird Village returns to Gion through Town Center.
 

@@ -39,7 +39,8 @@ var quest: Button
 var map_panel: Panel
 var map_view: MapView
 var mode := 0
-var overview_scroll: ScrollContainer
+var atlas_window: Panel
+var atlas_view: AtlasView
 var coords: Label
 var time_label: Label
 var guide: Panel
@@ -210,6 +211,7 @@ func refresh_inbox() -> void:
 
 func close_tools() -> void:
 	for window in _tools: window.close()
+	close_atlas()
 
 func _clamp_panels() -> void:
 	_fit_history()
@@ -217,21 +219,10 @@ func _clamp_panels() -> void:
 		var at := map_panel.position
 		_create_map()
 		map_panel.position = at
-	if is_instance_valid(map_panel):
-		if mode==1:
-			var extent := _overview_extent()
-			if map_panel.size != extent:
-				var previous := map_panel.position
-				var scroll := overview_scroll.scroll_vertical
-				var selected := get_node_atlas().selected
-				var origin := get_node_atlas().origin
-				_create_map()
-				map_panel.position = previous
-				get_node_atlas().origin = origin
-				get_node_atlas().select(selected)
-				overview_scroll.set_deferred("scroll_vertical",scroll)
-		map_panel.position=map_panel.position.clamp(Vector2.ZERO,(get_viewport_rect().size-map_panel.size).max(Vector2.ZERO))
-	if is_instance_valid(guide): guide.position=guide.position.clamp(Vector2.ZERO,get_viewport_rect().size-guide.size)
+	var bounds := get_viewport_rect().size
+	for panel in [map_panel,atlas_window,guide]:
+		if is_instance_valid(panel):
+			panel.position = panel.position.clamp(Vector2.ZERO,(bounds-panel.size).max(Vector2.ZERO))
 
 func _fit_history() -> void:
 	if not is_inside_tree(): return
@@ -328,20 +319,55 @@ func _update_map() -> void:
 	if mode==0 and world.area.id=="gion" and world.area.wild_at(world.hero.position): coords.text = "Wild grass  ·  "+coords.text
 	map_view.queue_redraw()
 
-func _overview_extent() -> Vector2:
+func _open_atlas() -> void:
+	if is_instance_valid(atlas_window):
+		move_child(atlas_window,-1)
+		return
+	var extent := Vector2(744,494)
 	var viewport := get_viewport_rect().size
-	return Vector2(minf(754,viewport.x-16),minf(792,viewport.y-78))
+	atlas_window = S.plate(self,Rect2(((viewport-extent)*.5).round(),extent),"azure")
+	atlas_window.name = "WorldAtlasWindow"
+	atlas_window.set_meta("layout_key","world_atlas")
+	S.titlebar(atlas_window,"World Atlas",close_atlas)
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = true
+	S.place(atlas_window,scroll,Rect2(12,34,extent.x-24,extent.y-46))
+	atlas_view = AtlasView.new()
+	scroll.add_child(atlas_view)
+	atlas_view.setup(world.area.id)
+	atlas_view.jump.grab_focus()
 
-func get_node_atlas() -> AtlasView:
-	return overview_scroll.get_node("MapContent/WorldAtlas") as AtlasView
+func close_atlas() -> bool:
+	if not is_instance_valid(atlas_window): return false
+	atlas_window.hide()
+	atlas_window.queue_free()
+	atlas_window = null
+	atlas_view = null
+	if mode==1:
+		var button := map_panel.find_child("OpenWorldAtlas",true,false) as Button
+		if button: button.grab_focus()
+	return true
+
+func _atlas_footer(rect: Rect2) -> void:
+	var footer := S.plate(map_panel,Rect2(6,344,rect.size.x-12,38),"inset")
+	footer.name = "MapFooter"
+	var button_width := 156.0
+	var button := S.button(footer,Rect2((footer.size.x-button_width)*.5,4,button_width,30),"World Atlas",_open_atlas,true)
+	button.name = "OpenWorldAtlas"
+	button.icon = S.texture("map")
+	button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	button.add_theme_constant_override("icon_max_width",20)
+	button.add_theme_constant_override("h_separation",7)
+	button.focus_mode = FOCUS_ALL
+	button.tooltip_text = "Open the interactive World Atlas"
 
 func _create_map() -> void:
 	effects_button.position.x = 13 + _map_width()
 	if is_instance_valid(map_panel):
 		map_panel.hide()
 		map_panel.queue_free()
-	var extent := _overview_extent()
-	var rect := Rect2(7,76,_map_width(),132) if mode!=1 else Rect2((size.x-extent.x)/2,58,extent.x,extent.y)
+	var rect := Rect2(7,76,_map_width(),132) if mode!=1 else Rect2((size.x-624)/2,100,624,388)
 	map_panel = S.plate(self,rect,"azure")
 	if mode == 0 and panels.is_inside_tree(): move_child(map_panel,panels.get_index())
 	map_panel.set_meta("layout_key","overview" if mode==1 else "minimap")
@@ -361,31 +387,9 @@ func _create_map() -> void:
 	map_view.overview=mode==1
 	map_view.selected.connect(_route)
 	map_view.grass_selected.connect(_walk_to_grass)
-	if mode==1:
-		overview_scroll = ScrollContainer.new()
-		overview_scroll.name = "OverviewScroll"
-		overview_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-		overview_scroll.follow_focus = true
-		S.place(map_panel,overview_scroll,Rect2(6,28,rect.size.x-12,rect.size.y-34))
-		var content := VBoxContainer.new()
-		content.name = "MapContent"
-		content.size_flags_horizontal = SIZE_EXPAND_FILL
-		content.add_theme_constant_override("separation",8)
-		overview_scroll.add_child(content)
-		map_view.custom_minimum_size.y = 314
-		content.add_child(map_view)
-		var atlas := AtlasView.new()
-		content.add_child(atlas)
-		atlas.setup(world.area.id)
-		var jump_atlas := S.button(map_title.get_parent(),Rect2(4,1,104,20),"World atlas ↓",func():
-			overview_scroll.scroll_vertical = roundi(atlas.position.y)
-		)
-		jump_atlas.name = "JumpToAtlas"
-		jump_atlas.focus_mode = FOCUS_ALL
-		jump_atlas.tooltip_text = "Scroll to the interactive world atlas"
-	else:
-		overview_scroll = null
-		S.place(map_panel,map_view,Rect2(4,25,rect.size.x-8,rect.size.y-47))
+	S.place(map_panel,map_view,Rect2(4,25,rect.size.x-8,314 if mode==1 else rect.size.y-47))
+	if mode==1: _atlas_footer(rect)
+	if is_instance_valid(atlas_window): move_child(atlas_window,-1)
 	coords = S.label(map_panel,Rect2(3,rect.size.y-22,rect.size.x-6,20),"",12,S.GOLD,true)
 	coords.visible = mode==0
 	map_panel.visible=mode!=2

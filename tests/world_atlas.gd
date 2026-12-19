@@ -15,16 +15,24 @@ func run() -> void:
 	game.enter_world(profile)
 	await process_frame
 	var hud = game.hud
-	check(hud.mode==0 and hud.overview_scroll==null,"Minimap starts unchanged")
+	check(hud.mode==0 and hud.atlas_window==null,"Minimap starts unchanged")
 	await tap(KEY_N,true)
 	await process_frame
-	check(hud.mode==1 and is_instance_valid(hud.overview_scroll),"Ctrl+N opens expanded map")
-	var atlas = hud.get_node_atlas()
-	check(atlas.current=="gion" and atlas.selected=="gion","Current area selected by default")
-	check(atlas.position.y >= hud.map_view.position.y+hud.map_view.size.y,"Atlas is below the local overview")
+	var map: Panel = hud.map_panel
+	var footer := map.find_child("MapFooter",true,false) as Panel
+	var launch := map.find_child("OpenWorldAtlas",true,false) as Button
+	check(hud.mode==1 and hud.atlas_window==null,"Ctrl+N opens only the area map")
+	check(footer.position.y>=hud.map_view.position.y+hud.map_view.size.y,"Footer sits entirely below the area map")
+	check(is_equal_approx(launch.get_rect().get_center().x,footer.size.x*.5) and launch.icon!=null,"Painted button is centered and has the game's map icon")
 	check(hud.map_view.size.y==314 and hud.map_view.overview,"Local overview retains height and behavior")
-	await click_control(hud.map_panel.find_child("JumpToAtlas",true,false))
-	check(hud.overview_scroll.scroll_vertical>0,"Atlas shortcut scrolls within the enlarged map")
+	await click_control(launch)
+	await process_frame
+	var atlas = hud.atlas_view
+	check(is_instance_valid(atlas) and atlas.current=="gion" and atlas.selected=="gion","World Atlas opens at the current area")
+	check(hud.atlas_window.get_parent()==hud and map.visible and not map.is_ancestor_of(atlas),"Atlas and area map are separate windows")
+	check(hud.atlas_window.get_index()>map.get_index(),"Atlas opens in front of the area map")
+	check(root.get_visible_rect().encloses(hud.atlas_window.get_global_rect()),"Atlas fits the screen")
+
 	await click_control(atlas.markers.north)
 	check(atlas.selected=="north","Click a landmark to inspect it")
 	check(atlas.data.wildlife.north.size()>0 and atlas.details.get_child_count()>6,"North shows wildlife and exits")
@@ -40,5 +48,17 @@ func run() -> void:
 	atlas.select("gion_12")
 	check(atlas.route_between("gion","gion_12")==["gion","gion_12"],"Interior uses its front door")
 	await tap(KEY_ESCAPE)
-	check(hud.mode==0 and hud.overview_scroll==null and hud.coords.visible,"Escape returns to the minimap")
+	check(hud.mode==1 and hud.atlas_window==null and map.visible,"Escape closes the atlas without closing the map")
+	await click_control(launch)
+	await process_frame
+	var atlas_close: Button
+	for button in hud.atlas_window.find_children("*","Button",true,false):
+		if button.accessibility_name=="Close":
+			atlas_close = button
+			break
+	check(is_instance_valid(atlas_close),"Atlas has its own close button")
+	await click_control(atlas_close)
+	check(hud.atlas_window==null and map.visible,"Atlas close button leaves area map open")
+	await tap(KEY_ESCAPE)
+	check(hud.mode==0 and hud.coords.visible and hud.map_panel.find_child("OpenWorldAtlas",true,false)==null,"Escape returns to the unchanged minimap")
 	finish()

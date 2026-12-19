@@ -23,11 +23,6 @@ func setup(area: String) -> void:
 	size_flags_horizontal = SIZE_EXPAND_FILL
 	current = area if data.routes.has(area) else ""
 	selected = current if not current.is_empty() else "gion"
-	var heading := Label.new()
-	heading.text = "World atlas"
-	heading.add_theme_font_size_override("font_size",21)
-	heading.add_theme_color_override("font_color",S.GOLD)
-	add_child(heading)
 	var controls := HBoxContainer.new()
 	add_child(controls)
 	jump = OptionButton.new()

@@ -1173,6 +1173,7 @@ func _unhandled_key_input(e: InputEvent) -> void:
 	if e.keycode==KEY_ESCAPE:
 		if receipt: receipt._exit(false)
 		elif modal: close_modal()
+		elif hud.close_atlas(): pass
 		elif hud.close_guide(): pass
 		elif hud.mode==1: hud.set_map(0)
 		elif not hud.panels.close_top(): dispatch("switch")
