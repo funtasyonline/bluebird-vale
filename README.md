@@ -177,7 +177,9 @@ Choose **Compact**, **Balanced** or **Large** for the interface. Field zoom adju
 
 Open the book at the top right, then choose the card or doll below it. Each defeated creature has separate chances to drop its card (1%) or doll (0.5%). You can adjust `loot/card_chance` and `loot/doll_chance` in `project.godot`. Creatures that flee or are captured do not roll these drops.
 
-Select a miniature in the [album](docs/funtasy/card-album.png) to open a full-size illustrated card. Drag any owned plushie on the shelf to rotate it, or click to see a larger turntable. The first page holds the seven Gion species and the second holds the ten grassland species. Use the arrows to browse or click outside the display to return to the collection.
+Select a miniature in the [album](docs/funtasy/card-album.png) to open a full-size illustrated card. Drag any owned plushie on the shelf to rotate it, or click to see a larger turntable. Each species uses the same number in both collections, even before you find its card or doll. The numbers follow the game’s monster IDs, so the list has gaps.
+
+The first page holds the seven Gion species and the second holds the ten grassland species. Drag the top edge to move the book or shelf. Use the lower corner buttons to browse pages or individual entries. Press Escape to return to the collection.
 
 Earlier saves convert Dew Slime to Water Spider, Cinder Fox to Fire Beetle, and Clover Hare to Wood Rat. Each companion keeps its identity, level, earned growth, skills, Bond and equipment. If both species were already in a book, the extra collectible returns to inventory.
 

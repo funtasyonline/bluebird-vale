@@ -4,14 +4,25 @@ extends RefCounted
 const S = preload("res://scripts/skin.gd")
 const Pets = preload("res://scripts/pet_stats.gd")
 const Print = preload("res://scripts/card_print.gd")
-const SHELF = preload("res://assets/keepsakes/shelf.png")
-const BOOK = preload("res://assets/keepsakes/book.png")
+const Frame=preload("res://scripts/collection_frame.gd")
+const Enemies=preload("res://scripts/enemy_stats.gd")
 const PlushButton = preload("res://scripts/plush_button.gd")
 const DOLLS = preload("res://assets/keepsakes/plushies.png")
 const PAINTINGS = preload("res://assets/keepsakes/cards.png")
 const GRASSLAND = preload("res://assets/keepsakes/cards_grassland.png")
 
-const INDEX := PlushButton.Model.INDEX
+# The physical atlas stays in illustration order. Only the catalog is sorted.
+static var INDEX := _catalog()
+
+static func _catalog() -> Array:
+	var result:=PlushButton.Model.INDEX.duplicate()
+	result.sort_custom(func(a,b): return Enemies.TEMPLATES[a].template_id < Enemies.TEMPLATES[b].template_id)
+	result.make_read_only()
+	return result
+
+static func number(pet: String) -> String:
+	return "#%03d"%Enemies.TEMPLATES[pet].template_id
+
 const GRASSLAND_START := 7 # The first page holds Gion's seven companions.
 # The first three cells of the original painted sheets are unused.
 const ART_OFFSET := 3
@@ -52,7 +63,7 @@ static func menu_icon(parent: Button, dolls: bool) -> void:
 static func icon(id: String) -> Texture2D:
 	if cache.has(id): return cache[id]
 	var pet := id.get_slice(":",1)
-	var i := INDEX.find(pet)
+	var i := PlushButton.Model.INDEX.find(pet)
 	if i<0: return null
 	i+=ART_OFFSET
 	if id.begins_with("doll:"):
@@ -92,8 +103,8 @@ static func _slot(parent: Control, rect: Rect2, activate: Callable, id: String, 
 	b.flat=true
 	b.focus_mode=Control.FOCUS_NONE
 	b.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
-	b.tooltip_text=Pets.SPECIES[id].name if owned else "Uncollected"
-	b.accessibility_name=b.tooltip_text if owned else "Missing "+Pets.SPECIES[id].name
+	b.tooltip_text=number(id)+"  ·  "+(Pets.SPECIES[id].name if owned else "Uncollected")
+	b.accessibility_name=b.tooltip_text
 	if activate.is_valid(): b.pressed.connect(func():
 		if not b.dragged: activate.call()
 	)
@@ -116,42 +127,59 @@ static func _label(parent: Control, rect: Rect2, value: String, px: int, color: 
 	text.text=value
 	return text
 
-static func overview(parent: Panel, dolls: bool, found: Array, selected: Callable, first: int, angles: Dictionary) -> void:
-	var scene:=S.tex(parent,Rect2(10,33,626,389),SHELF if dolls else BOOK)
-	scene.name="Cabinet" if dolls else "Pages"
+# Small gilt inventory labels sit below the painting, or on the shelf lip.
+static func _stamp(slot: Control, id: String, y: int) -> void:
+	var badge:=_label(slot,Rect2(roundf(slot.size.x*.5)-23,y,46,18),number(id),12,S.INK)
+	badge.name="CollectionNumber"
+	var gold:=S.box(Color("ffdf94"),Color("864620"),5,1)
+	gold.shadow_size=2
+	gold.shadow_offset=Vector2(0,1)
+	gold.shadow_color=Color("34170489")
+	badge.add_theme_stylebox_override("normal",gold)
+
+static func overview(parent: Frame, dolls: bool, found: Array, selected: Callable, first: int, angles: Dictionary) -> void:
+	var region:="Grassland" if first else "Gion"
+	parent.inscription(true,region+(" Dolls" if dolls else " Cards"))
+	parent.inscription(false,"%d / %d collected"%[found.size(),INDEX.size()])
 	var count := GRASSLAND_START if first==0 else INDEX.size()-first
+	var half:=ceili(count*.5)
 	for i in count:
 		var id: String=INDEX[first+i]
 		var owned:=id in found
-		var title: String=Pets.SPECIES[id].name if owned else "?"
+		var title: String=Pets.SPECIES[id].name if owned else ""
+		var group:=half if i<half else count-half
+		var n:=i if i<half else i-half
+		var select:=selected.bind(first+i)
 		if dolls:
-			var top:=ceili(count*.5)
-			var n:=i if i<top else i-top
-			var x := 313+99*n-49.5*((top if i<top else count-top)-1)
-			var y := 175 if i<top else 316
-			var button:=_slot(scene,Rect2(x-49,y-94,98,98),selected.bind(first+i),id,owned)
+			var x:=roundi(368+(n-(group-1)*.5)*116)
+			var y:=201 if i<half else 367
+			var button:=_slot(parent.artwork,Rect2(x-54,y-104,108,108),select,id,owned)
 			_figurine(button,id,owned,angles)
-			_label(scene,Rect2(x-49,y+11,98,23),title,11 if title.length()>12 else 13,S.CREAM if owned else S.GOLD)
+			_stamp(button,id,107)
+			button.caption_height=36
+			if owned:
+				button.tooltip_text+="\nDrag to rotate"
+				_label(parent.artwork,Rect2(x-57,y+20,114,21),title,13 if title.length()>12 else 14,S.CREAM)
 		else:
-			# Center each row on its leaf, including the shorter Gion set.
-			var left:=ceili(count*.5)
-			var leaf:=left if i<left else count-left
-			var top:=ceili(leaf*.5)
-			var n:=i if i<left else i-left
+			# Keep the artwork centered on each leaf, leaving the brass rings clear.
+			var top:=ceili(group*.5)
 			var col:=n if n<top else n-top
-			var x:=(164 if i<left else 462)+77*col-38.5*((top if n<top else leaf-top)-1)
-			var y:=67 if n<top else 190
-			var button:=_slot(scene,Rect2(x-35,y,70,98),selected.bind(first+i),id,owned)
-			var shadow:=S.plate(button,Rect2(0,2,70,98),"slot")
-			shadow.mouse_filter=Control.MOUSE_FILTER_IGNORE
-			shadow.add_theme_stylebox_override("panel",S.box(Color("5c2b1666"),Color.TRANSPARENT,6,0))
-			S.tex(button,Rect2(0,0,70,98),icon("card:"+id) if owned else card_back())
-			_label(scene,Rect2(x-38,y+99,76,18),title,9 if title.length()>12 else 11,S.INK)
-	_label(parent,Rect2(83,427,480,26),"%s   ·   %d / %d collected"%["Grasslands" if first else "The Vale",found.size(),INDEX.size()],15,S.INK)
-	_label(parent,Rect2(83,451,480,22),"Drag to turn a doll or click to inspect" if dolls else "Click a card to enlarge",13,S.INK)
+			var row:=top if n<top else group-top
+			var x:=roundi((192 if i<half else 544)+(col-(row-1)*.5)*94)
+			var y:=76 if n<top else 221
+			var button:=_slot(parent.artwork,Rect2(x-39,y,78,109),select,id,owned)
+			var shadow:=S.tex(button,Rect2(0,2,78,109),card_back())
+			shadow.self_modulate=Color("5a280885")
+			S.tex(button,Rect2(0,0,78,109),icon("print:"+id) if owned else card_back())
+			_stamp(button,id,84)
+			button.caption_height=21
+			if owned:
+				_label(parent.artwork,Rect2(x-47,y+111,94,20),title,11 if title.length()>12 else 12,S.INK)
 
 static func _card(parent: Control, pet: String, owned: bool) -> void:
-	var scene:=S.tex(parent,Rect2(173,32,300,420),icon("print:"+pet) if owned else card_back())
+	var shade:=S.tex(parent,Rect2(218,25,300,420),card_back())
+	shade.self_modulate=Color("31160c80")
+	var scene:=S.tex(parent,Rect2(218,20,300,420),icon("print:"+pet) if owned else card_back())
 	scene.name="TradingCard"
 	if not owned: return
 	var info: Dictionary=Pets.SPECIES[pet]
@@ -165,32 +193,45 @@ static func _card(parent: Control, pet: String, owned: bool) -> void:
 	_label(scene,Rect2(114,373,72,30),info.element,16,S.CREAM).name="ElementName"
 
 static func _case(parent: Control, pet: String, owned: bool, angles: Dictionary) -> void:
-	var case:=S.plate(parent,Rect2(158,44,330,393),"indigo")
-	case.name="DisplayCase"
-	var title: String=Pets.SPECIES[pet].name if owned else "Uncollected"
-	_label(case,Rect2(12,12,306,40),title,24,S.GOLD)
-	var figure:=_slot(case,Rect2(25,53,280,280),Callable(),pet,owned)
+	# Extend one lit velvet bay down to the lower rail for the full-size doll.
+	var cabinet:=NinePatchRect.new()
+	cabinet.name="DisplayCase"
+	cabinet.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	cabinet.texture=Frame.SHELF
+	cabinet.region_rect=Rect2(104,150,1378,318)
+	cabinet.patch_margin_top=28
+	cabinet.patch_margin_bottom=52
+	S.place(parent,cabinet,Rect2(48,69,640,312))
+	var figure:=_slot(parent,Rect2(212,69,312,312),Callable(),pet,owned)
 	_figurine(figure,pet,owned,angles,true)
 	if owned:
-		var element: String=Pets.SPECIES[pet].element
-		S.tex(case,Rect2(109,330,30,30),S.Paint.icon(SIGNS[element]))
-		_label(case,Rect2(138,330,87,30),element,18,S.CREAM)
-		_label(case,Rect2(19,358,292,23),"Drag to rotate",13,S.GOLD)
+		var info: Dictionary=Pets.SPECIES[pet]
+		_label(parent,Rect2(206,383,324,32),info.name,20,S.CREAM).name="DollTitle"
+		S.tex(parent,Rect2(483,387,24,24),S.Paint.icon(SIGNS[info.element]))
+		_label(parent,Rect2(508,385,66,28),info.element,15,S.GOLD)
+		figure.tooltip_text="Drag to rotate"
+	else:
+		_label(parent,Rect2(136,383,464,32),"Uncollected",17,S.CREAM)
 
-static func detail(parent: Panel, index: int, dolls: bool, owned: bool, back: Callable, angles: Dictionary) -> Control:
-	var dim:=S.button(parent,Rect2(4,26,638,465),"",back)
+static func detail(parent: Frame, index: int, dolls: bool, owned: bool, back: Callable, angles: Dictionary) -> void:
+	var pet: String=INDEX[index]
+	parent.back_button(back)
+	parent.inscription(false,number(pet)).name="DetailNumber"
+	# Leave the border and fittings interactive while inspecting a collectible.
+	var dim:=S.button(parent,Rect2(47,63,642,332),"",back)
 	dim.name="Inspect"
 	dim.accessibility_name="Back to collection"
 	for state in ["normal","hover","pressed"]:
-		dim.add_theme_stylebox_override(state,S.box(Color("160f1cdc"),Color.TRANSPARENT,5,0))
+		dim.add_theme_stylebox_override(state,StyleBoxEmpty.new())
 	var view:=Control.new()
-	S.place(dim,view,Rect2(0,-26,638,490))
+	S.place(dim,view,Rect2(-dim.position,parent.size))
 	view.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	view.position.x=-4
-	if dolls: _case(view,INDEX[index],owned,angles)
-	else: _card(view,INDEX[index],owned)
-	if owned:
-		S.button(view,Rect2(236,456,174,30),"Back to shelf" if dolls else "Back to album",back)
+	if dolls:
+		_case(view,pet,owned,angles)
 	else:
-		_label(view,Rect2(35,451,576,34),"Right-click this rare drop in your inventory to add it.",14,S.CREAM)
-	return dim
+		parent.artwork.self_modulate=Color("b5a589")
+		_card(view,pet,owned)
+		if not owned:
+			_label(view,Rect2(269,322,198,34),"Uncollected",17,S.CREAM)
+	if not owned:
+		dim.tooltip_text="Right-click the "+("doll" if dolls else "card")+" in your inventory to add it."

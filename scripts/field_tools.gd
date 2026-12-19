@@ -3,6 +3,8 @@ const Data = preload("res://scripts/profile.gd")
 const S = preload("res://scripts/skin.gd")
 const Art = preload("res://scripts/hud_art.gd")
 const Post = preload("res://scripts/post.gd")
+const ArtBook=preload("res://scripts/keepsakes.gd")
+const CollectionFrame=preload("res://scripts/collection_frame.gd")
 const Actor = preload("res://scripts/actor.gd")
 const TITLES = {
 	"mail":"Pigeon mail","write":"Write a letter","letter":"Read letter","album":"Cards & dolls",
@@ -51,21 +53,24 @@ func open(key: String) -> void:
 	close()
 	current = key
 	move_to_front()
-	var height: int = {"keys":454,"channel":207,"mask":238,"motions":285,"emotes":285,"settings":390,"mail":313,"write":298,"letter":283,"album":496,"friends":241}.get(key,210)
-	var width: int = {"channel":154,"mask":171,"friends":312,"album":646}.get(key,364)
-	var bounds := Vector2(width,height)
+	var height: int = {"keys":454,"channel":207,"mask":238,"motions":285,"emotes":285,"settings":390,"mail":313,"write":298,"letter":283,"friends":241}.get(key,210)
+	var width: int = {"channel":154,"mask":171,"friends":312}.get(key,364)
+	var bounds := CollectionFrame.SIZE if key=="album" else Vector2(width,height)
 	var at := (size-bounds)*.5
 	if key in ["channel","mask"]: at = Vector2(6,size.y-76-height)
 	var parent: Control = self if in_battle else hud.panels
-	if not in_battle and key not in ["motions","emotes","keys","settings"]:
+	if not in_battle and key not in ["motions","emotes","keys","settings","album"]:
 		if previous.is_finite(): at = previous
 		elif key not in ["channel","mask"]: at += Vector2(22,18)*(parent.get_child_count()%4)
 	at = at.clamp(Vector2.ZERO,size-bounds)
-	frame = S.plate(parent,Rect2(at.round(),bounds),"vellum" if key in ["settings","motions","emotes","friends","keys","album"] else "indigo")
+	if key=="album":
+		frame=CollectionFrame.new()
+		S.place(parent,frame,Rect2(at.round(),bounds))
+		frame.setup(album_dolls,close)
+	else:
+		frame = S.plate(parent,Rect2(at.round(),bounds),"vellum" if key in ["settings","motions","emotes","friends","keys"] else "indigo")
+		S.titlebar(frame,TITLES[key],close)
 	if not in_battle: frame.set_meta("close_tool",close)
-	var title: String=TITLES[key]
-	if key=="album": title="Doll cabinet" if album_dolls else "Card album"
-	S.titlebar(frame,title,close)
 	match key:
 		"mail": _mail()
 		"write": _write()
@@ -203,28 +208,23 @@ func _expression(key: String) -> void:
 
 var _shelf_angles := {}
 func _album() -> void:
-	const ArtBook=preload("res://scripts/keepsakes.gd")
 	var kind := "doll" if album_dolls else "card"
 	var found := profile.album(kind)
 	var ids := ArtBook.INDEX
 	album_page=clampi(album_page,0,ids.size()-1)
 	var first:=0 if album_page<ArtBook.GRASSLAND_START else ArtBook.GRASSLAND_START
-	ArtBook.overview(frame,album_dolls,found,_pick_collectible,first,_shelf_angles)
+	var collection:=frame as CollectionFrame
 	if album_enlarged:
-		ArtBook.detail(frame,album_page,album_dolls,ids[album_page] in found,_return_to_album,_shelf_angles)
+		ArtBook.detail(collection,album_page,album_dolls,ids[album_page] in found,_return_to_album,_shelf_angles)
 		frame.set_meta("close_tool",_return_to_album)
+	else:
+		ArtBook.overview(collection,album_dolls,found,_pick_collectible,first,_shelf_angles)
 	for direction in [-1,1]:
-		var x:=84 if album_enlarged else 30
-		var y:=230 if album_enlarged else 430
 		var target: int = album_page+direction
 		if not album_enlarged:
 			target = (0 if first else -1) if direction<0 else (ids.size() if first else ArtBook.GRASSLAND_START)
 		var go:=_pick_collectible.bind(target) if album_enlarged else _flip_collection.bind(target)
-		var b:=S.button(frame,Rect2(x if direction<0 else 598-x,y,48,36),"‹" if direction<0 else "›",go)
-		b.add_theme_font_size_override("font_size",22)
-		b.name="Previous" if direction<0 else "Next"
-		b.accessibility_name=b.name+" "+(kind if album_enlarged else "page")
-		b.disabled=target not in range(ids.size())
+		collection.arrow(direction,go,kind if album_enlarged else "page",target not in range(ids.size()))
 
 func _flip_collection(first: int) -> void:
 	album_page=first
