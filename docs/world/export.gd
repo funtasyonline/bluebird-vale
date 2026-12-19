@@ -10,6 +10,8 @@ const Enemies = preload("res://scripts/enemy_stats.gd")
 const FILE := "res://docs/world/index.html"
 const START := '<script id="atlas-data" type="application/json">'
 const END := "</script>"
+const LAYOUT := '<script id="atlas-layout" type="application/json">'
+const NATIVE := "res://assets/vale/world_atlas.tres"
 
 func _initialize() -> void:
 	var html := FileAccess.get_file_as_string(FILE)
@@ -17,6 +19,18 @@ func _initialize() -> void:
 	var end := html.find(END,data)
 	if data < 0 or end < 0:
 		push_error("Missing data block in " + FILE)
+		quit(1)
+		return
+	var layout_start := html.find(LAYOUT)
+	var layout_end := html.find(END,layout_start)
+	if layout_start < 0 or layout_end < 0:
+		push_error("Missing layout block in " + FILE)
+		quit(1)
+		return
+	layout_start += LAYOUT.length()
+	var layout: Variant = JSON.parse_string(html.substr(layout_start,layout_end-layout_start))
+	if not layout is Dictionary or not layout.has_all(["layout","notes","tips"]):
+		push_error("Invalid layout block in " + FILE)
 		quit(1)
 		return
 	var routes := {}
@@ -97,6 +111,15 @@ func _initialize() -> void:
 		return
 	result.store_string(html.left(data+START.length()) + serialized + html.substr(end))
 	result.close()
+	world.erase("fonts")
+	world.erase("licenses")
+	world.merge(layout)
+	var atlas := Resource.new()
+	atlas.set_meta("atlas",world)
+	if ResourceSaver.save(atlas,NATIVE) != OK:
+		push_error("Cannot write " + NATIVE)
+		quit(1)
+		return
 	print("World atlas • %d areas, %d signed destinations" % [routes.size(),closed.size()])
 	quit()
 
