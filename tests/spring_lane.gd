@@ -21,7 +21,9 @@ func click(at: Vector2) -> void:
 	scene._unhandled_input(e)
 
 func inspect_party() -> void:
-	check(scene.bodies.size()==4 and scene.soles.size()==11,"body and footprint kernels")
+	var contacts:=2
+	for i in range(1,scene.figures.size()): contacts+=scene.figures[i].local_pet.soles.size()
+	check(scene.bodies.size()==4 and scene.soles.size()==contacts and contacts<=26,"body and footprint kernels")
 	for i in scene.cast.size():
 		var actor := scene.cast[i]
 		var p := scene._position(i)

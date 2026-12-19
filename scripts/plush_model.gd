@@ -2,9 +2,9 @@ extends Node3D
 ## Desk-sized, sewn versions of the cast. Every part has depth, including
 ## the limbs, ears and tails that silhouette the toy when viewed from behind.
 const FELT = preload("res://assets/keepsakes/plush.gdshader")
-const INDEX := ["slime","fox","hare","wood_rat","metal_slug","water_spider","fire_beetle","earth_slime","light_bull","dark_sheep",
+const INDEX := ["wood_rat","metal_slug","water_spider","fire_beetle","earth_slime","light_bull","dark_sheep",
 	"metal_rat","earth_hedgehog","metal_spider","earth_butterfly","metal_wolf","earth_lion","fire_bull","earth_poli","fire_crab","mud_eagle"]
-const SPAN := [2.06,2.39,2.65,2.35,2.,2.08,2.36,2.,2.56,2.34,2.35,2.32,2.09,2.46,2.66,2.47,2.69,2.55,2.38,2.34]
+const SPAN := [2.35,2.,2.08,2.36,2.,2.56,2.34,2.35,2.32,2.09,2.46,2.66,2.47,2.69,2.55,2.38,2.34]
 const TURN := {"earth_hedgehog":-.654, "mud_eagle":-.59, "metal_slug":-.563, "dark_sheep":-.455, "fire_bull":-.44, "light_bull":-.44}
 const GOLD = "ecae32"
 const STEEL = "302739"
@@ -160,9 +160,7 @@ func build(id: String) -> void:
 	_prepare()
 	_base()
 	match id:
-		"slime": _slime()
 		"earth_slime": _mud()
-		"fox","hare": _cub(id=="hare")
 		"metal_wolf": _wolf()
 		"earth_lion": _lion()
 		"earth_hedgehog": _hedgehog()
@@ -176,16 +174,6 @@ func build(id: String) -> void:
 		"earth_butterfly": _butterfly()
 		"earth_poli": _poli()
 		"mud_eagle": _vulture()
-
-func _slime() -> void:
-	_puff("42dcce",0,.64,0,.72,.653,.655,"seam")
-	for s: float in SIDES:
-		_puff("7aeee0",s*.34,.157,.42,.181,.16,.211)
-	_eyes(.265,.724,.599,.142,"0b7586")
-	_smile(.53,.644)
-	_petal("42dcce",.072,1.288,-.013,.24,.273,.212,-.62)
-	_puff("f4fff7",-.21,1.109,.399,.118,.055,.061,"",.43)
-	_puff("d9ffed",-.329,1.039,.448,.042,.035,.041)
 
 func _mud() -> void:
 	_puff("9a4821",0,.161,0,.787,.165,.657,"clay")
@@ -201,36 +189,6 @@ func _mud() -> void:
 		_tip("38182b",Vector3(.213*s,.55,.56),Vector3(.297*s,.451,.543),.045)
 	_eyes(.194,.808,.549,.098,"954721",false)
 	_puff("7c3920",0,.474,.59,.137,.031,.029)
-
-func _cub(hare: bool) -> void:
-	var coat:="de9c62" if hare else "ef7327"
-	_puff(coat,0,.545,-.19,.512,.466,.516,"seam")
-	_puff(VANILLA,0,.481,.251,.25,.266,.218,"seam")
-	_paws(coat,VANILLA if hare else "532520")
-	if hare:
-		_puff("fffbe4",.15,.5,-.716,.242,.243,.226,"seam")
-	else:
-		_puff(coat,.383,.732,-.548,.317,.484,.28,"seam",-.46)
-		_petal("fff0c8",.562,1.043,-.568,.294,.373,.238,-.458)
-	_puff(coat,0,.998,.234,.605,.515,.49,"seam")
-	for s: float in SIDES:
-		_puff(VANILLA,s*.241,.835,.523,.284,.154,.145,"",s*.303)
-		if hare:
-			_puff(coat,s*.35,1.572,.105,.187,.544,.156,"",-s*.37)
-			_puff("fc91a0",s*.351,1.58,.178,.131,.438,.107,"",-s*.37)
-			_puff(coat,s*.381,.395,-.29,.238,.316,.313)
-		else:
-			_petal("4f281f",s*.417,1.454,.172,.257,.403,.183,-s*.376)
-			_petal("ef8a46",s*.416,1.429,.236,.212,.326,.137,-s*.376)
-			_petal("ffb391",s*.422,1.45,.297,.153,.254,.085,-s*.376)
-			_petal(VANILLA,s*.445,.852,.412,.191,.285,.17,-s*1.25)
-	_eyes(.235,1.039,.67,.124,"a95332")
-	_nose(.909,.71)
-	if hare:
-		for i in 4:
-			var a:=i*TAU/4.
-			_puff("77c322",.428+.094*sin(a),1.381+.09*cos(a),.531,.09,.105,.065,"",-a)
-		_puff(HONEY,.428,1.381,.597,.059,.057,.046,"brass")
 
 func _mouse(metal: bool) -> void:
 	var color:=GOLD if metal else "539c32"

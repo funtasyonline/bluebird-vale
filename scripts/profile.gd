@@ -1057,7 +1057,7 @@ func item_note(key: String, worn := false) -> String:
 		if gear.has("cart"): note += "  ·  Pull for +%d HP, +%d MP per hour" % [gear.cart.hp,gear.cart.mp]
 		return note
 	if id == "egg": return "Right-click to hatch · Cannot trade"
-	if id in CAPSULES: return "Wild pets Lv. 1–%d · Use in battle" % CAPSULES[id]
+	if id in CAPSULES: return "Last wild pet in battle · Lv. 1–%d" % CAPSULES[id]
 	var item := gear_item(id,job)
 	var modifiers: Dictionary = affixes.get("@"+id if worn else key,item)
 	var pools := ""
@@ -1877,16 +1877,65 @@ func load_profile(which: int) -> bool:
 		error_message = "Damaged or unsupported save. The original file has been kept."
 	return false
 
+# Save aliases only. Old captures used their own base stats, so keep those
+# ratios here to separate the earned points from the old starting values.
+const RETIRED_PETS := {"slime":"water_spider","fox":"fire_beetle","hare":"wood_rat"}
+const RETIRED_RATIOS := {
+	"slime":[1.1,1.0,1.4,1.3,1.2,1.3],
+	"fox":[1.8,1.7,1.7,1.3,1.5,1.2],
+	"hare":[1.3,1.4,1.3,1.0,1.1,1.3]
+}
+
+static func _current_collectible(id: String) -> String:
+	if id.count(":") != 1 or id.get_slice(":",0) not in ["card","doll"]: return id
+	var species := id.get_slice(":",1)
+	if species not in RETIRED_PETS: return id
+	return id.get_slice(":",0) + ":" + RETIRED_PETS[species]
+
+func _convert_bag_collectibles() -> bool:
+	# The original one-copy-per-cell layout has already been checked.
+	# Append to any existing copies without moving either set of cells.
+	for id in stacks.keys():
+		var target := _current_collectible(id)
+		if target == id: continue
+		var count: int = stacks[id]
+		var offset: int = stacks.get(target,0)
+		if offset + count > Work.MAX_ITEM_COUNT: return false
+		for i in count:
+			var key := _stack_key(id,i)
+			bag_slots[_stack_key(target,offset+i)] = bag_slots[key]
+			bag_slots.erase(key)
+		stacks[target] = offset + count
+		stacks.erase(id)
+	return true
+
+func _read_album(kind: String) -> bool:
+	var entries := album(kind)
+	for species in entries:
+		if species not in PETS and species not in RETIRED_PETS: return false
+		if kind == "card" and entries.count(species) != 1: return false
+	for species in RETIRED_PETS:
+		if species not in entries: continue
+		var target: String = RETIRED_PETS[species]
+		# The book can only show one copy. Return the second unlock
+		# to the bag as a tradable item if both were already filed.
+		if target in entries:
+			if add_stack(kind+":"+target) != 1: return false
+		else:
+			entries[entries.find(species)] = target
+		while species in entries: entries.erase(species)
+	return true
+
 func _read_inventory(cfg: ConfigFile, version: int) -> bool:
 	var saved_life = cfg.get_value("field","life",{})
 	if not saved_life is Dictionary or not saved_life.get("front",false) is bool or not saved_life.get("away",0) is int or not saved_life.get("walk_at",Vector2.ZERO) is Vector2: return false
 	if saved_life.has("sale"):
 		var sale=saved_life.sale
-		if not sale is Dictionary or not sale.get("tag") is String or not sale.get("id") is String or not collectible(sale.id) or not sale.get("until") is int or sale.get("buyer") not in range(3): return false
+		if not sale is Dictionary or not sale.get("tag") is String or not sale.get("id") is String or not sale.get("until") is int or sale.get("buyer") not in range(3): return false
+		sale.id = _current_collectible(sale.id)
+		if not collectible(sale.id): return false
 	if not saved_life.get("receipts",[]) is Array: return false
 	if not saved_life.get("cards",[]) is Array: return false
-	for species in saved_life.get("cards",[]):
-		if species not in PETS or saved_life.cards.count(species)!=1: return false
 	if not saved_life.get("uses",{}) is Dictionary: return false
 	for tool in saved_life.get("uses",{}):
 		if not tool is String or not Work.is_work_tool(tool) or not saved_life.uses[tool] is int or not saved_life.uses[tool] in range(1,Work.DURABILITY+1): return false
@@ -1903,7 +1952,7 @@ func _read_inventory(cfg: ConfigFile, version: int) -> bool:
 	if not old:
 		CustomItems.recover(cfg.get_value("traveler","custom_items",{}))
 		for id in goods.keys():
-			if not id is String or not _non_recipe_stock(id): continue
+			if not id is String or not _non_recipe_stock(_current_collectible(id)): continue
 			if not goods[id] is int or goods[id] < 1 or goods[id] > Work.MAX_ITEM_COUNT: return false
 			goods.erase(id)
 	if not Work.valid_save(goods,progress): return false
@@ -1953,7 +2002,7 @@ func _read_inventory(cfg: ConfigFile, version: int) -> bool:
 		if old and (id != key or not Work.find_item(id).is_empty()): return false
 		if id in totals:
 			linked += 1
-		elif id != key or is_stock(id):
+		elif id != key or is_stock(_current_collectible(id)):
 			return false
 	var next := 0
 	for id in totals:
@@ -1969,7 +2018,7 @@ func _read_inventory(cfg: ConfigFile, version: int) -> bool:
 			if next == bag_size: bag_size += BAG_PAGE_SIZE
 			bag_slots[key] = next
 			next += 1
-	if linked!=0: return false
+	if linked!=0 or not _convert_bag_collectibles(): return false
 	if stacks.has("Apple"):
 		var apples: int=stacks.Apple
 		if apples+herbs>Work.MAX_ITEM_COUNT: return false
@@ -2151,8 +2200,9 @@ func _read_traveler(cfg: ConfigFile) -> bool:
 		if goodwill.luck < 10 or goodwill.luck > 560 or goodwill.until <= 0: return false
 		if goodwill.until <= int(Time.get_unix_time_from_system()): goodwill.clear()
 	cart_pet = data.call("cart_pet","") if version >= 14 else ""
-	if not _read_pets(cfg,version): return false
-	if not _load_hud(cfg,version): return false
+	var legacy_ids := {}
+	if not _read_pets(cfg,version,legacy_ids): return false
+	if not _load_hud(cfg,version,legacy_ids): return false
 	if version < 14 and pet_roles.has("soul"):
 		pet_progress[pet_roles.soul].soul_until = minutes + PetStats.SOUL_SECONDS
 	if cart_pet != "" and (cart_pet != pet or pet_cart(cart_pet).is_empty() or 1111 not in pet_progress[cart_pet].skills): return false
@@ -2194,6 +2244,9 @@ func _read_traveler(cfg: ConfigFile) -> bool:
 			return false
 		claimed.append(id)
 	egg_roll = _roll() if unversioned and egg else data.call("egg_roll","")
+	if not hatched_species.is_empty() and hatched_species != egg_roll: return false
+	hatched_species = RETIRED_PETS.get(hatched_species,hatched_species)
+	egg_roll = RETIRED_PETS.get(egg_roll,egg_roll)
 	if not _read_pending_gear(cfg,version) or not _valid_quest(): return false
 	if version < 3 and not hatched_species.is_empty():
 		dolls.append(hatched_species)
@@ -2208,7 +2261,25 @@ func _read_traveler(cfg: ConfigFile) -> bool:
 		spot = START
 	return true
 
-func _read_pets(cfg: ConfigFile, version: int) -> bool:
+static func _convert_pet(record: Dictionary) -> bool:
+	var old: String = record.species
+	record.species = RETIRED_PETS[old]
+	if not PetActions.valid(record,true): return false
+	if not PetActions.valid(record): record.inherited_lessons = true
+	# Hatchlings share their starting values. Captures keep the original
+	# rolled gains, HP and growth profile on top of the new species' base.
+	if record.get("origin") == "Hatched": return true
+	if not record.get("start_level") is int or record.start_level not in range(1,PetStats.MAX_LEVEL+1): return false
+	if not record.get("attributes") is Array or record.attributes.size() != 6: return false
+	var base := PetStats.Growth.starting_stats(record.species,record.start_level,false)
+	for i in base.size():
+		if not record.attributes[i] is int: return false
+		var previous := int(2 + RETIRED_RATIOS[old][i] * record.start_level)
+		if record.attributes[i] < previous: return false
+		record.attributes[i] += base[i] - previous
+	return true
+
+func _read_pets(cfg: ConfigFile, version: int, legacy_ids: Dictionary) -> bool:
 	var ids = cfg.get_value("traveler","roster")
 	var active = cfg.get_value("traveler","pet","")
 	var records = cfg.get_value("traveler","pet_progress",{})
@@ -2218,6 +2289,7 @@ func _read_pets(cfg: ConfigFile, version: int) -> bool:
 	roster.clear()
 	pet_progress = {}
 	pet_roles = {}
+	var found_hatch := hatched_species.is_empty()
 	if version < 9:
 		pet_key = ("%s/%d/%s" % [local_profile.strip_edges().to_lower(),slot,hero_name]).sha256_text().left(32)
 	else:
@@ -2229,38 +2301,48 @@ func _read_pets(cfg: ConfigFile, version: int) -> bool:
 			if id in pet_progress or not id.begins_with("pet_") or id.length() != 28 or not id.substr(4).is_valid_hex_number(): return false
 			var record = records.get(id)
 			if not record is Dictionary: return false
+			if record.get("species") == hatched_species: found_hatch = true
 			if version < 14 and not record.has("start_level"):
+				if record.get("species") in RETIRED_PETS: record.species = RETIRED_PETS[record.species]
 				if record.get("species") not in PETS: return false
 				for key in ["owner","origin","location"]:
 					if not record.get(key) is String: return false
 				var fresh := PetStats.individual(record.species,record.origin,record.location,record.owner,id,PetStats.starter(record.origin == "Hatched"))
 				record = PetStats.import_legacy(fresh,record)
+			elif record.get("species") in RETIRED_PETS and not _convert_pet(record):
+				return false
 			if not PetStats.valid(record) or not PetActions.valid(record): return false
 			roster.append(id)
 			pet_progress[id] = record
 		else:
-			if id not in PETS: return false
-			if not first_pet(id).is_empty():
+			# Before v9 species names were IDs. Resolve each original key
+			# separately even when two names now share a single species.
+			var species: String = RETIRED_PETS.get(id,id)
+			if species not in PETS: return false
+			if legacy_ids.has(id):
 				if version >= 4: return false
 				continue
 			var hatched: bool = id == hatched_species
+			if hatched: found_hatch = true
 			var progress = records.get(id) if version >= 4 else PetStats.starter(hatched)
 			if not PetStats.valid_progress(progress): return false
 			for key in progress:
 				if key not in ["level","xp","bond","nickname","attributes"]: return false
-			var migrated := _add_pet(id,"Hatched" if hatched else "Captured","Unknown",PetStats.starter(hatched))
+			var migrated := _add_pet(species,"Hatched" if hatched else "Captured","Unknown",PetStats.starter(hatched))
+			legacy_ids[id] = migrated
 			pet_progress[migrated] = PetStats.import_legacy(pet_progress[migrated],progress)
 			if not PetStats.valid(pet_progress[migrated]): return false
+	if not found_hatch: return false
 	if version < 9:
-		if version >= 4 and active != "" and first_pet(active).is_empty(): return false
-		active = first_pet(active)
+		if version >= 4 and active != "" and active not in legacy_ids: return false
+		active = legacy_ids.get(active,"")
 		if version < 4 and active == "" and not roster.is_empty(): active = roster[0]
 	if active != "" and active not in pet_progress: return false
 	pet = active
 	for role in roles:
 		var id = roles[role]
 		if role not in PET_ROLES or role in ["combat","rest"] or not id is String: return false
-		if version < 9: id = first_pet(id)
+		if version < 9: id = legacy_ids.get(id,"")
 		if id not in pet_progress or pet_role(id) != "rest": return false
 		if pet_progress[id].bond < PET_ROLES[role]: return false
 		pet_roles[role] = id
@@ -2319,7 +2401,7 @@ func _read_random_growth(cfg: ConfigFile, version: int) -> bool:
 	random_growth = gains
 	return true
 
-func _load_hud(cfg: ConfigFile,version: int) -> bool:
+func _load_hud(cfg: ConfigFile,version: int,legacy_ids: Dictionary) -> bool:
 	var current := version >= 3
 	var defaults = get_script().new()
 	for key in V3_FIELDS:
@@ -2350,8 +2432,8 @@ func _load_hud(cfg: ConfigFile,version: int) -> bool:
 			if bar == 0 and id in ["herb","eat"]:
 				bindings[bar][i] = ""
 				continue
-			if version < 9 and bar == 1 and id in PETS:
-				id = first_pet(id)
+			if version < 9 and bar == 1 and (id in PETS or id in RETIRED_PETS):
+				id = legacy_ids.get(id,"")
 				bindings[bar][i] = id
 			if bar==1 and id.begins_with("pet:") and not can_bind(bar,id):
 				bindings[bar][i] = ""
@@ -2365,8 +2447,7 @@ func _load_hud(cfg: ConfigFile,version: int) -> bool:
 				return false
 	for i in friends:
 		if i not in range(3): return false
-	for species in dolls:
-		if species not in PETS: return false
+	if not _read_album("card") or not _read_album("doll"): return false
 	for letter in inbox:
 		if not letter is Dictionary or not letter.get("sender") is String or not letter.get("text") is String: return false
 		if not letter.get("kind") is String or not letter.get("unread") is bool: return false

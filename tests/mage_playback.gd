@@ -89,7 +89,7 @@ func _cast(id: String, row: Array[int]) -> void:
 	c.rng.seed = 42
 	arena.select_action("cast:"+id)
 	arena.commit_target(row[0])
-	check(arena.companion==p.pet and p.pet_species(p.pet)=="slime" and casts==0 and p.mp==displayed_mp,"Wait for the companion before casting")
+	check(arena.companion==p.pet and p.pet_species(p.pet)=="water_spider" and casts==0 and p.mp==displayed_mp,"Wait for the companion before casting")
 	arena.select_action("guard")
 	check(arena.busy and casts==1 and releases==0 and impacts.is_empty(),"Start one delayed animation")
 	check(arena.prompt.text.contains(skill.name),"Name the active spell while it plays")
@@ -136,7 +136,7 @@ func run() -> void:
 	p.claimed.assign(Data.CHESTS)
 	p.area = "village"
 	p.spot = Areas.HOME.village
-	p.recruit("slime")
+	p.recruit("water_spider")
 	p.rest()
 	game = preload("res://scenes/Main.tscn").instantiate()
 	root.add_child(game)
@@ -144,7 +144,7 @@ func run() -> void:
 	game.enter_world(p)
 	await process_frame
 	game.encounter_size = 6
-	await game.start_battle("fox")
+	await game.start_battle("fire_beetle")
 	arena = game.arena
 	arena.use_clock(func(): return 0.)
 	# Keep the secondary targets alive for Inferno across wild pack rolls.

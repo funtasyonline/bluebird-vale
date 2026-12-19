@@ -28,14 +28,14 @@ func _member() -> Data:
 	p.random_growth.fill(0)
 	p.bonus[2] = 100 - p.stats()[2]
 	p.base_hp = 20000 # Enough HP to measure uncapped heals.
-	p.hatched_species = "slime"
-	p.recruit("slime")
+	p.hatched_species = "water_spider"
+	p.recruit("water_spider")
 	p.rest()
 	p.hp = 1
 	return p
 
 func _fight() -> Combat:
-	var c := Combat.new(_member(),"fox",2,[_member(),_member()])
+	var c := Combat.new(_member(),"fire_beetle",2,[_member(),_member()])
 	c.party[1].hp = 0
 	for e in c.enemies:
 		e.attributes = [2,3,4,5,6,7]
@@ -75,17 +75,17 @@ func _healing() -> void:
 	c.party[1].hp = 0
 	_cast(c,"holy_star")
 	_check(c.events.size() == 2 and c.party[0].hp >= 3900 and c.party[1].hp >= 3900 and p.hp == 4591,"Holy Star revives only fallen allies")
-	var slime := p.pet
-	p.pet_progress[slime].bond = 100
-	_check(p.set_pet_role(slime,"magic",false),"Assign magic pet")
-	var pet_int: int = p.pet_stats(slime).attributes[2]
-	var b := F.pet_multiplier(pet_int,F.Pets.SPECIES.slime.element == "Light")
+	var water_spider := p.pet
+	p.pet_progress[water_spider].bond = 100
+	_check(p.set_pet_role(water_spider,"magic",false),"Assign magic pet")
+	var pet_int: int = p.pet_stats(water_spider).attributes[2]
+	var b := F.pet_multiplier(pet_int,F.Pets.SPECIES.water_spider.element == "Light")
 	_check(Effects.healing(p,"recovery") == int(335 * b),"Recovery boosts the full combat base")
 	_check(Effects.healing(p,"recovery",true) == int(305 + 30 * b),"Recovery boosts just the field skill term")
 
 func _support() -> void:
 	for id in ["hide","invisibility"]:
-		var solo := Combat.new(_member(),"fox")
+		var solo := Combat.new(_member(),"fire_beetle")
 		solo.profile.pet = ""
 		_cast(solo,id)
 		_check(solo.outcome == "Escaped" and solo.battle_mana(Skills.get_skill(id)) == 0,id + " escapes without spending MP when alone")

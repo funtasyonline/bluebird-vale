@@ -56,9 +56,9 @@ func _traveler(path: Array) -> Data:
 	p.level = 100
 	p.quest = "complete"
 	p.claimed.assign(Data.CHESTS)
-	p.hatched_species = "slime"
-	p.egg_roll = "slime"
-	p.recruit("slime")
+	p.hatched_species = "water_spider"
+	p.egg_roll = "water_spider"
+	p.recruit("water_spider")
 	p.sealed_count = 10
 	p.gion_coins = 10000
 	p.area = "gion"
@@ -72,7 +72,7 @@ func _traveler(path: Array) -> Data:
 	return p
 
 func _check_access(p: Data) -> void:
-	var fight := Combat.new(p,"fox",2)
+	var fight := Combat.new(p,"fire_beetle",2)
 	var commands := fight.available_skills("spell") + fight.available_skills("skill")
 	var before := [p.hp,p.mp,p.gion_coins]
 	for row in Skills.all().values():
@@ -101,12 +101,12 @@ func _battle(p: Data, row: Dictionary) -> void:
 	var ally := _traveler(["Soldier","",false])
 	var fallen := _traveler(["Soldier","",false])
 	fallen.hp = 0
-	var fight := Combat.new(p,"fox",6,[ally,fallen])
+	var fight := Combat.new(p,"fire_beetle",6,[ally,fallen])
 	fight.rng.seed = 12
 	for foe in fight.enemies:
 		foe.hp = 1_000_000
 		foe.maximum = foe.hp
-		foe.species = "fox"
+		foe.species = "fire_beetle"
 	var before := [p.hp,p.mp,p.gion_coins]
 	_check(p.equipment_error(row.id).is_empty(), "Valid gear for " + row.id)
 	if row.use not in ["both","battle"]:

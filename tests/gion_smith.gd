@@ -19,7 +19,7 @@ func run() -> void:
 	p.hero_name = "Rowan"
 	p.job = "Diviner"
 	p.look = 2
-	p.starter_pool = ["fox"]
+	p.starter_pool = ["fire_beetle"]
 	check(p.accept_quest(1,1),"Choose the robe, INT ring and wand")
 	p.area = "dungeon"
 	for chest in Data.CHESTS: check(p.claim(chest),"Open " + chest)

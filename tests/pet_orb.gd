@@ -87,7 +87,7 @@ func _party() -> void:
 		var p: Data = team[i]
 		p.hero_name = ["Renn","Sora","Win"][i]
 		p.race = Data.RACES[i]
-		p.set_pet_role(p.first_pet(["water_spider","light_bull","fox"][i]),"combat",false)
+		p.set_pet_role(p.first_pet(["water_spider","light_bull","fire_beetle"][i]),"combat",false)
 	var fight := Combat.new(team[0],"metal_slug",8,team.slice(1))
 	stage.build(fight)
 	stage.choose("hero")
@@ -126,7 +126,7 @@ func _live() -> void:
 	check(p.set_pet_role(sheep,"magic"),"Restore Dark Sheep")
 	game.world.refresh()
 	game.encounter_size = 2
-	await game.start_battle("fox")
+	await game.start_battle("fire_beetle")
 	var a = game.arena
 	if not check(a != null,"Start test encounter"): return
 	var actor: Actor = a.actors.hero

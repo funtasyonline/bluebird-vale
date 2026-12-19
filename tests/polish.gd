@@ -140,10 +140,10 @@ func _check_collections(p: Data) -> void:
 		await _settle()
 		await shot("doll-shelf" if dolls else "card-album")
 		for id in Book.INDEX:
-			if Book.INDEX.find(id)==Book.PER_PAGE:
+			if Book.INDEX.find(id)==Book.GRASSLAND_START:
 				await click_control(tools.frame.get_node("Next"))
 				await _settle()
-				check(not tools.album_enlarged and tools.album_page==Book.PER_PAGE,"Turn to grassland collection")
+				check(not tools.album_enlarged and tools.album_page==Book.GRASSLAND_START,"Turn to grassland collection")
 				await shot("grassland-dolls" if dolls else "grassland-cards")
 			var slot: Button=tools.frame.find_child("Slot_"+id,true,false)
 			if not check(slot!=null,"Miniature for "+id): continue

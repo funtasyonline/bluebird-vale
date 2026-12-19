@@ -128,7 +128,6 @@ func run() -> void:
 	w.show_tags(false)
 	for key in ["wool","gion_09","center","gion_03","gion_11","gion_14","gion_08"]:
 		var spot: Vector2 = w.area.points[key].landing
-		if key=="wool": spot=Vector2(122,133)*Areas.Gion.UNIT
 		w.relocate(spot)
 		await _settle()
 		await shot(key)

@@ -5,11 +5,6 @@ const LocalPets = preload("res://scripts/gion_pet.gd")
 var local_pet: LocalPets
 const ROWAN = preload("res://assets/cast/rowan.glb")
 const BOOT_SOLE := Vector3(0, -0.14, 0.08)
-const PETS = {
-	"fox": preload("res://assets/cast/fox.glb"),
-	"hare": preload("res://assets/cast/hare.glb"),
-	"slime": preload("res://assets/cast/slime.glb"),
-}
 const Models = preload("res://scripts/traveler_models.gd")
 var model_id := ""
 const Gear = preload("res://scripts/traveler_gear.gd")
@@ -33,8 +28,6 @@ var body: Node3D
 var chest: Node3D
 var head: Node3D
 var eyes: Node3D
-var tail: Node3D
-var ears: Array[Node3D] = []
 var legs: Array[Node3D] = []
 var knees: Array[Node3D] = []
 var feet: Array[Node3D] = []
@@ -64,9 +57,6 @@ func build(id: String, coat: Color, hair: Color, skin: Color, look: int, feminin
 		body=local_pet.body
 		head=local_pet.head
 		eyes=local_pet.eyes
-		return
-	if kind in PETS:
-		_pet()
 		return
 	armed = equipment.has("weapon") or role == "head"
 	if role.is_empty() and kind in ["human", "elf", "dwarf"]:
@@ -474,19 +464,6 @@ func _traveler(coat: Color, hair: Color, skin: Color, look: int, feminine: bool,
 		for panel:MeshInstance3D in skirt.get_children():
 			_hem_materials.append(panel.get_surface_override_material(0))
 
-func _pet() -> void:
-	body = _model(PETS[kind])
-	if kind == "slime":
-		eyes = body.get_node("Eyes")
-		return
-	chest = body.get_node("Chest")
-	head = chest.get_node("Head")
-	eyes = head.get_node("Eyes")
-	tail = chest.get_node("Tail")
-	ears.assign([head.get_node("EarL"), head.get_node("EarR")])
-	for i in 4:
-		legs.append(body.get_node("Leg%d" % i))
-
 func pose(stride: float, walking: bool, time: float, hit: float, walk_progress := float(walking), run := 0.) -> void:
 	var travel:=smoothstep(0.,1.,walk_progress)
 	if local_pet:
@@ -502,47 +479,7 @@ func pose(stride: float, walking: bool, time: float, hit: float, walk_progress :
 		return
 	var eyelid:=fposmod(time+.55,4.17)
 	eyes.scale.y=1.-.894*smoothstep(0.,.069,eyelid)*(1.-smoothstep(.114,.225,eyelid))
-	if kind == "slime":
-		var bounce := lerpf(pow(maxf(0, sin(time * 2.18)), 4.0) * 0.32,maxf(0.,sin(stride)),travel)
-		var squash := lerpf(sin(time * 3.3) * 0.31,maxf(0.,-sin(stride)),travel)
-		var stretch := 0.103 * bounce - 0.148 * squash - 0.23 * absf(hit)
-		body.scale = Vector3(1 - stretch * 0.6, 1 + stretch, 1 - stretch * 0.6)
-		body.position.y = bounce * (.24+.18*run*travel)
-		body.rotation.x = .15*run*travel*sin(stride-.6)
-		body.position.z = hit * 0.193
-	elif kind in ["fox", "hare"]:
-		_pet_pose(stride, travel, time, hit, run*travel)
-	else:
-		_villager_pose(stride, walking, time, hit)
-
-func _pet_pose(stride: float, travel: float, time: float, hit: float, run: float) -> void:
-	var fox := kind == "fox"
-	var wave := sin(stride)*travel
-	var hop := maxf(0.0,wave)+(1.-travel)*.47*pow(maxf(0.,sin(time*2.02)),8.)
-	body.position.y = absf(wave) * 0.091 if fox else hop * 0.274 + maxf(0.0, -wave) * 0.104
-	body.position.y += run*hop*(.149 if fox else .13)
-	chest.position.y = 0.523 + sin(time * 3.16) * 0.019
-	body.position.z = hit * 0.155
-	chest.rotation.x = (wave * 0.132 if not fox else 0.0) + hit * 0.32 + run*.18*cos(stride)
-	head.rotation.y = (0.21 * sin(time * 1.84) - .075)*(1.-travel)
-	head.rotation.x = (-.11 if fox else -.065) + .088 * sin(time * 2.915) + hit * .33
-	tail.rotation.x = -0.91 + 0.147 * sin(time * 4.27) + run*(.38+.22*sin(stride-.48))
-	tail.rotation.z = sin(time * 4.01) * (0.557-.32*run) + 0.19 + .18*wave
-	for i in range(2):
-		var side := i * 2 - 1
-		ears[i].rotation.z = -side * ((0.271 if fox else 0.215) + 0.18 * pow(maxf(0, sin(time * 3.13 + i)), 6))
-		ears[i].rotation.x = (-0.23 if fox else -0.465) - 0.36 * hop + 0.105 * sin(time * 2.17 + i) - run*(.32+.24*sin(stride-.46))
-	for i in legs.size():
-		var direction := (1 if i in [0, 3] else -1) if fox else (-1 if i < 2 else 1)
-		# Change from a diagonal trot to a bound with staggered landing.
-		var phase := stride + (0. if i<2 else PI) + .27*(i%2)
-		var extension := lerpf(direction*wave*.53,sin(phase)*.84*travel,run)
-		var lift := travel*lerpf(maxf(0.,direction*cos(stride))*.118,maxf(0.,cos(phase))*.196,run)
-		legs[i].rotation.x = -extension
-		legs[i].position.y = .483
-		if travel>0.:
-			var foot := body.transform*(legs[i].transform*Vector3(0,-.483,.08))
-			legs[i].position.y += lift + run*hop*.09 - foot.y*travel
+	_villager_pose(stride, walking, time, hit)
 
 func _place_foot(i: int, offset: Vector3, pitch: float, yaw: float) -> void:
 	var thigh := -knees[i].position.y

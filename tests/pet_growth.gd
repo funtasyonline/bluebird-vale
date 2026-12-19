@@ -7,7 +7,10 @@ const LEVELS := [1,10,25,50,75,99,200]
 const METRICS := ["STR","DEX","INT","CHA","LUK","CON","HP"]
 const TYPES := {
 	"wood_rat":"INT","metal_slug":"CON","water_spider":"CON","fire_beetle":"DEX",
-	"earth_slime":"LUK","light_bull":"CON","dark_sheep":"INT","slime":"LUK","fox":"INT","hare":"DEX"
+	"earth_slime":"LUK","light_bull":"CON","dark_sheep":"INT",
+	"metal_rat":"INT","earth_hedgehog":"LUK","metal_spider":"CON","earth_butterfly":"DEX",
+	"metal_wolf":"INT","earth_lion":"STR","fire_bull":"CON","earth_poli":"CON",
+	"fire_crab":"CON","mud_eagle":"LUK"
 }
 
 var rows := PackedStringArray(["species,level,samples,stat,mean,min,max,population_sd"])

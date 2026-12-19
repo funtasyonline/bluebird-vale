@@ -83,13 +83,13 @@ func _shortcuts(p: Data) -> void:
 	await tap(KEY_2)
 	check(p.prayer_ticks == 6 and p.hp == hp-p.prayer_cost(),"Reloaded skill shortcut activates Prayer")
 	game.encounter_size = 2
-	await game.start_battle("fox")
+	await game.start_battle("fire_beetle")
 	check(game.arena==null and not game.world.approach("hall"),"Prayer blocks travel and encounters")
 	game._process(31.)
 	await process_frame
 	check(p.prayer_ticks==0 and p.mp>25,"Finish the entire prayer before moving")
 	p.mp=25
-	await game.start_battle("fox")
+	await game.start_battle("fire_beetle")
 	var arena = game.arena
 	if not check(arena != null,"Enter battle with the saved shortcuts"): return
 	arena.pace = .08

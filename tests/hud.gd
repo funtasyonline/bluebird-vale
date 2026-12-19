@@ -164,9 +164,9 @@ func run() -> void:
 	check(Post.new(other).send("Rowan","Join us","Party")=="" and p.load_profile(0) and p.inbox.size()==1,"Deliver allowed invite")
 	check(p.accept_quest(),"Begin companion quest")
 	p.area = "dungeon"
-	p.starter_pool = ["slime"]
+	p.starter_pool = ["water_spider"]
 	for chest in Data.CHESTS: check(p.claim(chest),"Collect "+chest)
-	check(p.hatch() and p.dolls.is_empty() and "slime" in p.owned_species(),"Hatching does not bypass the collectible drops")
+	check(p.hatch() and p.dolls.is_empty() and "water_spider" in p.owned_species(),"Hatching does not bypass the collectible drops")
 	p.area = "town"
 	check(p.report(),"Unlock village")
 	p.area = "village"
@@ -178,7 +178,7 @@ func run() -> void:
 	await shot("album")
 	game.hud.tools.close()
 	game.encounter_size=1
-	await game.start_battle("fox")
+	await game.start_battle("fire_beetle")
 	await process_frame
 	await tap(KEY_1)
 	check(game.arena.pending=="skill","Class shortcut targets in battle")

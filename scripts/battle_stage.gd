@@ -352,7 +352,6 @@ func celebrate() -> void:
 		var actor: Actor = actors[key]
 		if key.begins_with("foe") or key in falls or not pads[key].visible or not actor.visible:
 			continue
-		actor.facing = 0
 		pads[key].hide()
 		if bars.has(key): bars[key].hide()
 		if key=="hero" or key.begins_with("ally"):
@@ -537,12 +536,27 @@ func play_event(event: Dictionary, pace: float) -> void:
 	var target: Actor = actors[event.target]
 	var start := unit.position
 	var facing := unit.facing
-	var ranged: bool = event.effect in ["heal","guard","seal","fire","magic","miss"]
+	if event.has("capsule"):
+		unit.step_direction(target.position-start)
+		unit.strike()
+		var fx:=preload("res://scripts/capsule_fx.gd").new()
+		add_child(fx)
+		fx.setup(units,start+Vector2.UP*unit._height*.54,target.position+Vector2.UP*target._height*.52,target._height,event.capsule,event.effect=="seal")
+		var duration:=1.9*pace
+		var spin:=create_tween()
+		spin.tween_property(fx,"progress",fx.IMPACT,duration*fx.IMPACT)
+		spin.tween_callback(_show_impact.bind(event,pace,true))
+		spin.tween_property(fx,"progress",1.,duration*(1.-fx.IMPACT))
+		await spin.finished
+		fx.queue_free()
+		unit.facing=facing
+		return
+	var ranged: bool = event.effect in ["heal","guard","fire","magic","miss"]
 	if unit!=target:
 		unit.step_direction(target.position-start)
 		if ranged:
 			unit.strike()
-			var style := "stone" if event.effect=="seal" else "fire" if event.effect=="fire" else "magic"
+			var style := "fire" if event.effect=="fire" else "magic"
 			var center := target.position+Vector2.UP*target._height*(.14 if target.down>0. else .5)
 			await projectile(start+Vector2.UP*unit._height*.54,center,style,pace,event.get("element",""))
 		else:
@@ -578,7 +592,6 @@ func _show_impact(event: Dictionary, pace: float, cast_fx := false, word_offset 
 	elif event.actor!=event.target:
 		if event.effect=="seal":
 			sound.cue("seal")
-			burst(target.position,"swirl",pace)
 		else:
 			if not cast_fx:
 				sound.cue("fire" if event.effect in ["fire","magic"] else "hit")

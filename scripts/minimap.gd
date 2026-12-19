@@ -240,7 +240,7 @@ func _work_pin(key: String, at: Vector2) -> void:
 		draw_circle(at,3.8,Color("#143239"),true,-1,true)
 		draw_circle(at,2.7,Color("#95ffae"),true,-1,true)
 		return
-	WorkSite.badge(self,at,"farming" if key in ["wool","rice"] else key,.27)
+	WorkSite.badge(self,at,key,.27)
 
 func _work_at(pos: Vector2) -> String:
 	if not is_instance_valid(world) or scale_factor<=0 or world.area.id != "gion": return ""

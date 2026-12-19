@@ -68,7 +68,7 @@ func _owner() -> Data:
 func _recovery() -> void:
 	var p := _owner()
 	p.recruit("wood_rat","Captured",16)
-	p.recruit("hare","Captured",12)
+	p.recruit("wood_rat","Captured",12)
 	var a := p.pet
 	var b := p.roster[1]
 	p.pet_progress[b].bond = 28
@@ -104,7 +104,7 @@ func _recovery() -> void:
 	check(p.heal_pet(a) and not p.heal_pet(a) and p.mp == 0,"A last four HP cost no MP")
 	var hungry := _owner()
 	hungry.level = 1
-	hungry.recruit("fox","Captured",200)
+	hungry.recruit("fire_beetle","Captured",200)
 	hungry.mp = 0
 	hungry.advance_time(60)
 	check(hungry.pet == "" and hungry.mp == int(hungry.stats()[2] * 0.8),"Insufficient upkeep sends an active pet to rest")
@@ -114,14 +114,14 @@ func _recovery() -> void:
 	hungry.advance_time(60,rng)
 	check(hungry.pet_stats(hungry.roster[0]).bond == 29,"Unfed resting pet loses a point on the 20 percent roll")
 	var party := _owner()
-	party.recruit("fox","Captured",30)
-	party.recruit("hare","Captured",12)
-	party.recruit("hare","Captured",12)
+	party.recruit("fire_beetle","Captured",30)
+	party.recruit("wood_rat","Captured",12)
+	party.recruit("wood_rat","Captured",12)
 	check(party.pet_upkeep().reserve_mp == 1,"Combine levels before rounding the resting charge")
-	for i in 4: party.recruit("hare","Captured",30)
+	for i in 4: party.recruit("wood_rat","Captured",30)
 	var plan := party.pet_upkeep()
 	check(plan.active_mp == 3 and plan.reserve_mp == 6,"Six resting pets reach the shared cap at 144 levels")
-	party.recruit("hare","Captured",200)
+	party.recruit("wood_rat","Captured",200)
 	party.mp = 15
 	party.advance_time(60)
 	check(party.mp == 15 + plan.mp_recovery - 9,"Additional reserves cost nothing above the cap")
@@ -190,9 +190,9 @@ func _field() -> void:
 	check(p.set_pet_accessory(id,"Volks Carpet") and p.cart_pet == "" and p.bag_count("Earth A") == 1
 		and p.bag_count("Volks Carpet") == 1 and p.bag_slots["Earth A"]==spare and p.gion_coins == 0,"Use an owned accessory and stop pulling")
 	p.recruit("earth_slime","Captured",30)
-	var slime := p.roster[1]
+	var water_spider := p.roster[1]
 	var luck: int = p.stats()[4]
 	var mana := p.mp
-	check(Data.PetActions.teach(p,slime,1071,"Fordo")=="" and p.use_pet_skill(slime,1071) and p.load_profile(0)
+	check(Data.PetActions.teach(p,water_spider,1071,"Fordo")=="" and p.use_pet_skill(water_spider,1071) and p.load_profile(0)
 		and p.mp == mana - 10 and p.stats()[4] == luck + 25,"Goodwill spends owner MP and persists +10 plus a third of pet INT")
 	check(not p.goodwill.is_empty() and p.expire_buffs(p.goodwill.until) and p.stats()[4] == luck,"Goodwill expires at its recorded end")

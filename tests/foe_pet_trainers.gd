@@ -84,7 +84,7 @@ func _permissions() -> void:
 			if not pet.skills.is_empty():
 				check(Trainers.next_skill(pet,npc)==0,"No further upgrade for %s with %s" % [model,npc])
 				check(Actions.erase(p,"selected",pet.skills[0],npc)=="" and pet.skills.is_empty(),"Erase the chain from %s with %s" % [model,npc])
-	check(tested==20 and pairs==250,"All twenty species and 250 template permissions")
+	check(tested==17 and pairs==208,"All seventeen species and 208 template permissions")
 
 func _confirmation() -> void:
 	var pet := {"species":"light_bull","level":75,"skills":[1021,1111]}

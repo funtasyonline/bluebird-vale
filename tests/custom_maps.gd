@@ -88,7 +88,7 @@ func run() -> void:
 	p.quest = "complete"
 	p.claimed.assign(Data.CHESTS)
 	p.equipment = p.starter_equipment()
-	p.hatched_species = "slime"
+	p.hatched_species = "water_spider"
 	p.egg_roll = p.hatched_species
 	p.recruit(p.hatched_species)
 	p.rest()

@@ -154,7 +154,7 @@ func _ready() -> void:
 				chests[key] = Prop.new("closed",t.pos,46)
 				depth.add_child(chests[key])
 			"work":
-				var post := preload("res://scripts/work_site.gd").new(t.get("trade",key))
+				var post := preload("res://scripts/work_site.gd").new(key)
 				post.position = t.pos
 				post.scale = Vector2.ONE*.58
 				depth.add_child(post)
@@ -485,10 +485,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if following or profile.prayer_ticks>0: return
 	if event.button_index==MOUSE_BUTTON_LEFT:
-		steering = event.button_index == MOUSE_BUTTON_LEFT and _at(point).is_empty() and walkable(point)
-		hold_time = 0.0
-		click_world(point)
+		begin_click(point)
 		get_viewport().set_input_as_handled()
+
+func begin_click(point: Vector2) -> void:
+	if blocked or following or profile.prayer_ticks>0: return
+	steering = _at(point).is_empty() and walkable(point)
+	hold_time = 0.0
+	click_world(point)
 
 func click_world(point: Vector2) -> void:
 	var key := _at(point)
@@ -639,7 +643,7 @@ func _physics_process(delta: float) -> void:
 			elif area.id in Areas.Grasslands.HOME:
 				_start(Areas.Grasslands.pool(area.id,hero.position).pick_random())
 			else:
-				_start("hare" if last_species=="fox" else "fox")
+				_start("wood_rat" if last_species=="fire_beetle" else "fire_beetle")
 			return
 	if path.is_empty():
 		var key := arrival

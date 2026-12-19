@@ -8,10 +8,9 @@ const MAX_LEVEL := 255 # Mobs/MobTemplate.cs reads Level as a byte.
 const MAX_WILD_LEVEL := 195
 const MAX_ENCOUNTER_LEVEL := 200
 
-# Database/Scripts/New modified table dumps/2025-02-09 mob_data.sql:47–53,
-# 124,342,874. Ratios are reordered to Vale's STR, DEX, INT, CHA, LUK, CON.
+# Database/Scripts/New modified table dumps/2025-02-09 mob_data.sql:47–53.
+# Ratios are reordered to Vale's STR, DEX, INT, CHA, LUK, CON.
 # The first seven are Gion encounters (foe_ruben-WIPES-DATA.sql:28867–28950).
-# The legacy species use same-element analogues from outside Gion.
 # Grassland ratios follow docs/foe-formulas/pets-species.csv. Ranges come
 # from the two map guides. Only families with elemental casts use wild magic.
 const TEMPLATES := {
@@ -48,13 +47,7 @@ const TEMPLATES := {
 	"fire_crab":{"template_id":41, "name":"Fire Crab", "element":"Fire", "magic_enabled":false,
 		"levels":Vector2i(13,15), "ratios":[1.3,1.1,1.1,1.2,1.2,1.4]},
 	"mud_eagle":{"template_id":38, "name":"Earth Vulture", "element":"Earth", "magic_enabled":false,
-		"levels":Vector2i(13,15), "ratios":[1.3,1.4,1.3,1.0,1.0,1.3]},
-	"slime":{"template_id":78, "name":"Slime", "element":"Water", "magic_enabled":true,
-		"ratios":[1.1,1.0,1.4,1.3,1.2,1.3]},
-	"hare":{"template_id":296, "name":"Wood Bunny", "element":"Wood", "magic_enabled":true,
-		"ratios":[1.3,1.4,1.3,1.0,1.1,1.3]},
-	"fox":{"template_id":828, "name":"Fox Ninja", "element":"Fire", "magic_enabled":true,
-		"ratios":[1.8,1.7,1.7,1.3,1.5,1.2]}
+		"levels":Vector2i(13,15), "ratios":[1.3,1.4,1.3,1.0,1.0,1.3]}
 }
 # Mobs/MobData.cs:42–92 defaults to unaligned, with 1.2 in every stat.
 const DEFAULT_RATIOS := [1.2,1.2,1.2,1.2,1.2,1.2]

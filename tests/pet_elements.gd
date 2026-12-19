@@ -41,7 +41,7 @@ func _attacks() -> void:
 	# applies exactly once and adds no further flat support bonus.
 	var pairs := {"metal_slug":1.5,"water_spider":0.5,"wood_rat":1.2,"earth_slime":0.8,"fire_beetle":1.0}
 	for level in [1,10]:
-		var p := _owner("fire_beetle" if level == 1 else "fox",level)
+		var p := _owner("fire_beetle" if level == 1 else "fire_beetle",level)
 		for id in pairs:
 			var c := _fight(p,id)
 			var expected := int(c.basic_power(p) * pairs[id])
@@ -60,7 +60,7 @@ func _attacks() -> void:
 		check(c.physical_element(p) == "Fire","Resume after re-equipping")
 
 func _skills() -> void:
-	var p := _owner("slime",10,true)
+	var p := _owner("water_spider",10,true)
 	var c := _fight(p,"fire_beetle")
 	var impact := int(2.5 * (Combat.Physical.rating(p) + 5))
 	check(c.resolve("cast:impact") and c.enemy_max - c.enemy_hp == int(int(impact * 1.5) * 1.2),"Apply Water once before the front row multiplier")
@@ -70,30 +70,30 @@ func _skills() -> void:
 	for id in ["draco","air_sword","haymaker"]:
 		c = _fight(p,"fire_beetle")
 		check(c.resolve("cast:" + id) and c.events[0].element == "" and c.events[0].element_multiplier == 1.0,"Non-element exception for " + id)
-	var ally := _owner("hare")
+	var ally := _owner("wood_rat")
 	c = _fight(p,"earth_slime",[ally])
 	check(c.resolve("guard") and c.events[1].actor == "ally0" and c.events[1].element == "Wood"
 		and c.enemy_max - c.enemy_hp == int(c.basic_power(ally) * 1.5),"Ally uses its own Arms pet")
-	p.recruit("fox")
-	p.set_pet_role(p.first_pet("fox"),"combat",false)
+	p.recruit("fire_beetle")
+	p.set_pet_role(p.first_pet("fire_beetle"),"combat",false)
 	ally.recruit("metal_slug")
 	ally.set_pet_role(ally.first_pet("metal_slug"),"combat",false)
 	c = _fight(p,"earth_slime",[ally])
 	check(c.resolve("cast:unleash","guard") and c.events[1].element == "Fire" and c.events[2].element == "Metal","Unleash uses the attacking combat pets")
 
 func _spells() -> void:
-	var p := _owner("slime",10,true)
+	var p := _owner("water_spider",10,true)
 	p.job = "Diviner"
 	var c := _fight(p,"metal_slug")
 	check(c.resolve("skill") and c.events[0].element == "Fire","Fire Bolt keeps Fire")
 	c = _fight(p,"metal_slug")
 	check(c.resolve("cast:fireball") and c.events[0].element == "Fire" and c.enemy_hp < c.enemy_max,"Spell keeps its own element")
 	var hp := c.enemy_hp
-	p.set_pet_role(p.first_pet("slime"),"rest",false)
+	p.set_pet_role(p.first_pet("water_spider"),"rest",false)
 	c = _fight(p,"metal_slug")
 	check(c.resolve("cast:fireball") and hp == c.enemy_hp,"Removing Arms does not affect spell damage")
 	p.job = "Journeyman"
-	p.set_pet_role(p.first_pet("slime"),"arms",false)
+	p.set_pet_role(p.first_pet("water_spider"),"arms",false)
 	p.recruit("earth_slime")
 	p.pet_progress[p.roster.back()].bond = 60
 	p.set_pet_role(p.first_pet("earth_slime"),"magic",false)
@@ -104,8 +104,8 @@ func _spells() -> void:
 	check(c.resolve("guard") and c.events[1].element == "Wood","Force of Nature retains its own spell element")
 
 func _armor() -> void:
-	var p := _owner("slime")
-	p.set_pet_role(p.first_pet("slime"),"armor",false)
+	var p := _owner("water_spider")
+	p.set_pet_role(p.first_pet("water_spider"),"armor",false)
 	var c := _fight(p,"fire_beetle")
 	var foe := c.enemies[0]
 	foe.damage = 95 # 100 power before Water resistance and the front row modifier.
@@ -123,9 +123,9 @@ func _armor() -> void:
 	c.enemies[0].hit = 10000
 	check(c.resolve("timeout") and c.events[-1].target == "ally0" and c.events[-1].defense_element == "Water"
 		and c.events[-1].element_multiplier == 0.5,"Incoming attacks check the actual recipient's armor")
-	c = _fight(p,"fox")
+	c = _fight(p,"fire_beetle")
 	var magic := Combat.EnemyCombat.incoming(c,c.enemies[0],p,"hero",true)
-	p.set_pet_role(p.first_pet("slime"),"rest",false)
+	p.set_pet_role(p.first_pet("water_spider"),"rest",false)
 	check(magic == Combat.EnemyCombat.incoming(c,c.enemies[0],p,"hero",true),"Armor's elemental resistance is melee only")
 
 func _initialize() -> void:

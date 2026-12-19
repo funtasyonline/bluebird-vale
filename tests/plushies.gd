@@ -48,7 +48,8 @@ func _check() -> void:
 			failures+=1
 		if atlas:
 			await RenderingServer.frame_post_draw
-			var tile := atlas.get_region(Rect2i(Vector2i(i%5,i/5)*256,Vector2i.ONE*256))
+			var cell := i+preload("res://scripts/keepsakes.gd").ART_OFFSET
+			var tile := atlas.get_region(Rect2i(Vector2i(cell%5,cell/5)*256,Vector2i.ONE*256))
 			if not _matches(tile,stage.get_texture().get_image()):
 				push_error("%s has a stale inventory tile" % Plush.INDEX[i])
 				failures+=1

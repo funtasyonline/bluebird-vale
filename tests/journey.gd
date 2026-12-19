@@ -39,7 +39,7 @@ func run() -> void:
 	await linger(1.3)
 	press(game.entry,"START")
 	await linger(1.4)
-	game.profile.starter_pool=["hare"]
+	game.profile.starter_pool=["wood_rat"]
 	await walk_to("street")
 	await linger(1.6)
 	press(game.modal,"Back")
@@ -64,7 +64,7 @@ func run() -> void:
 	await click_control(panels.item_action)
 	await linger(2.5)
 	var starter: String = game.profile.pet
-	check(game.profile.pet_species(starter)=="hare" and game.profile.quest=="ready","Hatched underground")
+	check(game.profile.pet_species(starter)=="wood_rat" and game.profile.quest=="ready","Hatched underground")
 	panels.close_all()
 	await walk_to("up")
 	await walk_to("head")
@@ -92,7 +92,7 @@ func run() -> void:
 	await walk_to_floor(Vector2(2976,864))
 	Engine.time_scale=1.0
 	game.encounter_size=1
-	await walk_to("fox")
+	await walk_to("fire_beetle")
 	await until_revealed()
 	var a = game.arena
 	a.use_clock(func(): return Engine.get_process_frames()/FPS)
@@ -126,9 +126,9 @@ func run() -> void:
 		await linger(0.65)
 		await click_control(a.target_button)
 		await until_acted()
-	check(a.fight.outcome=="Victory" and a.fight.player_xp==234 and game.profile.level==2
-		and game.profile.xp==154 and game.profile.unspent_points()==3 and game.profile.pet_stats(starter).level==2 and game.profile.pet_stats(starter).xp==154,
-		"Level up from the fox and train the hare")
+	check(a.fight.outcome=="Victory" and a.fight.player_xp==221 and game.profile.level==2
+		and game.profile.xp==141 and game.profile.unspent_points()==3 and game.profile.pet_stats(starter).level==2 and game.profile.pet_stats(starter).xp==141,
+		"Level up from the Fire Beetle and train the Wood Rat")
 	await linger(1.7)
 	await until_revealed()
 	press(game.receipt,"Continue")

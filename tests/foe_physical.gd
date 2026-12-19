@@ -28,18 +28,18 @@ func _traveler(testing := false) -> Data:
 	var p := Data.new(testing)
 	p.life.front=true
 	p.level = 80
-	p.hatched_species = "slime"
-	p.recruit("slime")
+	p.hatched_species = "water_spider"
+	p.recruit("water_spider")
 	p.rest()
 	return p
 
 func _arena(p: Data, party := []) -> Combat:
-	var c := Combat.new(p,"fox",8,party)
+	var c := Combat.new(p,"fire_beetle",8,party)
 	c.rng.seed = 12
 	for e in c.enemies:
-		# A level 8 fox has 10 CON. Keep offense and defense in sync.
-		e.species = "fox"
-		e.merge(Combat.EnemyStats.sheet("fox",8),true)
+		# A level 10 Fire Beetle has 10 CON. Keep offense and defense in sync.
+		e.species = "fire_beetle"
+		e.merge(Combat.EnemyStats.sheet("fire_beetle",10),true)
 		e.hp = 100000000
 		e.maximum = e.hp
 	return c

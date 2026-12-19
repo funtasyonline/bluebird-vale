@@ -22,7 +22,7 @@ var _aim_action := ""
 var _pressed_slot := -1
 var _halo: Panel
 var _pulse: Tween
-var _tab_mark := ColorRect.new()
+var _tab_mark := Panel.new()
 
 func build(p: Data,in_battle := false) -> void:
 	profile = p
@@ -44,9 +44,9 @@ func build(p: Data,in_battle := false) -> void:
 		slots.append(b)
 	for i in 2:
 		tabs.append(Art.keycap(self,Rect2(315+i*26,-26,25,24),["traveler_face","paw"][i],["Traveler skills","Pet skills"][i],switch.bind(i)))
-	_tab_mark.color = Color("ffdd78")
+	_tab_mark.add_theme_stylebox_override("panel",S.box(Color.TRANSPARENT,Color("ffdb78"),5,1))
 	_tab_mark.mouse_filter = MOUSE_FILTER_IGNORE
-	_tab_mark.size = Vector2(13,2)
+	_tab_mark.size = tabs[0].size
 	if battle:
 		var edge := StyleBoxFlat.new()
 		edge.draw_center = false
@@ -124,7 +124,7 @@ func refresh() -> void:
 	if _tab_mark.get_parent() != tabs[bar]:
 		if _tab_mark.get_parent(): _tab_mark.get_parent().remove_child(_tab_mark)
 		tabs[bar].add_child(_tab_mark)
-		_tab_mark.position = Vector2(6,21)
+
 	_place_halo()
 	for i in 8:
 		var b := slots[i]

@@ -74,7 +74,7 @@ func _training() -> void:
 		p.legacy = true
 		p.quest = "complete"
 		p.claimed.assign(Data.CHESTS)
-		check(p.skill_book().is_empty() and not Combat.new(p,"fox").allowed("skill"),"Untrained travelers cannot cast")
+		check(p.skill_book().is_empty() and not Combat.new(p,"fire_beetle").allowed("skill"),"Untrained travelers cannot cast")
 		check(not p.enroll(path),"No remote enrollment")
 		check(p.save_profile()==OK,"Save before training")
 		var preview := Data.new(true)
@@ -83,7 +83,7 @@ func _training() -> void:
 		p.spot=Areas.NPCS.mentor[3]+Vector2(0,48)
 		check(p.enroll(path) and p.apprentice and not p.enroll(path),"One apprentice path")
 		check(preview.load_profile(p.slot) and not preview.apprentice and p.apprentice,"All-skills preview of an apprentice")
-		var c := Combat.new(p,"fox")
+		var c := Combat.new(p,"fire_beetle")
 		var basic: String = {"Soldier":"impact","Diviner":"timber_strike","Journeyman":"hide"}[path]
 		check(not c.allowed("skill") and c.allowed("cast:"+basic),"Use the first learned action for "+path)
 		check(p.skill_book().size()==(2 if path=="Soldier" else 3),"Only first lessons during apprenticeship")

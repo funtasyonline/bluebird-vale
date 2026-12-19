@@ -52,7 +52,7 @@ func _mage() -> Data:
 	p.equipment = p.starter_equipment()
 	p.claimed.assign(Data.CHESTS)
 	p.quest = "complete"
-	p.egg_roll = "slime"
+	p.egg_roll = "water_spider"
 	p.hatched_species = p.egg_roll
 	p.recruit(p.hatched_species)
 	p.set_pet_role(p.pet,"rest",false)
@@ -68,7 +68,7 @@ func _clip(slot: int) -> void:
 	game.enter_world(_mage())
 	await process_frame
 	game.encounter_size = 3
-	await game.start_battle("hare" if slot == 0 else "fox")
+	await game.start_battle("wood_rat" if slot == 0 else "fire_beetle")
 	var arena: Arena = game.arena
 	if not check(arena != null and arena.fight.live_count() == 3, "One row of three enemies"): return
 	# PNG encoding runs at machine speed. Keep the decision clock on the

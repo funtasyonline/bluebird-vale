@@ -144,7 +144,7 @@ Open the [Quest Journal](docs/funtasy/milestone2/journal.png) with **J** or the 
 
 Bring materials already in your inventory or follow the journal to their source. Delivery removes only the requested quantity at hand-in. The [quest definitions](scripts/quests.gd) specify prerequisites, objectives and payouts. The capture quest is optional for the entire story.
 
-[Fight Result](docs/funtasy/field/fight-result.webp) opens after the final action. A cleared pack rolls once for a material, once for equipment and, in Gion, once for a regional item. A win can give no items. Matching defeats still supply the materials missing from active deliveries. See [drop rates](docs/foe-formulas/vale-progression.md#encounters-and-item-drops). Sealed enemies count toward pet training. They give no individual traveler XP or coins. Sealed or fleeing enemies give no drops or hunt credit. Escape and defeat give no battle payout. The game saves victories while the panel is open. **Retry save** keeps the same payout if writing fails.
+[Fight Result](docs/funtasy/field/fight-result.webp) opens after the final action. A cleared pack rolls once for a material, once for equipment and, in Gion, once for a regional item. A win can give no items. Matching defeats still supply the materials missing from active deliveries. See [drop rates](docs/foe-formulas/vale-progression.md#encounters-and-item-drops). Sealed enemies count toward pet training. They give no individual traveler XP or coins. Sealed or fleeing enemies give no drops or hunt credit. Escape and defeat give no battle payout. The game saves victories while the panel is open. Click the field to close a saved report and walk to the selected spot. **Retry save** keeps the same payout if writing fails.
 
 | Species | Material | Accessory | Chance |
 | --- | --- | --- | --- |
@@ -155,9 +155,9 @@ Bring materials already in your inventory or follow the journal to their source.
 | Earth Slime | Crystal Ore | Quartz Band | 7% |
 | Light Bull | Cow Skin | Sun Pendant | 1% |
 | Dark Sheep | Sheep Wool | Moon Charm | 7% |
-| Dew Slime | Ginger | Tide Charm | 7% |
-| Cinder Fox | Meat | Ember Signet | 3% |
-| Clover Hare | Peach | Clover Loop | 15% |
+| Water Spider (Bluebird) | Ginger | Tide Charm | 7% |
+| Fire Beetle (Bluebird) | Meat | Ember Signet | 3% |
+| Wood Rat (Bluebird) | Peach | Clover Loop | 15% |
 
 Any class can wear the rings and necklaces in the [loot table](scripts/loot.gd). Every copy goes into inventory. Select an item to check its base price. **Gion Store #9**, **Mark in Gion** and **Sora in Bluebird Village** buy tradeable goods. Sora pays more for Wild Apples if you know Bargaining.
 

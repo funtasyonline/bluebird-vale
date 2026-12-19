@@ -9,7 +9,7 @@ const Trainers = preload("res://scripts/foe_pet_trainers.gd")
 
 # mob_data.Pet_Skill_Slots and mob_petskill_map, joined by MobID.
 const SLOTS := {"earth_slime":4,"wood_rat":3,"water_spider":3,"fire_beetle":3,
-	"light_bull":2,"metal_slug":2,"dark_sheep":3,"slime":4,"hare":4,"fox":4,
+	"light_bull":2,"metal_slug":2,"dark_sheep":3,
 	"metal_rat":3,"earth_hedgehog":3,"metal_spider":3,"earth_butterfly":3,"metal_wolf":3,
 	"earth_lion":3,"fire_bull":2,"earth_poli":3,"fire_crab":3,"mud_eagle":3}
 const CHAINS := {
@@ -29,10 +29,7 @@ const CHAINS := {
 	"fire_bull":[102,103,105,106,111,112],
 	"earth_poli":[106,107,108,109,110,113],
 	"fire_crab":[102,103,104,106,108,112],
-	"mud_eagle":[102,104,106,108,110,113],
-	"slime":[103,105,106,107,118,119],
-	"hare":[104,105,107,109,111,116,117],
-	"fox":[102,104,106,107,108,110,111,120,121,130]
+	"mud_eagle":[102,104,106,108,110,113]
 }
 # PetSkillTeachingNPCs.cs:250–301 and LittleNinjaPeach.cs:481.
 # Name, required pet level, owner MP, target, player-facing effect.
@@ -106,16 +103,32 @@ static func row(skill: int) -> Dictionary:
 static func _chain(skill: int) -> int:
 	return int(skill / 10.0)
 
-static func valid(record: Dictionary) -> bool:
+# Only for lessons already learned by a converted companion. New lessons
+# always use the live species' chains and slot count, including after erasure.
+const INHERITED_CHAINS := {
+	"water_spider":[103,105,106,107,118,119],
+	"wood_rat":[104,105,107,109,111,116,117],
+	"fire_beetle":[102,104,106,107,108,110,111,120,121,130]
+}
+
+static func valid(record: Dictionary, converting := false) -> bool:
 	var species = record.get("species")
 	if not species is String or not CHAINS.has(species) or not record.get("level") is int: return false
 	var skills = record.get("skills")
-	if not skills is Array or skills.size() > slots(species): return false
+	var inherited = record.get("inherited_lessons",false)
+	if not skills is Array or not inherited is bool: return false
+	var allowed: Array = CHAINS[species]
+	if converting or inherited:
+		if species not in INHERITED_CHAINS or skills.size() > 4: return false
+		# Four slots can only come from the original set. After forgetting
+		# a move the ordinary three-slot limit applies to the trainer.
+		allowed = INHERITED_CHAINS[species] if converting or skills.size() == 4 else allowed + INHERITED_CHAINS[species]
+	elif skills.size() > slots(species): return false
 	var seen := []
 	for skill in skills:
 		if not skill is int or not MOVES.has(skill): return false
 		var chain := _chain(skill)
-		if chain not in CHAINS[species] or chain in seen or record.get("level",0) < MOVES[skill][1]: return false
+		if chain not in allowed or chain in seen or record.get("level",0) < MOVES[skill][1]: return false
 		seen.append(chain)
 	return true
 

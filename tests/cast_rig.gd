@@ -68,8 +68,6 @@ func _poses(model: Figure) -> void:
 			_check(model.body.position.y > 0,model.kind + " bobs on its stride")
 		else:
 			_check(absf(creature.legs[0].rotation.x) > .1, model.kind + " moves its legs")
-	elif model.kind == "slime":
-		_check(model.body.position.y > 0 and model.body.scale.y < 1, "Slime bounces and squashes")
 	else:
 		_check(absf(model.legs[0].rotation.x) > 0.2 and absf(model.legs[-1].rotation.x) > 0.2, label + " moves its legs")
 	model.pose(0, false, 0.0, -1.0)

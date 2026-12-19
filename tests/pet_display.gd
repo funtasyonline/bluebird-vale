@@ -123,6 +123,7 @@ func run() -> void:
 				check(root.get_texture().get_image().get_size() == pixels,"Rendered size %s %s" % [pixels,density])
 			await click_control(book.find_child("Inspect_"+first,true,false))
 			check(book.find_child("PetNickname",true,false) != null,"Edit name on stats sheet")
+			check(not book.has_node("PetFunctions") and book.get_node("PetXP").text.begins_with("Hero XP"),"Stats keep the editable name and XP footer")
 			if density == "Balanced" and pixels.x == 800: await shot("care-800")
 			panels._inspect_pet(first,"book")
 			check(not book.find_children("*","Button",true,false).any(func(b):return b.text=="Compare"),"Pet details use a single selection")
@@ -132,6 +133,18 @@ func run() -> void:
 			check(not book.has_node("PetCloseup") and panels.inspected_pet==first,"Escape preserves selection")
 			await click_control(book.find_child("Inspect_"+first,true,false).get_parent().get_node("Functions_"+first))
 			check(panels.showing_functions,"Functions open at %s %s" % [pixels,density])
+			var sheet := book.get_node("PetFunctions") as Panel
+			var recovery := sheet.get_node("Recovery") as Label
+			var upkeep := sheet.get_node("Upkeep") as Label
+			var footer := book.get_node("PetXP") as Label
+			check(not _named_label(sheet,p.pet_name(first)) and not recovery.get_rect().intersects(upkeep.get_rect()),
+				"Hourly rates replace the duplicate name and fit side by side")
+			for rate in [recovery,upkeep]:
+				check(rate.get_rect().end.y<=30 and rate.get_rect().end.x<=sheet.size.x and rate.get_minimum_size().x<=rate.size.x,
+					"Rate fits above all six functions at %s %s" % [pixels,density])
+			check(footer.text.begins_with("Hero XP") and not "MP" in footer.text and footer.position.y>=book.size.y-32,"XP stays in the bottom strip")
+			check(footer.get_theme_color("font_color").get_luminance()>.5,"Bright XP text on the dark footer")
+			if density == "Balanced" and pixels.x == 800: await shot("recovery-800")
 			if density == "Balanced" and pixels.x == 1600: await shot("functions-1600")
 			panels._inspect_pet(first,"book")
 			if density == "Balanced" and pixels.x == 1920: await shot("stats-1920")

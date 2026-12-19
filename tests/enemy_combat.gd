@@ -32,6 +32,7 @@ func _initialize() -> void:
 
 func _encounters() -> void:
 	var p := Data.new()
+	p.area = "gion"
 	var allies := [Data.new(),Data.new()]
 	for level in [1,3,24,81,195,999]:
 		p.level = level
@@ -54,15 +55,19 @@ func _encounters() -> void:
 		check(sizes.size() == 2 and sizes.has(1) and sizes.has(2),"One or two Gion opponents")
 		check(levels.size() == 3 and levels.has(first) and levels.has(first+1) and levels.has(first+2),"Gion band for level %d" % level)
 		check(species.size() == 7 and species.has_all(Data.PetStats.GION),"All seven species can appear")
-	var legacy := Combat.new(p,"fox",0,allies,0,rolls(0))
-	check(legacy.enemies.size() in range(3,9) and legacy.enemies[0].level == 195,"Legacy pack bounds")
+	p.area = "village"
+	var village := Combat.new(p,"fire_beetle",0,allies,0,rolls(0))
+	check(village.enemies.size() in range(3,9) and village.enemies[0].level == 195,"Village pack bounds")
+	for foe in village.enemies:
+		check(foe.species in Data.PetStats.VALE,"Village encounters draw from the local pool")
 	var fixed := Combat.new(p,"wood_rat",8,[],5,rolls(13))
 	check(fixed.enemies.size() == 8 and fixed.enemies[0].level == 200,"Authored group and cap")
 	fixed.round_no = 2
-	legacy.round_no = 2
-	check(not fixed.wild_casts(0) and legacy.wild_casts(0),"Only magic-enabled templates can cast")
-	legacy.grant("foe0","silenced",2)
-	check(not legacy.wild_casts(0),"Silence cancels a wild spell")
+	var caster := Combat.new(p,"metal_rat")
+	caster.round_no = 2
+	check(not fixed.wild_casts(0) and caster.wild_casts(0),"Only magic-enabled templates can cast")
+	caster.grant("foe0","silenced",2)
+	check(not caster.wild_casts(0),"Silence cancels a wild spell")
 
 func _attacks() -> void:
 	# Raw damage before front row, status and defense.
@@ -138,8 +143,8 @@ func _modifiers() -> void:
 
 func _armor() -> void:
 	var p := Data.new()
-	p.hatched_species = "slime"
-	p.recruit("slime")
+	p.hatched_species = "water_spider"
+	p.recruit("water_spider")
 	p.pet_progress[p.pet].bond = 50
 	p.pet_progress[p.pet].attributes = [40,40,40,40,40,116]
 	p.equipment.chest = "chest"
@@ -181,7 +186,7 @@ func _actions() -> void:
 func _targeting() -> void:
 	var p := Data.new()
 	p.legacy = true
-	p.recruit("hare")
+	p.recruit("wood_rat")
 	p.rest()
 	var c := Combat.new(p,"wood_rat",1,[],0,rolls(13))
 	var e := c.enemies[0]
@@ -194,15 +199,15 @@ func _targeting() -> void:
 	check(c.resolve("guard","guard") and e.hp==before-3 and c.events.any(func(event): return event.actor=="foe0" and event.target=="pet"),"Bribe leaves pet targetable")
 	c.grant("pet","hidden",-1)
 	check(c.resolve("guard","guard") and c.events.any(func(event): return event.actor=="foe0" and event.target=="hero"),"Bribe cannot prevent an attack when the briber is the only visible target")
-	var spell := Combat.new(p,"fox")
-	var fox := spell.enemies[0]
+	var spell := Combat.new(p,"fire_beetle")
+	var fire_beetle := spell.enemies[0]
 	var sheet := p.pet_stats(p.pet)
-	var base := int((6 + 2 * fox.attributes[2]) * F.element("Fire","Wood"))
-	var loss := int(base - base * minf(0.12,F.resistance(fox.attributes[2],sheet)))
-	spell._hit_pet(fox,p,"pet",true)
+	var base := int((6 + 2 * fire_beetle.attributes[2]) * F.element("Fire","Wood"))
+	var loss := int(base - base * minf(0.12,F.resistance(fire_beetle.attributes[2],sheet)))
+	spell._hit_pet(fire_beetle,p,"pet",true)
 	check(spell.pet_hp(p) == sheet.hp - loss,"Fire damage against a Wood pet uses its own element and resistance")
 	for seed_value in [13,14]:
-		c = Combat.new(p,"fox",2,[],0,rolls(1))
+		c = Combat.new(p,"fire_beetle",2,[],0,rolls(1))
 		c.rng.seed = seed_value
 		c.grant("foe0","treachery",10)
 		c.grant("foe1","stun",1)

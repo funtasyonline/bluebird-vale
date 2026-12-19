@@ -156,9 +156,9 @@ func _roster_ui(p: Data) -> void:
 	game.hud.panels.close_all()
 	game.dispatch("album")
 	var book=preload("res://scripts/keepsakes.gd")
-	var page_count:=ceili(book.INDEX.size()/float(book.PER_PAGE))
+	var page_count:=2
 	for i in page_count:
-		check(game.hud.tools.album_page==i*book.PER_PAGE,"Album page "+str(i+1))
+		check(game.hud.tools.album_page==i*book.GRASSLAND_START,"Album page "+str(i+1))
 		await shot("cards-"+str(i))
 		if i+1<page_count: press(game.hud.tools.frame,"›")
 	game.hud.tools.close()

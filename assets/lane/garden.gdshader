@@ -5,10 +5,11 @@ render_mode unshaded, cull_disabled;
 uniform sampler2D field_noise : repeat_enable, filter_linear_mipmap;
 uniform sampler2D cover : repeat_disable, filter_linear_mipmap;
 uniform int surface = 0;
-// Four body shadows, two boots, eight paws and the slime base. Positions
+// Four shadows, two boots and up to eight feet per creature. Positions
 // are measured on the live rig. Project onto the uneven floor itself.
 uniform vec4 bodies[4];
-uniform vec4 prints[11];
+uniform vec4 prints[26];
+uniform int print_count;
 
 float soft_pool(vec2 delta, vec2 radius) {
 	vec2 q = delta/radius;
@@ -27,7 +28,7 @@ float contact_shadow(vec2 uv) {
 		float pool = soft_pool(o,vec2(.547,.372)*size);
 		occlusion = max(occlusion, (.418*broad+.337*pool)*bodies[i].w);
 	}
-	for(int i=0; i<11; ++i) {
+	for(int i=0; i<print_count; ++i) {
 		vec2 o = uv-prints[i].xy;
 		float mark = soft_pool(o,vec2(1.,.96)*prints[i].z);
 		occlusion += (1.-occlusion)*.86*mark*prints[i].w;

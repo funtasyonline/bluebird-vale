@@ -44,7 +44,7 @@ func run(t) -> void:
 	_legacy_weapon(t)
 	_version_eight_companions(t)
 	for i in range(3):
-		_starter(t, i, ["slime","fox","hare"][i])
+		_starter(t, i, ["water_spider","fire_beetle","wood_rat"][i])
 		_legacy(t, i)
 	_damaged(t)
 
@@ -56,7 +56,7 @@ func _gate_and_isolation(t) -> void:
 	t.check(a.quest == "new" and a.area == "town" and a.spot == Data.START, "Resume before acceptance")
 	t.check(a.claimed.is_empty() and a.equipment.is_empty() and not a.egg and a.pet.is_empty(), "Start without rewards")
 	t.check(not a.hatch() and not a.claim("armory") and not a.report(), "No quest shortcuts")
-	t.check(not a.recruit("fox") and not a.choose_pet("fox"), "No early recruitment")
+	t.check(not a.recruit("fire_beetle") and not a.choose_pet("fire_beetle"), "No early recruitment")
 	t.check(a.accept_quest() and not a.accept_quest(), "Accept exactly once")
 	t.check(not a.claim("armory"), "No chest from the hall")
 	a.area = "dungeon"
@@ -481,7 +481,7 @@ func _starter(t, i: int, species: String) -> void:
 	t.check(p.quest == "complete" and p.hatched_species == species and p.pet == starter, "Turn-in persists")
 	var stats := p.pet_stats(starter)
 	t.check(p.pet_progress.size() == 1 and stats.level == 1 and stats.xp == 0 and stats.bond == 30 and stats.hp == 55, "Hatched pet starts with 30 Bond and 55 HP")
-	if species == "slime":
+	if species == "water_spider":
 		_pet_progress(t,p)
 
 func _pet_progress(t, p: Data) -> void:
@@ -489,33 +489,33 @@ func _pet_progress(t, p: Data) -> void:
 	p.growth[1] = 2
 	p.preferences.pet_bar = true
 	p.bindings[1][0] = "Guard"
-	p.dolls.assign(["slime","hare"])
-	t.check(p.recruit("fox") and p.choose_pet(p.first_pet("fox")), "Save a second companion")
+	p.dolls.assign(["water_spider","wood_rat"])
+	t.check(p.recruit("fire_beetle") and p.choose_pet(p.first_pet("fire_beetle")), "Save a second companion")
 	var cfg := ConfigFile.new()
 	cfg.load(p.file_path())
 	_legacy_inventory(cfg,3)
-	cfg.set_value("traveler","roster",["slime","fox"])
-	cfg.set_value("traveler","pet","fox")
+	cfg.set_value("traveler","roster",["water_spider","fire_beetle"])
+	cfg.set_value("traveler","pet","fire_beetle")
 	cfg.erase_section_key("traveler","pet_progress")
 	cfg.erase_section_key("traveler","pet_roles")
 	t.check(cfg.save(p.file_path()) == OK, "Write version 3 fixture")
 	p = _resume(t,p)
-	t.check(p.growth[1] == 2 and p.preferences.pet_bar and p.bindings[1][0] == "Guard" and p.dolls == ["slime","hare"], "Version 3 retains growth, HUD and dolls")
-	var slime := p.first_pet("slime")
-	var fox := p.first_pet("fox")
-	t.check(p.pet == fox and p.roster == [slime,fox] and p.first_pet("hare").is_empty() and p.pet_progress.size() == 2, "Only roster members gain stats")
-	var starter := p.pet_stats(slime)
-	var captured := p.pet_stats(fox)
+	t.check(p.growth[1] == 2 and p.preferences.pet_bar and p.bindings[1][0] == "Guard" and p.dolls == ["water_spider","wood_rat"], "Version 3 retains growth, HUD and dolls")
+	var water_spider := p.first_pet("water_spider")
+	var fire_beetle := p.first_pet("fire_beetle")
+	t.check(p.pet == fire_beetle and p.roster == [water_spider,fire_beetle] and p.first_pet("wood_rat").is_empty() and p.pet_progress.size() == 2, "Only roster members gain stats")
+	var starter := p.pet_stats(water_spider)
+	var captured := p.pet_stats(fire_beetle)
 	t.check(starter.level == 1 and starter.xp == 0 and starter.bond == 30 and starter.attributes == [2,2,2,2,2,2]
 		and captured.level == 1 and captured.xp == 0 and captured.bond == 30 and captured.attributes == [3,3,3,3,3,3], "Migration distinguishes starter and captured pets")
-	t.check(p.reward_pet(fox,92) and p.recruit("fox"), "Train and recapture the fox")
+	t.check(p.reward_pet(fire_beetle,92) and p.recruit("fire_beetle"), "Train and recapture the fire_beetle")
 	var second: String = p.roster.back()
-	t.check(p.choose_pet(slime), "Switch away from trained pet")
+	t.check(p.choose_pet(water_spider), "Switch away from trained pet")
 	p = _resume(t,p)
-	var trained := p.pet_stats(fox)
-	t.check(p.pet == slime and p.pet_stats(slime) == starter and p.roster == [slime,fox,second]
+	var trained := p.pet_stats(fire_beetle)
+	t.check(p.pet == water_spider and p.pet_stats(water_spider) == starter and p.roster == [water_spider,fire_beetle,second]
 		and trained.level == 2 and trained.xp == 12 and trained.bond == 30, "Individual level, XP and bond survive recapture and switching")
-	t.check(second != fox and p.pet_species(second) == "fox" and p.pet_stats(second).level == 1
+	t.check(second != fire_beetle and p.pet_species(second) == "fire_beetle" and p.pet_stats(second).level == 1
 		and p.pet_stats(second).xp == 0 and p.pet_stats(second).bond == 30, "Second capture gets an independent record")
 	cfg.load(p.file_path())
 	t.check(cfg.get_value("traveler","version") == Data.SAVE_VERSION, "Save migrated progress in the current version")
@@ -538,60 +538,60 @@ func _version_eight_companions(t) -> void:
 	p.legacy = true
 	p.quest = "complete"
 	p.claimed.assign(Data.CHESTS)
-	p.hatched_species = "slime"
-	p.egg_roll = "slime"
-	p.dolls = ["slime","hare"]
+	p.hatched_species = "water_spider"
+	p.egg_roll = "water_spider"
+	p.dolls = ["water_spider","wood_rat"]
 	var cfg := ConfigFile.new()
 	t.check(p.save_profile() == OK and cfg.load(p.file_path()) == OK, "Prepare old traveler")
 	cfg.set_value("traveler","version",8)
 	cfg.erase_section_key("traveler","pet_key")
-	cfg.set_value("traveler","roster",["slime","fox"])
-	cfg.set_value("traveler","pet","fox")
-	cfg.set_value("traveler","pet_roles",{"magic":"slime"})
-	cfg.set_value("traveler","pet_progress",{"slime":{"level":6,"xp":77,"bond":80},"fox":{"level":4,"xp":3,"bond":25}})
-	cfg.set_value("traveler","bindings",[p.bindings[0],["slime","fox","Guard","","","","",""]])
+	cfg.set_value("traveler","roster",["water_spider","fire_beetle"])
+	cfg.set_value("traveler","pet","fire_beetle")
+	cfg.set_value("traveler","pet_roles",{"magic":"water_spider"})
+	cfg.set_value("traveler","pet_progress",{"water_spider":{"level":6,"xp":77,"bond":80},"fire_beetle":{"level":4,"xp":3,"bond":25}})
+	cfg.set_value("traveler","bindings",[p.bindings[0],["water_spider","fire_beetle","Guard","","","","",""]])
 	var records: Dictionary = cfg.get_value("traveler","pet_progress")
 	for invalid in [{"species":"unknown"},{"attributes":[]},{"nickname":12}]:
 		var broken := records.duplicate(true)
-		broken.fox.merge(invalid)
+		broken.fire_beetle.merge(invalid)
 		cfg.set_value("traveler","pet_progress",broken)
 		t.check(cfg.save(p.file_path()) == OK and not p.load_profile(p.slot),"Block malformed historical record " + str(invalid))
-	records.fox.nickname = "Pip"
+	records.fire_beetle.nickname = "Pip"
 	cfg.set_value("traveler","pet_progress",records)
 	t.check(cfg.save(p.file_path()) == OK, "Write version 8 species assignments")
 	p = _resume(t,p)
-	var slime := p.first_pet("slime")
-	var fox := p.first_pet("fox")
-	t.check(p.roster == [slime,fox] and p.pet == fox and p.active_pet("magic") == slime
-		and p.bindings[1].slice(0,3) == [slime,fox,"Guard"] and p.dolls == ["slime","hare"], "Migrate follower, support, calls and collection")
-	var sheet := p.pet_stats(slime)
+	var water_spider := p.first_pet("water_spider")
+	var fire_beetle := p.first_pet("fire_beetle")
+	t.check(p.roster == [water_spider,fire_beetle] and p.pet == fire_beetle and p.active_pet("magic") == water_spider
+		and p.bindings[1].slice(0,3) == [water_spider,fire_beetle,"Guard"] and p.dolls == ["water_spider","wood_rat"], "Migrate follower, support, calls and collection")
+	var sheet := p.pet_stats(water_spider)
 	t.check(sheet.level == 6 and sheet.xp == 77 and sheet.bond == 80 and sheet.attributes.reduce(func(a,b): return a+b) == 12 + 7*5
 		and sheet.max_hp > 55 and sheet.hp == sheet.max_hp, "Retain progress and rebuild five levels of hatchling growth")
-	sheet = p.pet_stats(fox)
-	t.check(p.pet_name(fox) == "Pip" and sheet.level == 4 and sheet.xp == 3 and sheet.bond == 25 and sheet.attributes.reduce(func(a,b): return a+b) == 18 + 7*3, "Rebuild three levels from the captured fox base")
+	sheet = p.pet_stats(fire_beetle)
+	t.check(p.pet_name(fire_beetle) == "Pip" and sheet.level == 4 and sheet.xp == 3 and sheet.bond == 25 and sheet.attributes.reduce(func(a,b): return a+b) == 18 + 7*3, "Rebuild three levels from the captured fire_beetle base")
 	var before := p.pet_progress.duplicate(true)
 	t.check(_resume(t,p).pet_progress == before, "Reading the historical slot twice gives identical IDs and growth")
 	var test_copy := Data.new(true)
 	test_copy.local_profile = p.local_profile
 	cfg.set_value("traveler","pet","")
 	t.check(cfg.save(test_copy.file_path()) == OK and test_copy.load_profile(p.slot)
-		and test_copy.pet.is_empty() and test_copy.pet_species(test_copy.active_pet("magic")) == "slime",
+		and test_copy.pet.is_empty() and test_copy.pet_species(test_copy.active_pet("magic")) == "water_spider",
 		"Version 8 test mode keeps an intentionally empty Combat slot and active support")
-	var test_fox := test_copy.first_pet("fox")
+	var test_fox := test_copy.first_pet("fire_beetle")
 	t.check(test_copy.reward_pet(test_fox,1517) and test_copy.save_profile() == OK and test_copy.load_profile(p.slot)
 		and test_copy.pet_stats(test_fox).level == 5 and _resume(t,p).pet_progress == before,
 		"Training a migrated test companion leaves the regular slot untouched")
-	t.check(p.save_profile() == OK and p.load_profile(p.slot) and p.pet_progress == before and p.pet == fox
-		and p.pet_for_role("magic") == slime and p.bindings[1][0] == slime, "Current save preserves migrated assignments")
+	t.check(p.save_profile() == OK and p.load_profile(p.slot) and p.pet_progress == before and p.pet == fire_beetle
+		and p.pet_for_role("magic") == water_spider and p.bindings[1][0] == water_spider, "Current save preserves migrated assignments")
 	cfg.load(p.file_path())
 	var missing_call := p.bindings.duplicate(true)
 	missing_call[1][0] = "missing"
-	for invalid in [{"pet":"missing"},{"pet_roles":{"magic":"missing"}},{"roster":[slime,slime]},{"bindings":missing_call}]:
+	for invalid in [{"pet":"missing"},{"pet_roles":{"magic":"missing"}},{"roster":[water_spider,water_spider]},{"bindings":missing_call}]:
 		var key: String = invalid.keys()[0]
 		var saved = cfg.get_value("traveler",key)
 		cfg.set_value("traveler",key,invalid[key])
 		t.check(cfg.save(p.file_path()) == OK and not p.load_profile(p.slot) and p.pet_progress == before
-			and p.pet == fox and p.pet_for_role("magic") == slime, "Reject invalid reference without replacing roster " + key)
+			and p.pet == fire_beetle and p.pet_for_role("magic") == water_spider, "Reject invalid reference without replacing roster " + key)
 		cfg.set_value("traveler",key,saved)
 
 func _legacy(t, i: int) -> void:
@@ -599,7 +599,7 @@ func _legacy(t, i: int) -> void:
 	var cfg := ConfigFile.new()
 	var old := {"hero_name":"Aster", "race":"Elf", "job":"Diviner", "dye":1, "bonus":[1,0,0,2,0,0],
 		"level":4, "xp":12, "hp":26, "mp":13, "herbs":8, "stones":2, "egg":i == 1,
-		"roster":["hare"], "pet":"hare", "spot":Vector2(-800,400)}
+		"roster":["wood_rat"], "pet":"wood_rat", "spot":Vector2(-800,400)}
 	if i != 2:
 		old.merge({"area":"basement" if i == 0 else "village", "bag_slots":{"egg":38, "stone":12, "herb":49},
 			"nickname":"Sparrow", "hair_color":Color("#cbaa69"), "look":1, "feminine":true})
@@ -610,7 +610,7 @@ func _legacy(t, i: int) -> void:
 	t.check(p.legacy and p.quest == "complete" and p.claimed.size() == 3 and p.quantity("weapon") == 0, "Old access without a second starter set")
 	t.check((p.area == "town" and p.spot == Data.START) if i == 0 else (p.area == "village" and p.spot == Vector2(680,864)), "Legacy safe landing")
 	t.check(p.level == 4 and p.xp == 190 and p.xp_needed() == 1520 and p.herbs == 8 and p.stones == 2
-		and p.pet_species(p.pet) == "hare", "Preserve the prototype's 12/96 XP fraction and roster")
+		and p.pet_species(p.pet) == "wood_rat", "Preserve the prototype's 12/96 XP fraction and roster")
 	var stats := p.pet_stats(p.pet)
 	t.check(p.pet_progress.size() == 1 and stats.level == 1 and stats.xp == 0 and stats.bond == 30, "Prototype companion receives starting stats")
 	if i != 2:

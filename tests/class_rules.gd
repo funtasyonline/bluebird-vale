@@ -26,7 +26,11 @@ func player(job: String, path := "", level := 80) -> Data:
 func _sparring(p: Data, count := 1) -> Combat:
 	# These assertions need several full rounds of retaliation and status
 	# ticks. Use a level 10 opponent with both melee and magic enabled.
-	var c := Combat.new(p,"fox",count,[],10-p.level)
+	var c := Combat.new(p,"metal_rat",count,[],10-p.level)
+	for e in c.enemies:
+		e.species = "metal_rat"
+		e.merge(Combat.EnemyStats.sheet(e.species,10),true)
+		e.hp = e.maximum
 	c.rng.seed = 13
 	return c
 
@@ -126,7 +130,7 @@ func _migration(folder: String) -> void:
 
 func _soldier() -> void:
 	var p := player("Soldier","",1)
-	var c := Combat.new(p,"fox")
+	var c := Combat.new(p,"fire_beetle")
 	c.rng.seed = 0
 	c.enemy_hp = 500
 	p.mp = 19
@@ -139,7 +143,7 @@ func _soldier() -> void:
 	check(not c.allowed("cast:axe_rain") and not c.allowed("cast:protection"),"Require axe and shield")
 	p.equipment = p.starter_equipment()
 	check(c.allowed("cast:axe_rain") and c.allowed("cast:protection"),"Class weapon and shield enable moves")
-	var shield := Combat.new(p,"hare")
+	var shield := Combat.new(p,"wood_rat")
 	shield.rng.seed = 0 # 0.202 for hit, then 0.125 for block.
 	var hp := p.hp
 	check(shield.resolve("guard") and shield.enemy_hp<shield.enemy_max and hp==p.hp,"Shield Strike follows a successful block")
@@ -155,7 +159,7 @@ func _soldier() -> void:
 	p = player("Soldier","Bladesman")
 	# Exclude automatic Shield Strike damage to attackers outside the row.
 	p.equipment.weapon = "weapon"
-	c = Combat.new(p,"hare",7)
+	c = Combat.new(p,"wood_rat",7)
 	for e in c.enemies: e.attributes = [9,5,6,7,7,8]
 	c.rng.seed = 13
 	c.grant("hero","accuracy",1,100)
@@ -187,7 +191,7 @@ func _shields() -> void:
 	c.rng.seed = 0
 	check(c._blocked(e,p,"hero",true) and e.hp==8960,"Protection can block a stronger attacker without countering")
 	var friend := player("Diviner")
-	c = Combat.new(p,"fox",1,[friend],-70)
+	c = Combat.new(p,"fire_beetle",1,[friend],-70)
 	c.enemies[0].magic_enabled = false
 	c.grant("hero","hidden",2)
 	c.grant("ally0","protected",2)
@@ -204,11 +208,11 @@ func _journeyman() -> void:
 	check(c.allowed("seal") and is_equal_approx(c.capture_chance(0),0.3),"Beast Lore permits a 30% seal at full HP and equal charisma")
 	check(c.resolve("cast:tame") and c.status("foe0","stun") and is_equal_approx(c.capture_chance(0),0.3),"Tame stuns without altering seal odds")
 	c.rng.seed = 13
-	check(c.resolve("seal") and p.sealed_count==1 and p.pet_species(p.pet)=="fox","Seal a tamed fox")
+	check(c.resolve("seal") and p.sealed_count==1 and p.pet_species(p.pet)=="metal_rat","Seal a tamed Metal Rat")
 	p = player("Journeyman","Martial Artist")
-	c = Combat.new(p,"fox")
+	c = Combat.new(p,"fire_beetle")
 	check(c.resolve("cast:hide") and c.outcome == "Escaped" and p.mp == p.max_mp(),"Solo Hide escapes for free")
-	p.recruit("slime")
+	p.recruit("water_spider")
 	c = _sparring(p,2)
 	var hp := p.hp
 	check(c.resolve("cast:mirage","guard") and c.events.any(func(event): return event.amount == "Mirage") and p.hp<hp,"Mirage blocks physical attacks while spells still land")
@@ -217,7 +221,7 @@ func _journeyman() -> void:
 	check(c.resolve("cast:hide","guard") and c.status("hero","hidden") and p.hp==hp,"Hide protects until the next order")
 	check(c.resolve("guard","guard") and p.hp<hp and not c.status("hero","hidden"),"Next action reveals the traveler")
 	p = player("Journeyman","Trader")
-	c = Combat.new(p,"fox")
+	c = Combat.new(p,"fire_beetle")
 	p.gion_coins = 100
 	c.rng.seed = 13
 	c.enemy_hp = 100000
@@ -245,20 +249,20 @@ func _diviner() -> void:
 		and c.status("foe0","doom") and c.statuses.foe0.doom.turns == 1,"Doom waits")
 	check(c.resolve("guard") and c.outcome=="Victory","Doom finishes after three turns")
 	p.rest()
-	c = Combat.new(p,"fox")
+	c = Combat.new(p,"fire_beetle")
 	c.enemies[0].boss = true
 	check(not c.allowed("cast:paralyzing") and not c.allowed("cast:death_toll"),"Boss restrictions")
 	c.rng.seed = 13
 	check(c.resolve("cast:life_altar") and c.enemy_hp==c.enemy_max-floori(c.enemy_max*.5),"Life Altar halves current HP on an unscaled boss")
 	p.rest()
 	p.hp -= 200
-	c = Combat.new(p,"hare")
+	c = Combat.new(p,"wood_rat")
 	hp = p.hp
 	c.rng.seed = 13
 	check(c.resolve("cast:life_draw") and p.hp>hp,"Drain restores HP")
-	c = Combat.new(p,"hare")
+	c = Combat.new(p,"wood_rat")
 	c.rng.seed = 13
-	check(c.resolve("cast:fear") and c.enemies[0].fled and c.xp_awarded==4760,"A fleeing level 80 hare awards half XP plus the encounter bonus")
+	check(c.resolve("cast:fear") and c.enemies[0].fled and c.xp_awarded==4400,"A fleeing level 80 Wood Rat awards half XP plus the encounter bonus")
 	p = player("Diviner","Priest")
 	c = _sparring(p,4)
 	c.rng.seed = 13
@@ -272,7 +276,7 @@ func _diviner() -> void:
 	c.rng.seed = 13
 	check(c.resolve("cast:dryads_blessing","",-2) and not c.status("hero","regen"),"Dispel self")
 	p = player("Diviner","Mage")
-	c = Combat.new(p,"hare",8)
+	c = Combat.new(p,"wood_rat",8)
 	c.rng.seed = 62
 	for e in c.enemies:
 		e.attributes = [5,5,5,5,5,5]
@@ -285,7 +289,7 @@ func _diviner() -> void:
 
 func _trials() -> void:
 	var p := player("Diviner","Mage")
-	var c := Combat.new(p,"hare")
+	var c := Combat.new(p,"wood_rat")
 	# Even high INT growth should leave a second turn for the trial.
 	c.rng.seed = 13
 	c.enemies[0].maximum = 100000
@@ -295,13 +299,13 @@ func _trials() -> void:
 	c.enemy_hp = 1
 	check(c.resolve("skill") and p.knows("ares") and not p.knows("atlas"),"Victory grants only the relevant quest")
 	check(p.save_profile()==OK and p.load_profile(0) and p.knows("ares"),"Quest unlock persists")
-	c = Combat.new(p,"fox")
+	c = Combat.new(p,"fire_beetle")
 	c.rng.seed = 13
 	check(c.resolve("cast:ares") and c.outcome=="Victory","Use earned knockout spell")
 	p = player("Diviner","Acolyte of Dark")
 	p.sealed_count = 9
 	check(not p.knows("chaos_gate"),"A dark caster can still learn Chaos Gate through a trial")
-	c = Combat.new(p,"hare")
+	c = Combat.new(p,"wood_rat")
 	c.rng.seed = 0
 	c.enemy_hp = 1
 	check(not c.resolve("seal") and p.sealed_count == 9,"A level 80 pet exceeds the capsule limit")
@@ -322,14 +326,14 @@ func _all_trials() -> void:
 			var p := player(base,path)
 			p.equipment = p.starter_equipment()
 			if path == "Martial Artist": p.equipment.erase("weapon")
-			if path == "Beastmaster": p.recruit("slime")
+			if path == "Beastmaster": p.recruit("water_spider")
 			for id in Data.Profession.TRIALS:
 				if Data.Skills.get_skill(id).job != p.current_class(): continue
 				var move: String = Data.Profession.TRIALS[id]
 				var row := Data.Skills.get_skill(move)
 				check(not p.knows(id) and p.knows(move),"Eligible for "+id)
 				p.rest()
-				var c := Combat.new(p,"fox")
+				var c := Combat.new(p,"fire_beetle")
 				c.rng.seed = 13
 				c.enemy_hp = 1
 				c.grant("hero","accuracy",2,100)

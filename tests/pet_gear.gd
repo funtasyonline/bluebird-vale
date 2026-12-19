@@ -21,8 +21,8 @@ func _wearer(kit: String) -> Data:
 		p.suit_color = Color("#9c2267")
 		p.hair_color = Color("#5c3924")
 		p.skin_color = Color("#ca9364")
-	p.hatched_species = "fox"
-	for id in Data.PetStats.GION + ["fox","hare"]:
+	p.hatched_species = "fire_beetle"
+	for id in Data.PetStats.GION + ["fire_beetle","wood_rat"]:
 		p.recruit(id)
 		p.pet_progress[p.roster.back()].bond = 100
 	return p
@@ -72,7 +72,7 @@ func _inspect(kit: String, p: Data, normal: Actor, active: Actor) -> void:
 				and colors["Sleeve_Art/Pigment_6555a8"] == coat,"Keep the bodice, sleeves and skirt coordinated")
 		if kit == "Wayfarer":
 			check(colors["Crown_Paint/WayfarerPaint"] == blade,"Tint the painted staff jewel")
-	var combined := _assign(p,active,"fox","hare")
+	var combined := _assign(p,active,"fire_beetle","wood_rat")
 	check(_colors(normal) == initial,"No shared material changes on another " + kit)
 	for key: String in initial:
 		if key == "Guard" or key.ends_with("/Gold") or key.ends_with("/Trim") or key in [
@@ -80,7 +80,7 @@ func _inspect(kit: String, p: Data, normal: Actor, active: Actor) -> void:
 			"Chest_Art/Skin","Head_Art/Hair","Necklace_Art/Jade","Diadem_Art/Pigment_44377c",
 			"Diviner_Boot_Art/Pigment_44377c","Soldier_Gloves_Art/Pigment_98b6c2","Trail_Gloves_Art/Honey"]:
 			check(combined.get(key) == initial[key],kit + " keeps " + key)
-	active.setup("human",active._height,p.dye,p,p.first_pet("hare"))
+	active.setup("human",active._height,p.dye,p,p.first_pet("wood_rat"))
 	var arms_only := _colors(active)
 	check(arms_only[weapon] == combined[weapon] and arms_only[chest] == initial[chest],
 		"Calling the armor pet restores just the clothing")
@@ -91,14 +91,14 @@ func _inspect(kit: String, p: Data, normal: Actor, active: Actor) -> void:
 	active.prayer_pose = 0.
 	active.setup("human",active._height,p.dye,p)
 	check(_colors(active) == combined,"Restore pet colors after Prayer")
-	p.set_pet_role(p.first_pet("fox"),"rest",false)
+	p.set_pet_role(p.first_pet("fire_beetle"),"rest",false)
 	active.setup("human",active._height,p.dye,p)
 	var coat_only := _colors(active)
 	check(coat_only[weapon] == initial[weapon] and coat_only[chest] == combined[chest],"Restore just the weapon")
-	p.set_pet_role(p.first_pet("hare"),"rest",false)
+	p.set_pet_role(p.first_pet("wood_rat"),"rest",false)
 	active.setup("human",active._height,p.dye,p)
 	check(_colors(active) == initial,"Restore the entire original " + kit + " palette")
-	_assign(p,active,"fox","hare")
+	_assign(p,active,"fire_beetle","wood_rat")
 
 func _mixed_workshop_gear(studio: Control) -> void:
 	const Finish = preload("res://scripts/gear_finish.gd")
@@ -111,7 +111,7 @@ func _mixed_workshop_gear(studio: Control) -> void:
 	var tiers := {"Ring_Art":1,"Necklace_Art":5,"Robe_Art":5,"Staff_Art":10,"Hat_Art":10}
 	for mesh in tiers:
 		check(initial.get(mesh + "/Gold") == Finish.palette(tiers[mesh]).trim,mesh + " has its own trim")
-	var active := _assign(p,actor,"fox","hare")
+	var active := _assign(p,actor,"fire_beetle","wood_rat")
 	check(active["Staff_Art/Jade"] == Data.PetStats.TINTS[p.pet_element("arms")],"Pet tints the wand jewel")
 	check(active["Robe_Art/Pigment_6555a8"] == Data.PetStats.TINTS[p.pet_element("armor")],"Pet tints the robe")
 	for key in initial:

@@ -13,6 +13,7 @@ const SHEETS = [
 	preload("res://assets/painted/materials.png"),
 	preload("res://assets/painted/armory.png"),
 	preload("res://assets/painted/minerals.png"),
+	preload("res://assets/painted/pearls.png"),
 ]
 const REGIONS = {
 	"backpack":[0,Rect2i(18,35,198,182)],
@@ -189,9 +190,9 @@ const REGIONS = {
 	"redglove":[4,Rect2i(633,839,188,185)],
 	"broadsword":[4,Rect2i(835,832,189,195)],
 	"chest":[4,Rect2i(1045,845,194,169)],
-	"stone":[4,Rect2i(30,1041,161,187)],
-	"capsule_2":[4,Rect2i(230,1041,162,187)],
-	"capsule_3":[4,Rect2i(430,1041,161,188)],
+	"stone":[10,Rect2i(80,88,552,560)],
+	"capsule_2":[10,Rect2i(808,88,552,560)],
+	"capsule_3":[10,Rect2i(1535,88,552,560)],
 	"medal":[4,Rect2i(625,1045,195,179)],
 	"carpet":[4,Rect2i(829,1061,206,161)],
 	"cart":[4,Rect2i(1035,1055,209,163)],
@@ -292,7 +293,7 @@ const REGIONS = {
 	"mintPaste":[7,Rect2i(837,643,206,182)],
 	"mint":[7,Rect2i(1045,644,201,173)],
 	"rawChicken":[7,Rect2i(7,839,204,192)],
-	"mutton":[7,Rect2i(219,839,177,184)],
+	"mutton":[7,Rect2i(215,835,198,192)],
 	"tiger":[7,Rect2i(398,835,225,192)],
 	"sheepskin":[7,Rect2i(625,841,206,187)],
 	"whiskers":[7,Rect2i(836,844,207,182)],
@@ -412,6 +413,8 @@ static func _sprite(token: String, extent: int) -> Image:
 		_images[atlas]=sheet
 	var source: Image=_images[atlas]
 	var crop: Image=source.get_region(entry[1])
+	# The chop's bone extends above the next hide on the materials sheet.
+	if name=="mutton": crop.fill_rect(Rect2i(160,67,38,125),Color.TRANSPARENT)
 	var ratio:=float(extent)/maxi(crop.get_width(),crop.get_height())
 	crop.resize(roundi(crop.get_width()*ratio),roundi(crop.get_height()*ratio),Image.INTERPOLATE_LANCZOS)
 	if "." in token: _tint(crop,Color(INLAYS[token.get_slice(".",1)]))

@@ -17,7 +17,7 @@ func run() -> void:
 	await process_frame
 	var p := Data.new()
 	p.hero_name = "Rowan"
-	p.starter_pool = ["hare"]
+	p.starter_pool = ["wood_rat"]
 	check(p.accept_quest(),"Accept the first quest")
 	p.area = "dungeon"
 	for chest in Data.CHESTS: check(p.claim(chest),"Open "+chest)

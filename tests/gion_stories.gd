@@ -13,7 +13,7 @@ func traveler() -> Data:
 	p.claimed.assign(Data.CHESTS)
 	p.area="gion"
 	p.spot=Areas.Gion.HOME
-	p.recruit("slime")
+	p.recruit("water_spider")
 	p.rest()
 	return p
 

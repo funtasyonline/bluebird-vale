@@ -8,6 +8,8 @@ Sign in over the illustrated kingdom map, choose a server and select a traveler 
 
 **Jump straight into Gion** with [Play Gion.cmd](Play%20Gion.cmd) on Windows or open [Gion.tscn](scenes/Gion.tscn) in Godot 4.8 and press **F6**. This uses an isolated preview traveler. Press **Ctrl+N** to walk to a numbered pin or choose a destination from the map legend. [View all 24 landmarks](docs/funtasy/Gion-map.webp).
 
+**[Open the world atlas](docs/world/index.html)** in a browser to plan a route between the eight main areas and 26 interiors. The map works offline. Dotted roads lead to seven destinations still under construction. In Gion, enter the livestock pasture through the opening on its right to reach Sheep Wool.
+
 **Visit the grasslands** from Gion. Take the northwest road at **#21** for [Northern Grassland](docs/funtasy/north-overview.png), or the south road at **#20** for [Southern Grassland](docs/funtasy/south-overview.png). Walk through the entrance anywhere across the road. Hover over a minimap dot to see its destination. Select the Earth Temple or Fire Temple on the full map to walk inside. Angelica and Fulami offer [elemental lessons](docs/classes.md#earth-and-fire-temple-lessons) to Mages and Priests. Follow the Gion sign in the southeast of the northern map or on the east edge of the southern map to return. Walk off the roads for encounters. Other regional roads and the Slime Maze remain closed.
 
 | Grassland | Part of map | Creatures and levels |
@@ -140,7 +142,7 @@ Press **F6** in battle to see your learned actions. [Drag a skill or spell](docs
 
 ## Train a companion
 
-Each hatch and successful catch adds an individual companion. In **Pet List**, click the plus to see stats, open Skills, change a name or mark a favorite. Press Enter to save the name. Click the magnifier for a close view. The arrow beside it opens or closes the [function details](docs/funtasy/function-details.png). Each of the [six quick buttons](docs/funtasy/pet-shortcuts.png) toggles its function directly. Hover to check Bond and equipment requirements. The pet list shows hourly MP recovery, pet upkeep and your share of enemy XP. Hover over the figures to see how active and resting pets contribute.
+Each hatch and successful catch adds an individual companion. In **Pet List**, click the plus to see stats, open Skills, change a name or mark a favorite. Press Enter to save the name. Click the magnifier for a close view. The arrow beside it opens or closes the [function details](docs/funtasy/function-details.png). Each of the [six quick buttons](docs/funtasy/pet-shortcuts.png) toggles its function directly. Hover to check Bond and equipment requirements. The expanded window shows hourly MP recovery and pet upkeep at the top. Your share of enemy XP appears below the roster. Hover over the figures to see how active and resting pets contribute.
 
 Open **P → + → Skills** to see learned moves. Right-click a field ability to use it or drag a battle move to a pet shortcut. Visit **Modrey’s House** in southwest Bluebird for Combo. Visit **Ravel’s House** in Gion (building 13) for Boost or select **Visiting teachers** there for other abilities. Choose **Heal** from stats to spend MP on an injured pet. Kai, the pet guide in Bluebird Village, sells carpets and carts. Drag an item from **Inventory** to **P → + → Accessories** to equip or replace it. Drag it back to an empty inventory slot to remove it. See [pet growth, training and costs](docs/foe-formulas/vale-pets.md).
 
@@ -175,7 +177,9 @@ Choose **Compact**, **Balanced** or **Large** for the interface. Field zoom adju
 
 Open the book at the top right, then choose the card or doll below it. Each defeated creature has separate chances to drop its card (1%) or doll (0.5%). You can adjust `loot/card_chance` and `loot/doll_chance` in `project.godot`. Creatures that flee or are captured do not roll these drops.
 
-Select a miniature in the [album](docs/funtasy/card-album.png) to open a full-size illustrated card. Drag any owned plushie on the shelf to rotate it, or click to see a larger turntable. The second page holds the grassland collection. Use the arrows to browse or click outside the display to return to the collection.
+Select a miniature in the [album](docs/funtasy/card-album.png) to open a full-size illustrated card. Drag any owned plushie on the shelf to rotate it, or click to see a larger turntable. The first page holds the seven Gion species and the second holds the ten grassland species. Use the arrows to browse or click outside the display to return to the collection.
+
+Earlier saves convert Dew Slime to Water Spider, Cinder Fox to Fire Beetle, and Clover Hare to Wood Rat. Each companion keeps its identity, level, earned growth, skills, Bond and equipment. If both species were already in a book, the extra collectible returns to inventory.
 
 Right-click a copy in Inventory to file it permanently. The confirmation lets you cancel. To sell a spare, right-click a nearby traveler first, then choose **Trade** on the item. They have 30 seconds to buy it for 25 coins. Unclaimed items return to your bag.
 
@@ -185,7 +189,9 @@ Right-click a copy in Inventory to file it permanently. The confirmation lets yo
 
 Hover over an enemy to highlight its ring. **Click once for your traveler and again for your Combat pet.** The two attacks can hit different targets. If all pets are resting or supporting you, your first action commits immediately. The gold marker shows whose action you are choosing. Press **Esc** to undo an order before the round starts.
 
-After hatching the starter egg, every class can try to catch wild pets. Most classes have less than a 1% chance per attempt. Leave one enemy alive, then use **Item → Capsule**. Dropping below half HP improves the odds. Beastmasters and Beastlords use **Ensnare** for at least a 30% chance on an eligible target. **Entrap** lowers its CHA to improve those odds. [Capsules 1, 2 and 3](https://wmomusic.org/fl1/Ironwolves2020/Guides/oldbeastmasterguide.php) cover levels 1–20, 1–40 and 1–60. The game spends one capsule on a successful catch. **F9** selects Capsule 1. New travelers start without capsules. Buy them at **Gion Store #9 → Buy**. Use **F10** to switch pets during a fight.
+After hatching the starter egg, every class can try to catch wild pets. Most classes have less than a 1% chance per attempt. Leave one enemy alive, then use **Item → Capsule**. Dropping below half HP improves the odds. Beastmasters and Beastlords use **Ensnare** for at least a 30% chance on an eligible target. **Entrap** lowers its CHA to improve those odds. [Capsules 1, 2 and 3](https://wmomusic.org/fl1/Ironwolves2020/Guides/oldbeastmasterguide.php) cover levels 1–20, 1–40 and 1–60. The pearls are white, green and yellow in tier order, with a gold band and a ruby clasp. A spinning crystal surrounds the target in the matching color. The game spends one capsule on a successful catch. **F9** selects Capsule 1. New travelers start without capsules. Buy them at **Gion Store #9 → Buy**. Use **F10** to switch pets during a fight.
+
+After a victory the party cheers facing the battlefield. When **Fight Result** appears, click a destination on the ground to dismiss the report and walk there. If the game cannot save, choose **Retry save** first.
 
 Click an ally directly to cast a friendly spell. A fallen party member stays on their back until revived. If the battle ends in defeat, the nurses take you to the hospital at zero HP. Ask the healer for treatment. It is free through level 10 and costs 5% of your coins afterward, with a one-coin minimum if you have money.
 
@@ -213,6 +219,6 @@ Create two characters on one local profile to try pigeon mail. Right-click the p
 | --- | --- |
 | ![Turn and dye the live character model](docs/funtasy/training/creator.webp) | ![Speak with Jeff](docs/funtasy/town.webp) |
 | **Newbie Dungeon** | **Pet battle** |
-| ![Recover the gear chests](docs/funtasy/dungeon.webp) | ![Confirm a weakened fox as the target](docs/funtasy/battle.webp) |
+| ![Recover the gear chests](docs/funtasy/dungeon.webp) | ![Choose the last enemy as the target](docs/funtasy/battle.webp) |
 | **Attribute points** | **Cards and dolls** |
 | ![Open the graph in Attributes to allocate points](docs/funtasy/attributes.png) | ![Browse the doll cabinet](docs/funtasy/doll-shelf.png) |
