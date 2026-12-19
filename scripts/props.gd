@@ -1,6 +1,11 @@
 extends Node2D
 ## Scenery regions with origins at floor level.
 const RECT = {
+	"scroll_oak":["whorls",3,4,405,404], "coco":["whorls",444,0,366,408],
+	"grass_bluff":["whorls",847,37,407,357], "curl_fence":["whorls",34,530,346,180],
+	"dome_hut":["whorls",448,412,359,410], "lily_sprout":["whorls",884,429,344,369],
+	"curl_tree":["whorls",6,838,410,411], "straw_hut":["whorls",423,829,401,425],
+	"scroll_elm":["whorls",833,832,421,420],
 	# Each rendered building occupies a 768 × 896 cell with its floor at y=864.
 	"leaf":["homes",10,12,748,872],"rose":["homes",778,12,748,872],
 	"moss":["homes",1546,12,748,872],"acorn":["homes",2314,12,748,872],
@@ -58,7 +63,7 @@ func set_kind(key: String) -> void:
 	var r: Array = RECT[key]
 	if not sheets.has(r[0]):
 		# Load the larger renders only when their street is visited.
-		if r[0] in GION_BUILDINGS or r[0] in ["woodland","smith"]:
+		if r[0] in GION_BUILDINGS or r[0] in ["woodland","smith","whorls"]:
 			sheets[r[0]] = load("res://assets/gion/%s.png" % r[0])
 		elif r[0] in ["atlas","b"]:
 			sheets[r[0]] = load("res://assets/gion/%s.webp" % r[0])

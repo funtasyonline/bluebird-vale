@@ -26,7 +26,9 @@ static func herb_roll(rng: RandomNumberGenerator, luck: int, collector) -> bool:
 const SUBURBS := ["Mutton","Shell Herb","Ginger","Peach","Coal","Bronze Ore","Apple","Old Ginger","Yellow Herb","Chicken","Pinellia","Fish"]
 const GRASSLANDS := {
 	"north":["Apple","Peach","Chicken","Mutton","Meat","Fish"],
-	"south":["Peach","Mutton","Sheep Wool","Cow Skin","Meat","Crystal Ore","Old Ginger","Yellow Herb","Shell Herb","Carp","Bronze Ore"]
+	"south":["Peach","Mutton","Sheep Wool","Cow Skin","Meat","Crystal Ore","Old Ginger","Yellow Herb","Shell Herb","Carp","Bronze Ore"],
+	"west":["Rice","Peppermint","Peach","Mutton","Meat","Rattan","Sheep Wool","Pinellia","Beef","Cactus"],
+	"valley":["Bronze Ore","Apple","Ginger","Coal","Peach","Old Ginger","Yellow Herb"]
 }
 
 # Both grassland rolls draw from the map's material list. The map guides
@@ -104,6 +106,8 @@ static func sources(id: String) -> String:
 		if id in [row.gear,row.material]: names.append(Pets.SPECIES[species].name + " (Bluebird)")
 	if id in GRASSLANDS.north: names.append("Northern Grassland")
 	if id in GRASSLANDS.south: names.append("Southern Grassland")
+	if id in GRASSLANDS.west: names.append("Western Grassland")
+	if id in GRASSLANDS.valley: names.append("Valley of Fear")
 	return ", ".join(names)
 
 # Accepted deliveries use actual inventory counts. Each matching kill

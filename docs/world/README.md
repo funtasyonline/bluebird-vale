@@ -4,7 +4,9 @@ In the game, press **Ctrl+N** to enlarge the area map, then choose **World Atlas
 
 Open [index.html](index.html) in a browser to use the standalone version. This single file works offline, including the game artwork, fonts and their licenses. Select a landmark to inspect exits, interiors and grassland encounters. **Find a route here** follows the shortest chain of open doors from your chosen starting point. The arrows matter. Bluebird Village returns to Gion through Town Center.
 
-The diagram shows travel after the starter quest. Dotted connections represent closed signposts and the sealed maze. Destinations mentioned only in conversations do not count as separate stops. The drawing shows connections and does not measure distance.
+The diagram shows travel after the starter quest. Both Northern and Southern Grassland lead to Western Grassland and its Light Temple. The south road from Southern Grassland descends into the Valley of Fear. Along the valley, encounters change from north to south. In the grasslands, they change from west to east.
+
+Dotted connections represent closed roads, Slime Maze and Rat Cavern. Destinations mentioned only in conversations do not count as separate stops. The drawing shows connections and does not measure distance.
 
 ## Updating the atlas
 

@@ -8,12 +8,14 @@ const MagicOrb = preload("res://scripts/magic_orb.gd")
 const SUITS = [Color("#31549d"), Color("#286653"), Color("#ad3942")]
 const HAIR = {"human": Color("#74381f"), "elf": Color("#d9a350"), "dwarf": Color("#9a492b")}
 const HEIGHTS = {"wood_rat":1.69,"metal_slug":1.35,"water_spider":1.46,"fire_beetle":1.79,"earth_slime":1.35,"light_bull":2.11,"dark_sheep":1.81,"human": 2.37, "elf": 2.37, "dwarf": 2.09,
-	"metal_rat":1.53,"earth_hedgehog":1.66,"metal_spider":1.46,"earth_butterfly":1.69,"metal_wolf":2.19,"earth_lion":1.94,"fire_bull":2.23,"earth_poli":1.52,"fire_crab":1.41,"mud_eagle":2.07}
+	"metal_rat":1.53,"earth_hedgehog":1.66,"metal_spider":1.46,"earth_butterfly":1.69,"metal_wolf":2.19,"earth_lion":1.94,"fire_bull":2.23,"earth_poli":1.52,"fire_crab":1.41,"mud_eagle":2.07,
+	"dark_beetle":1.73,"angel_butterfly":1.76,"light_mouse":1.57,"black_bull":2.17,"night_monkey":2.05,"wisp":1.78,"evil_vulture":2.1,"light_beetle":1.78,"light_sheep":1.81,"night_eagle":2.08}
 # Field and battle sizes share one scale. Give the smallest bodies a boost,
 # accounting for folded wings, long ears and wide claws.
 # HEIGHTS controls portrait framing independently of physical scale.
 const METRES_PER_UNIT = {"wood_rat":.57,"metal_slug":.62,"water_spider":.576,"fire_beetle":.6,"earth_slime":.59,"light_bull":.63,"dark_sheep":.6,"human":.684, "elf":.684, "dwarf":.684,
-	"metal_rat":0.555,"earth_hedgehog":0.565,"metal_spider":0.571,"earth_butterfly":0.755,"metal_wolf":0.62,"earth_lion":0.61,"fire_bull":0.63,"earth_poli":0.563,"fire_crab":0.66,"mud_eagle":0.61}
+	"metal_rat":0.555,"earth_hedgehog":0.565,"metal_spider":0.571,"earth_butterfly":0.755,"metal_wolf":0.62,"earth_lion":0.61,"fire_bull":0.63,"earth_poli":0.563,"fire_crab":0.66,"mud_eagle":0.61,
+	"dark_beetle":.6,"angel_butterfly":.715,"light_mouse":.57,"black_bull":.63,"night_monkey":.61,"wisp":.634,"evil_vulture":.61,"light_beetle":.576,"light_sheep":.6,"night_eagle":.591}
 const PIXELS_PER_METRE := 44.0
 
 static func field_height(id: String) -> float:
@@ -256,6 +258,7 @@ func setup(key: String, height: float, dye: int = -1, p = null, calling := "") -
 	if p != null:
 		if p.suit_color.a > 0:
 			suit = p.suit_color
+			dyes.suit = suit
 		if p.hair_color.a > 0:
 			hair = p.hair_color
 		elif key in Figure.Models.LOOKS:
@@ -483,6 +486,7 @@ func _pose() -> void:
 			"Cheer":
 				for i in 2: figure.arms[i].rotation.z += (2*i-1)*2.38*amount
 				figure.body.position.y += absf(sin(t*TAU))*.18
+	if figure.adventurer: figure.adventurer.sync_pose(figure)
 	portrait.render_target_update_mode = SubViewport.UPDATE_ONCE
 	shadow.self_modulate.a = 1.0 - 0.45 * smoothstep(0.0, 0.25, figure.body.position.y)
 	queue_redraw()

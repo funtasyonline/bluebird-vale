@@ -11,7 +11,9 @@ const Trainers = preload("res://scripts/foe_pet_trainers.gd")
 const SLOTS := {"earth_slime":4,"wood_rat":3,"water_spider":3,"fire_beetle":3,
 	"light_bull":2,"metal_slug":2,"dark_sheep":3,
 	"metal_rat":3,"earth_hedgehog":3,"metal_spider":3,"earth_butterfly":3,"metal_wolf":3,
-	"earth_lion":3,"fire_bull":2,"earth_poli":3,"fire_crab":3,"mud_eagle":3}
+	"earth_lion":3,"fire_bull":2,"earth_poli":3,"fire_crab":3,"mud_eagle":3,
+	"dark_beetle":3,"angel_butterfly":3,"light_mouse":3,"black_bull":2,"night_monkey":3,
+	"wisp":3,"evil_vulture":3,"light_beetle":3,"light_sheep":3,"night_eagle":4}
 const CHAINS := {
 	"earth_slime":[103,105,106,107,122,123],
 	"wood_rat":[104,106,109,110,113,116,117],
@@ -29,7 +31,17 @@ const CHAINS := {
 	"fire_bull":[102,103,105,106,111,112],
 	"earth_poli":[106,107,108,109,110,113],
 	"fire_crab":[102,103,104,106,108,112],
-	"mud_eagle":[102,104,106,108,110,113]
+	"mud_eagle":[102,104,106,108,110,113],
+	"dark_beetle":[104,106,107,110,112,126,127],
+	"angel_butterfly":[104,106,107,109,110,124,125],
+	"light_mouse":[104,106,109,110,113,124,125],
+	"black_bull":[102,103,105,106,111,112],
+	"night_monkey":[104,106,107,109,111,113],
+	"wisp":[104,106,107,108,124,125],
+	"evil_vulture":[102,104,106,108,110,113],
+	"light_beetle":[104,106,107,110,112,124,125],
+	"light_sheep":[105,106,107,109,112,124,125],
+	"night_eagle":[104,106,107,110,112,126,127]
 }
 # PetSkillTeachingNPCs.cs:250–301 and LittleNinjaPeach.cs:481.
 # Name, required pet level, owner MP, target, player-facing effect.

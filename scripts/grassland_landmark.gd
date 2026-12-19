@@ -3,6 +3,14 @@ extends Node2D
 const ART = preload("res://assets/gion/sanctuaries.png")
 const FARM = preload("res://assets/gion/landmarks.png")
 const REGIONS := {
+	"light_temple":Rect2(24,0,580,624),
+	"guard_house":Rect2(637,14,617,604),
+	"rat_cavern":Rect2(0,628,627,613),
+	"camp":Rect2(628,626,626,628),
+	"shepherd_dog":Rect2(48,10,519,585),
+	"vulture_king":Rect2(720,0,420,609),
+	"skeleton":Rect2(78,643,470,591),
+	"ore_cart":Rect2(641,690,605,523),
 	"earth_temple":Rect2(60,0,553,562),
 	"fire_temple":Rect2(687,4,573,557),
 	"maze":Rect2(10,38,900,797),
@@ -14,17 +22,25 @@ var phase := 0.
 var glow: Color
 var heart: Vector2
 
+static func sheet(key: String) -> Texture2D:
+	match key:
+		"light_temple","guard_house","rat_cavern","camp":
+			return preload("res://assets/gion/trail_landmarks.png")
+		"shepherd_dog","vulture_king","skeleton","ore_cart":
+			return preload("res://assets/gion/trail_encounters.png")
+		"maze": return preload("res://assets/gion/spring_maze.png")
+		"harvest": return FARM
+	return ART
+
 func _init(key: String, at: Vector2, span: float) -> void:
 	position=at
 	width=span
 	var rect: Rect2=REGIONS[key]
 	height=width*rect.size.y/rect.size.x
 	var frame:=Sprite2D.new()
-	frame.texture=FARM if key=="harvest" else ART
+	frame.texture=sheet(key)
 	frame.region_enabled=true
 	frame.region_rect=rect
-	if key=="maze":
-		frame.texture=preload("res://assets/gion/spring_maze.png")
 	frame.region_filter_clip_enabled=true
 	frame.texture_filter=TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	frame.scale=Vector2.ONE*width/rect.size.x
@@ -35,6 +51,7 @@ func _init(key: String, at: Vector2, span: float) -> void:
 	if altar:
 		heart=Vector2(0,-height*.31)
 		glow=Color("ffca48") if key=="fire_temple" else Color("baff70")
+		if key=="light_temple": glow=Color("fff59a")
 	set_process(altar)
 
 func _process(dt: float) -> void:

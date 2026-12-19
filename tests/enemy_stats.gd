@@ -6,6 +6,16 @@ const Pets = preload("res://scripts/pet_stats.gd")
 # Independent level 17 calculations from the mob_data dump and Mobs/Mob.cs.
 # MobDataID, six attributes, damage, hit, dodge, defense, unscaled HP.
 const AT_17 := {
+	"wisp":[11,[16,28,24,19,21,17],33,147,49,171,222],
+	"dark_beetle":[13,[19,24,23,19,23,19],39,127,47,191,239],
+	"light_mouse":[18,[19,23,23,23,19,21],39,122,42,211,256],
+	"black_bull":[19,[24,21,19,21,21,23],49,112,42,231,273],
+	"night_monkey":[22,[21,24,24,19,17,21],43,127,41,211,256],
+	"angel_butterfly":[25,[19,24,21,24,17,19],39,127,41,191,239],
+	"light_beetle":[53,[19,24,23,23,19,19],39,127,43,191,239],
+	"evil_vulture":[55,[23,24,23,17,21,21],47,127,45,211,256],
+	"light_sheep":[61,[23,21,21,24,19,19],47,112,40,191,239],
+	"night_eagle":[66,[19,24,24,21,21,17],39,127,45,171,222],
 	"metal_rat":[12,[19,24,23,19,23,19],39,127,47,191,239],
 	"earth_hedgehog":[8,[28,23,14,14,21,26],57,122,44,261,298],
 	"metal_spider":[15,[24,21,28,17,19,17],49,112,40,171,222],
@@ -41,7 +51,9 @@ func _initialize() -> void:
 		check(actual == AT_17.get(id,[]),"%s level 17 stats %s" % [id,actual])
 		check(s.maximum == int(AT_17[id][6] * 1.45),id + " Vale HP multiplier")
 		check(s.element == Pets.SPECIES[id].element,id + " element")
-		check(s.magic_enabled == (id in ["metal_rat","earth_butterfly"]),id + " magic eligibility")
+		var casters:=["metal_rat","earth_butterfly","dark_beetle","angel_butterfly",
+			"light_mouse","wisp","light_beetle","light_sheep","night_eagle"]
+		check(s.magic_enabled == (id in casters),id + " magic eligibility")
 		check(s.level == 17 and s.attributes == Enemies.attributes_at(id,17),id + " requested level")
 	_gion()
 	_high_levels()

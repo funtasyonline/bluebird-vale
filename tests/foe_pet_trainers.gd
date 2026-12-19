@@ -55,6 +55,7 @@ func _permissions() -> void:
 	data.get_csv_line()
 	var tested := 0
 	var pairs := 0
+	var unavailable := 0
 	while not data.eof_reached():
 		var row := data.get_csv_line()
 		if row.size()<16: break
@@ -64,6 +65,13 @@ func _permissions() -> void:
 		var pet := {"species":model,"level":200,"skills":[]}
 		var p := {"pet_progress":{"selected":pet},"cart_pet":""}
 		var allowed := row[15].split(" ",false)
+		for code in allowed:
+			var move:=int(code)
+			if move in Actions.MOVES: continue
+			# The Light families have two additional chains in the export.
+			# Their five ranks are not yet part of the trainer catalog.
+			check(move in [1241,1242,1243,1251,1252] and Trainers.teacher(move).is_empty(),"Unimplemented Light move "+code)
+			unavailable+=1
 		check(Actions.slots(model)==int(row[13]),"Slot count for " + model)
 		for npc in Trainers.names():
 			pet.skills.clear()
@@ -84,7 +92,8 @@ func _permissions() -> void:
 			if not pet.skills.is_empty():
 				check(Trainers.next_skill(pet,npc)==0,"No further upgrade for %s with %s" % [model,npc])
 				check(Actions.erase(p,"selected",pet.skills[0],npc)=="" and pet.skills.is_empty(),"Erase the chain from %s with %s" % [model,npc])
-	check(tested==17 and pairs==208,"All seventeen species and 208 template permissions")
+	check(tested==27 and tested==Enemies.TEMPLATES.size(),"Trainer coverage for every species")
+	check(pairs==305 and unavailable==25,"All 330 permissions across implemented and unimplemented ranks")
 
 func _confirmation() -> void:
 	var pet := {"species":"light_bull","level":75,"skills":[1021,1111]}

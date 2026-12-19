@@ -3,9 +3,12 @@ extends Node3D
 ## the limbs, ears and tails that silhouette the toy when viewed from behind.
 const FELT = preload("res://assets/keepsakes/plush.gdshader")
 const INDEX := ["wood_rat","metal_slug","water_spider","fire_beetle","earth_slime","light_bull","dark_sheep",
-	"metal_rat","earth_hedgehog","metal_spider","earth_butterfly","metal_wolf","earth_lion","fire_bull","earth_poli","fire_crab","mud_eagle"]
-const SPAN := [2.35,2.,2.08,2.36,2.,2.56,2.34,2.35,2.32,2.09,2.46,2.66,2.47,2.69,2.55,2.38,2.34]
-const TURN := {"earth_hedgehog":-.654, "mud_eagle":-.59, "metal_slug":-.563, "dark_sheep":-.455, "fire_bull":-.44, "light_bull":-.44}
+	"metal_rat","earth_hedgehog","metal_spider","earth_butterfly","metal_wolf","earth_lion","fire_bull","earth_poli","fire_crab","mud_eagle",
+	"dark_beetle","angel_butterfly","light_mouse","black_bull","night_monkey","wisp","evil_vulture","light_beetle","light_sheep","night_eagle"]
+const SPAN := [2.35,2.,2.08,2.36,2.,2.56,2.34,2.35,2.32,2.09,2.46,2.66,2.47,2.69,2.55,2.38,2.34,
+	2.32,2.48,2.36,2.6,2.54,2.22,2.51,2.61,2.18,2.41]
+const TURN := {"earth_hedgehog":-.654, "mud_eagle":-.59, "metal_slug":-.563, "dark_sheep":-.455, "fire_bull":-.44, "light_bull":-.44,
+	"black_bull":-.46, "evil_vulture":-.615, "night_monkey":-.215, "light_sheep":-.44, "light_beetle":-.18, "angel_butterfly":-.49}
 const GOLD = "ecae32"
 const STEEL = "302739"
 const AQUA = "35e6ed"
@@ -166,14 +169,21 @@ func build(id: String) -> void:
 		"earth_hedgehog": _hedgehog()
 		"wood_rat","metal_rat": _mouse(id=="metal_rat")
 		"dark_sheep": _sheep()
-		"light_bull","fire_bull": _bull(id=="fire_bull")
+		"light_bull","fire_bull","black_bull": _bull(id)
+		"dark_beetle","light_beetle": _sky_beetle(id=="light_beetle")
+		"angel_butterfly": _angel()
+		"light_mouse": _lotus_mouse()
+		"night_monkey": _monkey()
+		"wisp": _wisp()
+		"light_sheep": _lamb()
+		"night_eagle": _owl()
 		"metal_slug": _slug()
 		"metal_spider","water_spider": _spider(id=="metal_spider")
 		"fire_beetle": _beetle()
 		"fire_crab": _crab()
 		"earth_butterfly": _butterfly()
 		"earth_poli": _poli()
-		"mud_eagle": _vulture()
+		"mud_eagle","evil_vulture": _vulture(id=="evil_vulture")
 
 func _mud() -> void:
 	_puff("9a4821",0,.161,0,.787,.165,.657,"clay")
@@ -260,41 +270,51 @@ func _sheep() -> void:
 		_stitch(INK,Vector3(0,.724,.825),Vector3(s*.061,.688,.811),.012)
 	_puff(INK,0,.724,.817,.046,.028,.027)
 
-func _bull(fire: bool) -> void:
-	var fur:="c82d2b" if fire else "fff5df"
-	var dark:="281827" if fire else "806974"
-	var edge:="lava" if fire else ""
+func _bull(id: String) -> void:
+	var fire:=id=="fire_bull"
+	var night:=id=="black_bull"
+	var fur:="433f62" if night else ("c82d2b" if fire else "fff5df")
+	var dark:="1d1b31" if night else ("281827" if fire else "806974")
+	var edge:="shadow_wool" if night else ("lava" if fire else "")
 	_puff(fur,0,.641,-.093,.493,.527,.469,"seam")
 	_stitch(fur,Vector3(0,.74,-.467),Vector3(.246,.533,-.697),.046)
 	_petal(dark,.256,.454,-.699,.075,.126,.079,-2.49)
-	_puff(dark if fire else HONEY,0,.909,-.009,.559,.195,.474,"alloy")
-	_puff(dark if fire else "ffeeb4",0,.909,-.009,.566,.145,.481)
+	_puff(dark if fire or night else HONEY,0,.909,-.009,.559,.195,.474,"alloy")
+	_puff(dark if fire or night else "ffeeb4",0,.909,-.009,.566,.145,.481)
 	_puff(fur,0,1.325,.038,.563,.493,.444,"seam")
 	for s: float in SIDES:
 		_puff(fur,s*.261,.261,-.045,.154,.208,.17)
-		_puff(dark if fire else "e0bfb6",s*.261,.119,.003,.161,.113,.18,edge)
+		_puff(dark if fire or night else "e0bfb6",s*.261,.119,.003,.161,.113,.18,edge)
 		_puff(fur,s*.496,.614,.03,.147,.346,.148,"",-s*.228)
-		_puff(dark if fire else "edcec1",s*.557,.36,.048,.139,.134,.137,edge)
+		_puff(dark if fire or night else "edcec1",s*.557,.36,.048,.139,.134,.137,edge)
 		_puff(fur,s*.527,1.257,.045,.277,.107,.115,"",s*-.25)
-		_puff("f68c82",s*.602,1.232,.109,.159,.066,.066,"",-s*.21)
+		_puff("ad6183" if night else "f68c82",s*.602,1.232,.109,.159,.066,.066,"",-s*.21)
 		_puff(dark,s*.508,1.579,.03,.121,.228,.12,edge,-s*1.059)
 		_petal(dark,s*.655,1.764,.044,.144,.267,.116,s*.135,0.,edge)
-		_puff("90142a" if fire else "eccebc",s*.298,1.576,.403,.155,.054,.072,"",s*.322)
-		if fire:
+		_puff(dark if night else ("90142a" if fire else "eccebc"),s*.298,1.576,.403,.155,.054,.072,"",s*.322)
+		if night:
+			_petal("2b2644",s*.112,1.786,.03,.17,.248,.19,-s*.275,-.43)
+			_petal("71648e",s*.346,1.718,.002,.123,.181,.156,-s*.541,-.39)
+			_petal("71648e",s*.456,.591,-.137,.167,.315,.182,-s*.498,-.544)
+			for j in 3:
+				var a:=.22+.4*j
+				_hoop(s*.528*sin(a),.915,.47*cos(a),.084,"9896b7")
+			_puff("dadfff",s*.297,1.45,.401,.134,.092,.071,"glass",s*.387)
+		elif fire:
 			_flame(.628*s,1.954,.04,.134)
 			_flame(.522*s,.405,.133,.123)
 			_petal("ff9623",s*.176,.337,.327,.127,.162,.057,-s*.357)
 			_petal("fd6031",s*.432,.893,.303,.088,.127,.095,-s*1.872,0.,"lava")
 		else:
 			_petal("cdbfc2",s*.642,1.886,.044,.086,.157,.09,s*.29)
-	_eyes(.299,1.454,.427,.107,"ff8c1d" if fire else "584047",false)
-	_puff("1e1522" if fire else "ffe7d4",0,1.226,.494,.309,.249,.262,"seam")
+	if not night: _eyes(.299,1.454,.427,.107,"ff8c1d" if fire else "584047",false)
+	_puff("1e1522" if fire or night else "ffe7d4",0,1.226,.494,.309,.249,.262,"seam")
 	for s: float in SIDES: _puff(INK,s*.12,1.167,.727,.044,.037,.024,"",s*.297)
-	_hoop(0,1.005,.753,.15,"c14725" if fire else "ceced9")
-	if fire:
-		_puff(COAL,0,.694,.479,.137,.179,.11,"lava")
-		_puff(COAL,0,.583,.488,.171,.062,.123,"lava")
-		_puff(HONEY,0,.539,.494,.048,.053,.046,"alloy")
+	_hoop(0,1.005,.753,.15,"9195ae" if night else ("c14725" if fire else "ceced9"))
+	if fire or night:
+		_puff(dark if night else COAL,0,.694,.479,.137,.179,.11,edge)
+		_puff(dark if night else COAL,0,.583,.488,.171,.062,.123,edge)
+		_puff("b8c6ed" if night else HONEY,0,.539,.494,.048,.053,.046,"alloy")
 	else:
 		_stitch(HONEY,Vector3(0,.856,.503),Vector3(0,.563,.466),.054)
 		_stitch(HONEY,Vector3(-.113,.755,.501),Vector3(.113,.755,.501),.05)
@@ -512,20 +532,37 @@ func _poli() -> void:
 		_petal(VANILLA,x,.871-.004*j*j,.45-.003*j*j,.039,.087,.026,PI)
 		if abs(j)<3: _petal("ffc17c",x,.68+.004*j*j,.448-.003*j*j,.04,.072,.025)
 
-func _vulture() -> void:
-	_puff("7e4733",0,.587,-.169,.445,.421,.538,"stone")
-	_puff("88432b",0,1.065,.113,.201,.384,.18,"seam")
+func _vulture(evil: bool) -> void:
+	var grain:="seam" if evil else "stone"
+	_puff("313147" if evil else "7e4733",0,.587,-.169,.445,.421,.538,grain)
+	_puff("29273d" if evil else "88432b",0,1.065,.113,.201,.384,.18,"seam")
 	for i in 11:
 		var a:=i*TAU/11.
 		_petal("201827" if i%2 else "3c303b",.318*sin(a),.899,.045+.319*cos(a),.141,.293,.136,-1.079*sin(a),1.051*cos(a))
 	for s: float in SIDES:
-		_puff("ac7344",s*.221,.221,.03,.093,.177,.111)
-		_puff("75402c",s*.221,.117,.14,.163,.114,.162,"stone")
+		_puff("3a2b45" if evil else "ac7344",s*.221,.221,.03,.093,.177,.111)
+		_puff("342f4b" if evil else "75402c",s*.221,.117,.14,.163,.114,.162,grain)
 		_claws(INK,s*.221,.111,.214)
+		if evil:
+			_puff("393350",s*.454,.596,-.105,.168,.331,.34,"shadow_wool",-s*.232)
+			for n in 4:
+				_petal("27273c" if n%2 else "574675",s*(.54-.022*n),.714-.114*n,-.272,.125,.401,.124,-s*.051,-1.563-.129*n)
+			_petal("34334c",s*.174,.712,-.604,.121,.407,.128,-s*.322,-1.08)
+			_petal("514465",s*.147,1.754,.015,.151,.262,.144,-s*.504,-.562)
+			_puff("f5344a",s*.164,1.432,.449,.126,.096,.097,"glass",s*.295)
+			_puff("ffd7b6",s*.16,1.465,.54,.038,.037,.014,"glass")
+			_puff("251d37",s*.187,1.538,.439,.175,.05,.074,"",s*.371)
+			continue
 		_puff("80462f",s*.454,.596,-.105,.168,.331,.34,"stone",-s*.232)
 		for i in 3:
 			_petal("543135" if i%2==0 else "995332",s*(.555-.031*i),.593-.113*i,-.243,.104,.351,.121,-s*.051,-1.857,"stone")
 		_petal("653731",s*.164,.764,-.621,.116,.381,.121,-s*.313,-.961,"stone")
+	if evil:
+		_puff("363449",0,1.413,.153,.367,.332,.342,"seam")
+		_petal("756590",0,1.813,-.008,.123,.191,.164,.224,-.413)
+		_puff("aba2a1",0,1.291,.56,.173,.154,.292,"stone").rotation.x=.258
+		_petal("847985",0,1.143,.755,.14,.217,.126,PI,.131,"stone")
+		return
 	_puff("905339",0,1.413,.153,.367,.332,.342,"stone")
 	for s: float in SIDES:
 		_petal("60332c",s*.144,1.714,.049,.095,.133,.109,-s*.48,-.373)
@@ -534,3 +571,206 @@ func _vulture() -> void:
 	_eyes(.169,1.421,.484,.081,INK,false)
 	_puff("6f3729",0,1.291,.547,.162,.153,.258,"stone").rotation.x=.293
 	_petal("593033",0,1.179,.706,.139,.207,.127,PI,.139,"stone")
+
+# Embroidered spirals on the twilight owl and the light companions.
+func _coil(x: float,y: float,z: float,r: float,color: String,side: float) -> void:
+	var start:=Vector3(x,y,z)
+	for i in range(1,21):
+		var a:=i*.438
+		var size:=r*i/20.
+		var p:=Vector3(x+side*size*sin(a),y+size*cos(a),z-.25*size)
+		_stitch(color,start,p,r*.107)
+		start=p
+
+const PEARL="fff8eb"
+const MIST="c9daec"
+const SILVER="adb9d3"
+const DUSK="302845"
+const PLUM="4e4369"
+
+func _sky_beetle(light: bool) -> void:
+	var color:=PEARL if light else "282437"
+	var shade:=SILVER if light else "171525"
+	_legs(3,shade,color,"")
+	_puff(color,0,.63,-.19,.467,.417,.52,"seam")
+	_puff(color,0,.59,.345,.477,.422,.38)
+	for s: float in SIDES:
+		if light:
+			for i in 6:
+				var a:=.69+.187*i
+				var root:=Vector3(s*.28,.862,-.28)
+				var tip:=Vector3(s*(.441+.764*sin(a)),.83+1.223*cos(a),-.362)
+				_tip(PEARL if i%2==0 else MIST,root,tip,.154)
+			_puff(PEARL,s*.455,1.147,-.143,.283,.532,.207,"seam",-s*.544)
+			for p: Vector3 in [Vector3(.321,.946,.047),Vector3(.557,1.241,.057),Vector3(.662,1.464,-.021)]:
+				_puff("30293f",s*p.x,p.y,p.z,.09,.082,.045,"",-s*.576)
+			_stitch(SILVER,Vector3(s*.136,.873,.419),Vector3(s*.229,1.25,.369),.022)
+			_puff(MIST,s*.237,1.271,.369,.036,.053,.036,"alloy")
+		else:
+			_puff("353146",s*.399,1.145,-.23,.32,.541,.235,"frost",-s*.564)
+			for j in 3:
+				_petal("554b70" if j%2 else "342d4b",s*(.39+.133*j),1.563-.051*j,-.334,.118,.209,.146,-s*.332,-.364)
+		_petal("73d5fc" if light else "433e66",s*.131,1.239,.02,.091,.365,.084,-s*.341)
+		_puff(shade,s*.187,.639,.659,.155,.187,.101,"alloy")
+		_puff("43e0f5" if light else "e3deff",s*.187,.645,.692,.121,.15,.091,"glass")
+		_puff("ffffff",s*.187-.022,.691,.781,.045,.05,.019,"glass")
+
+func _angel() -> void:
+	_puff("f1f0f4",0,.733,-.11,.313,.322,.55,"seam")
+	_puff(PEARL,0,.912,-.592,.16,.174,.451,"seam").rotation.x=.39
+	_puff(PEARL,0,.781,.327,.462,.416,.392)
+	for s: float in SIDES:
+		for j in 2:
+			var x:=s*(.572-.147*j)
+			var y:=1.339-.278*j
+			var z:=.035-.282*j
+			var h:=.619-.201*j
+			var angle:=-s*(.583+.532*j)
+			_puff("fadc8a",x,y,z,.236,h,.1,"brass",angle)
+			_puff(PEARL,x,y,z,.199,h-.05,.11,"seam",angle)
+			for t: float in SIDES:
+				_stitch(SILVER,Vector3(x-s*.049,y-.071,z+t*.112),Vector3(x+s*.066,y+.046,z+t*.109),.016)
+				_stitch(SILVER,Vector3(x-s*.049,y-.071,z+t*.112),Vector3(x-s*.041,y+.057,z+t*.109),.016)
+		_petal(MIST,s*.14,1.181,.411,.066,.225,.075,-s*.422,.216,"alloy")
+		_puff("5d627e",s*.198,.824,.657,.144,.132,.066,"",s*.344)
+		_puff("77ddff",s*.197,.815,.682,.104,.101,.067,"glass",s*.355)
+		_puff("ffffff",s*.198-.013,.852,.743,.035,.033,.017)
+		_puff(SILVER,s*.205,.939,.665,.167,.028,.049,"alloy",s*.346)
+		for j in 3:
+			_petal(MIST,s*(.137+.074*j),.42-.043*j,.321-j*.128,.048,.164,.065,PI-s*.531,-.584)
+	_petal(HONEY,0,1.068,.587,.067,.113,.054,0.,-.681,"brass")
+	_petal("a5fcff",0,1.068,.605,.041,.068,.055,0.,-.681,"glass")
+	_puff("f8eedc",0,.325,-.195,.222,.331,.207,"seam")
+
+func _lotus_mouse() -> void:
+	_puff(PEARL,0,.796,0,.628,.554,.587)
+	for s: float in SIDES:
+		_puff(PEARL,s*.28,.276,0,.131,.196,.139)
+		_puff(HONEY,s*.28,.22,.027,.139,.063,.141,"alloy")
+		_puff(PEARL,s*.28,.121,.081,.177,.126,.203,"seam")
+		_puff(PEARL,s*.437,1.191,-.016,.264,.263,.141,"seam")
+		_puff("efb951",s*.437,1.191,.061,.21,.211,.097,"alloy")
+		_puff("7d552b",s*.192,.869,.539,.119,.151,.077,"alloy")
+		_puff("ffca39",s*.192,.869,.56,.109,.143,.076,"glass")
+		_puff("573524",s*.19,.854,.627,.051,.083,.021,"glass")
+		_puff(PEARL,s*.19-.025,.914,.643,.025,.029,.014,"glass")
+		_puff(PEARL,s*.378,.706,.423,.141,.11,.08)
+		_coil(s*.378,.706,.512,.094,"c2872b",s)
+	_petal(HONEY,0,.769,.603,.071,.06,.042,PI,0.,"brass")
+	_star(0,1.259,.337,.164,HONEY)
+	_star(0,1.267,.362,.141,PEARL)
+	_stitch(PEARL,Vector3(.226,.595,-.431),Vector3(.579,.812,-.61),.052)
+	_stitch("ecc381",Vector3(.561,.779,-.607),Vector3(.659,1.184,-.619),.041)
+	for j in 7:
+		var a:=TAU*j/7.
+		_petal(PEARL,.659+.118*sin(a),1.274,-.619+.118*cos(a),.103,.199,.092,-.78*sin(a),.78*cos(a),"alloy")
+	_petal("ffe4ac",.659,1.346,-.619,.14,.216,.148)
+
+func _monkey() -> void:
+	_puff(DUSK,0,.707,-.039,.312,.405,.265,"seam")
+	_puff(PLUM,0,.658,.12,.21,.273,.136,"seam")
+	for s: float in SIDES:
+		_puff(DUSK,s*.179,.317,0,.117,.253,.114)
+		_puff(DUSK,s*.182,.127,.054,.158,.127,.212)
+		for j in 3:
+			_puff(PLUM,s*(.109+.071*j),.087,.227,.045,.056,.073)
+		_stitch(DUSK,Vector3(s*.199,.964,0),Vector3(s*.467,.515,.112),.127)
+		_puff("9692b2",s*.44,.563,.111,.139,.062,.122,"alloy",-s*.355)
+		_hoop(s*.538,.528,.196,.057,"aba4c4")
+		_hoop(s*.584,.46,.196,.052,"716385")
+		_puff(PLUM,s*.504,.448,.144,.131,.144,.124)
+		for j in range(-1,2):
+			_petal("231c37",s*(.512+.071*j),.342,.212,.047,.122,.047,PI+s*.202)
+		_puff(DUSK,s*.554,1.368,-.015,.271,.276,.175,"shadow_wool")
+		_puff("221b36",s*.561,1.358,.085,.181,.185,.117)
+		_puff("715585",s*.566,1.357,.12,.132,.128,.097)
+		_petal(PLUM,s*.69,1.548,.001,.13,.224,.114,-s*.372,-.184)
+	_puff(DUSK,0,1.333,.068,.505,.442,.431,"seam")
+	_puff("71637d",0,1.22,.32,.299,.236,.186,"seam")
+	for s: float in SIDES:
+		_puff("786c82",s*.174,1.348,.346,.229,.216,.155)
+		_puff("24162d",s*.186,1.332,.442,.165,.141,.102,"",s*.259)
+		_puff("ff1936",s*.186,1.337,.475,.125,.107,.102,"glass",s*.24)
+		_puff("ffe5d6",s*.186-.026,1.365,.57,.033,.035,.013,"glass")
+		_puff(DUSK,s*.19,1.475,.427,.185,.056,.064,"",s*.346)
+		_puff("361f43",s*.041,1.182,.501,.021,.027,.019,"",s*.44)
+		_petal(PLUM,s*.157,1.725,.054,.131,.21,.147,-s*.549,-.491)
+	_petal(DUSK,0,1.764,-.008,.199,.278,.162,-.196,-.355)
+	# A soft, hooked tail peeks out beyond the right paw.
+	var last:=Vector3(.073,.641,-.208)
+	for i in 14:
+		var a:=i*.301-2.341
+		var p:=Vector3(.51+.328*sin(a),.641-.318*cos(a),-.439)
+		_stitch(PLUM,last,p,.089)
+		last=p
+	_petal(DUSK,.548,.963,-.431,.096,.183,.101,1.774)
+
+func _wisp() -> void:
+	_puff(PEARL,0,.721,0,.486,.655,.442)
+	for i in 10:
+		var a:=i*TAU/10.
+		_puff(PEARL,sin(a)*.336,.297+.051*sin(3.*a),cos(a)*.286,.173,.209,.171)
+	_puff("fdf5da",0,.151,0,.261,.16,.29,"seam")
+	_petal(PEARL,-.25,1.277,-.07,.142,.232,.138,.735)
+	_puff(PEARL,-.372,1.39,-.079,.099,.131,.104)
+	for s: float in SIDES:
+		_puff(PEARL,s*.507,.669,.078,.218,.117,.141,"",-.476*s)
+		_petal("ffe3a9",s*.656,.519,.167,.077,.137,.082,PI+s*.488)
+		_puff("23628b",s*.182,.891,.402,.113,.153,.089,"glass")
+		_puff("5ceaff",s*.182,.827,.437,.084,.077,.056,"glass")
+		_puff("ffffff",s*.182-.031,.951,.477,.036,.039,.021,"glass")
+		_puff("ffe8cc",s*.277,.711,.34,.09,.085,.049)
+		_coil(s*.277,.711,.39,.068,"d89433",s)
+	_puff("53303e",0,.684,.445,.109,.05,.027)
+	_puff(HONEY,0,.586,.529,.073,.134,.042,"alloy").rotation.x=-.35
+	_stitch("c4842d",Vector3(0,.685,.528),Vector3(0,.592,.571),.008)
+	var halo:=_part(band,"ffd257","brass",Vector3(.026,1.543,0),Vector3(.314,.212,.314))
+	halo.rotation.z=.175
+	halo.rotation.x=.085
+
+func _lamb() -> void:
+	_paws("f9f0e8","b8bbd6")
+	_puff(PEARL,0,.696,-.167,.568,.462,.534,"seam")
+	for row in 3:
+		for j in 9:
+			var a:=j*TAU/9.+.282*row
+			_puff(PEARL if (j+row)%2 else "f1edf4",sin(a)*.408,.719+cos(a)*.328,.086-.252*row,.224,.22,.216)
+	_puff("f9f2e6",0,.724,-.822,.146,.14,.132)
+	_puff("edb53a",0,.823,.444,.416,.404,.352,"brass")
+	for s: float in SIDES:
+		_petal("ffddaa",s*.471,.788,.405,.123,.229,.106,-s*1.942)
+		_puff("91552c",s*.185,.812,.738,.113,.141,.062)
+		_puff(PEARL,s*.185,.813,.759,.097,.123,.067,"glass")
+		_coil(s*.185,.811,.827,.072,"e59626",s)
+		_stitch("693124",Vector3(0,.668,.763),Vector3(.047*s,.628,.756),.011)
+		_puff(PEARL,s*.146,1.181,.428,.183,.16,.157)
+		# Segmented silver horns taper into a curl at either cheek.
+		for j in 15:
+			var a:=j*.354-1.011
+			var r:=.312-j*.011
+			var w:=.128-.006*j
+			_puff("b7bed1" if j%2 else "dce0ea",s*(.463+sin(a)*r),1.023+cos(a)*r,.332+.012*j,w,w,w*1.257,"alloy")
+	_puff("693124",0,.667,.769,.037,.026,.025)
+	_puff(PEARL,0,1.224,.491,.161,.144,.165)
+
+func _owl() -> void:
+	_puff("261a37",0,.895,0,.56,.764,.508,"seam")
+	_puff("573379",0,.62,.221,.403,.374,.304,"seam")
+	for s: float in SIDES:
+		_puff("2d2243",s*.221,.108,.094,.187,.105,.164)
+		_claws("1a132a",s*.217,.13,.154)
+		_puff("3b2c57",s*.511,.722,-.016,.182,.386,.311,"seam",s*.26)
+		for j in 3:
+			_petal("362552" if j%2==0 else "564171",s*(.628-.039*j),.683-.076*j,-.188,.102,.32,.124,-s*.195,-1.947)
+			_petal("453356",s*(.486-.056*j),1.294-.135*j,.164,.131,.246,.114,-s*(.602+j*.499),-.165)
+		_petal("2f1b43",s*.388,1.492,.026,.167,.316,.145,-s*.486,-.233)
+		_petal("191523",s*.479,1.669,.066,.099,.172,.087,-s*.265)
+		_puff("1c112a",s*.22,1.124,.406,.215,.181,.092,"",s*.216)
+		_puff("f12e54",s*.22,1.117,.433,.169,.131,.086,"glass",s*.284)
+		_puff("ffefdb",s*.22,1.118,.517,.029,.09,.019,"glass")
+		_puff("352344",s*.219,1.248,.443,.277,.073,.09,"",s*.348)
+	_petal("685384",0,1.622,-.067,.176,.256,.167,-.311,-.351)
+	_petal("2b1e43",0,1.569,.148,.183,.206,.133,.171,-.073)
+	_coil(0,1.424,.403,.108,"be5afa",1.)
+	_coil(0,.633,.551,.223,"c448fb",1.)
+	_petal("201427",0,.944,.557,.11,.138,.091,PI,-.273,"glass")

@@ -3,16 +3,23 @@ extends "res://tests/playtest.gd"
 const Plan = Areas.Grasslands
 const BANDS := {
 	"north":[["metal_wolf","earth_lion"],["metal_spider","earth_butterfly"],["metal_rat","earth_hedgehog"]],
-	"south":[["fire_crab","mud_eagle"],["fire_bull","earth_poli"]]
+	"south":[["fire_crab","mud_eagle"],["fire_bull","earth_poli"]],
+	"west":[["light_sheep","night_eagle"],["evil_vulture","light_beetle"]],
+	"valley":[["dark_beetle","wisp"],["black_bull","light_mouse"],["angel_butterfly","night_monkey"]]
 }
 const LEVELS := {
 	"metal_rat":[4,5],"earth_hedgehog":[4,5],"metal_spider":[6,7],"earth_butterfly":[6,7],
 	"metal_wolf":[8,9],"earth_lion":[8,9],"fire_bull":[10,11,12],"earth_poli":[11,12],
-	"fire_crab":[13,14,15],"mud_eagle":[13,14,15]
+	"fire_crab":[13,14,15],"mud_eagle":[13,14,15],
+	"evil_vulture":[16,17,18],"light_beetle":[16,17,18],"light_sheep":[19,20],"night_eagle":[19,20],
+	"dark_beetle":[4,5],"wisp":[4,5],"black_bull":[6,7,8],"light_mouse":[6,7,8],
+	"angel_butterfly":[9,10],"night_monkey":[9,10]
 }
 const MATERIALS := {
 	"north":["Apple","Peach","Chicken","Mutton","Meat","Fish"],
-	"south":["Peach","Mutton","Sheep Wool","Cow Skin","Meat","Crystal Ore","Old Ginger","Yellow Herb","Shell Herb","Carp","Bronze Ore"]
+	"south":["Peach","Mutton","Sheep Wool","Cow Skin","Meat","Crystal Ore","Old Ginger","Yellow Herb","Shell Herb","Carp","Bronze Ore"],
+	"west":["Rice","Peppermint","Peach","Mutton","Meat","Rattan","Sheep Wool","Pinellia","Beef","Cactus"],
+	"valley":["Bronze Ore","Apple","Ginger","Coal","Peach","Old Ginger","Yellow Herb"]
 }
 var rolls := RandomNumberGenerator.new()
 var clearings := {}
@@ -36,23 +43,36 @@ func run() -> void:
 	if not shots.is_empty(): await _field()
 	finish()
 
+func _clearing(a: Areas, axis: int, center: float) -> Vector2:
+	# The road can span the entire valley floor near a bend. Look for
+	# space to take a few steps off the path within the same band.
+	for delta in [0,120,-120,240,-240,360,-360]:
+		var at:=Vector2.ZERO
+		at[axis]=center+delta
+		for offset in range(240,int(a.bounds[1-axis]),48):
+			at[1-axis]=offset
+			if a.wild_at(at) and a.wild_at(at+Vector2(60,0)) and a.wild_at(at+Vector2(120,0)): return at
+	return Vector2.ZERO
+
 func _plan(region: String) -> void:
 	var a := Areas.new(region)
 	var p := Data.new()
 	p.area=region
-	var width: float = a.bounds.x/BANDS[region].size()
+	# The valley winds from north to south, unlike the three grasslands.
+	var axis := 1 if region=="valley" else 0
+	var width: float = a.bounds[axis]/BANDS[region].size()
+	var across: float = a.bounds[1-axis]
 	check(not a.wild_at(Plan.HOME[region]),region+" entrance is safe")
 	var supplies := {}
 	clearings[region]=[]
 	for col in BANDS[region].size():
 		var pair: Array = BANDS[region][col]
-		for x in [width*col,width*(col+1)-.1]:
-			for y in [0.,a.bounds.y*.5,a.bounds.y-1.]:
-				check(Plan.pool(region,Vector2(x,y))==pair,"Band edge %s at %s, %s"%[region,x,y])
-		p.spot=Vector2((col+.5)*width,480)
-		while p.spot.y<a.bounds.y and (not a.wild_at(p.spot) or not a.wild_at(p.spot+Vector2(120,0))):
-			p.spot.y+=48
-		check(p.spot.y<a.bounds.y,"Encounter clearing for "+str(pair))
+		for edge in [width*col,width*(col+1)-.1]:
+			for offset in [0.,across*.5,across-1.]:
+				var at:=Vector2(offset,edge) if axis else Vector2(edge,offset)
+				check(Plan.pool(region,at)==pair,"Band edge %s at %s"%[region,at])
+		p.spot=_clearing(a,axis,(col+.5)*width)
+		check(p.spot!=Vector2.ZERO and Plan.pool(region,p.spot)==pair,"Encounter clearing for "+str(pair))
 		clearings[region].append(p.spot)
 		var seen := {}
 		var pack_sizes := {}
@@ -108,12 +128,12 @@ func _captures() -> void:
 				fight.enemies[0].hp=0
 				fight._reward()
 				for drop in fight.drops:
-					check(drop.id in MATERIALS[region] or drop.id in ["card:"+id,"doll:"+id],"Local drops only")
+					check(drop.id in MATERIALS[region] or drop.id in ["card:"+id,"doll:"+id],"Local drops only for "+id+" in "+region+": "+drop.id)
 				for prefix in ["card:","doll:"]:
 					check(p.bag_count(prefix+id)==1 and p.file_collectible(prefix+id),"Keep "+prefix+id)
 	var loaded := Data.new()
 	if check(p.save_profile()==OK and loaded.load_profile(0),"Reload the extended roster"):
-		check(loaded.owned_species().size()==10 and LEVELS.has_all(loaded.owned_species()),"Keep all new companions")
+		check(loaded.owned_species().size()==LEVELS.size() and LEVELS.has_all(loaded.owned_species()),"Keep all new companions")
 		for id in LEVELS: check(id in loaded.album("card") and id in loaded.dolls,"Keep card and doll for "+id)
 
 func _field() -> void:

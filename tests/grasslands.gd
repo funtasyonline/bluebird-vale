@@ -83,7 +83,7 @@ func _visit_region(p: Data,id: String) -> void:
 		check(point.kind!="wild" and not a.wild_at(point.landing),"No encounters at "+key)
 		check(w.walkable(point.landing) and not w.nav.route(w.hero.position,point.landing).is_empty(),"Reach "+key)
 		check(w._at(point.hit.get_center())==key,"Click "+key)
-		check(Areas.can_travel(p,key)==(key in [back,temple]),"Only Gion and the temple are open at "+key)
+		check(Areas.can_travel(p,key)==(key in [back,temple] or key in Plans.CONNECTIONS),"Only connected gates and the temple are open at "+key)
 	for road in Plans.ROADS[id]:
 		for at in Plans.vertices(road,1):
 			check(not a.wild_at(at),"Safe path in "+id)

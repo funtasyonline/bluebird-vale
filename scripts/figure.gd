@@ -3,6 +3,8 @@ extends "res://scripts/miniature.gd"
 ## separate pivots for the head, hands, knees and carried equipment.
 const LocalPets = preload("res://scripts/gion_pet.gd")
 var local_pet: LocalPets
+const Adventurer = preload("res://scripts/adventurer_rig.gd")
+var adventurer: Adventurer
 const ROWAN = preload("res://assets/cast/rowan.glb")
 const BOOT_SOLE := Vector3(0, -0.14, 0.08)
 const Models = preload("res://scripts/traveler_models.gd")
@@ -450,7 +452,9 @@ func _traveler(coat: Color, hair: Color, skin: Color, look: int, feminine: bool,
 		var arm := chest.get_node("Arm" + side)
 		arms.append(arm)
 		elbows.append(arm.get_node("Elbow" + side))
+	var original := head.find_children("*","MeshInstance3D",true,false)
 	Gear.apply(self,equipment,job,dyes)
+	var hats := head.find_children("*","MeshInstance3D",true,false).filter(func(n): return not n in original)
 	Models.tailor(self,look_data,coat,skin,equipment,hair)
 	# Only the hem needs animation. Do not reserve renderer instance slots
 	# on every mesh in a crowded village. Isolate the imported swatches
@@ -463,6 +467,8 @@ func _traveler(coat: Color, hair: Color, skin: Color, look: int, feminine: bool,
 	elif skirt:
 		for panel:MeshInstance3D in skirt.get_children():
 			_hem_materials.append(panel.get_surface_override_material(0))
+	if model_id != "Rowan":
+		adventurer = Adventurer.new(self,equipment,hair,skin,dyes.get("suit",Color.TRANSPARENT),Color(look_data[1]),hats)
 
 func pose(stride: float, walking: bool, time: float, hit: float, walk_progress := float(walking), run := 0.) -> void:
 	var travel:=smoothstep(0.,1.,walk_progress)

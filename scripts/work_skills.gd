@@ -1,6 +1,6 @@
 extends RefCounted
-## Each trade has one station in Gion. The field, recipe book and reward
-## transaction all use the same point and the same recipe index.
+## The field, recipe book and reward transaction share recipe indices.
+## Stations outside Gion are identified by both their area and marker.
 const RECIPES = preload("res://scripts/work_recipes.gd").RECIPES
 const Equipment = preload("res://scripts/foe_equipment.gd")
 const Buffs = preload("res://scripts/foe_buffs.gd")
@@ -115,15 +115,30 @@ const RESOURCE_SITES = {
 	"hunting":{"Chicken":"hunting","Meat":"hunting","Deer Meat":"hunting"},
 	"woodcutting":{"Bamboo":"woodcutting","Rattan":"woodcutting","Poplar":"woodcutting"}
 }
+const REGIONAL_SITES = {
+	"west":{
+		"farming":["Flax","Flower"], "rice":["Sorghum"],
+		"fishing":["Fish"], "fishing_2":["Sea Eel"],
+		"hunting":["Deer Meat","Deer Skin"], "hunting_2":["Deer Horn"]
+	},
+	"valley":{
+		"fishing":["Fish"], "mining":["Grinding Sand"], "mining_2":["Grinding Sand"],
+		"hunting":["Chicken","Meat"], "hunting_2":["Mutton","Sheep Skin"]
+	}
+}
 const TUITION = {"apothecary":["Shell Herb",20],"brewing":["Rice",10],"cooking":["Mutton",10],
 	"metalworking":["Copper Ore",10],"weaving":["Sheep Wool",10]}
 
 static func local_trade(skill: String) -> bool:
 	return skill in NAMES
 
-static func local_recipe(skill: String, index: int) -> bool:
+static func local_recipe(skill: String, index: int, region := "gion") -> bool:
 	if not local_trade(skill) or index<0 or index>=RECIPES[skill].size(): return false
 	var row: Array=RECIPES[skill][index]
+	if region in REGIONAL_SITES:
+		for items in REGIONAL_SITES[region].values():
+			if row[0] in items: return true
+		return false
 	if skill in RESOURCE_SITES: return row[0] in RESOURCE_SITES[skill]
 	return skill not in GROUPS.Processing or row[1]<30
 
@@ -149,11 +164,33 @@ static func can_study(profile, area, skill: String) -> bool:
 	return point.get("kind")=="site" and profile.spot.distance_to(point.landing)<=RANGE
 
 static func available(profile, skill: String, index: int) -> bool:
-	return skill in profile.work_xp and local_recipe(skill,index) and RECIPES[skill][index][1]<=level(profile,skill)
+	return skill in profile.work_xp and local_recipe(skill,index,profile.area) and RECIPES[skill][index][1]<=level(profile,skill)
+
+# The valley has two deposits of grinding sand. Always use the closer one,
+# whether the player clicked the marker or opened the work book first.
+static func regional_station(profile, area, skill: String, index: int) -> String:
+	if profile.area!=area.id or area.id not in REGIONAL_SITES: return ""
+	if not local_recipe(skill,index,area.id): return ""
+	var nearest:=""
+	var distance:=INF
+	var item: String=RECIPES[skill][index][0]
+	for key in REGIONAL_SITES[area.id]:
+		if item not in REGIONAL_SITES[area.id][key]: continue
+		var point: Dictionary=area.points.get(key,{})
+		if point.get("kind")!="work" or point.get("trade")!=skill: continue
+		var d:=minf(profile.spot.distance_to(point.pos),profile.spot.distance_to(point.landing))
+		if d<distance:
+			distance=d
+			nearest=key
+	return nearest
 
 static func at_station(profile, area, skill: String, index := 0) -> bool:
-	if skill not in RECIPES or profile.area not in ["gion",station(skill,index)] or area.id!=profile.area: return false
+	if skill not in RECIPES or area.id!=profile.area: return false
 	var key := station(skill,index)
+	if area.id in REGIONAL_SITES:
+		key=regional_station(profile,area,skill,index)
+		if key.is_empty(): return false
+	elif profile.area not in ["gion",key]: return false
 	if not area.points.has(key): return false
 	var point: Dictionary = area.points[key]
 	if point.kind=="site" and profile.area!=key: return false
@@ -171,8 +208,12 @@ static func work_error(profile, area, skill: String, index: int) -> String:
 	if skill not in RECIPES or index < 0 or index >= RECIPES[skill].size():
 		return "Choose a recipe."
 	if skill not in profile.work_xp: return "Learn this trade in Gion first."
-	if not local_recipe(skill,index): return "Not available in Gion."
-	if not at_station(profile,area,skill,index): return "Go to the work site in Gion."
+	if profile.area in REGIONAL_SITES:
+		if not local_recipe(skill,index,profile.area): return "Unavailable in this area."
+		if not at_station(profile,area,skill,index): return "Go to the marked work site."
+	else:
+		if not local_recipe(skill,index): return "Not available in Gion."
+		if not at_station(profile,area,skill,index): return "Go to the work site in Gion."
 	var row: Array = RECIPES[skill][index]
 	if level(profile,skill) < row[1]: return "Requires level %d." % row[1]
 	var needed := tool(skill,index)

@@ -156,11 +156,14 @@ func _roster_ui(p: Data) -> void:
 	game.hud.panels.close_all()
 	game.dispatch("album")
 	var book=preload("res://scripts/keepsakes.gd")
-	var page_count:=2
-	for i in page_count:
-		check(game.hud.tools.album_page==i*book.GRASSLAND_START,"Album page "+str(i+1))
-		await shot("cards-"+str(i))
-		if i+1<page_count: press(game.hud.tools.frame,"›")
+	var page:=0
+	var i:=0
+	while i<book.INDEX.size():
+		if page: press(game.hud.tools.frame,"›")
+		check(game.hud.tools.album_page==i,"Album page "+str(page+1))
+		await shot("cards-"+str(page))
+		page+=1
+		i=book.next_page(i)
 	game.hud.tools.close()
 	game.encounter_size=7
 	game.world.relocate(game.world.area.points.fire_beetle.landing)

@@ -25,7 +25,7 @@ static func badge(canvas: CanvasItem, at: Vector2, key: String, factor: float) -
 	canvas.draw_set_transform(at,0,Vector2.ONE*factor)
 	for ring in [[25,"532b24"],[23.5,"ffdb7b"],[20,"935831"],[18.5,"12314a"],[17,"186164"]]:
 		canvas.draw_circle(Vector2.ZERO,ring[0],Color(ring[1]),true,-1,true)
-	match key:
+	match key.trim_suffix("_2"):
 		"wool":
 			canvas.draw_texture_rect(preload("res://scripts/painted.gd").icon("wool"),Rect2(-17,-17,34,34),false)
 		"farming","rice":

@@ -25,7 +25,8 @@ const VILLAGE_ROOMS := {
 	"bridge_cottage": {"title":"Bridge Cottage", "model":"cottage", "base":Vector2(2220,732), "width":354, "footprint":Vector2(308,150), "rug":"875963", "plan":"spinner"},
 	"east_inn": {"title":"East Inn", "model":"inn", "base":Vector2(2100,1314), "width":440, "footprint":Vector2(384,202), "rug":"425d8c", "plan":"tavern"}
 }
-const ORIGINAL_NPCS = {
+const Work = preload("res://scripts/work_skills.gd")
+static var ORIGINAL_NPCS: Dictionary = {
 	"stranger":["Strange old man","Traveler","gion",Vector2(29,279)*Gion.TILE,"head","human",0],
 	"granny":["Old woman","Orchard","gion",Vector2(84,49)*Gion.TILE,"resident","elf",1],
 	"bern":["Bern","Grandfather","gion",Vector2(49,215)*Gion.TILE,"head","dwarf",2],
@@ -69,9 +70,9 @@ const ORIGINAL_NPCS = {
 	"market":["Sora", "Potter", "village", Vector2(1596,396), "merchant", "human", 0],
 	"modrey":["Modrey", "Combo teacher", "south_cottage", Vector2(768,438), "guide", "elf", 1],
 	"trainer":["Kai", "Pet guide", "village", Vector2(2136,862), "keeper", "elf", 2]
-}
-static var NPCS := ORIGINAL_NPCS.duplicate()
-const LINKS = {
+}.merged(Grasslands.NPCS)
+static var NPCS: Dictionary = ORIGINAL_NPCS.duplicate()
+static var LINKS: Dictionary = {
 	"gion_21":["gion","north",Grasslands.HOME.north],
 	"gion_20":["gion","south",Grasslands.HOME.south],
 	"north_gion":["north","gion",Vector2(10,30)*Gion.TILE],
@@ -82,8 +83,8 @@ const LINKS = {
 	"center":["gion","town",Vector2(768,648)],
 	"bluebird":["gion","village",Vector2(680,864)],
 	"hall":["village","town",Vector2(768,648)]
-}
-const TALK = {
+}.merged(Grasslands.CONNECTIONS)
+static var TALK: Dictionary = {
 	"stranger":"Red apples keep better in the cool air behind the forge.",
 	"granny":"I count the windfalls before the birds get to them.",
 	"bern":"Goldie knows this town better than I ever will.",
@@ -113,7 +114,7 @@ const TALK = {
 	"gardener":"That green roof belongs to Town Center. Cross its threshold to visit Jeff again.",
 	"market":"I fire these pots in the workshop east of here. The back lane loops around to the inn.",
 	"trainer":"Modrey teaches Combo at the southwest cottage. For other lessons, visit Ravel’s House in Gion. Look for wild pets across the bridge."
-}
+}.merged(Grasslands.TALK)
 
 var id: String
 var style := "hall"
@@ -128,6 +129,8 @@ var blocks: Array[Rect2] = []
 
 static func _static_init() -> void:
 	HOME.merge(Grasslands.HOME)
+	TITLES.west="Western Grassland"
+	TITLES.valley="Valley of Fear"
 	TITLES.north=Gion.PINS[20][2]
 	TITLES.south=Gion.PINS[19][2]
 	for key in Temples.REGIONS:
@@ -262,9 +265,15 @@ func _init(area: String, include_custom := true):
 		"gion":
 			style = "meadow"
 			Gion.build(self)
-		"north","south":
+		"north","south","west","valley":
 			style = "meadow"
 			Grasslands.build(self)
+			for site in Work.REGIONAL_SITES.get(id,{}):
+				var items: Array = Work.REGIONAL_SITES[id][site]
+				var point: Dictionary = points[site]
+				point.trade = Work.find_item(items[0])[0]
+				point.resource = items[0]
+				point.title = " · ".join(items)
 		_:
 			if area in Temples.REGIONS: Temples.build(self,Rooms.DOOR,TITLES[ROOM_PARENTS[area]])
 			elif area in Rooms.ROOMS: Rooms.build(self)

@@ -17,7 +17,7 @@ func _check() -> void:
 	if not shots.is_empty() and DisplayServer.get_name()!="headless":
 		DirAccess.make_dir_recursive_absolute(shots)
 		for i in 8:
-			sheets.append(Image.create_empty(TILE*5,TILE*4,false,Image.FORMAT_RGBA8))
+			sheets.append(Image.create_empty(TILE*5,TILE*ceili(Plush.INDEX.size()/5.),false,Image.FORMAT_RGBA8))
 	var failures := 0
 	if not Pets.SPECIES.has_all(Plush.INDEX) or Plush.INDEX.size()!=Pets.SPECIES.size():
 		push_error("Every species needs a shelf model.")
@@ -48,8 +48,7 @@ func _check() -> void:
 			failures+=1
 		if atlas:
 			await RenderingServer.frame_post_draw
-			var cell := i+preload("res://scripts/keepsakes.gd").ART_OFFSET
-			var tile := atlas.get_region(Rect2i(Vector2i(cell%5,cell/5)*256,Vector2i.ONE*256))
+			var tile := atlas.get_region(Rect2i(Vector2i(i%5,i/5)*256,Vector2i.ONE*256))
 			if not _matches(tile,stage.get_texture().get_image()):
 				push_error("%s has a stale inventory tile" % Plush.INDEX[i])
 				failures+=1

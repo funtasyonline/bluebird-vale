@@ -13,7 +13,8 @@ func _render() -> void:
 		push_error("A graphical render is needed to bake the doll atlas.")
 		quit(1)
 		return
-	var atlas:=Image.create_empty(5*TILE,4*TILE,false,Image.FORMAT_RGBA8)
+	var rows:=ceili(Plush.INDEX.size()/5.)
+	var atlas:=Image.create_empty(5*TILE,rows*TILE,false,Image.FORMAT_RGBA8)
 	for i in Plush.INDEX.size():
 		var view:=Plush.stage(Plush.INDEX[i],TILE*2)
 		root.add_child(view)

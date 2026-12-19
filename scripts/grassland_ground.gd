@@ -17,17 +17,20 @@ func _init(area) -> void:
 	add_child(accents)
 	var rng:=RandomNumberGenerator.new()
 	rng.seed=80123
-	if region=="south":
-		for rect in Plan.FARMS:
+	if region in ["south","west"]:
+		for rect in (Plan.FARMS if region=="south" else Plan.WEST_FARMS):
 			for x in range(2,int(rect.size.x)-2,5):
 				for y in range(5,int(rect.size.y)-3,6):
 					var at:Vector2=rect.position+Vector2(x,y)
 					if at.x>535 and at.x<575: continue
 					if at.x<68 and at.y<93 or absf(at.x-83)<8: continue
+					if region=="west" and (absf(at.x-105)<9 or absf(at.x-372)<9): continue
 					at.y+=fposmod(-x*.17,4.)-2.
 					at*=Plan.UNIT
-					var plant:=Shrub.new("hedge",at,rng.randi_range(29,41),rng.randf()>.5)
-					plant.modulate=Color(1.10,1.02,.86) if x%2 else Color(1.01,1.04,.96)
+					if Plan.mask(region).get_pixelv(Vector2i(at*2./Plan.UNIT))!=Color.BLUE: continue
+					var flowers:bool=region=="west" and rect.position.x<200
+					var plant:=Shrub.new("daisy" if flowers else "hedge",at,rng.randi_range(34,45),rng.randf()>.5)
+					plant.modulate=Color(1.33,1.09,.67) if region=="west" and not flowers else Color(1.01,1.04,.96)
 					add_child(plant)
 
 static func surface(id: String) -> ShaderMaterial:
@@ -39,6 +42,8 @@ static func surface(id: String) -> ShaderMaterial:
 		mat.set_shader_parameter("terrain",ImageTexture.create_from_image(texture))
 		mat.set_shader_parameter("tiles",preload("res://assets/vale/surfaces.png"))
 		mat.set_shader_parameter("north",id=="north")
+		mat.set_shader_parameter("valley",id=="valley")
+		mat.set_shader_parameter("west",id=="west")
 		mat.set_shader_parameter("bounds",Plan.SIZE[id]*Plan.UNIT)
 		terrain[id]=mat
 	return terrain[id]
@@ -46,21 +51,22 @@ static func surface(id: String) -> ShaderMaterial:
 func _accents(n: Node2D) -> void:
 	var rng:=RandomNumberGenerator.new()
 	rng.seed=3436
-	var water:=Plan.vertices(Plan.SHORE[region])
-	var limit:=Rect2(water[0],Vector2.ZERO)
-	for v in water: limit=limit.expand(v)
-	for i in (342 if region=="north" else 56):
-		var p:=limit.position+Vector2(rng.randf(),rng.randf())*limit.size
-		if not Geometry2D.is_point_in_polygon(p,water): continue
-		n.draw_set_transform(p,0,Vector2(1,.57))
-		var r:=rng.randf_range(6.,17.)
-		n.draw_circle(Vector2(1,4),r,Color("195265ae"))
-		n.draw_circle(Vector2.ZERO,r,Color("59a565"))
-		n.draw_arc(Vector2.ZERO,r,-2.8,-.46,14,Color("d7e67a"),1.5,true)
-		if i%3==0:
-			for j in 7:
-				n.draw_circle(Vector2.from_angle(j*TAU/7.)*6,4.3,Color("ffe0e1"),true,-1,true)
-			n.draw_circle(Vector2.ZERO,4,Color("fff191"))
+	for polygon in Plan.ponds(region):
+		var water:=Plan.vertices(polygon)
+		var limit:=Rect2(water[0],Vector2.ZERO)
+		for v in water: limit=limit.expand(v)
+		for i in (342 if region=="north" else 56):
+			var p:=limit.position+Vector2(rng.randf(),rng.randf())*limit.size
+			if not Geometry2D.is_point_in_polygon(p,water): continue
+			n.draw_set_transform(p,0,Vector2(1,.57))
+			var r:=rng.randf_range(6.,17.)
+			n.draw_circle(Vector2(1,4),r,Color("195265ae"))
+			n.draw_circle(Vector2.ZERO,r,Color("59a565"))
+			n.draw_arc(Vector2.ZERO,r,-2.8,-.46,14,Color("d7e67a"),1.5,true)
+			if i%3==0:
+				for j in 7:
+					n.draw_circle(Vector2.from_angle(j*TAU/7.)*6,4.3,Color("ffe0e1"),true,-1,true)
+				n.draw_circle(Vector2.ZERO,4,Color("fff191"))
 	for road in Plan.ROADS[region]:
 		var line:=Plan.vertices(road,1)
 		for i in range(1,line.size()):

@@ -4,23 +4,32 @@
 
 **Start with [Play.cmd](Play.cmd) or F5 in Godot 4.8.** Sign in with your existing local account or choose **Create an account** and enter a game-only password and email. The [optional mail service](services/README.md) sends a six-digit verification code. Offline accounts are marked unverified. To find previous characters, use the same local profile name as before. Choose **SnowWhite** on the server screen. An empty account goes straight to creation.
 
-Sign in over the illustrated kingdom map, choose a server and select a traveler at the castle. Compare [the 12 starters](docs/funtasy/training/travelers-front.webp) or [try Rowan and the Wayfarer kit](docs/cast/rowan/README.md#rowan-and-the-wayfarer-kit).
+Sign in over the illustrated kingdom map, choose a server and select a traveler at the castle. Compare [the 12 starters](docs/funtasy/training/adventurers.png) or [try Rowan and the Wayfarer kit](docs/cast/rowan/README.md#rowan-and-the-wayfarer-kit).
 
 **Jump straight into Gion** with [Play Gion.cmd](Play%20Gion.cmd) on Windows or open [Gion.tscn](scenes/Gion.tscn) in Godot 4.8 and press **F6**. This uses an isolated preview traveler. Press **Ctrl+N** to walk to a numbered pin or choose a destination from the map legend. [View all 24 landmarks](docs/funtasy/Gion-map.webp).
 
 **[Open the world atlas](docs/world/index.html)** in a browser to plan a route between the eight main areas and 26 interiors. The map works offline. Dotted roads lead to seven destinations still under construction. In Gion, enter the livestock pasture through the opening on its right to reach Sheep Wool.
 
-**Visit the grasslands** from Gion. Take the northwest road at **#21** for [Northern Grassland](docs/funtasy/north-overview.png), or the south road at **#20** for [Southern Grassland](docs/funtasy/south-overview.png). Walk through the entrance anywhere across the road. Hover over a minimap dot to see its destination. Select the Earth Temple or Fire Temple on the full map to walk inside. Angelica and Fulami offer [elemental lessons](docs/classes.md#earth-and-fire-temple-lessons) to Mages and Priests. Follow the Gion sign in the southeast of the northern map or on the east edge of the southern map to return. Walk off the roads for encounters. Other regional roads and the Slime Maze remain closed.
+**Visit the grasslands** from Gion. Take the northwest road at **#21** for [Northern Grassland](docs/funtasy/north-overview.png), or the south road at **#20** for [Southern Grassland](docs/funtasy/south-overview.png). Walk through the entrance anywhere across the road. Hover over a minimap dot to see its destination. Select the Earth Temple or Fire Temple on the full map to walk inside. Angelica and Fulami offer [elemental lessons](docs/classes.md#earth-and-fire-temple-lessons) to Mages and Priests. Follow the Gion sign in the southeast of the northern map or on the east edge of the southern map to return. Walk off the roads for encounters.
 
-| Grassland | Part of map | Creatures and levels |
+**Western Grassland** connects the southwest road in Northern Grassland with the west road in Southern Grassland. Acolytes of Light can learn from Loma at the Light Temple in the northwest. The south exit in Southern Grassland leads into the **Valley of Fear**. Follow the winding trail to the Guard House. Work sites in these two areas offer crops, fish, animal materials and grinding sand. The [world atlas](docs/world/index.html) shows open roads and destinations that are still closed, including Rat Cavern and Slime Maze.
+
+| Region | Part of map | Creatures and levels |
 | --- | --- | --- |
 | Northern | West third | Metal Wolf and Earth Lion, 8–9 |
 | Northern | Middle third | Metal Spider and Earth Butterfly, 6–7 |
 | Northern | East third | Metal Rat and Earth Hedgehog, 4–5 |
 | Southern | West half | Fire Crab and Earth Vulture, 13–15 |
 | Southern | East half | Fire Bull, 10–12 and Earth Poli, 11–12 |
+| Western | East half | Evil Vulture and Light Beetle, 16–18 |
+| Western | West half | Light Sheep and Night Eagle, 19–20 |
+| Valley of Fear | Northern third | Dark Beetle and Wisp, 4–5 |
+| Valley of Fear | Middle third | Black Bull and Light Mouse, 6–8 |
+| Valley of Fear | Southern third | Angel Butterfly and Night Monkey, 9–10 |
 
-The northern pool contains Apple, Peach, Chicken, Mutton, Meat and Fish. The southern pool contains Peach, Mutton, Sheep Wool, Cow Skin, Meat, Crystal Ore, Old Ginger, Yellow Herb, Shell Herb, Carp and Bronze Ore. The map sheets list the items without weights. Two independent rolls use the existing material and regional chances, with equal weights within each pool. Captures and escapes do not count as defeats.
+The northern pool contains Apple, Peach, Chicken, Mutton, Meat and Fish. The southern pool contains Peach, Mutton, Sheep Wool, Cow Skin, Meat, Crystal Ore, Old Ginger, Yellow Herb, Shell Herb, Carp and Bronze Ore. The western pool includes Rice, Peppermint, Peach, Mutton, Meat, Rattan, Sheep Wool, Pinellia, Beef and Cactus. The Valley of Fear pool includes Bronze Ore, Apple, Ginger, Coal, Peach, Old Ginger and Yellow Herb.
+
+The map sheets list the items without weights. Two independent rolls use the existing material and regional chances, with equal weights within each pool. Captures and escapes do not count as defeats.
 
 A playable, offline Godot 4.8 prototype. Create a traveler, answer the village head, hatch a companion and step into Gion.
 
@@ -179,7 +188,7 @@ Open the book at the top right, then choose the card or doll below it. Each defe
 
 Select a miniature in the [album](docs/funtasy/card-album.png) to open a full-size illustrated card. Drag any owned plushie on the shelf to rotate it, or click to see a larger turntable. Each species uses the same number in both collections, even before you find its card or doll. The numbers follow the game’s monster IDs, so the list has gaps.
 
-The first page holds the seven Gion species and the second holds the ten grassland species. Drag the top edge to move the book or shelf. Use the lower corner buttons to browse pages or individual entries. Press Escape to return to the collection.
+The first page holds the seven Gion species. The remaining twenty creatures share two more pages, sorted by species number. Drag the top edge to move the book or shelf. Use the lower corner buttons to browse pages or individual entries. Press Escape to return to the collection.
 
 Earlier saves convert Dew Slime to Water Spider, Cinder Fox to Fire Beetle, and Clover Hare to Wood Rat. Each companion keeps its identity, level, earned growth, skills, Bond and equipment. If both species were already in a book, the extra collectible returns to inventory.
 

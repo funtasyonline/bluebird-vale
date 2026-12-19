@@ -39,7 +39,7 @@ func _draw() -> void:
 		uv.append(tile+(point-bounds.position)/bounds.size*.49)
 	# The walkable edge stops short of the shoreline. Paint the bank
 	# underneath it so the space between land and water stays continuous.
-	if area.id in Areas.Grasslands.HOME:
+	if area.id in ["north","south"]:
 		var bank:=PackedVector2Array()
 		var coast:=Areas.Grasslands.vertices(Areas.Grasslands.SHORE[area.id])
 		if area.id=="north":
@@ -79,7 +79,7 @@ func _draw() -> void:
 			_dungeon_pin(at,key,key==goal)
 			continue
 		if point.kind=="work":
-			_work_pin(key,at)
+			_work_pin(point.get("trade",key),at)
 			continue
 		if area.id=="gion" and point.has("number"):
 			var r := 6.4 if overview else 1.6
@@ -91,6 +91,11 @@ func _draw() -> void:
 				draw_string(font,at+Vector2(-7,3.2),pin,HORIZONTAL_ALIGNMENT_CENTER,14,9,Color("#28222b"))
 			continue
 		var illustrated: bool=overview and key in Landmark.REGIONS and area.id in Areas.Grasslands.HOME
+		# Their portraits remain clickable. Keep captions for the gates and
+		# buildings so nearby names never cover the route through town.
+		if illustrated and key in ["shepherd_dog","vulture_king","skeleton"]:
+			landmarks[key]=Rect2(at-Vector2(10,16),Vector2(20,19))
+			continue
 		var color := Color("#83e8ec")
 		if area.id in Areas.Grasslands.HOME and point.kind=="site": color=Color("eec48b")
 		if point.kind=="door": color=Color("#9de19a") if Areas.can_travel(world.profile,key) else Color("#eb7867")
@@ -109,6 +114,8 @@ func _draw() -> void:
 			if point.kind=="door" and not Areas.can_travel(world.profile,key): title+=" (locked)"
 			var width := get_theme_default_font().get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,11).x
 			var above: bool = at.y >= size.y-22 or (area.id == "village" and key in area.thresholds)
+			if area.id in Areas.Grasslands.HOME and not illustrated:
+				above = above or at.y < size.y*.22 or key=="pineapple"
 			var offset := Vector2(clampf(at.x-width/2,1,size.x-width),at.y-9 if above else at.y+16)
 			if area.id in Areas.Grasslands.HOME:
 				var caption:=Rect2(offset-Vector2(4,11),Vector2(width+8,15))
@@ -137,11 +144,12 @@ func _dungeon_pin(at: Vector2, key: String, goal: bool) -> void:
 
 func _grassland(area: Areas) -> void:
 	var k:=Areas.Grasslands.UNIT*scale_factor
-	var water:=PackedVector2Array()
-	for p in Areas.Grasslands.vertices(Areas.Grasslands.SHORE[area.id]):
-		water.append(origin+p*scale_factor)
-	draw_colored_polygon(water,Color("408d9c"))
-	draw_polyline(water,Color("91d9bf"),1.,true)
+	for polygon in Areas.Grasslands.ponds(area.id):
+		var water:=PackedVector2Array()
+		for p in Areas.Grasslands.vertices(polygon):
+			water.append(origin+p*scale_factor)
+		draw_colored_polygon(water,Color("408d9c"))
+		draw_polyline(water,Color("91d9bf"),1.,true)
 	if area.id=="south":
 		for field in Areas.Grasslands.FLOWERS:
 			var patch:=Rect2(origin+field.position*k,field.size*k)
@@ -149,7 +157,8 @@ func _grassland(area: Areas) -> void:
 				var p:=patch.get_center()+Vector2(sin(i*2.4),cos(i*2.4))*patch.size*.52*sqrt((i+1.)/(104. if overview else 8.))
 				draw_circle(p,maxf(1.,k*(6.+3.*cos(i))),Color("e8d2573b"))
 				if overview: draw_circle(p,1.,Color("fff77894"))
-		for field in Areas.Grasslands.FARMS:
+	if area.id in ["south","west"]:
+		for field in (Areas.Grasslands.FARMS if area.id=="south" else Areas.Grasslands.WEST_FARMS):
 			var garden:=Rect2(origin+field.position*k,field.size*k)
 			draw_rect(garden,Color("a27042"))
 			for row in range(4,roundi(garden.size.y),4):
@@ -175,13 +184,13 @@ func _grassland(area: Areas) -> void:
 			if overview:
 				_draw_prop(prop.kind,pos,prop.width*scale_factor*1.04)
 			else: draw_circle(pos,1.4,Color("416435"))
-		elif overview and prop.kind in ["wares","fruit","farm"]:
+		elif overview and prop.kind in ["wares","fruit","farm","dome_hut"]:
 			_draw_prop(prop.kind,pos,22.)
 		elif overview and prop.has("monument"):
 			var rect: Rect2=Landmark.REGIONS[prop.kind]
-			var w:=15. if prop.kind=="harvest" else 28.
+			var w:=15. if prop.kind in ["harvest","shepherd_dog","vulture_king","skeleton","ore_cart","camp"] else 28.
 			var h:=w*rect.size.y/rect.size.x
-			draw_texture_rect_region(Landmark.FARM if prop.kind=="harvest" else Landmark.ART,Rect2(pos-Vector2(w*.5,h-3),Vector2(w,h)),rect)
+			draw_texture_rect_region(Landmark.sheet(prop.kind),Rect2(pos-Vector2(w*.5,h-3),Vector2(w,h)),rect)
 
 func _draw_prop(key: String, at: Vector2, width: float) -> void:
 	var cell: Array=Scenery.RECT[key]
@@ -243,13 +252,21 @@ func _work_pin(key: String, at: Vector2) -> void:
 	WorkSite.badge(self,at,key,.27)
 
 func _work_at(pos: Vector2) -> String:
-	if not is_instance_valid(world) or scale_factor<=0 or world.area.id != "gion": return ""
-	for key in Areas.Gion.WORK_SITES:
-		var pin: Vector2 = origin+world.area.points[key].pos*scale_factor
-		if pos.distance_to(pin)<(10 if overview else 5): return key
-	return ""
+	if not is_instance_valid(world) or scale_factor<=0: return ""
+	var best:=10. if overview else 5.
+	var station:=""
+	for key in world.area.points:
+		var point:Dictionary=world.area.points[key]
+		if point.kind!="work": continue
+		var distance:=pos.distance_to(origin+point.pos*scale_factor)
+		if distance<best:
+			best=distance
+			station=key
+	return station
 
 func _get_tooltip(at: Vector2) -> String:
+	var work:=_work_at(at)
+	if not work.is_empty(): return "Walk to "+world.area.points[work].title
 	for id in landmarks:
 		if landmarks[id].has_point(at): return "Walk to "+world.area.points[id].title
 	for id in dungeon_rows:
@@ -270,6 +287,11 @@ func _get_tooltip(at: Vector2) -> String:
 
 func _gui_input(event: InputEvent) -> void:
 	if not event is InputEventMouseButton or not event.pressed or event.button_index!=MOUSE_BUTTON_LEFT: return
+	var work := _work_at(event.position)
+	if work!="":
+		accept_event()
+		selected.emit(work)
+		return
 	for id in landmarks:
 		if landmarks[id].has_point(event.position):
 			accept_event()
@@ -280,11 +302,6 @@ func _gui_input(event: InputEvent) -> void:
 			accept_event()
 			selected.emit(id)
 			return
-	var work := _work_at(event.position)
-	if work!="":
-		accept_event()
-		selected.emit(work)
-		return
 	if not overview: return
 	if world.area.id=="gion" and (event.position.x<154 or event.position.x>size.x-154):
 		var index := floori((event.position.y-6)/21.)

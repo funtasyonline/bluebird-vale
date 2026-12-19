@@ -12,7 +12,7 @@ const MAX_ENCOUNTER_LEVEL := 200
 # Ratios are reordered to Vale's STR, DEX, INT, CHA, LUK, CON.
 # The first seven are Gion encounters (foe_ruben-WIPES-DATA.sql:28867–28950).
 # Grassland ratios follow docs/foe-formulas/pets-species.csv. Ranges come
-# from the two map guides. Only families with elemental casts use wild magic.
+# from the field guides. Only families with elemental casts use wild magic.
 const TEMPLATES := {
 	"earth_slime":{"template_id":1, "name":"Mud Slime", "element":"Earth", "magic_enabled":false,
 		"ratios":[1.0,0.8,1.5,1.3,1.4,1.2]},
@@ -47,7 +47,27 @@ const TEMPLATES := {
 	"fire_crab":{"template_id":41, "name":"Fire Crab", "element":"Fire", "magic_enabled":false,
 		"levels":Vector2i(13,15), "ratios":[1.3,1.1,1.1,1.2,1.2,1.4]},
 	"mud_eagle":{"template_id":38, "name":"Earth Vulture", "element":"Earth", "magic_enabled":false,
-		"levels":Vector2i(13,15), "ratios":[1.3,1.4,1.3,1.0,1.0,1.3]}
+		"levels":Vector2i(13,15), "ratios":[1.3,1.4,1.3,1.0,1.0,1.3]},
+	"dark_beetle":{"template_id":13, "name":"Dark Beetle", "element":"Dark", "magic_enabled":true,
+		"levels":Vector2i(4,5), "ratios":[1.1,1.4,1.3,1.1,1.3,1.1]},
+	"angel_butterfly":{"template_id":25, "name":"Angel Butterfly", "element":"Light", "magic_enabled":true,
+		"levels":Vector2i(9,10), "ratios":[1.1,1.4,1.2,1.4,1.0,1.1]},
+	"light_mouse":{"template_id":18, "name":"Light Mouse", "element":"Light", "magic_enabled":true,
+		"levels":Vector2i(6,8), "ratios":[1.1,1.3,1.3,1.3,1.1,1.2]},
+	"black_bull":{"template_id":19, "name":"Black Bull", "element":"Dark", "magic_enabled":false,
+		"levels":Vector2i(6,8), "ratios":[1.4,1.2,1.1,1.2,1.2,1.3]},
+	"night_monkey":{"template_id":22, "name":"Night Monkey", "element":"Dark", "magic_enabled":false,
+		"levels":Vector2i(9,10), "ratios":[1.2,1.4,1.4,1.1,1.0,1.2]},
+	"wisp":{"template_id":11, "name":"Wisp", "element":"Light", "magic_enabled":true,
+		"levels":Vector2i(4,5), "ratios":[0.9,1.6,1.4,1.1,1.2,1.0]},
+	"evil_vulture":{"template_id":55, "name":"Evil Vulture", "element":"Dark", "magic_enabled":false,
+		"levels":Vector2i(16,18), "ratios":[1.3,1.4,1.3,1.0,1.2,1.2]},
+	"light_beetle":{"template_id":53, "name":"Light Beetle", "element":"Light", "magic_enabled":true,
+		"levels":Vector2i(16,18), "ratios":[1.1,1.4,1.3,1.3,1.1,1.1]},
+	"light_sheep":{"template_id":61, "name":"Light Sheep", "element":"Light", "magic_enabled":true,
+		"levels":Vector2i(19,20), "ratios":[1.3,1.2,1.2,1.4,1.1,1.1]},
+	"night_eagle":{"template_id":66, "name":"Night Eagle", "element":"Dark", "magic_enabled":true,
+		"levels":Vector2i(19,20), "ratios":[1.1,1.4,1.4,1.2,1.2,1.0]}
 }
 # Mobs/MobData.cs:42–92 defaults to unaligned, with 1.2 in every stat.
 const DEFAULT_RATIOS := [1.2,1.2,1.2,1.2,1.2,1.2]

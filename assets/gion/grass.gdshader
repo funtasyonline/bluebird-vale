@@ -32,16 +32,18 @@ void fragment(){
 	vec2 road=texture(routes,line).rg;
 	vec3 leaf=sample_tile((p+d*.3)/vec2(308.,190.),vec2(0));
 	// Stagger the second paving sample at reflected tile seams.
-	vec2 lane=(p+d*.25+drift*14.)/vec2(304.,199.);
+	vec2 lane=(p+d*.25+drift*14.)/vec2(212.,152.);
 	vec3 stone=sample_tile(lane,vec2(.5,0.));
 	vec2 fold=smoothstep(vec2(.62),vec2(1.),abs(fract(lane)*2.-1.));
 	stone=mix(stone,sample_tile(lane+.51,vec2(.5,0.)),max(fold.x,fold.y)*.82);
-	vec3 green=leaf*vec3(.82,1.02,1.08);
+	vec3 green=leaf*vec3(.57,.965,1.48);
 	float sun=noise(p*.0033);
-	green=mix(green,vec3(.41,.71,.30),.18+.13*sun);
-	green*=.80+sun*.22+grass*.09+patch*.10;
-	vec3 path=mix(stone,vec3(.99,.80,.52)*(.89+.17*patch+.07*grain),.42);
-	path=mix(path,vec3(.83,.65,.45)*(.79+.24*patch+.13*grain),rural*.84);
+	green=mix(green,vec3(.26,.72,.54),.32+.12*sun);
+	green*=.78+sun*.20+grass*.105+patch*.10+grain*.095;
+	float value=dot(stone,vec3(.34,.52,.14));
+	vec3 cobble=mix(stone,vec3(value)*vec3(.98,1.04,1.11),.80);
+	vec3 path=mix(cobble,vec3(.86,.873,.90)*(.88+.14*patch+.07*grain),.24);
+	path=mix(path,vec3(.73,.62,.55)*(.76+.24*patch+.18*grain),rural*.68);
 	road.r*=1.-rural*.55*grass;
 	vec3 col=mix(green,mix(path*.82,green,.22),smoothstep(0.,.45,road.r));
 	col=mix(col,path,smoothstep(.42,.95,road.r));
@@ -63,7 +65,7 @@ void fragment(){
 		vec2 flow=p*vec2(.024,.163);
 		float wave=noise(flow+vec2(TIME*.35,TIME*.55)+patch*.3);
 		float depth=smoothstep(.0,.95,road.g);
-		vec3 lake=mix(vec3(.45,.85,.72),vec3(.08,.46,.57),depth*(.67+.33*sun));
+		vec3 lake=mix(vec3(.45,.85,.72),vec3(.045,.31,.44),depth*(.67+.33*sun));
 		lake+=.1*wave+.30*smoothstep(.77,.94,wave);
 		col=mix(col,lake,smoothstep(.0,.26,road.g));
 	}

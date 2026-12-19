@@ -57,7 +57,7 @@ func _tables() -> void:
 		if id not in Data.PetStats.GION:
 			# Grasslands use the shared map pool, exercised in grassland_encounters.gd.
 			var regions := Areas.Grasslands.PACKS
-			check((regions.north + regions.south).any(func(band): return id in band),"Map drops for "+id)
+			check(regions.keys().any(func(region): return Data.Loot.GRASSLANDS.has(region) and regions[region].any(func(band): return id in band)),"Map drops for "+id)
 			continue
 		if not check(id in catalog,"Drop table for " + id): continue
 		var row: Dictionary = catalog[id]
