@@ -63,7 +63,7 @@ func _ownership(testing: bool) -> void:
 	loaded.reward_pet(oak,Data.PetStats.threshold(13))
 	var ahead := loaded.pet_stats(oak)
 	check(loaded.load_profile(0) and loaded.set_pet_role(oak,"rest",false) and loaded.set_pet_role(oak,"combat",false),"Reset and switch")
-	Combat.new(loaded,"hare")
+	Combat.new(loaded,"wood_rat")
 	check(loaded.reward_pet(oak,Data.PetStats.threshold(13)) and loaded.pet_stats(oak) == ahead,"Switching, battle entry and loading cannot reroll gains")
 	var current := loaded.pet_progress.duplicate(true)
 	var cfg := ConfigFile.new()

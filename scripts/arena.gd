@@ -334,7 +334,7 @@ func _show_plan() -> void:
 	turn_name.text="%s   ·   %s"%[name_of_actor,step]
 	if pet:
 		var species := fight.profile.pet_species(companion)
-		portrait.setup(species,27 if species=="slime" else 31)
+		portrait.setup(species,31)
 	else: portrait.setup(fight.profile.race.to_lower(),38,fight.profile.dye,fight.profile)
 	var move := "Attack"
 	if pending!="": move=fight.action_name(pending)

@@ -84,8 +84,9 @@ func _guarantees() -> void:
 	p._take_stack("Coal")
 	p.contracts.lantern = 0
 	check(Loot.award(p,_pack("fire_beetle",3),rng)[0].count == 1,"An active Lantern delivery covers a shortage")
+	p.area = "village"
 	p.stories.burger = 1
-	check(Loot.award(p,_pack("fox"),rng)[0].count == 1 and p.bag_count("Meat") == 1,"One eligible defeat supplies one story item")
+	check(Loot.award(p,_pack("fire_beetle"),rng)[0].count == 1 and p.bag_count("Meat") == 1,"One eligible defeat supplies one story item")
 	check(Loot.grant(p,"moon_charm").kept == 1,"Explicit quest rewards bypass optional rates")
 	var fight := Combat.new(Data.new(),"wood_rat")
 	fight.rng.seed = 8
@@ -105,7 +106,7 @@ func _eligible() -> void:
 	var items := Loot.award(p,pack,rng)
 	check(items.size() == 2 and items[0].id == "Cow Skin" and items[1].id == "sun_pendant","Only eligible species enter the two rolls")
 	check(items[0].count == 1 and items[1].count == 1 and Loot.regional(p,pack,rng).size() == 1,"One item per optional category at 100%")
-	check(Loot.regional(p,_pack("fox"),rng).is_empty(),"Legacy species do not award regional supplies")
+	check(Loot.regional(p,_pack("metal_rat"),rng).is_empty(),"Nonlocal species do not award regional supplies")
 	p.area = "dungeon"
 	check(Loot.regional(p,pack,rng).is_empty(),"Dungeon battles have no regional supplies")
 

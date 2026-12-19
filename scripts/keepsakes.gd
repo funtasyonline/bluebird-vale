@@ -12,11 +12,10 @@ const PAINTINGS = preload("res://assets/keepsakes/cards.png")
 const GRASSLAND = preload("res://assets/keepsakes/cards_grassland.png")
 
 const INDEX := PlushButton.Model.INDEX
-const PER_PAGE := 10
+const GRASSLAND_START := 7 # The first page holds Gion's seven companions.
+# The first three cells of the original painted sheets are unused.
+const ART_OFFSET := 3
 const STORIES := {
-	"slime":"It wakes up early to catch the first dewdrop. Some mornings it catches a whole puddle.",
-	"fox":"When a lantern blows out, a little tail appears to light the way home.",
-	"hare":"It always leaves one clover behind for tomorrow’s luck.",
 	"wood_rat":"A pocketful of seeds and a thousand places to forget them.",
 	"metal_slug":"Tap its shell twice and it will ring back. Once means hello.",
 	"water_spider":"It stitches raindrops into tiny necklaces for the pond lilies.",
@@ -48,13 +47,14 @@ static func menu_icon(parent: Button, dolls: bool) -> void:
 	if dolls:
 		S.tex(parent,Rect2(2,2,36,36),icon("doll:dark_sheep"))
 		return
-	S.tex(parent,Rect2(8,3,24,34),icon("card:fox"))
+	S.tex(parent,Rect2(8,3,24,34),icon("card:wood_rat"))
 
 static func icon(id: String) -> Texture2D:
 	if cache.has(id): return cache[id]
 	var pet := id.get_slice(":",1)
 	var i := INDEX.find(pet)
 	if i<0: return null
+	i+=ART_OFFSET
 	if id.begins_with("doll:"):
 		var sprite := AtlasTexture.new()
 		sprite.atlas = DOLLS
@@ -62,9 +62,9 @@ static func icon(id: String) -> Texture2D:
 		sprite.filter_clip = true
 		cache[id] = sprite
 	else:
-		var sheet:=PAINTINGS if i<PER_PAGE else GRASSLAND
+		var sheet:=PAINTINGS if i<10 else GRASSLAND
 		var cell:=sheet.get_size()/Vector2(5.,2.)
-		var center:=cell*Vector2(i%5+.5,floori((i%PER_PAGE)/5.)+.5)
+		var center:=cell*Vector2(i%5+.5,floori((i%10)/5.)+.5)
 		var side:=floori(minf(cell.x,cell.y))-10
 		var origin:=Vector2i((center-Vector2.ONE*side*.5).round())
 		var art := sheet.get_image().get_region(Rect2i(origin,Vector2i(side,side)))
@@ -119,21 +119,28 @@ static func _label(parent: Control, rect: Rect2, value: String, px: int, color: 
 static func overview(parent: Panel, dolls: bool, found: Array, selected: Callable, first: int, angles: Dictionary) -> void:
 	var scene:=S.tex(parent,Rect2(10,33,626,389),SHELF if dolls else BOOK)
 	scene.name="Cabinet" if dolls else "Pages"
-	for i in mini(PER_PAGE,INDEX.size()-first):
+	var count := GRASSLAND_START if first==0 else INDEX.size()-first
+	for i in count:
 		var id: String=INDEX[first+i]
 		var owned:=id in found
 		var title: String=Pets.SPECIES[id].name if owned else "?"
 		if dolls:
-			var x := 115+99*(i%5)
-			var y := 175+141*floori(i/5.)
+			var top:=ceili(count*.5)
+			var n:=i if i<top else i-top
+			var x := 313+99*n-49.5*((top if i<top else count-top)-1)
+			var y := 175 if i<top else 316
 			var button:=_slot(scene,Rect2(x-49,y-94,98,98),selected.bind(first+i),id,owned)
 			_figurine(button,id,owned,angles)
 			_label(scene,Rect2(x-49,y+11,98,23),title,11 if title.length()>12 else 13,S.CREAM if owned else S.GOLD)
 		else:
-			# Three cards on the top half and two staggered below on each leaf.
-			var n:=i%5
-			var x:=164+298*floori(i/5.)+((n-1)*77 if n<3 else (n-3)*77-39)
-			var y:=67 if n<3 else 190
+			# Center each row on its leaf, including the shorter Gion set.
+			var left:=ceili(count*.5)
+			var leaf:=left if i<left else count-left
+			var top:=ceili(leaf*.5)
+			var n:=i if i<left else i-left
+			var col:=n if n<top else n-top
+			var x:=(164 if i<left else 462)+77*col-38.5*((top if n<top else leaf-top)-1)
+			var y:=67 if n<top else 190
 			var button:=_slot(scene,Rect2(x-35,y,70,98),selected.bind(first+i),id,owned)
 			var shadow:=S.plate(button,Rect2(0,2,70,98),"slot")
 			shadow.mouse_filter=Control.MOUSE_FILTER_IGNORE

@@ -55,8 +55,7 @@ const PET_STYLES := {
 	"wood_rat":["slash","bloom"], "metal_slug":["shock","steel"],
 	"water_spider":["web","tide"], "fire_beetle":["slash","ember"],
 	"earth_slime":["shock","stone"], "light_bull":["shock","sun"],
-	"dark_sheep":["shock","hex"], "slime":["shock","tide"],
-	"fox":["slash","ember"], "hare":["shock","bloom"]
+	"dark_sheep":["shock","hex"]
 }
 static var lookup := {}
 static var glow: GradientTexture2D
@@ -93,8 +92,7 @@ const PET_MARKS := {
 	"wood_rat":["claw","leaf"],"metal_slug":["shield","blade"],
 	"water_spider":["trap","spiral"],"fire_beetle":["cut","flame"],
 	"earth_slime":["dash","peak"],"light_bull":["fist","bolt"],
-	"dark_sheep":["impact","moon"],"slime":["ring","drop"],
-	"fox":["slash","wisp"],"hare":["boot","vine"]
+	"dark_sheep":["impact","moon"]
 }
 
 # The icon's primary silhouette becomes a moving spell shape. Draw just

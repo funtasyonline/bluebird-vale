@@ -16,7 +16,7 @@ func run() -> void:
 	p.claimed.assign(Data.CHESTS)
 	p.area="gion"
 	p.spot=Areas.Gion.HOME
-	p.recruit("slime")
+	p.recruit("water_spider")
 	p.rest()
 	game.enter_world(p)
 	await _settle()
@@ -24,11 +24,11 @@ func run() -> void:
 	check(is_equal_approx(w.hero._height,w.units.host._height),"Guide and human traveler share the same field scale")
 	check(w.units.katz._height < w.hero._height,"Dwarf stands shorter than a human")
 	check(w.units.bobo.kind=="sign" and w._at(w.area.points.bobo.pos)=="bobo","The missing puppy notice keeps its quest interaction")
-	check(w.area.scenery.filter(func(prop): return prop.kind in ["cow","sheep"] and Rect2(106,106,32,23).has_point(prop.pos/Areas.Gion.UNIT)).size()==5,"Two cows and three sheep stay in their pen")
+	_check_sheepfold(w)
 	for species in Data.PetStats.GION:
 		check(w.area.wild_at(w.area.points[species].pos),"Wild habitat "+species)
 		check(species not in w.units and species not in w.signs,"No pet or nameplate in "+species+" habitat")
-	check(p.pet_species(p.pet)=="slime" and not w.hero.magic_orb,"Combat pet stays assigned off the field")
+	check(p.pet_species(p.pet)=="water_spider" and not w.hero.magic_orb,"Combat pet stays assigned off the field")
 	w.relocate(Areas.Gion.HOME)
 	NavigationCases.new().run(self)
 	const Plan = Areas.Gion
@@ -88,7 +88,7 @@ func run() -> void:
 		overview=game.hud.map_view
 	game.hud.set_map(0)
 	if shots!="" and DisplayServer.get_name()!="headless":
-		for view in [["square",245,247],["shop",322,239],["pond",315,348],["farm",315,151],["pasture",111,134]]:
+		for view in [["square",245,247],["shop",322,239],["pond",315,348],["farm",315,151],["pasture",138,116]]:
 			var target := Vector2(view[1],view[2])*Areas.Gion.UNIT
 			w.relocate(target)
 			check(w.hero.position.is_equal_approx(target),"Review position is walkable at "+view[0])
@@ -216,6 +216,30 @@ func _check_errand_levels(before: Data, after: Data) -> void:
 		hp += health
 		mp += mana
 	check(stats == after.stats() and hp == after.max_hp() and mp == after.max_mp(),"Chat gains match the saved attributes, HP and MP")
+
+func _check_sheepfold(w) -> void:
+	const Plan = Areas.Gion
+	const Work = preload("res://scripts/work_skills.gd")
+	var livestock := {"cow":0,"sheep":0}
+	for prop in w.area.scenery:
+		if prop.kind not in livestock: continue
+		livestock[prop.kind]+=1
+		check(Plan.SHEEPFOLD.has_point(prop.pos/Plan.UNIT) and not w.walkable(prop.pos),"Livestock stays in its own space inside the pen")
+	check(livestock=={"cow":2,"sheep":3},"Two cows and three sheep")
+	for at in [Vector2(138,94),Vector2(138,105),Vector2(138,125),Vector2(138,129),Vector2(124,129),Vector2(99,129)]:
+		check(not w.walkable(at*Plan.UNIT),"Solid pasture rail at "+str(at))
+	check(w.clear_segment(Vector2(102,112)*Plan.UNIT,Vector2(111,112)*Plan.UNIT),"No extra west fence")
+	check(w.clear_segment(Vector2(118,101)*Plan.UNIT,Vector2(118,109)*Plan.UNIT),"No extra north fence")
+	var wool: Dictionary=w.area.points.wool
+	check(Plan.SHEEPFOLD.has_point(wool.pos/Plan.UNIT) and Plan.SHEEPFOLD.has_point(wool.landing/Plan.UNIT),"Sheep Wool and approach inside the pen")
+	check(w.clear_segment(Vector2(147,116)*Plan.UNIT,wool.landing),"Walk in through the east opening")
+	var worker := Data.new()
+	worker.area="gion"
+	worker.spot=wool.landing
+	var recipe := Work.find_item("Sheep Wool")
+	check(Work.at_station(worker,w.area,recipe[0],recipe[1]),"Gather sheep wool from the new landing")
+	worker.spot=Vector2(144,120)*Plan.UNIT
+	check(not Work.at_station(worker,w.area,recipe[0],recipe[1]),"No wool gathering outside the pen")
 
 func _check_planting(area: Areas) -> void:
 	var pond := Areas.Gion.vertices(Areas.Gion.SHORE)

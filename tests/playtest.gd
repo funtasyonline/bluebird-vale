@@ -133,8 +133,8 @@ func rules() -> void:
 			traveler.job = job
 			traveler.rest()
 			# The +5 encounter survives even the Dwarf's opening Impact.
-			# This seed lands both the skill and the fox's counterattack.
-			var encounter := Combat.new(traveler,"fox",1,[],5)
+			# This seed lands both the skill and the Fire Beetle's counterattack.
+			var encounter := Combat.new(traveler,"fire_beetle",1,[],5)
 			encounter.rng.seed = 1
 			var initial_mana := traveler.mp
 			var cost := 10 if job == "Soldier" else 3
@@ -144,35 +144,35 @@ func rules() -> void:
 			check(not encounter.resolve("skill","attack"),"Insufficient MP")
 	var p := Data.new()
 	p.rest()
-	var battle := Combat.new(p,"fox")
+	var battle := Combat.new(p,"fire_beetle")
 	check(not battle.resolve("seal","guard"),"An unhatched traveler cannot capture")
 	check(not battle.resolve("herb","guard"),"Retired command is unavailable")
 	p.hp = 1
-	battle.rng.seed = 13 # Guard reduces damage, but the fox connects.
+	battle.rng.seed = 13 # Guard reduces damage, but the fire_beetle connects.
 	check(battle.resolve("guard","guard") and battle.outcome=="Defeated","Defeat")
 	check(not battle.resolve("attack","guard"),"Finished combat locked")
 	p.rest()
 	p.legacy = true
-	p.recruit("slime")
-	battle = Combat.new(p,"hare")
+	p.recruit("water_spider")
+	battle = Combat.new(p,"wood_rat")
 	battle.rng.seed = 24
 	p.hp -= 10
 	check(not battle.resolve("herb","guard") and p.herbs == 3,"Food is field-only")
 	while battle.outcome.is_empty():
 		battle.resolve("attack","attack")
-	# A level-one hare pays floor(53 × 5 × 0.9) + 5. The first 80 XP
-	# become level two. The slime trains on its own curve.
-	check(battle.outcome=="Victory" and battle.player_xp==243 and p.level==2 and p.xp==163
-		and p.unspent_points()==3 and battle.pet_xp.get(p.pet)==243,"Victory and individual training rewards")
-	battle = Combat.new(p,"hare")
+	# A level-one Wood Rat pays floor(51 × 5 × 0.9) + 5. The first 80 XP
+	# become level two. The Water Spider trains on its own curve.
+	check(battle.outcome=="Victory" and battle.player_xp==234 and p.level==2 and p.xp==154
+		and p.unspent_points()==3 and battle.pet_xp.get(p.pet)==234,"Victory and individual training rewards")
+	battle = Combat.new(p,"wood_rat")
 	run_roll(battle,false)
 	battle.resolve("flee","guard")
 	check(battle.outcome=="" and battle.events.any(func(e): return e.actor=="foe0") and battle.last_roll>battle.escape_chance(),"Failed run gives the enemy a turn")
 	run_roll(battle,true)
 	battle.resolve("flee","guard")
-	check(battle.outcome=="Escaped" and battle.player_xp==0 and p.level==2 and p.xp==163
-		and p.pet_stats(p.pet).level==2 and p.pet_stats(p.pet).xp==163,"Flee gives no XP")
-	check(not p.reward(236) and p.xp==399 and p.reward(1) and p.level==3 and p.xp==0,
+	check(battle.outcome=="Escaped" and battle.player_xp==0 and p.level==2 and p.xp==154
+		and p.pet_stats(p.pet).level==2 and p.pet_stats(p.pet).xp==154,"Flee gives no XP")
+	check(not p.reward(245) and p.xp==399 and p.reward(1) and p.level==3 and p.xp==0,
 		"Level two needs exactly 400 XP")
 
 func tap(key: Key, ctrl := false) -> void:
@@ -406,7 +406,7 @@ func run() -> void:
 	check(p.area=="town" and p.feminine and p.nickname=="Finch" and p.hair_color.a==1,"Creator appearance and starting area")
 	check(p.claimed.is_empty() and p.equipment.is_empty() and not p.egg and not p.can_recruit(),"No quest gear or pets")
 	check(_resume().quest=="new","Saving does not accept the quest")
-	p.starter_pool=["hare"]
+	p.starter_pool=["wood_rat"]
 	await _settle()
 	await _match_view("01-town-center")
 	check(p.hp==p.max_hp() and p.mp==p.max_mp(),"Start with the selected race’s HP and MP")
@@ -459,7 +459,7 @@ func run() -> void:
 	check(p.area=="town" and not Areas.can_travel(p,"street"),"Return after second chest")
 	await _visit("stairs")
 	await _visit("hatchery")
-	check(p.egg and _resume().egg_roll=="hare","Stable hidden outcome")
+	check(p.egg and _resume().egg_roll=="wood_rat","Stable hidden outcome")
 	await shot("08-hatchery")
 	press(game.modal,"Inventory")
 	var panels=game.hud.panels
@@ -481,12 +481,12 @@ func run() -> void:
 	panels=game.hud.panels
 	await shot("10-inventory-egg")
 	await click_control(panels.item_action)
-	check(not p.egg and p.pet_species(p.pet)=="hare" and not game.world.hero.magic_orb and p.quest=="ready","Hatch uses saved species")
+	check(not p.egg and p.pet_species(p.pet)=="wood_rat" and not game.world.hero.magic_orb and p.quest=="ready","Hatch uses saved species")
 	check(not p.hatch() and not Areas.can_travel(p,"street"),"No duplicate or early exit")
 	await shot("11-hatched")
 	panels.close_all()
 	var resumed:=_resume()
-	check(resumed.equipment==p.equipment and resumed.bag_slots.herb==17 and resumed.quest=="ready" and resumed.pet==p.pet and resumed.pet_species(resumed.pet)=="hare","Ready saved")
+	check(resumed.equipment==p.equipment and resumed.bag_slots.herb==17 and resumed.quest=="ready" and resumed.pet==p.pet and resumed.pet_species(resumed.pet)=="wood_rat","Ready saved")
 	check(resumed.nickname=="Finch" and resumed.look==1 and resumed.feminine and resumed.hair_color==p.hair_color and resumed.bonus==p.bonus,"Appearance and bonus survive")
 	await _visit("street")
 	check(game.modal!=null and p.area=="town","Report mandatory")
@@ -545,10 +545,10 @@ func _village(p: Data) -> void:
 	await shot("17-wild-trail")
 	game.encounter_size=1
 	game.world.roaming = 12
-	await _visit("fox",true)
-	if not check(is_instance_valid(game.arena) and game.arena.fight.species == "fox","Walking encounter on the trail"): return
+	await _visit("fire_beetle",true)
+	if not check(is_instance_valid(game.arena) and game.arena.fight.species == "fire_beetle","Walking encounter on the trail"): return
 	await BattleCases.new().run(self)
-	check(p.pet_species(p.pet)=="hare" and _resume().pet==p.pet,"Diviner retains the hatched companion")
+	check(p.pet_species(p.pet)=="wood_rat" and _resume().pet==p.pet,"Diviner retains the hatched companion")
 	game.dispatch("collection")
 	game.world.roaming=12
 	check(game.world.navigate(Vector2(3504,1080)),"Walk in meadow")
@@ -571,7 +571,7 @@ func _village(p: Data) -> void:
 	check(game.receipt==null and not game.world.blocked,"Skip rewards after escape")
 	check(not game.world.blocked,"Escape restores field input")
 	p.hp=1
-	await _visit("hare")
+	await _visit("wood_rat")
 	game.arena.pace=0.08
 	game.arena.fight.rng.seed=8
 	await tap(KEY_F7)
@@ -599,7 +599,7 @@ func _village(p: Data) -> void:
 	game.entry.slots()
 	press(game.entry,"Start")
 	await process_frame
-	check(game.profile.hero_name=="Rowan" and game.profile.pet==p.pet and game.profile.pet_species(p.pet)=="hare" and game.profile.quest=="complete","Resume from traveler picker")
+	check(game.profile.hero_name=="Rowan" and game.profile.pet==p.pet and game.profile.pet_species(p.pet)=="wood_rat" and game.profile.quest=="complete","Resume from traveler picker")
 	await process_frame
 
 func _beastmaster_capture() -> void:
@@ -608,7 +608,7 @@ func _beastmaster_capture() -> void:
 	p.slot = 1
 	p.hero_name = "Briar"
 	p.job = "Journeyman"
-	p.starter_pool = ["hare"]
+	p.starter_pool = ["wood_rat"]
 	check(p.accept_quest(),"Start the future Beastmaster's tutorial")
 	p.area = "dungeon"
 	for id in Data.CHESTS: check(p.claim(id),"Claim "+id)
@@ -621,20 +621,20 @@ func _beastmaster_capture() -> void:
 	p.level = 10
 	p.growth[1] = p.unspent_points()
 	p.rest()
-	var trial := Combat.new(p,"fox")
+	var trial := Combat.new(p,"fire_beetle")
 	trial.enemy_hp = 1
 	check(trial.allowed("seal") and p.stones==5 and trial.round_no==1,"An apprentice can select a capsule without spending it")
 	if not check(p.promote("Beastmaster"),"Specialize in Beastlore"): return
 	game.enter_world(p)
 	await process_frame
 	game.encounter_size = 1
-	await game.start_battle("fox")
+	await game.start_battle("fire_beetle")
 	await BattleCases.new().capture(self)
 	await tap(KEY_P)
-	var captured := p.first_pet("fox")
+	var captured := p.first_pet("fire_beetle")
 	game.hud.panels.choose_pet(captured)
 	var loaded := Data.new()
-	check(p.pet==captured and loaded.load_profile(1) and loaded.pet==captured and loaded.pet_species(captured)=="fox" and loaded.sealed_count==1,"New active follower persists")
+	check(p.pet==captured and loaded.load_profile(1) and loaded.pet==captured and loaded.pet_species(captured)=="fire_beetle" and loaded.sealed_count==1,"New active follower persists")
 	game.dispatch("collection")
 	await shot("28-collection")
 

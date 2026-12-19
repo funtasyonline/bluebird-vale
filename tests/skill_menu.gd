@@ -28,7 +28,7 @@ func _menus() -> void:
 	var p := _traveler("Soldier","")
 	p.level = 1
 	p.rest()
-	var fight := Combat.new(p,"fox")
+	var fight := Combat.new(p,"fire_beetle")
 	menu.show_list("skills",fight,"")
 	check(menu.choices.size()==2 and _find(menu,"Double Combo")!=null,"Only learned active Soldier skills")
 	var impact := _find(menu,"Impact")
@@ -37,7 +37,7 @@ func _menus() -> void:
 	menu.show_list("skills",fight,"")
 	check(_find(menu,"Impact").disabled and _find(menu,"Impact").tooltip_text.contains("MP"),"Unavailable skills explain their cost")
 	p = _traveler("Journeyman","Trader")
-	fight = Combat.new(p,"hare")
+	fight = Combat.new(p,"wood_rat")
 	menu.show_list("skills",fight,"")
 	var cash := _find(menu,"CashRain")
 	check(cash!=null and cash.disabled and cash.accessibility_description.contains("1000 coins"),"Affordability includes coin costs")
@@ -51,19 +51,19 @@ func _battle(job: String, path: String) -> Arena:
 		p.growth[2] = 2 * (p.level-1)
 		p.growth[1] = p.unspent_points()
 		p.rest()
-	p.recruit("slime","Captured",p.level)
+	p.recruit("water_spider","Captured",p.level)
 	p.hp -= 30
 	game.enter_world(p)
 	game.party_slots.append(1)
 	await process_frame
 	game.encounter_size = 4
-	await game.start_battle("fox")
+	await game.start_battle("fire_beetle")
 	var a: Arena = game.arena
 	# A level-matched pack can knock out the caster and end the UI test
 	# immediately. Use four level-ten foxes and preserve their stage IDs.
 	for e in a.fight.enemies:
-		e.merge(Combat.EnemyStats.sheet("fox",10),true)
-		e.species = "fox"
+		e.merge(Combat.EnemyStats.sheet("fire_beetle",10),true)
+		e.species = "fire_beetle"
 		e.hp = e.maximum
 	a.fight.rng.seed = 13
 	a.use_clock(func(): return 0.)
@@ -183,7 +183,7 @@ func run() -> void:
 	var ally := _traveler("Soldier","")
 	ally.hero_name = "Sage"
 	ally.slot = 1
-	ally.recruit("hare","Captured",ally.level)
+	ally.recruit("wood_rat","Captured",ally.level)
 	ally.rest()
 	ally.hp = 1
 	check(ally.save_profile()==OK,"Set up wounded ally")

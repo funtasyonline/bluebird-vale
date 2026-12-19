@@ -7,7 +7,7 @@ func _soldier(testing := true) -> Data:
 	p.quest = "complete"
 	p.claimed.assign(Data.CHESTS)
 	p.equipment = p.starter_equipment()
-	p.egg_roll = "slime"
+	p.egg_roll = "water_spider"
 	p.hatched_species = p.egg_roll
 	p.recruit(p.hatched_species)
 	p.area = "village"
@@ -71,7 +71,7 @@ func _repeat_prayer() -> void:
 	await tap(KEY_1)
 	check(is_instance_valid(first) and first==game.prayer,"A repeat shortcut keeps the current prayer")
 	check(p.prayer_ticks == 6 and p.hp == 1 and p.mp == p.max_mp(),"Repeat Prayer without costs or stacked ticks")
-	var fight := Combat.new(p,"slime")
+	var fight := Combat.new(p,"water_spider")
 	check(not fight.resolve("cast:prayer","guard",0) and fight.round_no == 1,"Prayer remains field-only")
 
 func _normal_mode() -> void:

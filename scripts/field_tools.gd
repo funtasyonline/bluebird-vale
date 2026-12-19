@@ -208,7 +208,7 @@ func _album() -> void:
 	var found := profile.album(kind)
 	var ids := ArtBook.INDEX
 	album_page=clampi(album_page,0,ids.size()-1)
-	var first:=album_page-album_page%ArtBook.PER_PAGE
+	var first:=0 if album_page<ArtBook.GRASSLAND_START else ArtBook.GRASSLAND_START
 	ArtBook.overview(frame,album_dolls,found,_pick_collectible,first,_shelf_angles)
 	if album_enlarged:
 		ArtBook.detail(frame,album_page,album_dolls,ids[album_page] in found,_return_to_album,_shelf_angles)
@@ -216,7 +216,9 @@ func _album() -> void:
 	for direction in [-1,1]:
 		var x:=84 if album_enlarged else 30
 		var y:=230 if album_enlarged else 430
-		var target: int = album_page+direction if album_enlarged else first+direction*ArtBook.PER_PAGE
+		var target: int = album_page+direction
+		if not album_enlarged:
+			target = (0 if first else -1) if direction<0 else (ids.size() if first else ArtBook.GRASSLAND_START)
 		var go:=_pick_collectible.bind(target) if album_enlarged else _flip_collection.bind(target)
 		var b:=S.button(frame,Rect2(x if direction<0 else 598-x,y,48,36),"‹" if direction<0 else "›",go)
 		b.add_theme_font_size_override("font_size",22)

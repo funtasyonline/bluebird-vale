@@ -28,8 +28,8 @@ func setup(id: String, tint: Color, pet_height: float, traveler_height: float) -
 	_stage.add_child(camera)
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	# Wider silhouettes need room for a tail, shell or spread legs.
-	var fit: float = {"slime":.52,"water_spider":.51,"metal_slug":.55,"earth_slime":.57,
-		"fox":.64,"wood_rat":.65,"dark_sheep":.64,"fire_beetle":.59}.get(id,.73)
+	var fit: float = {"water_spider":.51,"metal_slug":.55,"earth_slime":.57,
+		"wood_rat":.65,"dark_sheep":.64,"fire_beetle":.59}.get(id,.73)
 	camera.size = pet_height / (DIAMETER * fit)
 	var aim := Vector3.UP * pet_height * .49
 	camera.look_at_from_position(aim + Vector3(0,1.8,8), aim, Vector3.UP)

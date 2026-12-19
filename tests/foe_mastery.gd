@@ -53,7 +53,7 @@ func _rank_gates() -> void:
 	}
 	for branch in starters:
 		var p := _traveler("Journeyman" if branch=="Trader" else "Diviner",branch)
-		var c := Combat.new(p,"fox")
+		var c := Combat.new(p,"fire_beetle")
 		var id: String = starters[branch]
 		var key := Mastery.school(id)
 		p.hp = 1
@@ -154,14 +154,14 @@ func _awards() -> void:
 	p = Data.new(true)
 	p.level = 75
 	p.mastery_seed = 1
-	var c := Combat.new(p,"fox")
+	var c := Combat.new(p,"fire_beetle")
 	_cast(c,"fireball")
 	_check(p.skill_rank("fireball") == 75 and c.pending_mastery.is_empty(),"Test All Skills uses traveler level and skips training")
 	_check(Mastery.award(p,{"axe":20},7.0).is_empty() and p.mastery.is_empty(),"Preview never writes mastery")
 
 func _casts() -> void:
 	var p := _traveler("Diviner","Mage")
-	var c := Combat.new(p,"fox",3)
+	var c := Combat.new(p,"fire_beetle",3)
 	c.rng.seed = 14
 	_cast(c,"fireball")
 	_check(c.events[0].effect == "miss" and c.pending_mastery == {"element_control":3},"One Fireball grant for the entire row despite a miss")
@@ -170,14 +170,14 @@ func _casts() -> void:
 	p.advanced = false
 	Mastery.cast(c,Skills.get_skill("whirlpool"))
 	_check(c.pending_mastery.element_control == 6,"Mage Whirlpool grants once despite its second debit")
-	c = Combat.new(_traveler("Diviner","Priest"),"fox")
+	c = Combat.new(_traveler("Diviner","Priest"),"fire_beetle")
 	_cast(c,"priest_timber_strike")
 	_check(c.pending_mastery == {"divine_guardianship":3},"Shared battle action trains the Priest's school")
-	c = Combat.new(_traveler("Journeyman","Martial Artist"),"fox")
+	c = Combat.new(_traveler("Journeyman","Martial Artist"),"fire_beetle")
 	_cast(c,"fury")
 	_cast(c,"fury")
 	_check(is_equal_approx(F.factor(c,"hero","attack"),1.72) and c.pending_mastery == {"fighting_will":12},"Fury uses rank 1 and trains even on a duplicate")
-	c = Combat.new(_traveler("Journeyman","Trader"),"fox",2)
+	c = Combat.new(_traveler("Journeyman","Trader"),"fire_beetle",2)
 	_check(c.pending_mastery == {"collecting":9},"Collecting adds one half per enemy plus half per ten levels")
 	_cast(c,"bribe")
 	_cast(c,"bribe")
@@ -227,7 +227,7 @@ func _melee() -> void:
 	_check(c.pending_mastery.animal_training == 2,"Merge grants the zero-damage bracket even on a miss")
 
 func _automatic() -> void:
-	var c := Combat.new(_traveler("Journeyman","Beastmaster"),"fox")
+	var c := Combat.new(_traveler("Journeyman","Beastmaster"),"fire_beetle")
 	Mastery.capture(c,12,false)
 	Mastery.capture(c,12,true)
 	Mastery.pet_hit(c,105)
@@ -240,7 +240,7 @@ func _automatic() -> void:
 	var previous := c.pending_mastery.duplicate()
 	Mastery.dodge(c,80)
 	_check(c.pending_mastery == previous,"Dodge rank above the foe level prevents training")
-	c = Combat.new(_traveler("Soldier","Axeman"),"fox")
+	c = Combat.new(_traveler("Soldier","Axeman"),"fire_beetle")
 	state = c.rng.state
 	Mastery.block(c,80,false,false)
 	_check(c.pending_mastery == {"shield":9},"Regular shield block")
@@ -254,7 +254,7 @@ func _automatic() -> void:
 func _battle() -> void:
 	var p := _traveler("Diviner","Mage")
 	p.growth[2] = 180
-	var c := Combat.new(p,"fox")
+	var c := Combat.new(p,"fire_beetle")
 	c.enemy_hp = 1
 	_check(p.skill_lock("fireball")=="Requires Element Control rank 12." and not c.resolve("cast:fireball"),
 		"An Archmage cannot bypass the Fireball prerequisite with traveler level")
@@ -269,7 +269,7 @@ func _battle() -> void:
 	var granted := Mastery.award(probe,{"element_control":3},Progression.skill_rate())
 	_check(c.mastery_xp == granted and p.mastery == probe.mastery and not p.mastery.is_empty(),"Victory awards the configured rate once")
 	_check(not c.resolve("attack") and p.mastery == probe.mastery,"A finished battle cannot award XP twice")
-	c = Combat.new(p,"fox")
+	c = Combat.new(p,"fire_beetle")
 	_cast(c,"fireball")
 	c.outcome = "Escaped"
 	c._reward()

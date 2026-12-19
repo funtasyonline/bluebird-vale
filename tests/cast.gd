@@ -65,12 +65,12 @@ func _traveler() -> Data:
 	p.look = 0
 	p.feminine = false
 	p.dye = 1
-	p.starter_pool = ["fox"]
+	p.starter_pool = ["fire_beetle"]
 	if not check(p.accept_quest(),"Begin the traveler quest"): return null
 	p.area = "dungeon"
 	for chest in Data.CHESTS:
 		if not check(p.claim(chest),"Collect " + chest): return null
-	if not check(p.hatch() and p.equip("weapon"),"Hatch Cinder Fox and equip the staff"): return null
+	if not check(p.hatch() and p.equip("weapon"),"Hatch Fire Beetle and equip the staff"): return null
 	for item in ["armour","gloves","boots","hat","necklace","book","ring"]:
 		if not check(p.equip(item),"Equip " + item): return null
 	p.area = "town"
@@ -140,7 +140,7 @@ func _lineup(p: Data) -> void:
 	var factor := height / Actor.field_height("human")
 	var actors: Array[Actor] = []
 	for i in 4:
-		var id: String = ["hare","human","fox","slime"][i]
+		var id: String = ["wood_rat","human","fire_beetle","water_spider"][i]
 		var foot := Vector2(size.x * (i+0.5)/4.0, size.y * 0.5 + height * 0.44)
 		var actor := _actor(studio,id,foot,Actor.field_height(id) * factor,p)
 		actors.append(actor)
@@ -158,7 +158,7 @@ func _walk_sheet(p: Data) -> void:
 		var x := cell.x * (direction+0.5)
 		S.label(studio,Rect2(x-cell.x*0.5,3,cell.x,24),HEADINGS[direction],13,S.INK,true)
 		for row in 4:
-			var id: String = ["human","fox","hare","slime"][row]
+			var id: String = ["human","fire_beetle","wood_rat","water_spider"][row]
 			var height := minf(cell.y * 0.72,cell.x * [0.92,0.48,0.72,0.54][row])
 			var actor := _actor(studio,id,Vector2(x,28+cell.y*(row+0.79)),height,p)
 			actors.append(actor)
@@ -175,13 +175,13 @@ func _market(p: Data) -> void:
 	var w = game.world
 	check(w.area.id == "village" and w.hero.position == MARKET,"Stand on the market path")
 	w.hero.facing = 1
-	check(p.pet_species(p.active_pet("combat")) == "fox","Cinder Fox holds the Combat assignment")
+	check(p.pet_species(p.active_pet("combat")) == "fire_beetle","Fire Beetle holds the Combat assignment")
 	# All three pet models exist only for this photograph.
-	var hare := _actor(w.depth,"hare",MARKET+Vector2(-37,14),Actor.field_height("hare"))
-	var fox := _actor(w.depth,"fox",MARKET+Vector2(51,3),Actor.field_height("fox"))
-	var slime := _actor(w.depth,"slime",MARKET+Vector2(70,30),Actor.field_height("slime"))
-	slime.facing = 0
-	var actors: Array[Actor] = [hare,w.hero,fox,slime]
+	var wood_rat := _actor(w.depth,"wood_rat",MARKET+Vector2(-37,14),Actor.field_height("wood_rat"))
+	var fire_beetle := _actor(w.depth,"fire_beetle",MARKET+Vector2(51,3),Actor.field_height("fire_beetle"))
+	var water_spider := _actor(w.depth,"water_spider",MARKET+Vector2(70,30),Actor.field_height("water_spider"))
+	water_spider.facing = 0
+	var actors: Array[Actor] = [wood_rat,w.hero,fire_beetle,water_spider]
 	for actor in actors: check(w.walkable(actor.position),"Clear ground for " + actor.model)
 	await _settle()
 	check(game.hud.visible and w.signs.hero.visible,"Market HUD and traveler name visible")
@@ -190,9 +190,9 @@ func _market(p: Data) -> void:
 	check(not game.hud.visible and not w.signs.hero.visible,"Real F2 hides the interface and labels")
 	await _capture("06-market-clean",actors)
 	await _market_detail(actors)
-	for model in [hare,fox,slime]: model.free()
+	for model in [wood_rat,fire_beetle,water_spider]: model.free()
 	await tap(KEY_F2)
-	check(game.hud.visible and p.roster == [p.pet] and p.pet_species(p.pet) == "fox","Restore HUD and keep the original party")
+	check(game.hud.visible and p.roster == [p.pet] and p.pet_species(p.pet) == "fire_beetle","Restore HUD and keep the original party")
 
 func _market_detail(actors: Array[Actor]) -> void:
 	var w = game.world
@@ -211,10 +211,10 @@ func _market_detail(actors: Array[Actor]) -> void:
 		check(w.walkable(actor.position),"Detail path clears " + actor.model)
 		# Catch the pets looking up during their normal idle cycle. Increase
 		# the render resolution without changing the actor's physical size.
-		actor._age = 1.62 if actor.model in ["hare","fox"] else 0.0
+		actor._age = 1.62 if actor.model in ["wood_rat","fire_beetle"] else 0.0
 		_enlarge_portrait(actor,3)
 		_pose(actor,actor.facing)
-		if actor.model == "slime": actor.figure.rotation.y = -PI / 16.0
+		if actor.model == "water_spider": actor.figure.rotation.y = -PI / 16.0
 	# A standing Rowan is about 80 world pixels tall in a 143-pixel field.
 	camera.position = point + Vector2(20,-13)
 	camera.zoom = Vector2.ONE * root.get_visible_rect().size.y / 143.0

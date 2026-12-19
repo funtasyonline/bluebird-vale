@@ -234,8 +234,8 @@ func _healing() -> void:
 	check(c.profile.hp == 2,"Life Draw has a one-point floor even on a miss")
 	var p := _player()
 	p.legacy = true
-	p.recruit("slime")
-	c = Combat.new(p,"fox",1,[_player(),_player()])
+	p.recruit("water_spider")
+	c = Combat.new(p,"fire_beetle",1,[_player(),_player()])
 	c.enemies[0].attributes = [8,8,100,8,40,8]
 	# Each living member can recover up to the cap even on the lowest roll.
 	p.base_hp = 2400
@@ -246,7 +246,7 @@ func _healing() -> void:
 	c.set_pet_hp(p,p.pet,1)
 	var ally := c.party[0]
 	ally.legacy = true
-	check(ally.recruit("hare"),"Give the ally a combat pet")
+	check(ally.recruit("wood_rat"),"Give the ally a combat pet")
 	c.set_pet_hp(ally,ally.pet,1)
 	_cast(c,"rain_of_grace",false)
 	check(p.hp == p.max_hp() and c.party[0].hp == c.party[0].max_hp(),"Rain of Grace heals even on misses")

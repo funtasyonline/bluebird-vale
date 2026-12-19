@@ -121,7 +121,7 @@ func _check_creation() -> void:
 func _check_partial_quest() -> void:
 	var source := _seed(2,"Brooke")
 	source.job = "Diviner"
-	source.starter_pool = ["fox"]
+	source.starter_pool = ["fire_beetle"]
 	check(source.accept_quest(),"Start regular tutorial")
 	source.area = "dungeon"
 	for chest in Data.CHESTS:
@@ -132,8 +132,8 @@ func _check_partial_quest() -> void:
 	check(source.save_profile() == OK and copy.load_profile(2),"Read an unhatched egg from the regular slot")
 	copy.prepare_skill_test()
 	var starter := copy.pet
-	check(copy.pet_species(starter) == "fox" and not copy.egg and copy.quest == "complete","Use existing egg roll in test copy")
-	check(copy.save_profile() == OK and copy.load_profile(2) and copy.pet == starter and copy.pet_species(starter) == "fox","Existing tutorial equipment and hatched pet reload")
+	check(copy.pet_species(starter) == "fire_beetle" and not copy.egg and copy.quest == "complete","Use existing egg roll in test copy")
+	check(copy.save_profile() == OK and copy.load_profile(2) and copy.pet == starter and copy.pet_species(starter) == "fire_beetle","Existing tutorial equipment and hatched pet reload")
 	check(source.load_profile(2) and source.egg and source.quest == "active","Original retains tutorial progress")
 
 func run() -> void:

@@ -22,7 +22,7 @@ func run(t) -> void:
 	c.rng.seed=8 # First enemy attack lands despite both defenders guarding.
 	a.use_clock(func(): return seconds)
 	a.pace=.1 if t.shots.is_empty() else .5
-	t.check(c.species=="fox" and a.actors.pet.model=="hare","Formation uses the current enemy and actual hatch")
+	t.check(c.species=="fire_beetle" and a.actors.pet.model=="wood_rat","Formation uses the current enemy and actual hatch")
 	t.check(a.time_left()==25. and a.commands.size()==7,"A full decision window and seven commands")
 	for button in a.commands:
 		t.check(button.focus_mode==Control.FOCUS_ALL and not button.accessibility_name.is_empty() and not button.tooltip_text.is_empty(),"Accessible command "+button.accessibility_name)
@@ -81,7 +81,7 @@ func run(t) -> void:
 	seconds+=24.75
 	await t.click_control(a.target_button)
 	t.check(a.hero_order=="attack" and not a.busy and c.enemy_hp==initial_hp,"Direct attack waits for companion")
-	# The hare rolls its own hit and damage against the fox.
+	# The Wood Rat rolls its own hit and damage against the Fire Beetle.
 	await t.click_control(a.target_button)
 	t.check(a.busy and c.enemy_hp<initial_hp and a.stage.bars.foe0.value==initial_hp,"Melee waits for impact to show damage")
 	seconds+=.25
@@ -100,13 +100,14 @@ func run(t) -> void:
 	await t.tap(KEY_ENTER)
 	t.check(a.pending=="cast:timber_strike" and p.mp==mana,"Choosing a spell spends no mana yet")
 	var start: Vector2=a.actors.hero.position
+	c.rng.seed=14 # Timber Strike misses, leaving the pet to weaken the foe.
 	await t.click_control(a.target_button)
 	await t.click_control(a.target_button)
 	t.check(a.busy and a.mana_bar.value==mana and p.mp==mana-8,"Spell commits once and displays its cost on impact")
 	await _shot_in_motion(t,"23-timber-strike",6)
 	t.check(a.actors.hero.position==start,"Timber Strike is cast from the formation ring")
 	await t.until_acted()
-	t.check(c.enemy_hp==31 and a.mana_bar.value==mana-8,"The seeded Timber Strike round leaves the fox at 31 HP")
+	t.check(c.events[0].effect=="miss" and c.enemy_hp==26 and a.mana_bar.value==mana-8,"Timber Strike still costs mana on a miss and the Wood Rat leaves the Fire Beetle at 26 HP")
 	t.check(c.allowed("seal"),"A Diviner can use a capsule on a weakened foe")
 	await t.tap(KEY_F9)
 	t.check(a.pending=="seal" and p.stones==stones and c.captured_ids.is_empty(),"F9 selects a capsule without spending it")
@@ -115,12 +116,13 @@ func run(t) -> void:
 	await t.tap(KEY_ESCAPE)
 	await t.tap(KEY_F6)
 	t.press(a.command_menu,"Timber Strike")
+	c.rng.seed=13 # The second cast lands.
 	await t.click_control(a.target_button)
 	await t.click_control(a.target_button)
 	await t.until_acted()
-	t.check(c.outcome=="Victory" and c.player_xp==234 and p.level==2 and p.xp==xp+154 and c.free_awarded==3
-		and c.pet_xp.get(p.pet)==234 and p.stones==stones and p.roster==[p.pet] and p.pet_species(p.pet)=="hare",
-		"Diviner wins, levels once and trains the hare without a capture")
+	t.check(c.outcome=="Victory" and c.player_xp==221 and p.level==2 and p.xp==xp+141 and c.free_awarded==3
+		and c.pet_xp.get(p.pet)==221 and p.stones==stones and p.roster==[p.pet] and p.pet_species(p.pet)=="wood_rat",
+		"Diviner wins, levels once and trains the Wood Rat without a capture")
 	await t.until_revealed()
 	await t.shot("24-diviner-victory")
 	t.press(t.game.receipt,"Continue")
@@ -132,7 +134,7 @@ func capture(t) -> void:
 	var xp := p.xp
 	var stones := p.stones
 	t.check(p.can_capture() and p.knows("ensnare"),"A promoted Beastmaster knows Ensnare")
-	var boundary := Combat.new(p,"fox")
+	var boundary := Combat.new(p,"fire_beetle")
 	var full_chance := boundary.capture_chance(0)
 	t.check(boundary.allowed("seal") and full_chance > 0,"A single healthy opponent is eligible")
 	# Odd maximum HP needs the first whole HP at or above half.
@@ -145,9 +147,9 @@ func capture(t) -> void:
 	a.use_clock(func(): return seconds)
 	a.pace=.1 if t.shots.is_empty() else .5
 	await t.click_control(a.commands[4])
-	t.check(a.panel_key=="bag" and not a.command_menu.choices[0].disabled,"Beastmaster can try to seal a healthy fox")
+	t.check(a.panel_key=="bag" and not a.command_menu.choices[0].disabled,"Beastmaster can try to seal a healthy Fire Beetle")
 	await t.tap(KEY_ESCAPE)
-	# Keep the level-one hare alive for the timeout and seal checks.
+	# Keep the level-one Wood Rat alive for the timeout and seal checks.
 	for i in 2:
 		c.rng.seed=8
 		await t.tap(KEY_F6)
@@ -155,7 +157,7 @@ func capture(t) -> void:
 		await t.click_control(a.target_button)
 		await t.tap(KEY_F7)
 		await t.until_acted()
-		t.check(c.allowed("seal"),"Feint keeps the fox eligible")
+		t.check(c.allowed("seal"),"Feint keeps the Fire Beetle eligible")
 	t.check(c.enemy_hp==c.enemy_max-52,"Two 26-damage Feints reduce HP")
 	await t.tap(KEY_F9)
 	t.check(a.pending=="seal" and p.stones==stones,"Seal waits for confirmation")
@@ -164,7 +166,7 @@ func capture(t) -> void:
 	await t.tap(KEY_F10)
 	t.check(a.panel_key=="pets","F10 opens roster")
 	await t.click_control(a.commands[4])
-	t.check(not a.command_menu.choices[0].disabled,"Stone enabled on weakened fox")
+	t.check(not a.command_menu.choices[0].disabled,"Stone enabled on weakened Fire Beetle")
 	await t.shot("24-items-after-damage")
 	t.press(a.command_menu,"Capsule 1")
 	seconds+=23.
@@ -193,7 +195,7 @@ func capture(t) -> void:
 	await t.tap(KEY_F7)
 	await _shot_in_motion(t,"26-seal-swirl",19)
 	await t.until_acted()
-	t.check(c.outcome=="Sealed" and "fox" in p.owned_species() and p.stones==stones-1
+	t.check(c.outcome=="Sealed" and "fire_beetle" in p.owned_species() and p.stones==stones-1
 		and c.player_xp==5 and p.xp==xp+5 and c.coins_awarded==0 and c.pet_xp.get(p.pet)==5,
 		"Capture pays the battle bonus and trains the active pet without paying a kill reward")
 	seconds+=100.

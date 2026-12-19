@@ -57,7 +57,7 @@ func _teaching() -> void:
 	var p := traveler("light_bull")
 	var id := p.pet
 	var pet: Dictionary = p.pet_progress[id]
-	check(A.slots("light_bull") == 2 and A.slots("fox") == 4,"Species have distinct limits")
+	check(A.slots("light_bull") == 2 and A.slots("fire_beetle") == 3 and A.slots("earth_slime") == 4,"Species have distinct limits")
 	check(A.teach(p,id,1023,"Ravel") != "" and A.teach(p,id,1151,"Encron") != "" and pet.skills.is_empty(),"Cannot skip ranks or cross species")
 	check(A.teach(p,id,1021,"Ravel") == "" and A.teach(p,id,1121,"Puzka") == "","Learn a basic and a passive")
 	check(A.teach(p,id,1031,"Lans") != "" and A.teach(p,id,1022,"Ravel") == "","Full books permit upgrades only")
@@ -80,10 +80,11 @@ func _teaching() -> void:
 		var altered := pet.duplicate(true)
 		altered.skills = bad
 		check(not A.valid(altered),"Reject invalid learned skill set %s"%[bad])
-	p = traveler("fox",false,74)
-	check(1301 in A.offered(p,p.pet) and A.teach(p,p.pet,1301,"Ninja Little Peach") != "","La La Dance is visible before level 75")
-	p = traveler("fox",false,75)
-	check(A.teach(p,p.pet,1301,"Ninja Little Peach") == "","La La Dance level 75")
+	p = traveler("metal_slug",false,74)
+	check(A.teach(p,p.pet,1151,"Encron") == "" and A.teach(p,p.pet,1152,"Encron") == "","Learn the first two Metal ranks")
+	check(1153 in A.offered(p,p.pet) and A.teach(p,p.pet,1153,"Encron") != "","Golden Needle Shoot is visible before level 75")
+	p.pet_progress[p.pet].level = 75
+	check(A.teach(p,p.pet,1153,"Encron") == "","Golden Needle Shoot level 75")
 
 func _field() -> void:
 	var p := traveler("metal_slug")
@@ -103,16 +104,21 @@ func _field() -> void:
 	p.hp = 1
 	pet.bond = 65
 	check(A.field(p,id,1091) == "" and p.hp == 66 and pet.hp == 1 and p.mp == 20,"Field transfer")
-	p = traveler("fox")
+	p = traveler("fire_beetle")
 	id = p.pet
 	pet = p.pet_progress[id]
-	pet.skills = [1071,1111]
+	pet.skills = [1071]
 	var luck: int = p.stats()[4]
 	var intel: int = pet.attributes[2]
 	var start := int(Time.get_unix_time_from_system())
 	p.mp = 35
 	check(A.field(p,id,1071) == "" and p.mp == 25 and p.stats()[4] == luck + 10 + int(intel/3.0),"Goodwill bonus")
 	check(p.goodwill.until - (10 + intel) * 500 in [start,start+1],"Goodwill duration")
+	p = traveler("light_bull")
+	id = p.pet
+	pet = p.pet_progress[id]
+	pet.skills = [1111]
+	p.mp = 25
 	check(A.field(p,id,1111) != "","Cart Pulling requires a cart")
 	pet.accessory = "Fairy Alpha"
 	check(A.field(p,id,1111) == "" and p.cart_pet == id and p.mp == 25,"Start pulling with exactly 25 MP")
@@ -157,7 +163,20 @@ func _catalog() -> void:
 			p.rest()
 			record.bond = 90
 			record.hp = record.max_hp
-	check(battle.size() == 42 and field.size() == 5 and passive.keys() == [1121],"All live actions, dual-use Transfer HP, Sacrifice")
+	check(battle.size() == 37 and field.size() == 5 and passive.keys() == [1121],"All live actions, dual-use Transfer HP, Sacrifice")
+	# These five moves can still be used by converted pets but cannot be
+	# learned from scratch by any of the current species.
+	for skill in [1181,1182,1191,1192,1301]:
+		var p := traveler("fire_beetle" if skill == 1301 else "water_spider")
+		var pet: Dictionary = p.pet_progress[p.pet]
+		check(not battle.has(skill) and A.teach(p,p.pet,skill,A.Trainers.teacher(skill)) != "","No new lesson for %d" % skill)
+		pet.skills = [skill]
+		check(not A.valid(pet) and A.valid(pet,true),"Only migrated companions retain %d" % skill)
+		pet.inherited_lessons = true
+		var c := arena(p)
+		var mana := p.mp
+		var target := -2 if skill == 1301 else 0
+		check(A.valid(pet) and c.resolve("guard","pet:%d" % skill,0,target) and p.mp == mana - A.row(skill).cost,"Cast inherited action %d" % skill)
 
 func _melee() -> void:
 	var p := traveler("fire_beetle")
@@ -211,7 +230,7 @@ func _melee() -> void:
 	check(c.pet_hp(p) == hp + 20,"Infest restores one third of subsequent damage")
 
 func _effects() -> void:
-	var p := traveler("fox")
+	var p := traveler("fire_beetle")
 	var id := p.pet
 	var c := arena(p)
 	var stats := [20,1,250,1,120,1]
@@ -251,7 +270,7 @@ func _effects() -> void:
 	check(c.enemy_hp == 1,"Pet poison is nonlethal")
 
 func _magic() -> void:
-	var p := traveler("fox")
+	var p := traveler("fire_beetle")
 	var c := arena(p,2)
 	var e := c.enemies[0]
 	e.species = "wood_rat"

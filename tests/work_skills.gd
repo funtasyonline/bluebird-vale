@@ -198,7 +198,7 @@ func run() -> void:
 	p.legacy = true
 	p.quest = "complete"
 	p.claimed.assign(Data.CHESTS)
-	p.recruit("slime")
+	p.recruit("water_spider")
 	p.rest()
 	game.enter_world(p)
 	await _settle()
@@ -289,7 +289,7 @@ func run() -> void:
 	check(not w.navigate(Areas.Gion.HOME) and not w.approach("center"),"Block ground and routes")
 	w.freeze(false)
 	game._travel("center")
-	game.start_battle("fox")
+	game.start_battle("fire_beetle")
 	game.dispatch("objective")
 	game.dispatch("switch")
 	game._cast_field("home_portal")

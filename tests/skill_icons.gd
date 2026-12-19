@@ -120,7 +120,7 @@ func _full_bar_and_signs(p: Data) -> void:
 
 func _battle() -> void:
 	game.encounter_size = 4
-	await game.start_battle("fox")
+	await game.start_battle("fire_beetle")
 	var arena = game.arena
 	arena.use_clock(func(): return 0.)
 	_art(arena.quick.slots[0],"blizzard","Battle shortcut",30)
@@ -186,9 +186,9 @@ func run() -> void:
 	p.quest = "complete"
 	p.claimed.assign(Data.CHESTS)
 	p.equipment = p.starter_equipment()
-	p.hatched_species = "slime"
-	p.egg_roll = "slime"
-	p.recruit("slime")
+	p.hatched_species = "water_spider"
+	p.egg_roll = "water_spider"
+	p.recruit("water_spider")
 	p.area = "village"
 	p.spot = Areas.HOME.village
 	p.rest()

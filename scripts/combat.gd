@@ -66,7 +66,7 @@ func _init(traveler: Data, opponent: String, count := 1, allies: Array = [], ext
 	# A zero count requests a wild pack. Gion has 21 equally likely
 	# templates (seven species at levels 1 to 3) and one or two enemies.
 	var dungeon := traveler.area == "dungeon"
-	var gion := opponent in Data.PetStats.GION
+	var gion := traveler.area == "gion"
 	var grassland := traveler.area in Data.Areas.Grasslands.HOME
 	bull_trial = traveler.area=="gion" and opponent=="light_bull" and traveler.stories.get("bull")==1 and extra_levels==0
 	if bull_trial: count=1
@@ -74,7 +74,7 @@ func _init(traveler: Data, opponent: String, count := 1, allies: Array = [], ext
 	var wild_gion := random_pack and gion
 	if random_pack:
 		count = rng.randi_range(1,2) if gion or grassland else rng.randi_range(1+party.size(),4+2*party.size())
-	var pool := Data.PetStats.GION if gion else Data.PetStats.LEGACY
+	var pool := Data.PetStats.GION if gion else Data.PetStats.VALE
 	if grassland:
 		pool = Data.Areas.Grasslands.pool(traveler.area,traveler.spot)
 		if opponent not in pool: opponent = pool[rng.randi_range(0,pool.size()-1)]
@@ -182,7 +182,7 @@ func capsule_error(action: String, target: int) -> String:
 	var limit: int = Data.CAPSULES[item]
 	if not profile.can_capture(): return "Hatch your Beast Egg first."
 	if profile.bag_count(item) <= 0: return "No %s left." % profile.item_name(item)
-	if live_count() > 1: return "Leave one wild pet to capture."
+	if live_count() != 1: return "Leave one wild pet to capture."
 	var reason := "Choose a wild pet."
 	for e in enemies:
 		if e.hp <= 0 or (target != -1 and e.id != target): continue
@@ -530,6 +530,7 @@ func resolve(action: String, pet_action := "", target := 0, pet_target := 0) -> 
 				note("hero",e.key,"Captured %s."%name_of(target),"Sealed","seal")
 			else:
 				note("hero",e.key,name_of(target) + " broke free.","Resisted","miss")
+			events[-1].capsule = CAPSULE_ORDERS[action]
 		"guard":
 			# Battle.cs:5082 uses a one-round, 50% physical reduction.
 			grant("hero","defend",1)

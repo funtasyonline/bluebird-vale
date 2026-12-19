@@ -5,22 +5,13 @@ const Progression = preload("res://scripts/foe_progression.gd")
 const Growth = preload("res://scripts/foe_pet_growth.gd")
 const ATTRIBUTES = ["STR", "DEX", "INT", "CHA", "LUK", "CON"]
 const GION = ["wood_rat","metal_slug","water_spider","fire_beetle","earth_slime","light_bull","dark_sheep"]
-const LEGACY = ["slime","fox","hare"]
+const VALE = ["water_spider","fire_beetle","wood_rat"]
 # Scripts/Items/BeastEgg.cs:65–72. The wider Gion roster stays catchable.
 const EGG_POOL := ["earth_slime","wood_rat","water_spider","fire_beetle","metal_slug"]
 # mob_data.sql (2025-02-09), rows 47–53,124,342,874. The type selects a
 # growth profile, not a guaranteed highest percentage. Pet.cs:177–184.
 const HATCH_STATS := [2,2,2,2,2,2]
 const SPECIES = {
-	"slime":{"description":"Dew beads on its back as it bounces.",
-		"name":"Dew Slime", "element":"Water",
-		"base":HATCH_STATS, "growth":"LUK", "secondary":"CON", "moves":["Bounce","Tidal Bell"]},
-	"fox":{"description":"A bright tail guides travelers through the evening.",
-		"name":"Cinder Fox", "element":"Fire",
-		"base":HATCH_STATS, "growth":"INT", "secondary":"STR", "moves":["Pounce","Ember Arc"]},
-	"hare":{"description":"Its long ears catch the faintest rustle of clover.",
-		"name":"Clover Hare", "element":"Wood",
-		"base":HATCH_STATS, "growth":"DEX", "secondary":"CON", "moves":["Double Kick","Briar Star"]},
 	"wood_rat":{"description":"Only the thorns give it away when it hides its tail among the flower buds.","color":"568034",
 		"name":"Wood Rat","element":"Wood",
 		"base":HATCH_STATS, "growth":"INT", "secondary":"CON", "moves":["Bramble Dash","Seed Volley"]},
@@ -81,11 +72,9 @@ const TINTS := {
 	"Dark":Color("#9052da")
 }
 
-static func collection(profile) -> Array:
-	var ids := SPECIES.keys().filter(func(id): return id not in LEGACY)
-	for id in LEGACY:
-		if not profile.first_pet(id).is_empty() or id in profile.dolls: ids.append(id)
-	return ids
+static func collection(_profile) -> Array:
+	return SPECIES.keys()
+
 const MAX_LEVEL := Progression.MAX_LEVEL
 const NAME_LIMIT := 12
 const WALK_DISTANCE := 1060.0 # A five-second field tick at 212 px/s.

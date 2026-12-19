@@ -254,29 +254,33 @@ func _render(key: String) -> void:
 		"book", "collection":
 			_pet_list(f, key)
 			if key == "book" and not profile.roster.is_empty() and pet_page in [PetPage.STATS,PetPage.FUNCTIONS]:
-				var upkeep := S.label(f,Rect2(8,f.size.y-31,f.size.x-16,24),"",12,S.GOLD,true,true)
-				upkeep.add_theme_stylebox_override("normal",S.frame("slot"))
-				upkeep.name = "PetUpkeep"
-				upkeep.mouse_filter = Control.MOUSE_FILTER_PASS
+				var xp := S.label(f,Rect2(8,f.size.y-31,f.size.x-16,24),"",12,S.GOLD.lightened(.15),true,true)
+				xp.add_theme_stylebox_override("normal",S.frame("slot"))
+				xp.name = "PetXP"
+				xp.mouse_filter = Control.MOUSE_FILTER_PASS
 				refresh_pet_upkeep()
 			for button in f.find_children("*","Button",true,false):
 				button.focus_mode = FOCUS_ALL
 
 func refresh_pet_upkeep() -> void:
 	if not windows.has("book"): return
-	var line: Label = windows.book.get_node_or_null("PetUpkeep")
-	if not line: return
+	var xp: Label = windows.book.get_node_or_null("PetXP")
+	if not xp: return
 	var plan := profile.pet_upkeep()
-	var cost: int = plan.active_mp + plan.reserve_mp
 	var share := roundi(100 * Combat.Rewards.hero_xp_share(plan.active.size()))
-	line.text = "MP / hr   +%d   −%d       ·       Hero XP   %d%%" % [plan.mp_recovery,cost,share]
-	if _expanded.book:
-		line.text = "Recovery   +%d MP / hr       Upkeep   −%d MP / hr       Hero XP   %d%%" % [plan.mp_recovery,cost,share]
-	line.add_theme_color_override("font_color",Color("#ffb591") if cost > plan.mp_recovery else S.GOLD)
-	line.tooltip_text = "Each field hour (60 seconds), recover up to %d MP before paying upkeep.\n" % plan.mp_recovery
-	line.tooltip_text += "Active pets use MP first at 1 MP per %d levels each (%d MP total).\n" % [Data.ACTIVE_LEVELS_PER_MP,plan.active_mp]
-	line.tooltip_text += "Resting pets share 1 MP per %d combined levels, up to %d MP (%d MP total).\n" % [Data.REST_LEVELS_PER_MP,Data.REST_MP_CAP,plan.reserve_mp]
-	line.tooltip_text += "You keep %d%% of enemy XP before bonuses. Only active pets earn battle XP." % share
+	xp.text = "Hero XP   %d%%" % share
+	xp.tooltip_text = "You keep %d%% of enemy XP before bonuses. Only active pets earn battle XP." % share
+	var sheet: Panel = windows.book.get_node_or_null("PetFunctions")
+	if not sheet: return
+	var recovery: Label = sheet.get_node("Recovery")
+	var upkeep: Label = sheet.get_node("Upkeep")
+	var cost: int = plan.active_mp + plan.reserve_mp
+	recovery.text = "Recovery  +%d MP/h" % plan.mp_recovery
+	recovery.tooltip_text = "Each field hour (60 seconds), recover up to %d MP before paying upkeep." % plan.mp_recovery
+	upkeep.text = "Upkeep  %s%d MP/h" % ["−" if cost else "",cost]
+	upkeep.add_theme_color_override("font_color",Color("#ffb591") if cost > plan.mp_recovery else S.GOLD)
+	upkeep.tooltip_text = "Active pets use 1 MP per %d levels each (%d MP total).\n" % [Data.ACTIVE_LEVELS_PER_MP,plan.active_mp]
+	upkeep.tooltip_text += "Resting pets share 1 MP per %d combined levels, up to %d MP (%d MP total)." % [Data.REST_LEVELS_PER_MP,Data.REST_MP_CAP,plan.reserve_mp]
 
 const ATTR_ICONS := ["skills","bullseye","tome","paw","luck","vitality"]
 const STATUS_LABELS := ["Character Status","Normal Skills","Magical Skills","Battle row"]
@@ -457,9 +461,9 @@ func _empty(f: Panel, icon: String, headline: String, sub: String) -> void:
 func _portrait(parent: Node, p: Vector2, species: String, known: bool) -> void:
 	var actor := Actor.new()
 	parent.add_child(actor)
-	actor.position = p + (Vector2(5,0) if species == "fox" else Vector2.ZERO)
+	actor.position = p
 	actor.preview = known
-	actor.setup(species, {"slime":31,"fox":36,"hare":44,"water_spider":26,"fire_beetle":29,"metal_slug":30}.get(species,35))
+	actor.setup(species, {"water_spider":26,"fire_beetle":29,"metal_slug":30}.get(species,35))
 	if not known:
 		actor.modulate = Color("#050b1a")
 		actor.set_process(false)
@@ -713,7 +717,17 @@ func _heal_pet() -> void:
 	changed.emit("%s recovered HP."%profile.pet_name(inspected_pet) if healed else profile.error_message)
 
 func _pet_functions(sheet: Panel, info: Dictionary, stats: Dictionary) -> void:
-	S.label(sheet,Rect2(5,2,250,25),profile.pet_name(inspected_pet),13,S.GOLD,true,true).text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	sheet.name = "PetFunctions"
+	var recovery := S.label(sheet,Rect2(5,2,129,25),"",12,S.GOLD,true,true)
+	recovery.name = "Recovery"
+	recovery.mouse_filter = MOUSE_FILTER_PASS
+	var divider := ColorRect.new()
+	divider.color = Color("f0cd8059")
+	divider.mouse_filter = MOUSE_FILTER_IGNORE
+	S.place(sheet,divider,Rect2(134,8,1,14))
+	var upkeep := S.label(sheet,Rect2(135,2,120,25),"",12,S.GOLD,true,true)
+	upkeep.name = "Upkeep"
+	upkeep.mouse_filter = MOUSE_FILTER_PASS
 	var current := profile.pet_role(inspected_pet)
 	var y := 30
 	for role: String in Data.PET_ROLES:

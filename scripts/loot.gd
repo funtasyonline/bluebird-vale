@@ -69,9 +69,13 @@ const TABLE := {
 	"earth_slime":  {"material":"Crystal Ore", "gear":"ore_ring",     "chance":7},
 	"light_bull":   {"material":"Cow Skin",    "gear":"sun_pendant",  "chance":1},
 	"dark_sheep":   {"material":"Sheep Wool",  "gear":"moon_charm",   "chance":7},
-	"slime":        {"material":"Ginger",      "gear":"tide_charm",   "chance":7},
-	"fox":          {"material":"Meat",        "gear":"ember_ring",   "chance":3},
-	"hare":         {"material":"Peach",       "gear":"lucky_ring",   "chance":15},
+}
+
+# The same species across Bluebird's bridge carry local ingredients and gear.
+const VILLAGE := {
+	"water_spider":{"material":"Ginger", "gear":"tide_charm", "chance":7},
+	"fire_beetle":{"material":"Meat", "gear":"ember_ring", "chance":3},
+	"wood_rat":{"material":"Peach", "gear":"lucky_ring", "chance":15}
 }
 
 # Unlike a weapon or armour, these two accessory slots are open to every job.
@@ -95,6 +99,9 @@ static func sources(id: String) -> String:
 	for species in TABLE:
 		var row: Dictionary = TABLE[species]
 		if id == row.gear or id == row.material: names.append(Pets.SPECIES[species].name)
+	for species in VILLAGE:
+		var row: Dictionary = VILLAGE[species]
+		if id in [row.gear,row.material]: names.append(Pets.SPECIES[species].name + " (Bluebird)")
 	if id in GRASSLANDS.north: names.append("Northern Grassland")
 	if id in GRASSLANDS.south: names.append("Southern Grassland")
 	return ", ".join(names)
@@ -136,8 +143,9 @@ static func award(p, enemies: Array, rng: RandomNumberGenerator) -> Array[Dictio
 	if p.area in GRASSLANDS: return _grassland(p,enemies,rng,_rate("material_chance",0.20))
 	var drops: Array[Dictionary] = []
 	var rows: Array[Dictionary] = []
+	var table := VILLAGE if p.area=="village" else TABLE
 	for enemy in enemies:
-		if _defeated(enemy) and enemy.species in TABLE: rows.append(TABLE[enemy.species])
+		if _defeated(enemy) and enemy.species in table: rows.append(table[enemy.species])
 	if rows.is_empty(): return drops
 	var needs := _needed(p)
 	var counts := {}

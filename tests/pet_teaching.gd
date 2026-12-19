@@ -38,12 +38,12 @@ func run() -> void:
 	p.recruit("wood_rat","Captured",10)
 	p.recruit("earth_slime")
 	p.recruit("water_spider")
-	p.recruit("fox","Captured",5)
+	p.recruit("metal_wolf","Captured",5)
 	p.rest()
 	var young := p.roster[0]
 	var bull := p.roster[1]
 	var rat := p.roster[2]
-	var fox := p.roster[5]
+	var metal_wolf := p.roster[5]
 	var mana := p.mp
 	var coins := p.gion_coins
 	game.enter_world(p)
@@ -61,9 +61,9 @@ func run() -> void:
 		return
 	check(_pet_button(young).disabled and "level 5" in _pet_button(young).tooltip_text,"Check pet level independently of trainer level")
 	check(_pet_button(rat).disabled and "cannot learn" in _pet_button(rat).tooltip_text,"Reject a different species")
-	check(_pet_button(fox) == null,"Five pets on each page")
+	check(_pet_button(metal_wolf) == null,"Five pets on each page")
 	press(game.modal,"Next page")
-	check(not _pet_button(fox).disabled,"A second species can learn Boost at level five")
+	check(not _pet_button(metal_wolf).disabled,"A second species can learn Boost at level five")
 	press(game.modal,"Previous page")
 	await click_control(_pet_button(bull))
 	press(game.modal,"Cancel")

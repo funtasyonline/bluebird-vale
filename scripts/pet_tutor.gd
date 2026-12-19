@@ -137,7 +137,7 @@ func _roster(erase: bool, page := 0) -> void:
 		var name_label := S.label(b,Rect2(12,2,174,21),"",13,S.CREAM)
 		name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		name_label.text = profile.pet_name(id)
-		var slots := "%d/%d slots" % [record.skills.size(),Actions.slots(record.species)]
+		var slots := "%d/%d slots" % [record.skills.size(),maxi(record.skills.size(),Actions.slots(record.species))]
 		S.label(b,Rect2(12,23,174,19),"Lv. %d   ·   %s"%[record.level,slots],11,S.GOLD)
 		var detail: String = Data.PETS[record.species].name
 		if skill:
@@ -163,7 +163,7 @@ func _preview(id: String, skill: int, erase: bool, page: int) -> void:
 	var move := Actions.row(skill)
 	var verb := "Forget" if erase else ("Upgrade to" if current else "Learn")
 	_page(teacher+"   ·   Pet training",verb+" "+move.name+"?",
-		"%s   ·   Lv. %d   ·   %d/%d slots"%[profile.pet_name(id),record.level,record.skills.size(),Actions.slots(record.species)])
+		"%s   ·   Lv. %d   ·   %d/%d slots"%[profile.pet_name(id),record.level,record.skills.size(),maxi(record.skills.size(),Actions.slots(record.species))])
 	var card := S.plate(self,Rect2(14,111,520,62),"inset")
 	S.label(card,Rect2(12,1,490,23),"%s   ·   Requires pet Lv. %d"%[move.name,move.level],14,S.GOLD,false,true)
 	_description(card,move.description)

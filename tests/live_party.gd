@@ -87,8 +87,8 @@ func run() -> void:
 	check(leader.profile.inbox.size()==2 and third.profile.inbox.is_empty(),"Deliver both invitations only to selected player")
 	leader.profile.gion_coins=50
 	var before_coins: int=game.profile.gion_coins
-	check(game.profile.add_stack("doll:slime")==1 and party.can_trade(),"Carry a tradable doll near a willing buyer")
-	game._review_collectible("doll:slime")
+	check(game.profile.add_stack("doll:water_spider")==1 and party.can_trade(),"Carry a tradable doll near a willing buyer")
+	game._review_collectible("doll:water_spider")
 	await _frames(20)
 	press(game.modal,"Trade")
 	await _frames()
@@ -96,8 +96,8 @@ func run() -> void:
 		var tag: String=game.profile.life.sale.tag
 		press(leader.modal,"Buy · 25 coins")
 		await _frames(76)
-		check(leader.profile.gion_coins==25 and leader.profile.bag_count("doll:slime")==1,"Receive doll and pay once")
-		check(game.profile.gion_coins==before_coins+25 and game.profile.bag_count("doll:slime")==0 and not game.profile.life.has("sale"),"Seller receives payment and releases reservation")
+		check(leader.profile.gion_coins==25 and leader.profile.bag_count("doll:water_spider")==1,"Receive doll and pay once")
+		check(game.profile.gion_coins==before_coins+25 and game.profile.bag_count("doll:water_spider")==0 and not game.profile.life.has("sale"),"Seller receives payment and releases reservation")
 		check(leader.party._offered(0,tag).is_empty(),"Consumed offer cannot be accepted twice")
 	check(party.select_at(target),"Reselect the buyer after closing trade")
 	var coins: int = leader.profile.gion_coins + 7

@@ -17,7 +17,7 @@ func run() -> void:
 	p.job = "Diviner"
 	p.equipment = p.starter_equipment()
 	p.gion_coins = 1284
-	for species in ["wood_rat","fox","water_spider","metal_slug"]:
+	for species in ["wood_rat","fire_beetle","water_spider","metal_slug"]:
 		p.recruit(species)
 		p.pet_progress[p.roster.back()].bond = 84
 	for item in ["capsule_2","capsule_3","Fish","Fish Fillet","Mutton"]:
@@ -96,7 +96,7 @@ func run() -> void:
 	check(contacts.get_parent()==null and album.visible,"Close only friends")
 	panels.close_all()
 	game.encounter_size = 1
-	game.start_battle("fox")
+	game.start_battle("fire_beetle")
 	for i in 7: await process_frame
 	await shot("shutters")
 	await until_revealed()

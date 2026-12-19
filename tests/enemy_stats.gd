@@ -22,10 +22,7 @@ const AT_17 := {
 	"fire_beetle":[4,[21,26,19,21,21,17],43,137,47,171,222],
 	"light_bull":[5,[31,14,17,24,17,24],63,77,31,241,281],
 	"metal_slug":[6,[21,17,21,17,24,24],43,92,41,241,281],
-	"dark_sheep":[7,[21,19,21,24,21,19],43,102,40,191,239],
-	"slime":[78,[19,17,24,23,21,23],39,92,38,231,273],
-	"hare":[296,[23,24,23,17,19,23],47,127,43,231,273],
-	"fox":[828,[31,29,29,23,26,21],63,152,55,211,256]
+	"dark_sheep":[7,[21,19,21,24,21,19],43,102,40,191,239]
 }
 var checks := 0
 var failures := 0
@@ -44,7 +41,7 @@ func _initialize() -> void:
 		check(actual == AT_17.get(id,[]),"%s level 17 stats %s" % [id,actual])
 		check(s.maximum == int(AT_17[id][6] * 1.45),id + " Vale HP multiplier")
 		check(s.element == Pets.SPECIES[id].element,id + " element")
-		check(s.magic_enabled == (id in Pets.LEGACY or id in ["metal_rat","earth_butterfly"]),id + " magic eligibility")
+		check(s.magic_enabled == (id in ["metal_rat","earth_butterfly"]),id + " magic eligibility")
 		check(s.level == 17 and s.attributes == Enemies.attributes_at(id,17),id + " requested level")
 	_gion()
 	_high_levels()

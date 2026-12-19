@@ -54,7 +54,7 @@ func _tables() -> void:
 	var p := Data.new()
 	p.herbs=0
 	for id in Data.PETS:
-		if id not in Data.PetStats.GION and id not in Data.PetStats.LEGACY:
+		if id not in Data.PetStats.GION:
 			# Grasslands use the shared map pool, exercised in grassland_encounters.gd.
 			var regions := Areas.Grasslands.PACKS
 			check((regions.north + regions.south).any(func(band): return id in band),"Map drops for "+id)
@@ -68,6 +68,12 @@ func _tables() -> void:
 		if not check(drops.size()==2 and drops[1].id==row.gear,"Force both drop categories for " + id): continue
 		check(drops[0].id == row.material and p.stack_count(row.material) == 1 and drops[0].note=="Inventory","Store material for " + id)
 		rarities[drops[0].rarity] = true
+		rarities[Data.Loot.GEAR[row.gear].rarity] = true
+	p.area="village"
+	for id in Data.PetStats.VALE:
+		var drops := Data.Loot.award(p,[{"species":id,"hp":0,"sealed":false,"fled":false}],rng)
+		var row: Dictionary=Data.Loot.VILLAGE[id]
+		check(drops.size()==2 and drops[0].id==row.material and drops[1].id==row.gear,"Bluebird local drops for "+id)
 		rarities[Data.Loot.GEAR[row.gear].rarity] = true
 	check(rarities.size()==5 and rarities.has_all(Data.Loot.COLORS.keys()),"All five rarities reachable")
 	for job in Data.JOBS:

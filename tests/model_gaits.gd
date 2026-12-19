@@ -42,7 +42,7 @@ func run() -> void:
 	var bounds: Array[Actor]=[]
 	for row in 3:
 		for phase in 5:
-			var key: String=["fox","hare","dark_sheep"][row]
+			var key: String=["fire_beetle","wood_rat","dark_sheep"][row]
 			var unit:=_actor(stage,key,stage.size*Vector2(.1+.2*phase,.262+row*.32),stage.size.y*.152)
 			unit._run_progress=1.
 			unit.running=true

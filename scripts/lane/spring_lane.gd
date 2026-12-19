@@ -6,7 +6,7 @@ const Dressing = preload("res://scripts/lane/dressing.gd")
 const Actor = preload("res://scripts/actor.gd")
 const Figure = preload("res://scripts/figure.gd")
 const Route = preload("res://scripts/lane/route.gd")
-const KINDS := ["human","hare","fox","slime"]
+const KINDS := ["human","wood_rat","fire_beetle","water_spider"]
 const PET_SPACING := 1.04
 const STEP_CYCLE := 5.1
 const START := [Vector2(-.48,0),Vector2(-1.47,.39),Vector2(.71,.02),Vector2(1.43,.80)]
@@ -99,7 +99,7 @@ func reset() -> void:
 func orient(direction: int) -> void:
 	facing = posmod(direction,8)
 	for i in cast.size():
-		cast[i].rotation.y = facing * PI/4 if i!=3 else (facing-1)*PI/4-.215
+		cast[i].rotation.y = facing * PI/4
 		_animate(i,false)
 	_update_contacts()
 
@@ -118,16 +118,17 @@ func _update_contacts() -> void:
 		var pos := cast[i].position
 		var softness := 1.-smoothstep(.01,.28,figure.body.position.y)*.7
 		bodies.append(Vector4(pos.x,pos.z,1.0 if i==0 else .85,softness))
-		if i==3:
-			soles.append(Vector4(pos.x,pos.z,.442,softness))
-			continue
-		for foot in (figure.feet if i==0 else figure.legs):
-			var point := foot.to_global(Figure.BOOT_SOLE if i==0 else Vector3(0,-.48,.12))
+		var rig:=figure.local_pet
+		for j in (rig.soles.size() if rig else figure.feet.size()):
+			var point: Vector3 = rig.legs[j].to_global(rig.soles[j]) if rig else figure.feet[j].to_global(Figure.BOOT_SOLE)
 			var weight := 1.-smoothstep(.015,.157,point.y-Land.path_height(Vector2(point.x,point.z)))
 			soles.append(Vector4(point.x,point.z,.225 if i==0 else .144,weight))
+	var prints:=soles.duplicate()
+	prints.resize(26)
 	for material in land.finishes:
 		material.set_shader_parameter("bodies",bodies)
-		material.set_shader_parameter("prints",soles)
+		material.set_shader_parameter("print_count",soles.size())
+		material.set_shader_parameter("prints",prints)
 
 func frame(angle: float, height: float) -> void:
 	var tilted := angle!=elevation

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://blqn5afdc06uf"
-path="res://.godot/imported/hare_back.png-2cb58825e69eff2be4b9f08d0cdfba47.ctex"
+uid="uid://hb8o13ygcdgo"
+path="res://.godot/imported/pearls.png-6520e8f6806cb9c5ddf858a317f61454.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/hare_back.png"
-dest_files=["res://.godot/imported/hare_back.png-2cb58825e69eff2be4b9f08d0cdfba47.ctex"]
+source_file="res://assets/painted/pearls.png"
+dest_files=["res://.godot/imported/pearls.png-6520e8f6806cb9c5ddf858a317f61454.ctex"]
 
 [params]
 

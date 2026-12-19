@@ -26,7 +26,9 @@ static func badge(canvas: CanvasItem, at: Vector2, key: String, factor: float) -
 	for ring in [[25,"532b24"],[23.5,"ffdb7b"],[20,"935831"],[18.5,"12314a"],[17,"186164"]]:
 		canvas.draw_circle(Vector2.ZERO,ring[0],Color(ring[1]),true,-1,true)
 	match key:
-		"farming":
+		"wool":
+			canvas.draw_texture_rect(preload("res://scripts/painted.gd").icon("wool"),Rect2(-17,-17,34,34),false)
+		"farming","rice":
 			canvas.draw_line(Vector2(0,-4),Vector2(-3,-12),Color("#ebbb72"),3,true)
 			_shape(canvas,[0,-7,4,-13,11,-13,7,-8],"abe452")
 			for x in [-4,4]:

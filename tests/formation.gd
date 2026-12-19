@@ -21,7 +21,7 @@ func traveler(index: int,pet: String) -> Data:
 	return p
 
 func beastmaster() -> Data:
-	var p := traveler(2,"slime")
+	var p := traveler(2,"dark_sheep")
 	p.level = 10
 	check(p.promote("Beastmaster") and p.knows("ensnare"),"Promote the Journeyman before wild captures")
 	p.rest()
@@ -62,12 +62,12 @@ func rules_for_packs(p: Data) -> void:
 	var rolls := RandomNumberGenerator.new()
 	rolls.seed=83
 	for i in 50:
-		var sample := Combat.new(p,"hare",0,[],0,rolls)
+		var sample := Combat.new(p,"wood_rat",0,[],0,rolls)
 		sizes[sample.enemies.size()]=true
 	check(sizes.size()==4 and sizes.keys().min()==1 and sizes.keys().max()==4,"All four solo pack sizes")
 	rolls.seed=14
-	var c := Combat.new(p,"fox",3,[],0,rolls)
-	check(c.enemies.map(func(e):return e.species)==["fox","fox","slime"],"Two foxes and a slime")
+	var c := Combat.new(p,"fire_beetle",3,[],0,rolls)
+	check(c.enemies.map(func(e):return e.species)==["fire_beetle","fire_beetle","water_spider"],"Two Fire Beetles and a Dark Sheep")
 	var mp := p.mp
 	check(not c.resolve("skill","") and p.mp==mp,"Cannot skip a pet action")
 	check(not c.resolve("skill","attack",1,3) and p.mp==mp,"Bad pet target rolls back the whole plan")
@@ -93,7 +93,7 @@ func rules_for_packs(p: Data) -> void:
 	# Start the independent Run and seal cases at full HP. Preserve the
 	# stone inventory so each attempt has to spend its own stone.
 	p.hp=p.max_hp()
-	c=Combat.new(p,"fox")
+	c=Combat.new(p,"fire_beetle")
 	var low := c.escape_chance()
 	p.growth[1]=3
 	check(c.escape_chance()>low,"DEX improves Run")
@@ -103,12 +103,12 @@ func rules_for_packs(p: Data) -> void:
 	check(c.resolve("flee","attack") and c.outcome=="Escaped","Successful run")
 	var none := Data.new()
 	none.rest()
-	var solo := Combat.new(none,"fox")
+	var solo := Combat.new(none,"fire_beetle")
 	check(solo.resolve("attack") and solo.round_no==2,"Petless traveler acts once")
-	var tired:=Combat.new(p,"fox")
+	var tired:=Combat.new(p,"fire_beetle")
 	var mana := p.mp
 	p.mp=0
-	check(Combat.PetActions.teach(p,p.pet,1051,"Corea") == "","Slime can learn Mischief")
+	check(Combat.PetActions.teach(p,p.pet,1051,"Corea") == "","Dark Sheep can learn Mischief")
 	check(not tired.resolve("guard","pet:1051") and tired.round_no==1,"Exhausted owner cannot pay for a pet spell")
 	p.mp=mana
 	p.hp=p.max_hp()
@@ -119,7 +119,7 @@ func rules_for_packs(p: Data) -> void:
 	check(duplicate.resolve("seal","guard") and duplicate.enemies[0].sealed and p.mp==mana
 		and p.roster.back()!=old and duplicate.outcome=="Sealed","Capturing a known species preserves MP and creates a separate individual")
 	p.hp=p.max_hp()
-	var resisted:=Combat.new(p,"fox")
+	var resisted:=Combat.new(p,"fire_beetle")
 	resisted.enemy_hp=int(resisted.enemy_max/2.0)
 	resisted.rng.seed=14 # First roll 0.996, above the chance at the HP limit.
 	stones=p.stones
@@ -131,7 +131,7 @@ func capture_in_pack() -> void:
 	game.enter_world(p)
 	await process_frame
 	game.encounter_size=3
-	await game.start_battle("fox")
+	await game.start_battle("fire_beetle")
 	var a=game.arena
 	var c: Combat=a.fight
 	a.use_clock(func():return seconds)
@@ -173,8 +173,8 @@ func capture_in_pack() -> void:
 	c.rng.seed=13
 	await tap(KEY_F7)
 	await until_acted()
-	var fox := p.first_pet("fox")
-	check(c.captured_ids==[fox] and c.pet_health[fox]==p.pet_stats(fox).max_hp and p.pet_stats(fox).level==10,"Last enemy joins at its wild level with full HP")
+	var fire_beetle := p.first_pet("fire_beetle")
+	check(c.captured_ids==[fire_beetle] and c.pet_health[fire_beetle]==p.pet_stats(fire_beetle).max_hp and p.pet_stats(fire_beetle).level==10,"Last enemy joins at its wild level with full HP")
 	await until_revealed()
 	press(game.receipt,"Continue")
 
@@ -186,14 +186,14 @@ func run() -> void:
 	Data.save_root=test_dir
 	if DisplayServer.get_name()=="headless": root.size=Vector2i(800,600)
 	rules_for_packs(beastmaster())
-	var p:=traveler(0,"fox")
-	p.recruit("slime","Captured",5)
-	var fox := p.first_pet("fox")
-	var slime := p.first_pet("slime")
-	check(Combat.PetActions.teach(p,slime,1181,"Weia")=="" and Combat.PetActions.teach(p,slime,1051,"Corea")=="","Teach the reserve pet a spell and skill")
+	var p:=traveler(0,"fire_beetle")
+	p.recruit("dark_sheep","Captured",5)
+	var fire_beetle := p.first_pet("fire_beetle")
+	var dark_sheep := p.first_pet("dark_sheep")
+	check(Combat.PetActions.teach(p,dark_sheep,1261,"Tifan")=="" and Combat.PetActions.teach(p,dark_sheep,1051,"Corea")=="","Teach the reserve pet a spell and skill")
 	p.save_profile()
-	var elf:=traveler(1,"hare")
-	var dwarf:=traveler(2,"slime")
+	var elf:=traveler(1,"wood_rat")
+	var dwarf:=traveler(2,"dark_sheep")
 	elf.toggle_preference("Party")
 	game=preload("res://scenes/Main.tscn").instantiate()
 	root.add_child(game)
@@ -209,14 +209,14 @@ func run() -> void:
 	check(h.tools.party_members().size()==2,"Both local travelers joined")
 	var chat_index: int = h.conversation.get_index()
 	game.encounter_size=8
-	await game.start_battle("fox")
+	await game.start_battle("fire_beetle")
 	await process_frame
 	var a=game.arena
 	var c: Combat=a.fight
 	a.use_clock(func():return seconds)
 	a.pace=.08
 	check(a.stage.targets.size()==8 and a.actors.size()==14,"Eight foes and three traveler-pet pairs")
-	check(a.actors.ally0.model=="elf" and a.actors.buddy0.model=="hare" and a.actors.buddy1.model=="slime","Actual party appearance and pet")
+	check(a.actors.ally0.model=="elf" and a.actors.buddy0.model=="wood_rat" and a.actors.buddy1.model=="dark_sheep","Actual party appearance and pet")
 	check(a.timer_bar.global_position.y<a.hp_top.global_position.y and a.hp_top.global_position.y<a.mana_bar.global_position.y,"Clock above HP and MP")
 	check(a.commands.size()==7 and a.commands[6].position.y>a.commands[0].position.y,"Seven vertical commands")
 	check(h.conversation.is_visible_in_tree() and a.chat==h.chat,"Shared chat panel is live")
@@ -255,7 +255,7 @@ func run() -> void:
 	await point(stage_point(a,Vector2(420,124)),true)
 	check(a.pending=="" and a.hero_order=="" and a.mouse_default_cursor_shape==Control.CURSOR_ARROW,"Click ground to put the sword away")
 	await point(stage_point(a,a.stage.home.foe1),true)
-	check(a.companion==fox and a.hero_target==1 and c.round_no==1 and not a.busy,"First click stages traveler order")
+	check(a.companion==fire_beetle and a.hero_target==1 and c.round_no==1 and not a.busy,"First click stages traveler order")
 	await point(stage_point(a,a.stage.home.foe2))
 	await shot("pet-turn")
 	await point(stage_point(a,a.stage.home.foe2),true)
@@ -265,17 +265,17 @@ func run() -> void:
 	check(c.round_no==2 and a.companion=="","Return to traveler")
 	check(a.chat.text.is_empty() and a.quick.bar==0,"Fresh traveler bar after pet turn")
 	await click_control(a.commands[5])
-	press(a.command_menu,"Dew Slime   ·   5 MP")
-	check(p.pet==fox and a.companion==slime and a.actors.pet.model=="slime","Preview replacement without saving early")
+	press(a.command_menu,"Dark Sheep   ·   5 MP")
+	check(p.pet==fire_beetle and a.companion==dark_sheep and a.actors.pet.model=="dark_sheep","Preview replacement without saving early")
 	await tap(KEY_ESCAPE)
-	check(p.pet==fox and a.actors.pet.model=="fox" and a.hero_order=="","Undo switches")
+	check(p.pet==fire_beetle and a.actors.pet.model=="fire_beetle" and a.hero_order=="","Undo switches")
 	await tap(KEY_F10)
-	press(a.command_menu,"Dew Slime   ·   5 MP")
+	press(a.command_menu,"Dark Sheep   ·   5 MP")
 	await click_control(a.commands[2])
 	var initial_mp := p.mp
-	press(a.command_menu,"Dancing Ripple    ·    10 MP")
+	press(a.command_menu,"Curse    ·    10 MP")
 	await click_control(a.stage.targets[c.first_alive()])
-	check(a.busy and p.pet==slime and p.mp==initial_mp-15,"Switch companion and use its spell")
+	check(a.busy and p.pet==dark_sheep and p.mp==initial_mp-15,"Switch companion and use its spell")
 	await until_acted()
 	await tap(KEY_F7)
 	await click_control(a.commands[3])
@@ -299,14 +299,14 @@ func run() -> void:
 	await until_revealed()
 	check(game.receipt==null and not game.world.blocked,"Skip rewards after escape")
 	var saved:=Data.new()
-	check(saved.load_profile(0) and saved.pet==slime and h.conversation.get_parent()==h,"Store chosen pet and restore dock")
+	check(saved.load_profile(0) and saved.pet==dark_sheep and h.conversation.get_parent()==h,"Store chosen pet and restore dock")
 	check(h.conversation.get_index()==chat_index and h.conversation.get_index()<h.panels.get_index(),"Returning chat is behind field windows")
 	check(saved.load_profile(1) and saved.hp==elf.hp and saved.load_profile(2) and saved.hp==dwarf.hp,"Ally saves untouched")
 	var solo:=traveler(0,"")
 	game.enter_world(solo)
 	await process_frame
 	game.encounter_size=1
-	await game.start_battle("hare")
+	await game.start_battle("wood_rat")
 	a=game.arena
 	a.pace=.09
 	await process_frame

@@ -722,7 +722,7 @@ func _cast_field(id: String, destination := "") -> void:
 		"dark_ritual":
 			_field_animation(row)
 			world.freeze(true)
-			var pool := Data.PetStats.GION if profile.area=="gion" else ["fox","hare"]
+			var pool := Data.PetStats.GION if profile.area=="gion" else Data.PetStats.VALE
 			if profile.area in Areas.Grasslands.HOME:
 				pool = Areas.Grasslands.pool(profile.area,profile.spot)
 			await battle_fade.play(_show_battle.bind(pool.pick_random(),5),.66)
@@ -1114,6 +1114,15 @@ func return_from_battle() -> void:
 	receipt=Rewards.new()
 	modal.add_child(receipt)
 	receipt.setup(result,hud.panels.item_icon,save,_dismiss_receipt)
+	modal.gui_input.connect(_receipt_ground_click)
+
+func _receipt_ground_click(event: InputEvent) -> void:
+	if not receipt or not event is InputEventMouseButton or not event.pressed or event.button_index!=MOUSE_BUTTON_LEFT: return
+	if receipt.get_rect().has_point(event.position): return
+	var point: Vector2 = world.get_global_transform_with_canvas().affine_inverse()*event.global_position
+	receipt._exit(false)
+	# A failed save keeps its retry prompt and the field remains locked.
+	if not receipt: world.begin_click(point)
 
 func _dismiss_receipt(spend: bool) -> void:
 	receipt=null

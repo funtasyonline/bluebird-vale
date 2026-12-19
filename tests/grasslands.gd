@@ -123,7 +123,7 @@ func _visit_region(p: Data,id: String) -> void:
 			var saved:=_resume()
 			check(spell in saved.temple_lessons and saved.knows(spell),"Retain "+spell)
 			check(not p.study_spell(sage,spell),"One lesson per spell")
-			var battle:=Combat.new(saved,"fox")
+			var battle:=Combat.new(saved,"fire_beetle")
 			check(battle.resolve("cast:"+spell),"Cast "+spell+" after reloading")
 		game.close_modal()
 	await _visit(Areas.Rooms.DOOR)

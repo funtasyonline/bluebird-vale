@@ -39,7 +39,7 @@ func _owner() -> Data:
 func _training() -> void:
 	for skill in ["whip","strengthen","companion","spur","primal"]:
 		var p := _owner()
-		var c := Combat.new(p,"fox")
+		var c := Combat.new(p,"fire_beetle")
 		c.enemy_hp = 1
 		c.rng.seed = 13
 		check(c.resolve("cast:"+skill,"attack",-2) and c.outcome == "Victory","Win using "+skill)
@@ -48,7 +48,7 @@ func _training() -> void:
 			and p.pet_stats(p.pet).bond_fraction > 0.0 and "Training" not in c.pet_rewards[0],
 			"Apply training, then credit only the normal fractional victory gain for "+skill)
 	var owner := _owner()
-	var blocked := Combat.new(owner,"fox")
+	var blocked := Combat.new(owner,"fire_beetle")
 	blocked.grant("pet","accuracy",4)
 	blocked.grant("pet","evasion",4)
 	blocked.enemy_hp = 1
@@ -56,13 +56,13 @@ func _training() -> void:
 	check(blocked.resolve("cast:whip","attack") and blocked.events[0].effect == "miss"
 		and owner.pet_stats(owner.pet).bond == 30 and owner.pet_stats(owner.pet).bond_fraction > 0.0,"A failed training effect gives only the victory gain")
 	var guest := _owner()
-	var party := Combat.new(owner,"fox",1,[guest])
+	var party := Combat.new(owner,"fire_beetle",1,[guest])
 	party.enemy_hp = 1
 	party.rng.seed = 13
 	check(party.resolve("cast:companion","attack",-3) and owner.pet_stats(owner.pet).bond == 30
 		and guest.pet_stats(guest.pet).bond == 30 and guest.pet_stats(guest.pet).bond_fraction == 0.0,"Training a guest gives neither owner bonus Bond")
 	var fraction: float = owner.pet_progress[owner.pet].bond_fraction
-	var escape := Combat.new(owner,"fox")
+	var escape := Combat.new(owner,"fire_beetle")
 	escape.grant("foe0","stun",3)
 	check(escape.resolve("cast:whip","guard"),"Train before leaving")
 	for value in 1000:

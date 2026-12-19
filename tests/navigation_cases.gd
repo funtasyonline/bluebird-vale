@@ -98,7 +98,7 @@ func _boundaries(t, w: World) -> void:
 			t.check(not w.clear_segment(Vector2(138,56)*12,Vector2(104,132)*12),"No direct route through the east wall")
 			t.check(w.area.points.has("naco") and not w.area.wild_at(w.area.points.naco.landing),"Naco has a safe landing")
 		"village":
-			t.check(w.area.points.has("fox") and w.area.points.has("hare"), "Both wild pets have approach points")
+			t.check(w.area.points.has("fire_beetle") and w.area.points.has("wood_rat"), "Both wild pets have approach points")
 			t.check(not w.walkable(Areas.POND.get_center()), "Pond excludes travelers")
 			t.check(w.walkable(Vector2(2568, 864)) and not w.walkable(Vector2(2568, 744)) and not w.walkable(Vector2(2568, 990)), "Only the stone bridge crosses the river")
 			t.check(not w.clear_segment(Vector2(2400, 1080), Vector2(2748, 1080)), "Cannot smooth a route through water between two banks")

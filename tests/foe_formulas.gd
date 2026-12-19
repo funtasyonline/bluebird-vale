@@ -65,7 +65,7 @@ func _resources() -> void:
 	for balance in [14,15,29,30,50]:
 		p.rest()
 		p.mp = balance
-		var fight := Combat.new(p,"fox")
+		var fight := Combat.new(p,"fire_beetle")
 		fight.rng.seed = 13
 		var cast := fight.resolve("cast:whirlpool")
 		var price := 0 if balance < 15 else (15 if balance < 30 else 30)
@@ -73,7 +73,7 @@ func _resources() -> void:
 	p.specialization = "Priest"
 	p.rest()
 	p.mp = 50
-	var priest := Combat.new(p,"fox")
+	var priest := Combat.new(p,"fire_beetle")
 	priest.rng.seed = 13
 	_check(priest.resolve("cast:priest_whirlpool") and p.mp == 35,"Priest Whirlpool pays once")
 	var recovery := Skills.get_skill("recovery")
@@ -81,7 +81,7 @@ func _resources() -> void:
 	p = _player("Journeyman","Martial Artist",65)
 	for pair in [["acceleration",10],["breaking_fist",20],["fist_bust",50]]:
 		p.rest()
-		var fight := Combat.new(p,"fox")
+		var fight := Combat.new(p,"fire_beetle")
 		fight.rng.seed = 13
 		var action: String = "cast:" + pair[0]
 		var price: int = pair[1]
@@ -102,7 +102,7 @@ func _resources() -> void:
 func _effects() -> void:
 	var p := _player("Journeyman","Beastmaster",30)
 	p.growth[3] += 20 - p.stats()[3]
-	var c := Combat.new(p,"fox")
+	var c := Combat.new(p,"fire_beetle")
 	var e := c.enemies[0]
 	e.attributes = [8,10,10,20,6,5]
 	e.maximum = 100
@@ -132,13 +132,13 @@ func _effects() -> void:
 	p.growth[0] += 100
 	p.growth[5] += 500
 	p.rest()
-	c = Combat.new(p,"fox")
+	c = Combat.new(p,"fire_beetle")
 	c.rng.seed = 13
 	c.enemy_hp = 100_000
 	_check(c.resolve("attack") and c.enemy_hp < 99_999,"Ordinary hit above the damage floor")
 	var ordinary := 100_000 - c.enemy_hp
 	p.rest()
-	c = Combat.new(p,"fox")
+	c = Combat.new(p,"fire_beetle")
 	c.rng.seed = 13
 	c.enemy_hp = 100_000
 	var mana := p.mp
@@ -148,7 +148,7 @@ func _effects() -> void:
 	_check(c.resolve("attack") and before - c.enemy_hp == ordinary + 5000,"Critical bonus follows level resistance")
 	_check(c.resolve("guard") and c.round_no == 4 and not c.status("hero","crit_hit"),"Critical Hit expires on tick three")
 	p = _player("Diviner","Priest",65)
-	c = Combat.new(p,"fox")
+	c = Combat.new(p,"metal_rat")
 	c.rng.seed = 13
 	c.enemy_hp = 100_000
 	var health := p.hp
@@ -181,7 +181,7 @@ func _equipment() -> void:
 	_check(F.defense_element(p)=="Earth" and Incoming.defense_rating(p)==2*p.stats()[5]+800,"Chest element and rolled armor defense")
 	var c := Combat.new(p,"metal_slug")
 	_check(Incoming.evasion(c,p,"hero")==maxi(2,2*p.stats()[1]+p.stats()[4]-2)+150,"Armor class adds flat evasion")
-	p.recruit("slime")
+	p.recruit("water_spider")
 	var id := p.pet
 	p.pet_progress[id].bond = 100
 	_check(p.set_pet_role(id,"arms",false) and F.attack_element(p)=="Water","Arms takes precedence over weapon and faith")
@@ -190,7 +190,7 @@ func _equipment() -> void:
 	_wear(p,"Mars Fighting Gloves",{"damage":250,"hit_rate":300,"force":15,"fist":20,"fighting_will":15,"damage_type":6})
 	_check(Physical.weapon_bonus(p)==2495 and F.attack_element(p)=="Light","Fighting gloves are weapons in the unarmed path")
 	_check(Effects.healing(p,"healing_force",true)==555,"Healing Force applies Force from the gloves")
-	c = Combat.new(p,"fox")
+	c = Combat.new(p,"fire_beetle")
 	c.Techniques.cast(c,Skills.get_skill("rage"),-1)
 	_check(is_equal_approx(F.factor(c,"hero","attack"),18.07),"Rage adds Fighting Will gear after the rank coefficient")
 	p = _player("Journeyman","Beastmaster",70)
@@ -213,7 +213,7 @@ func _faith_and_resistance() -> void:
 		"Rain of Grace and Nightmare use Element Control equipment")
 	_check(Effects.healing(p,"recovery")==339 and Effects.healing(p,"recovery",true)==372,
 		"Recovery uses Light gear, then applies faith only to the pet term in combat")
-	var c := Combat.new(p,"fox")
+	var c := Combat.new(p,"fire_beetle")
 	c.grant("hero","counter",2)
 	c.enemies[0].level = 50
 	p.faith.Fire = 650000
@@ -222,11 +222,11 @@ func _faith_and_resistance() -> void:
 	p = _player("Journeyman","Trader",60)
 	p.random_growth.fill(0)
 	_wear(p,"Fire Guardian",{"armor_class":100,"defense_bonus":215,"bonus_str":7,"fire_resistance":50})
-	c = Combat.new(p,"fox")
+	c = Combat.new(p,"fire_beetle")
 	var e := c.enemies[0]
 	e.attributes[2] = 100
 	_check(F.armor_resistance(p,"Fire",c.rng)==20.0 and F.armor_resistance(p,"Earth",c.rng)==0,"Only matching resistance applies")
-	p.recruit("fox")
+	p.recruit("fire_beetle")
 	var id := p.pet
 	p.pet_progress[id].bond = 100
 	p.pet_progress[id].attributes[2] = 100

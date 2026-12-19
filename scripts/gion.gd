@@ -19,7 +19,7 @@ const WORK_TITLES := {
 }
 const WORK_SITES := {
 	"farming":Vector2(244.8,72), "fishing":Vector2(359,352), "harvesting":Vector2(88,130),
-	"hunting":Vector2(53,403), "wool":Vector2(144,120), "rice":Vector2(360,120), "woodcutting":Vector2(126,368), "mining":Vector2(300,67)
+	"hunting":Vector2(53,403), "wool":Vector2(116,115), "rice":Vector2(360,120), "woodcutting":Vector2(126,368), "mining":Vector2(300,67)
 }
 const PINS := [
 	# Pin x/y, label, model, width, approach in town coordinates where known.
@@ -92,6 +92,7 @@ const ROADS := [
 	# Front walks start just under the visible steps and join the street
 	# through the arrival point. The door is often well off the pin center.
 	[3, 157,106, 158,114, 156,125, 151,133], [3, 216,117, 215,125, 193,136, 184,144],
+	[2.5, 157,116, 149,117, 138,116, 128,116],
 	[3, 215,125, 230,123, 240,119], [3, 269,114, 264,123],
 	[3, 301,126, 293,137], [3, 326,140, 322,151, 321,153],
 	[3, 344,158, 348,166], [3, 161,154, 162,162, 157,170],
@@ -117,12 +118,23 @@ const GATE_X := 240.
 const GATE_Y := 239.
 const OPENING := 10.
 const TOWN := [WEST,NORTH,EAST,NORTH,EAST,SOUTH,WEST,SOUTH]
+const SHEEPFOLD := Rect2(WEST,NORTH,138.-WEST,129.-NORTH)
+const FOLD_GATE := Vector2(111,122) # North and south posts on the east side.
 
 static func sheltered(at: Vector2) -> bool:
 	var v := at/UNIT
 	return v.x>=WEST and v.x<=EAST and v.y>=NORTH and v.y<=SOUTH
 
-# One solid footprint per run, shared with the bay positions.
+# Each run has one collision strip. Each bay owns the post at its start,
+# so we can lay rails from an opening towards an existing corner post.
+static func _fence_run(a, start: Vector2, end: Vector2) -> void:
+	var span := (end-start)*UNIT
+	a._block((start+end)*.5*UNIT,span.abs()+Vector2(24,24))
+	var count:=ceili(span.length()/(55. if span.y!=0 else 85.))
+	for i in count:
+		var at:=start*UNIT+span*i/count
+		a.scenery.append({"kind":"palisade","pos":at,"span":span/count,"width":84,"flip":false})
+
 static func _perimeter(a) -> void:
 	for vertical in [false,true]:
 		var gate := GATE_Y if vertical else GATE_X
@@ -132,11 +144,11 @@ static func _perimeter(a) -> void:
 				var high:float=gate-OPENING if side<0 else (SOUTH if vertical else EAST)
 				var start:=Vector2(edge,low) if vertical else Vector2(low,edge)
 				var end:=Vector2(edge,high) if vertical else Vector2(high,edge)
-				a._block((start+end)*.5*UNIT,((end-start)*UNIT)+Vector2(24,24))
-				var count:=ceili((high-low)*UNIT/(55. if vertical else 85.))
-				for j in count:
-					var v:=start.lerp(end,float(j)/count)*UNIT
-					a.scenery.append({"kind":"palisade","pos":v,"span":(end-start)*UNIT/count,"width":84,"flip":false})
+				if start==SHEEPFOLD.position:
+					var joint:=Vector2(WEST,SHEEPFOLD.end.y) if vertical else Vector2(SHEEPFOLD.end.x,NORTH)
+					_fence_run(a,start,joint)
+					start=joint
+				_fence_run(a,start,end)
 				var pillar:=end if side<0 else start
 				a._add("cedar_lantern",pillar.x*UNIT,pillar.y*UNIT,73)
 
@@ -329,22 +341,24 @@ static func build(a) -> void:
 				a._add(["old_oak","fir","elm"][rng.randi_range(0,2)],v.x*UNIT,v.y*UNIT,rng.randf_range(240,308),Vector2.ZERO,i%2==0)
 
 static func _sheepfold(a) -> void:
-	# Leave the lane alongside the wool post open for gatherers.
-	for run in [[106,106,138,106],[106,106,106,129],[138,106,138,129],[106,129,138,129]]:
-		var start := Vector2(run[0],run[1])*UNIT
-		var span := Vector2(run[2]-run[0],run[3]-run[1])*UNIT
-		var bays := ceili(span.length()/(54.0 if span.y>0 else 83.0))
-		for i in bays:
-			a.scenery.append({"kind":"palisade","pos":start+span*i/bays,"span":span/bays,"width":80,"flip":false})
-	a._block(Vector2(122,117.5)*UNIT,Vector2(32,23)*UNIT)
-	for animal in [["cow",112,114,89,false],["cow",129,120,96,true],["sheep",116,124,64,true],
-			["sheep",123,112,59,false],["sheep",134,113,54,true]]:
-		a._add(animal[0],animal[1]*UNIT,animal[2]*UNIT,animal[3],Vector2.ZERO,animal[4])
+	# The town perimeter supplies the north and west sides.
+	var corner := SHEEPFOLD.end
+	_fence_run(a,Vector2(corner.x,FOLD_GATE.x),Vector2(corner.x,NORTH))
+	_fence_run(a,Vector2(corner.x,FOLD_GATE.y),corner)
+	_fence_run(a,corner,Vector2(WEST,corner.y))
+	# Livestock idle in place. Only the ground under their hooves is solid.
+	for animal in [["cow",109,106,89,true],["cow",128,109,96,false],
+			["sheep",107,121,64,false],["sheep",116,125,59,true],["sheep",130,125,54,true]]:
+		var width: float=animal[3]
+		a._add(animal[0],animal[1]*UNIT,animal[2]*UNIT,width,Vector2(.75,.32)*width,animal[4])
+	a._add("daisy",103*UNIT,99*UNIT,76)
+	a._add("flowers",134*UNIT,105*UNIT,62)
+	a._add("flowers",110*UNIT,124*UNIT,46,Vector2.ZERO,true)
 
 # Place the low, non-blocking greenery last, once residents and their
 # approaches are known. Even a small bush can hide a quest or work sign.
 static func scatter(a) -> void:
-	var reserved: Array[Rect2] = [Rect2(Vector2(104,104)*UNIT,Vector2(36,27)*UNIT)]
+	var reserved: Array[Rect2] = [Rect2(SHEEPFOLD.position*UNIT,SHEEPFOLD.size*UNIT).grow(2*UNIT)]
 	for point: Dictionary in a.points.values():
 		reserved.append(Rect2(point.landing,Vector2.ZERO).grow(70))
 		if not point.has("front"): reserved.append(point.hit.grow(44))

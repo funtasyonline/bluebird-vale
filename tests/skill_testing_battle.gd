@@ -14,14 +14,14 @@ func _check(ok: bool, message: String) -> void:
 func _fight(testing := true) -> Combat:
 	var p := Data.new(testing)
 	p.job = "Soldier"
-	p.hatched_species = "slime"
-	p.recruit("slime")
+	p.hatched_species = "dark_sheep"
+	p.recruit("dark_sheep")
 	p.rest()
 	p.mp = 0
 	p.gion_coins = 0
 	var fallen := Data.new()
 	fallen.hp = 0
-	var c := Combat.new(p,"fox",3,[fallen])
+	var c := Combat.new(p,"fire_beetle",3,[fallen])
 	c.rng.seed = 42
 	for e in c.enemies:
 		e.hp = 1_000_000 # Keep victories and their rewards out of cost checks.
@@ -62,7 +62,7 @@ func _catalog() -> void:
 			"ally","any_pet": target = -2
 			"fallen": target = -3
 		var hp := p.hp
-		if not c.resolve(action,"pet:1181",target):
+		if not c.resolve(action,"pet:1261",target):
 			_check(false,"Cast %s: %s" % [row.id,c.unavailable(action,target)])
 			continue
 		casts += 1
@@ -73,7 +73,7 @@ func _catalog() -> void:
 	print("Battle testing mode: %d catalog actions at zero MP and coins" % casts)
 
 func _limits() -> void:
-	var c := Combat.new(Data.new(true),"fox")
+	var c := Combat.new(Data.new(true),"fire_beetle")
 	for action in ["cast:unknown","cast:prayer","cast:revive","cast:whip","cast:merge","cast:treachery","magic"]:
 		_check(not c.allowed(action),"Keep target and context requirements for " + action)
 	_check(not c.resolve("cast:fireball","",-2) and not c.resolve("cast:recovery","",0),"Reject wrong side")
@@ -88,10 +88,10 @@ func _limits() -> void:
 		c.profile.job = job
 		_check(c.resolve("skill","pet:1051") and c.profile.mp == 0,"Free starter for " + job)
 	c = _fight()
-	c.profile.recruit("hare")
-	var hare := c.profile.first_pet("hare")
-	c.profile.pet_progress[hare].bond = 100
-	_check(c.profile.set_pet_role(hare,"magic",false) and c.resolve("magic","guard") and c.profile.mp == 0,"Free borrowed spell")
+	c.profile.recruit("wood_rat")
+	var wood_rat := c.profile.first_pet("wood_rat")
+	c.profile.pet_progress[wood_rat].bond = 100
+	_check(c.profile.set_pet_role(wood_rat,"magic",false) and c.resolve("magic","guard") and c.profile.mp == 0,"Free borrowed spell")
 	c = _fight(false)
 	_check(not c.allowed("skill") and not c.allowed("cast:fireball") and c.pet_error(c.profile.pet,"pet:1051") != "","Normal costs and class locks")
 	_check(Combat.PetActions.teach(c.profile,c.profile.pet,1051,"Corea") == "","Learn a level-one pet skill")

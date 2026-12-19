@@ -7,12 +7,13 @@ const PetStats = preload("res://scripts/pet_stats.gd")
 const MagicOrb = preload("res://scripts/magic_orb.gd")
 const SUITS = [Color("#31549d"), Color("#286653"), Color("#ad3942")]
 const HAIR = {"human": Color("#74381f"), "elf": Color("#d9a350"), "dwarf": Color("#9a492b")}
-const HEIGHTS = {"wood_rat":1.69,"metal_slug":1.35,"water_spider":1.46,"fire_beetle":1.79,"earth_slime":1.35,"light_bull":2.11,"dark_sheep":1.81,"human": 2.37, "elf": 2.37, "dwarf": 2.09, "fox": 1.75, "hare": 1.93, "slime": 0.955,
+const HEIGHTS = {"wood_rat":1.69,"metal_slug":1.35,"water_spider":1.46,"fire_beetle":1.79,"earth_slime":1.35,"light_bull":2.11,"dark_sheep":1.81,"human": 2.37, "elf": 2.37, "dwarf": 2.09,
 	"metal_rat":1.53,"earth_hedgehog":1.66,"metal_spider":1.46,"earth_butterfly":1.69,"metal_wolf":2.19,"earth_lion":1.94,"fire_bull":2.23,"earth_poli":1.52,"fire_crab":1.41,"mud_eagle":2.07}
-# Match the Blender lineup. Ears and tails count towards the pet silhouette.
+# Field and battle sizes share one scale. Give the smallest bodies a boost,
+# accounting for folded wings, long ears and wide claws.
 # HEIGHTS controls portrait framing independently of physical scale.
-const METRES_PER_UNIT = {"wood_rat":.57,"metal_slug":.62,"water_spider":.576,"fire_beetle":.6,"earth_slime":.59,"light_bull":.63,"dark_sheep":.6,"human":.684, "elf":.684, "dwarf":.684, "fox":.485, "hare":.45, "slime":.62,
-	"metal_rat":0.555,"earth_hedgehog":0.565,"metal_spider":0.571,"earth_butterfly":0.571,"metal_wolf":0.62,"earth_lion":0.61,"fire_bull":0.63,"earth_poli":0.563,"fire_crab":0.61,"mud_eagle":0.61}
+const METRES_PER_UNIT = {"wood_rat":.57,"metal_slug":.62,"water_spider":.576,"fire_beetle":.6,"earth_slime":.59,"light_bull":.63,"dark_sheep":.6,"human":.684, "elf":.684, "dwarf":.684,
+	"metal_rat":0.555,"earth_hedgehog":0.565,"metal_spider":0.571,"earth_butterfly":0.755,"metal_wolf":0.62,"earth_lion":0.61,"fire_bull":0.63,"earth_poli":0.563,"fire_crab":0.66,"mud_eagle":0.61}
 const PIXELS_PER_METRE := 44.0
 
 static func field_height(id: String) -> float:
@@ -173,11 +174,10 @@ func _resize_portrait() -> void:
 	if not is_inside_tree():
 		return
 	var big := _height > 115 or get_viewport().get_window().size.y >= 1000
-	# A fox at full extension needs another tail's width at headings 2/6.
-	var width := 384 if work_skill != "" else 336 if model == "fox" or model in Figure.LocalPets.IDS else 256
+	var width := 384 if work_skill != "" else 336 if model in Figure.LocalPets.IDS else 256
 	var samples := 1.5 if big else 1.
 	var player := model in Figure.Models.LOOKS and persona.is_empty()
-	var animal := model in Figure.PETS or model in Figure.LocalPets.IDS
+	var animal := model in Figure.LocalPets.IDS
 	if player:
 		var screen_height := get_viewport().get_window().size.y
 		var target := maxf(_height/118.,screen_height/850.)
@@ -201,7 +201,7 @@ func _resize_portrait() -> void:
 	var native: float = HEIGHTS.get(model, 2.30)
 	var k := _height * FRUSTUM / (portrait.size.y * native)
 	art.scale = Vector2.ONE * k
-	var footprint := 1.16 if model in Figure.LocalPets.IDS else 1.8 if model == "slime" else 1.24 if model in ["fox", "hare"] else 1.0
+	var footprint := 1.16 if model in Figure.LocalPets.IDS else 1.0
 	shadow.offset = -Vector2(0.375, 0.55) * Vector2(portrait.size)
 	shadow.scale = Vector2(0.9, 0.36) * (_height * footprint) / Vector2(portrait.size)
 	portrait.render_target_update_mode = SubViewport.UPDATE_ONCE
@@ -227,14 +227,8 @@ func _draw() -> void:
 			for i in pet_rig.soles.size():
 				_contact_at(pet_rig.legs[i].global_transform*pet_rig.soles[i],spread,pixels)
 		return
-	if model == "slime":
-		_contact_at(figure.body.global_position, Vector2(1.35, 0.41), pixels)
-		return
-	var pet := model in ["hare", "fox"]
-	var sole := Vector3(0, -0.483, 0.08) if pet else Figure.BOOT_SOLE
-	var size := Vector2(0.51, 0.22) if pet else Vector2(0.68, 0.30)
-	for pivot in (figure.legs if pet else figure.feet):
-		_contact_at(pivot.global_transform * sole, size, pixels)
+	for pivot in figure.feet:
+		_contact_at(pivot.global_transform * Figure.BOOT_SOLE, Vector2(.68, .30), pixels)
 	if work_motion and work_skill != "fishing":
 		_contact_at(work_motion.site.global_position,Vector2(1.65,.72),pixels)
 
@@ -365,7 +359,7 @@ func _process(delta: float) -> void:
 	_age += delta
 	var blending := _walk_progress != float(walk) or (walk and _run_progress != float(running))
 	_run_progress = move_toward(_run_progress,float(running),delta/.18) if walk else float(running)
-	var pet := figure.local_pet != null or model in Figure.PETS
+	var pet := figure.local_pet != null
 	_walk_progress = move_toward(_walk_progress, float(walk), delta / WALK_BLEND_SECONDS) if figure.traveler or pet else float(walk)
 	if _walk_progress > 0.0:
 		var rate := lerpf(10.65,16.8,_run_progress)

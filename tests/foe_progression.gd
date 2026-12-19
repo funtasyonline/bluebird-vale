@@ -47,7 +47,7 @@ func _fight() -> Combat:
 	p.legacy = true
 	p.quest = "complete"
 	p.claimed.assign(Data.CHESTS)
-	p.recruit("hare")
+	p.recruit("wood_rat")
 	p.rest()
 	var c := Combat.new(p,"wood_rat")
 	c.enemy_hp = 1
