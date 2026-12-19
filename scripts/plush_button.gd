@@ -9,6 +9,12 @@ var pet: String
 var angles: Dictionary
 var dragged := false
 var travel := 0.
+var caption_height := 0.
+
+# The engraved number and name belong to the item above them. Keep
+# the actual preview square for the rotation gesture and 3D viewport.
+func _has_point(point: Vector2) -> bool:
+	return Rect2(Vector2.ZERO,size+Vector2.DOWN*caption_height).has_point(point)
 
 func display(id: String, image: TextureRect, orientation: Dictionary, detail: bool) -> void:
 	pet=id

@@ -310,20 +310,23 @@ static func titlebar(parent: Control, title: String, close: Callable, drag: bool
 	x.add_theme_stylebox_override("normal", bevel("ruby"))
 	x.add_theme_font_size_override("font_size",16)
 	x.accessibility_name="Close"
-	if drag:
-		if not parent.has_meta("layout_key"):
-			parent.set_meta("layout_key",title.sha256_text().left(16))
-		fit_window(parent)
-		top.mouse_default_cursor_shape = Control.CURSOR_MOVE
-		top.gui_input.connect(func(e):
-			if e is InputEventMouseMotion and e.button_mask & MOUSE_BUTTON_MASK_LEFT:
-				var lower:=Vector2(0,parent.get_meta("drag_top",0))
-				var footprint:=Vector2(parent.get_meta("drag_width",parent.size.x),parent.get_meta("drag_height",parent.size.y))
-				parent.position=(parent.position+e.relative).clamp(lower,(parent.get_viewport().get_visible_rect().size-footprint).max(lower))
-				_locations.set_value("windows",parent.get_meta("layout_key"),parent.position)
-				top.set_meta("moved",true)
-			elif e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT and not e.pressed and top.has_meta("moved"):
-				top.remove_meta("moved")
-				if _layout_path and _locations.save(_layout_path)!=OK: push_warning("Could not save window locations.")
-		)
+	if drag: window_drag(parent,top,title)
 	return caption
+
+# Painted windows and standard title bars share the same position memory.
+static func window_drag(parent: Control, top: Control, title: String) -> void:
+	if not parent.has_meta("layout_key"):
+		parent.set_meta("layout_key",title.sha256_text().left(16))
+	fit_window(parent)
+	top.mouse_default_cursor_shape = Control.CURSOR_MOVE
+	top.gui_input.connect(func(e):
+		if e is InputEventMouseMotion and e.button_mask & MOUSE_BUTTON_MASK_LEFT:
+			var lower:=Vector2(0,parent.get_meta("drag_top",0))
+			var footprint:=Vector2(parent.get_meta("drag_width",parent.size.x),parent.get_meta("drag_height",parent.size.y))
+			parent.position=(parent.position+e.relative).clamp(lower,(parent.get_viewport().get_visible_rect().size-footprint).max(lower))
+			_locations.set_value("windows",parent.get_meta("layout_key"),parent.position)
+			top.set_meta("moved",true)
+		elif e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT and not e.pressed and top.has_meta("moved"):
+			top.remove_meta("moved")
+			if _layout_path and _locations.save(_layout_path)!=OK: push_warning("Could not save window locations.")
+	)
