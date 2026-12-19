@@ -55,6 +55,14 @@ func run() -> void:
 	await process_frame
 	var h = game.hud
 	check(h.day and h.glow==null and h.gauges.size()==3,"Morning HUD")
+	await tap(KEY_ESCAPE)
+	check(is_instance_valid(game.modal) and h.conversation.history.is_visible_in_tree() and h.chat.is_visible_in_tree(),"Escape opens logout without hiding chat")
+	var logout_prompt := false
+	for label in game.modal.find_children("*","Label",true,false):
+		if label.text=="Do you want to log out?": logout_prompt = true
+	check(logout_prompt,"Logout uses the requested prompt")
+	await tap(KEY_ESCAPE)
+	check(game.modal==null and h.conversation.history.is_visible_in_tree(),"Escape dismisses logout and leaves chat visible")
 	check(p.bindings[0].count("")==8 and p.bindings[1].count("")==8,"Both bars start empty")
 	for key in Data.REQUESTS:
 		await click_control(h.requests[key],MOUSE_BUTTON_RIGHT)

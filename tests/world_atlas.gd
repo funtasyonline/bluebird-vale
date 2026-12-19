@@ -23,7 +23,7 @@ func run() -> void:
 	var launch := map.find_child("OpenWorldAtlas",true,false) as Button
 	check(hud.mode==1 and hud.atlas_window==null,"Ctrl+N opens only the area map")
 	check(footer.position.y>=hud.map_view.position.y+hud.map_view.size.y,"Footer sits entirely below the area map")
-	check(is_equal_approx(launch.get_rect().get_center().x,footer.size.x*.5) and launch.icon!=null,"Painted button is centered and has the game's map icon")
+	check(is_equal_approx(launch.get_rect().get_center().x,footer.size.x*.5) and launch.icon==null and launch.text=="World Atlas","Atlas button is centered and text-only")
 	check(hud.map_view.size.y==314 and hud.map_view.overview,"Local overview retains height and behavior")
 	await click_control(launch)
 	await process_frame

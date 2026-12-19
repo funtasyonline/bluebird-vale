@@ -910,7 +910,7 @@ func _inventory() -> void:
 	close_modal()
 	hud.panels.show_item("egg")
 
-func _open_modal() -> void:
+func _open_modal(keep_chat := false) -> void:
 	close_modal()
 	world.camera.position=world.hero.position
 	world.camera.force_update_scroll()
@@ -921,7 +921,7 @@ func _open_modal() -> void:
 	if hud.mode==1: hud.set_map(0)
 	modal=S.shade(ui,0.13,true)
 	modal.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	hud.log_text.hide()
+	if not keep_chat: hud.log_text.hide()
 
 func dialog(title: String, message: String, caption := "Continue", confirm: Callable = Callable(), npc := "") -> void:
 	_open_modal()
@@ -1041,11 +1041,11 @@ func _file_copy(key: String) -> void:
 	else: log_line(profile.error_message)
 
 func _logout() -> void:
-	_open_modal()
+	_open_modal(true)
 	var box := S.plate(modal,Rect2((modal.size-Vector2(300,133))*.5,Vector2(300,133)),"indigo")
 	box.set_anchors_preset(Control.PRESET_CENTER)
 	S.titlebar(box,"Log out",close_modal,false)
-	S.label(box,Rect2(8,32,284,38),"Save and log out?",17,S.CREAM,true,true)
+	S.label(box,Rect2(8,32,284,38),"Do you want to log out?",17,S.CREAM,true,true)
 	S.button(box,Rect2(18,81,125,32),"Cancel",close_modal)
 	S.button(box,Rect2(157,81,125,32),"Log out",_confirm_logout,true)
 

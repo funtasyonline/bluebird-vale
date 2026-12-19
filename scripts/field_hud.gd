@@ -355,10 +355,6 @@ func _atlas_footer(rect: Rect2) -> void:
 	var button_width := 156.0
 	var button := S.button(footer,Rect2((footer.size.x-button_width)*.5,4,button_width,30),"World Atlas",_open_atlas,true)
 	button.name = "OpenWorldAtlas"
-	button.icon = S.texture("map")
-	button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	button.add_theme_constant_override("icon_max_width",20)
-	button.add_theme_constant_override("h_separation",7)
 	button.focus_mode = FOCUS_ALL
 	button.tooltip_text = "Open the interactive World Atlas"
 
