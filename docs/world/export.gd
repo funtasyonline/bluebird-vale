@@ -38,6 +38,7 @@ func _initialize() -> void:
 	var closed := {}
 	var doors := {}
 	var bands := {}
+	var directions := {}
 	var previews := {}
 	var fonts := {}
 	var licenses := {}
@@ -56,7 +57,7 @@ func _initialize() -> void:
 				doors[target] = area.points[point].number
 		if region in regions.HOME:
 			for post in regions.POSTS[region]:
-				if post[0] != regions.RETURN[region]:
+				if not Areas.can_travel(traveler,post[0]):
 					_sign(closed,places,region,post[0],post[1])
 			bands[region] = []
 			for group in regions.PACKS[region]:
@@ -65,8 +66,11 @@ func _initialize() -> void:
 					var levels: Vector2i = Enemies.TEMPLATES[species].levels
 					wildlife.append([Pets.SPECIES[species].name,levels.x,levels.y])
 				bands[region].append(wildlife)
-		if region=="north" and area.points.has("maze"):
-			_sign(closed,places,region,"maze",area.points.maze.title)
+			directions[region] = ["West","East"] if bands[region].size()==2 else ["West","Middle","East"]
+			if region=="valley": directions[region] = ["North","Middle","South"]
+		for cave in ["maze","rat_cavern"]:
+			if area.points.has(cave) and not Areas.can_travel(traveler,cave):
+				_sign(closed,places,region,cave,area.points[cave].title)
 		if region=="gion":
 			for i in Areas.Gion.PINS.size():
 				var key := Areas.Gion.key(i+1)
@@ -85,16 +89,18 @@ func _initialize() -> void:
 				previews[room]=Areas.VILLAGE_ROOMS[room].model
 			elif room in Areas.Rooms.ROOMS:
 				previews[room]="rose" if room=="orchard_cottage" else Areas.Gion.PINS[doors[room]-1][3]
-	for key in ["old_oak","fir","stones","stairs","council","hall","sign","daisy","azalea","elm","portal"] + previews.values():
+	var symbols := {}
+	for row in layout.layout.values(): symbols[row[4]]=true
+	for key in ["old_oak","fir","stones","daisy","azalea","sign"] + symbols.keys() + previews.values():
 		if art.has(key): continue
+		if key=="fountain": continue
+		if key in Landmarks.REGIONS:
+			var texture: Texture2D = Landmarks.sheet(key)
+			art[key] = _icon(texture.get_image().get_region(Rect2i(Landmarks.REGIONS[key])),232)
+			continue
 		var prop := Props.new(key,Vector2.ZERO,120)
-		art[key] = _icon(prop.sprite.texture.get_image().get_region(Rect2i(prop.sprite.region_rect)),220 if key in ["hall","stairs","old_oak","council"] else 100)
+		art[key] = _icon(prop.sprite.texture.get_image().get_region(Rect2i(prop.sprite.region_rect)),220 if key in symbols else 100)
 		prop.free()
-	for key in Landmarks.REGIONS:
-		var texture: Texture2D = Landmarks.ART
-		if key=="maze": texture=preload("res://assets/gion/spring_maze.png")
-		if key=="harvest": texture=Landmarks.FARM
-		art[key] = _icon(texture.get_image().get_region(Rect2i(Landmarks.REGIONS[key])),232)
 	art["map"] = _icon(Paint.icon("map").get_image(),110)
 	art["fountain"] = _icon(preload("res://assets/gion/fountain.png").get_image(),200)
 	for family in ["BreeSerif","Nunito"]:
@@ -102,7 +108,7 @@ func _initialize() -> void:
 		fonts[family]=Marshalls.raw_to_base64(FileAccess.get_file_as_bytes(file+".ttf"))
 		licenses[family]=FileAccess.get_file_as_string(file+"-OFL.txt")
 	var world := {"places":places,"routes":routes,"closed":closed,"parents":Areas.ROOM_PARENTS,
-		"numbers":doors,"wildlife":bands,"art":art,"icons":previews,"fonts":fonts,"licenses":licenses}
+		"numbers":doors,"wildlife":bands,"directions":directions,"art":art,"icons":previews,"fonts":fonts,"licenses":licenses}
 	var serialized := JSON.stringify(world,"",true).replace("<","\\u003c")
 	var result := FileAccess.open(FILE,FileAccess.WRITE)
 	if not result:

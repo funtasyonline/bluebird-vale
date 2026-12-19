@@ -212,7 +212,7 @@ func _album() -> void:
 	var found := profile.album(kind)
 	var ids := ArtBook.INDEX
 	album_page=clampi(album_page,0,ids.size()-1)
-	var first:=0 if album_page<ArtBook.GRASSLAND_START else ArtBook.GRASSLAND_START
+	var first:=ArtBook.page_start(album_page)
 	var collection:=frame as CollectionFrame
 	if album_enlarged:
 		ArtBook.detail(collection,album_page,album_dolls,ids[album_page] in found,_return_to_album,_shelf_angles)
@@ -222,7 +222,10 @@ func _album() -> void:
 	for direction in [-1,1]:
 		var target: int = album_page+direction
 		if not album_enlarged:
-			target = (0 if first else -1) if direction<0 else (ids.size() if first else ArtBook.GRASSLAND_START)
+			if direction<0:
+				target = ArtBook.page_start(first-1) if first else -1
+			else:
+				target = ArtBook.next_page(first)
 		var go:=_pick_collectible.bind(target) if album_enlarged else _flip_collection.bind(target)
 		collection.arrow(direction,go,kind if album_enlarged else "page",target not in range(ids.size()))
 

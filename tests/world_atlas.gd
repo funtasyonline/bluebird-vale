@@ -1,6 +1,8 @@
 extends "res://tests/playtest.gd"
 
 func run() -> void:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--shots="): shots=arg.trim_prefix("--shots=")
 	test_dir = OS.get_temp_dir().path_join("funtasy-atlas-%d-%d" % [OS.get_process_id(),Time.get_ticks_usec()])
 	DirAccess.make_dir_recursive_absolute(test_dir)
 	Data.save_root = test_dir
@@ -41,6 +43,18 @@ func run() -> void:
 	check(atlas.route_between("gion","village")==["gion","village"],"Gion has a one-way portal to Bluebird")
 	check(atlas.route_between("village","gion")==["village","town","gion"],"Reverse route uses Town Center")
 	check(atlas.route_between("gion","maze").is_empty(),"Closed crossings are not routable")
+	check(atlas.route_between("light_temple","guard_house")==["light_temple","west","south","valley","guard_house"],"Shortest route between the new interiors")
+	check(atlas.route_between("north","west")==["north","west"] and atlas.route_between("west","north")==["west","north"],"Western crossing is open both ways")
+	check(atlas.route_between("valley","rat_cavern").is_empty(),"Rat Cavern stays closed")
+	check(atlas.data.directions.valley==["North","Middle","South"] and atlas.data.directions.west==["West","East"],"Wildlife follows the terrain")
+	for id in atlas.markers:
+		var rect:Rect2=atlas.markers[id].get_rect()
+		check(Rect2(Vector2.ZERO,atlas.board.size).encloses(rect),"Marker inside the map "+id)
+		for other in atlas.markers:
+			if id<other: check(not rect.intersects(atlas.markers[other].get_rect()),"Separate markers "+id+" and "+other)
+	await click_control(atlas.markers.valley)
+	check(atlas.steps==["gion","south","valley"],"Valley route goes through Southern Grassland")
+	await shot("world-valley")
 	await click_control(atlas.markers.maze)
 	check(atlas.selected=="maze" and atlas.origin.is_empty(),"Closed landmark shows notes without directions")
 	await click_control(atlas.show_closed)

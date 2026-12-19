@@ -78,7 +78,9 @@ static func get_skill(id: String) -> Dictionary:
 # class-specific copies. Trial rewards still come from their original quests.
 static func temple_spells(element: String, path: String) -> Array[Dictionary]:
 	var spells:Array[Dictionary]=[]
-	if element not in ["Earth","Fire"] or path not in ["Mage","Priest"]: return spells
+	if element=="Light":
+		if path!="Acolyte of Light": return spells
+	elif element not in ["Earth","Fire"] or path not in ["Mage","Priest"]: return spells
 	for row in all().values():
 		if row.element!=element or row.kind!="spell" or row.quest: continue
 		if row.job in [path,PATHS.Diviner[path]]: spells.append(row)

@@ -1,6 +1,8 @@
 # Rowan and companions
 
-**Current playable model** · [Rowan’s starting outfit, modular gear and Blender source](rowan/README.md). The four-character comparison below preserves the earlier art pass.
+**Travelers** · The [twelve starter models](../../assets/cast/adventurers/) use their original skinned meshes and embedded textures. The [pose adapter](../../scripts/adventurer_rig.gd) maps the run, combat and gesture pivots into each skeleton’s rest frame. When players equip items or work with a tool, their new face and hair follow the tailored body’s neck socket so sleeves, grips, boots and moving robes still fit. The [lineup test](../../tests/traveler_lineup.gd) exercises both forms and checks the imported arms and knees during a sprint.
+
+**Optional traveler** · [Rowan’s starting outfit, modular gear and Blender source](rowan/README.md). The four-character comparison below preserves the earlier art pass.
 
 Open [Rowan-and-companions.blend](Rowan-and-companions.blend) in Blender 5.2. **Fairyland • Comparison** opens on frame 1. Use **Rendering** to see the packed 2000 × 1485 Cycles still or press **F12** to rerender. **Market • cast** retains the original studio. Both scenes share the same four animated collections.
 

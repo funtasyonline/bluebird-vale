@@ -20,11 +20,20 @@ func run() -> void:
 	p.spot = Areas.Gion.HOME
 	p.life.cards = []
 	var previous := 0
+	var pictures: Dictionary={}
 	for i in Book.INDEX.size():
 		var id: String = Book.INDEX[i]
 		var n: int = EnemyStats.TEMPLATES[id].template_id
 		check(n>previous,"Unique ascending collection number for "+id)
 		previous = n
+		check(Book.STORIES.has(id) and not Book.STORIES[id].is_empty(),"Card story for "+id)
+		if DisplayServer.get_name()!="headless":
+			for kind in ["card:","doll:"]:
+				var image:=Book.icon(kind+id).get_image()
+				if not check(image!=null and image.get_used_rect().has_area(),"Inventory art for "+kind+id): continue
+				var signature:=hash(image.get_data())
+				check(not pictures.has(signature),"Unique inventory art for "+kind+id)
+				pictures[signature]=true
 		if i%3 != 1: p.life.cards.append(id)
 		if i%3 != 2: p.dolls.append(id)
 	check(Book.INDEX.size()==Data.PETS.size() and Data.PETS.has_all(Book.INDEX),"One number for every species")
@@ -50,16 +59,19 @@ func _collection(dolls: bool, found: Array) -> void:
 	game.hud._album(dolls)
 	await _settle()
 	var tools = game.hud.tools
-	for first in [0,Book.GRASSLAND_START]:
+	var first:=0
+	var pages:=0
+	while first<Book.INDEX.size():
+		var end:=Book.next_page(first)
 		if first:
 			await click_control(tools.frame.get_node("Next"))
 			await process_frame
 		check(tools.album_page==first and not tools.album_enlarged,"Open "+kind+" page "+str(first))
 		check(tools.frame.get_node("Previous").disabled==(first==0),"Previous page boundary")
-		check(tools.frame.get_node("Next").disabled==(first!=0),"Next page boundary")
-		await shot(kind+("-grasslands" if first else "-gion"))
-		var end: int = Book.INDEX.size() if first else Book.GRASSLAND_START
+		check(tools.frame.get_node("Next").disabled==(end==Book.INDEX.size()),"Next page boundary")
+		await shot(kind+"-page-"+str(pages+1))
 		for i in range(first,end):
+			check(Book.page_start(i)==first,"Return to the right page for slot "+str(i))
 			var id: String = Book.INDEX[i]
 			var slot := tools.frame.find_child("Slot_"+id,true,false) as Button
 			if not check(slot!=null and slot.is_visible_in_tree(),"Show "+id+" in "+kind): continue
@@ -81,7 +93,9 @@ func _collection(dolls: bool, found: Array) -> void:
 			if i==0 or i==(2 if dolls else 1): await shot(kind+("-owned" if id in found else "-missing"))
 			await tap(KEY_ESCAPE)
 			if not check(tools.current=="album" and not tools.album_enlarged,"Escape returns to "+kind): return
-	await click_control(tools.frame.get_node("Previous"))
+		first=end
+		pages+=1
+	for i in pages-1: await click_control(tools.frame.get_node("Previous"))
 	check(tools.album_page==0,"Return to Gion in "+kind)
 	await _move_and_reopen(tools,dolls)
 	await click_control(tools.frame.get_node("Close"))

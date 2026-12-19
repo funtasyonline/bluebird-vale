@@ -139,12 +139,15 @@ func _check_collections(p: Data) -> void:
 		game.hud._album(dolls)
 		await _settle()
 		await shot("doll-shelf" if dolls else "card-album")
-		for id in Book.INDEX:
-			if Book.INDEX.find(id)==Book.GRASSLAND_START:
+		var page:=1
+		for i in Book.INDEX.size():
+			var id: String=Book.INDEX[i]
+			if i and Book.page_start(i)==i:
 				await click_control(tools.frame.get_node("Next"))
 				await _settle()
-				check(not tools.album_enlarged and tools.album_page==Book.GRASSLAND_START,"Turn to grassland collection")
-				await shot("grassland-dolls" if dolls else "grassland-cards")
+				page+=1
+				check(not tools.album_enlarged and tools.album_page==i,"Open collection page "+str(page))
+				await shot(("dolls" if dolls else "cards")+"-"+str(page))
 			var slot: Button=tools.frame.find_child("Slot_"+id,true,false)
 			if not check(slot!=null,"Miniature for "+id): continue
 			if dolls:
@@ -168,6 +171,7 @@ func _check_collections(p: Data) -> void:
 				if id=="mud_eagle": await shot("vulture-card")
 				if id=="earth_hedgehog": await shot("hedgehog-card")
 				if id=="metal_rat": await shot("metal-rat-card")
+				if id not in Data.PetStats.GION: await shot(id+"-card")
 			else:
 				check(tools.frame.find_child("DisplayCase",true,false)!=null,"Display case for "+id)
 				var toy=tools.frame.find_child("Turntable",true,false)
@@ -176,11 +180,12 @@ func _check_collections(p: Data) -> void:
 					await _turn(toy)
 					if id=="dark_sheep": await shot("turn-sheep")
 					if id=="metal_rat": await shot("turn-rat")
+					if id not in Data.PetStats.GION: await shot(id+"-doll")
 					check(tools.album_enlarged and absf(toy.doll.rotation.y-angle)>.25,"Drag within inspection rotates "+id)
 			press(tools.frame,"Back to shelf" if dolls else "Back to album")
 			await _settle()
 			check(not tools.album_enlarged,"Close detail for "+id)
-		await click_control(tools.frame.get_node("Previous"))
+		for n in page-1: await click_control(tools.frame.get_node("Previous"))
 		check(tools.album_page==0 and not tools.album_enlarged,"Return to the Vale collection")
 		tools.close()
 

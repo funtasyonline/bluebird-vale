@@ -8,8 +8,10 @@ const Frame=preload("res://scripts/collection_frame.gd")
 const Enemies=preload("res://scripts/enemy_stats.gd")
 const PlushButton = preload("res://scripts/plush_button.gd")
 const DOLLS = preload("res://assets/keepsakes/plushies.png")
-const PAINTINGS = preload("res://assets/keepsakes/cards.png")
-const GRASSLAND = preload("res://assets/keepsakes/cards_grassland.png")
+const PAINTINGS = [
+	preload("res://assets/keepsakes/cards.png"),
+	preload("res://assets/keepsakes/cards_grassland.png"),
+]
 
 # The physical atlas stays in illustration order. Only the catalog is sorted.
 static var INDEX := _catalog()
@@ -23,9 +25,20 @@ static func _catalog() -> Array:
 static func number(pet: String) -> String:
 	return "#%03d"%Enemies.TEMPLATES[pet].template_id
 
-const GRASSLAND_START := 7 # The first page holds Gion's seven companions.
-# The first three cells of the original painted sheets are unused.
+const FIRST_PAGE := 7 # Gion
+const PAGE_SIZE := 10
+# The first three cells of the original card sheet are unused.
 const ART_OFFSET := 3
+
+# The regional encounter lists overlap in number. Keep the starter page,
+# then paginate in monster number order as new areas add species.
+static func page_start(index: int) -> int:
+	if index < FIRST_PAGE: return 0
+	return index - (index - FIRST_PAGE) % PAGE_SIZE
+
+static func next_page(first: int) -> int:
+	return mini(INDEX.size(),first+PAGE_SIZE if first else FIRST_PAGE)
+
 const STORIES := {
 	"wood_rat":"A pocketful of seeds and a thousand places to forget them.",
 	"metal_slug":"Tap its shell twice and it will ring back. Once means hello.",
@@ -43,7 +56,17 @@ const STORIES := {
 	"fire_bull":"Its first hoofprint of the day is just right for toasting a bun.",
 	"earth_poli":"It taps out a tune with its two axes. The wheat sways in time.",
 	"fire_crab":"It warms the shallows so the tiny fish can take a bath.",
-	"mud_eagle":"It collects pebbles for its nest. The prettiest one is for a friend."
+	"mud_eagle":"It collects pebbles for its nest. The prettiest one is for a friend.",
+	"dark_beetle":"On a moonless night, the silver threads on its wings make a map of the stars.",
+	"angel_butterfly":"It holds its wings over the smallest flowers when the rain gets heavy.",
+	"light_mouse":"The lotus on its tail folds up every night to tuck a firefly into bed.",
+	"black_bull":"It packs its bell with moss before walking past the sleeping guards.",
+	"night_monkey":"It hangs by its tail to see if the stars look different upside down.",
+	"wisp":"It loves to blow bubbles. Sometimes its halo floats away with them.",
+	"evil_vulture":"A shiny button will buy you a ride. Bring two if you want a flight home.",
+	"light_beetle":"It sits on the temple steps each morning to polish the spots on its wings.",
+	"light_sheep":"It leaves tufts of wool on the fence for birds to line their nests.",
+	"night_eagle":"It can hear a mouse yawn from three hills away. Then it yawns too."
 }
 const SIGNS := {"Water":"drop","Fire":"flame","Wood":"leaf","Earth":"peak","Light":"sun","Dark":"moon","Metal":"silverBars"}
 const ENAMEL := {"Water":"126695","Fire":"a42b2c","Wood":"226136","Earth":"91431d","Light":"a76e15","Dark":"574693","Metal":"3a4d68"}
@@ -60,12 +83,32 @@ static func menu_icon(parent: Button, dolls: bool) -> void:
 		return
 	S.tex(parent,Rect2(8,3,24,34),icon("card:wood_rat"))
 
+const ADVENTURES = preload("res://assets/keepsakes/card_adventures.png")
+const TWILIGHT = preload("res://assets/keepsakes/cards_valley.png")
+const TWILIGHT_ORDER = ["dark_beetle","night_monkey","evil_vulture","light_beetle","light_sheep","night_eagle"]
+const ADVENTURE_ORDER = ["earth_lion","mud_eagle","wisp","black_bull","light_mouse","angel_butterfly"]
+
+static func portrait(pet: String, index: int) -> Image:
+	var album := TWILIGHT if pet in TWILIGHT_ORDER else ADVENTURES
+	var scene := (TWILIGHT_ORDER if album==TWILIGHT else ADVENTURE_ORDER).find(pet)
+	if scene >= 0:
+		var size := Vector2i(album.get_size()/Vector2(3,2))
+		var region := Rect2i(Vector2i(scene%3, floori(scene/3.0))*size, size)
+		return album.get_image().get_region(region.grow(-2))
+	var i:=index+ART_OFFSET
+	var sheet: Texture2D=PAINTINGS[floori(i/10.)]
+	var cell:=sheet.get_size()/Vector2(5.,2.)
+	var center:=cell*Vector2(i%5+.5,floori((i%10)/5.)+.5)
+	var side:=floori(minf(cell.x,cell.y))-10
+	var crop:=Vector2(side,side)
+	var origin:=Vector2i((center-crop*.5).round())
+	return sheet.get_image().get_region(Rect2i(origin,Vector2i(crop)))
+
 static func icon(id: String) -> Texture2D:
 	if cache.has(id): return cache[id]
 	var pet := id.get_slice(":",1)
 	var i := PlushButton.Model.INDEX.find(pet)
 	if i<0: return null
-	i+=ART_OFFSET
 	if id.begins_with("doll:"):
 		var sprite := AtlasTexture.new()
 		sprite.atlas = DOLLS
@@ -73,12 +116,7 @@ static func icon(id: String) -> Texture2D:
 		sprite.filter_clip = true
 		cache[id] = sprite
 	else:
-		var sheet:=PAINTINGS if i<10 else GRASSLAND
-		var cell:=sheet.get_size()/Vector2(5.,2.)
-		var center:=cell*Vector2(i%5+.5,floori((i%10)/5.)+.5)
-		var side:=floori(minf(cell.x,cell.y))-10
-		var origin:=Vector2i((center-Vector2.ONE*side*.5).round())
-		var art := sheet.get_image().get_region(Rect2i(origin,Vector2i(side,side)))
+		var art:=portrait(pet,i)
 		art.convert(Image.FORMAT_RGBA8)
 		var enamel := Color(ENAMEL[Pets.SPECIES[pet].element])
 		cache[id] = Print.print_card(enamel,art,id.begins_with("card:"))
@@ -138,10 +176,14 @@ static func _stamp(slot: Control, id: String, y: int) -> void:
 	badge.add_theme_stylebox_override("normal",gold)
 
 static func overview(parent: Frame, dolls: bool, found: Array, selected: Callable, first: int, angles: Dictionary) -> void:
-	var region:="Grassland" if first else "Gion"
-	parent.inscription(true,region+(" Dolls" if dolls else " Cards"))
+	var count:=next_page(first)-first
+	var heading:="Dolls" if dolls else "Cards"
+	if first:
+		heading+="  "+number(INDEX[first])+"–"+number(INDEX[first+count-1])
+	else:
+		heading="Gion "+heading
+	parent.inscription(true,heading)
 	parent.inscription(false,"%d / %d collected"%[found.size(),INDEX.size()])
-	var count := GRASSLAND_START if first==0 else INDEX.size()-first
 	var half:=ceili(count*.5)
 	for i in count:
 		var id: String=INDEX[first+i]

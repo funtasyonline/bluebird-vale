@@ -29,7 +29,7 @@ const PINS := [
 	[270,115,"Butcher","butcher",434,55,102],
 	[303,127,"Farmhouse","farm",364,61,114],
 	[327,141,"Tailor","tailor",343,67,126],
-	[351,159,"Cukaroo's House","acorn",371],
+	[351,159,"Cukaroo's House","dome_hut",330],
 	[162,155,"Kemmy's House","moss",371],
 	[205,165,"Tavern","tavern",391,43,142],
 	[114,225,"Store","store",320,24,194],
@@ -40,7 +40,7 @@ const PINS := [
 	[147,277,"Carpenter","carpenter",411,32,237],
 	[170,301,"Armory","armorer",358,35,257],
 	[202,317,"Blacksmith","smith",390,41,271],
-	[286,281,"Seth's House","acorn",371],
+	[286,281,"Seth's House","straw_hut",348],
 	[345,314,"Fish Market","fish",356,72,265],
 	[367,271,"Turkey's House","rose",371],
 	[151,460,"Southern Grassland","sign",86,34,388],
@@ -160,6 +160,7 @@ static var wild_overlay: ImageTexture
 # Doors face the approach from the square, including the eastern shops.
 const MIRRORED := [6,18,19]
 const DOOR_OFFSET_RATIO := {
+	"dome_hut":.135,"straw_hut":0.,
 	"leaf":.21, "rose":.20, "moss":.21, "acorn":.21, "willow":.21,
 	"butcher":-.025, "farm":-.03, "tailor":-.025, "tavern":.22,
 	"store":.23, "council":0., "deli":.16, "healer":.16, "carpenter":.29,
@@ -174,13 +175,13 @@ const FRONT_OFFSETS := {
 }
 # Trunks stand on the verge, with room for the canopy above each one.
 const CANOPIES := [
-	[90,25,"fir"], [186,110,"crown"], [322,104,"elm"], [125,154,"old_oak"],
-	[133,181,"crown"], [180,130,"sakura"], [205,192,"elm"], [384,176,"elm"],
-	[280,155,"old_oak"], [303,178,"crown"], [267,215,"sakura"], [326,197,"elm"],
-	[140,224,"sakura"], [108,260,"elm"], [110,282,"fir"], [123,289,"crown"],
+	[90,25,"fir"], [186,110,"curl_tree"], [322,104,"elm"], [125,154,"old_oak"],
+	[133,181,"curl_tree"], [180,130,"sakura"], [205,192,"scroll_elm"], [384,176,"elm"],
+	[280,155,"scroll_oak"], [303,178,"curl_tree"], [267,215,"sakura"], [326,197,"scroll_elm"],
+	[140,224,"sakura"], [108,260,"elm"], [110,282,"fir"], [123,289,"curl_tree"],
 	[127,331,"old_oak"], [158,337,"elm"], [117,358,"fir"], [144,363,"crown"],
-	[171,370,"old_oak"], [190,353,"crown"], [216,369,"fir"], [258,270,"crown"],
-	[262,301,"elm"], [293,313,"sakura"], [321,292,"crown"], [341,260,"elm"],
+	[171,370,"old_oak"], [190,353,"crown"], [216,369,"fir"], [258,270,"curl_tree"],
+	[262,301,"elm"], [293,313,"sakura"], [321,292,"curl_tree"], [341,260,"scroll_elm"],
 	[264,376,"old_oak"], [265,331,"sakura"]
 ]
 const SHRUBS := ["hedge", "azalea", "daisy"]
@@ -314,7 +315,7 @@ static func build(a) -> void:
 		a._add(at[2],p.x,p.y,w,Vector2(68,46),flip)
 		var verge := p+Vector2((-1 if flip else 1)*w*.27,10)
 		if not on_road(verge/UNIT,3):
-			a._add(SHRUBS[at[0]%3],verge.x,verge.y,74,Vector2.ZERO,flip)
+			a._add("lily_sprout" if at[2] in ["scroll_elm","scroll_oak"] else SHRUBS[at[0]%3],verge.x,verge.y,74,Vector2.ZERO,flip)
 			a._add("flowers",verge.x+38,verge.y+9,46)
 	for at in APPLES:
 		for offset in [Vector2(-8,1),Vector2(7,2),Vector2(0,-5)]:
@@ -387,7 +388,7 @@ static func scatter(a) -> void:
 			else:
 				at += outward*rng.randf_range(28,44)
 				if _clear(at,reserved) and not Geometry2D.is_point_in_polygon(at,bank):
-					a._add(SHRUBS[(i+floori(j/3.0))%3],at.x,at.y,rng.randf_range(66,102))
+					a._add("lily_sprout" if i%3==1 and j==0 else SHRUBS[(i+floori(j/3.0))%3],at.x,at.y,rng.randf_range(66,102))
 	for i in 90:
 		var p := Vector2(rng.randf_range(22,456),rng.randf_range(22,455))
 		if p.x>78 and p.x<391 and p.y>77 and p.y<395: continue
@@ -415,8 +416,8 @@ static func _front_garden(a,number:int,pin:Vector2,width:float) -> void:
 		for side in [-1,1]:
 			a._add("cedar_lantern",pin.x+side*width*.52,pin.y+22,68,Vector2(30,20))
 		return
-	var gardens := {1:"daisy",2:"azalea",5:"hedge",7:"flowers",8:"azalea",
-		9:"daisy",12:"flowers",13:"hedge",14:"stones",17:"azalea",19:"daisy"}
+	var gardens := {1:"daisy",2:"azalea",5:"hedge",7:"lily_sprout",8:"azalea",
+		9:"daisy",12:"flowers",13:"lily_sprout",14:"stones",17:"azalea",19:"daisy"}
 	if not gardens.has(number): return
 	var corner := pin+Vector2(width*(.42 if number in [5,14,19] else -.42),6)
 	if not on_road(corner/UNIT,3): a._add(gardens[number],corner.x,corner.y,82)

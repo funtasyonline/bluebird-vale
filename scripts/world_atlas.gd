@@ -88,6 +88,7 @@ func _icon(id: String) -> Texture2D:
 		var encoded: String = data.art[key]
 		var image := Image.new()
 		if image.load_webp_from_buffer(Marshalls.base64_to_raw(encoded.get_slice(",",1))) == OK:
+			image.generate_mipmaps()
 			_textures[key] = ImageTexture.create_from_image(image)
 	return _textures.get(key)
 
@@ -110,6 +111,7 @@ func _build_graph() -> void:
 		marker.name = "Landmark_" + key
 		marker.text = data.places[key]
 		marker.icon = _icon(key)
+		marker.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		marker.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 		marker.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		marker.expand_icon = true
@@ -139,7 +141,7 @@ func _position_markers() -> void:
 		else:
 			at = Vector2(xy[0],xy[1])
 		var marker: Button = markers[id]
-		var w := clampf(marker.get_theme_font("font").get_string_size(marker.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x+12,58,100)
+		var w := clampf(marker.get_theme_font("font").get_string_size(marker.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x+9,58,114)
 		var width := maxf(board.size.x,112)
 		at = at/Vector2(1030,chart_height)*Vector2(width,340) + Vector2(0,10)
 		at.x = clampf(at.x,w/2+3,width-w/2-3)
@@ -248,7 +250,7 @@ func _refresh() -> void:
 	if data.wildlife.has(selected):
 		_label("Wild encounters",13,S.GOLD)
 		var groups: Array = data.wildlife[selected]
-		var names := ["West","East"] if groups.size()==2 else ["West","Middle","East"]
+		var names: Array = data.directions[selected]
 		for i in groups.size():
 			var animals := PackedStringArray()
 			for animal in groups[i]:

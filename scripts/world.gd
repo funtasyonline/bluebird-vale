@@ -16,7 +16,7 @@ const Navigation = preload("res://scripts/field_navigation.gd")
 const CELL = Navigation.CELL
 const SPEED = 212.0
 const WALK_SPEED = SPEED * .56
-const SERVICE_ROLES = ["mentor","guildmaster","modrey","trainer","naco","earth_sage","fire_sage"]
+const SERVICE_ROLES = ["mentor","guildmaster","modrey","trainer","naco","earth_sage","fire_sage","light_sage"]
 const FIRST_ENCOUNTER := Vector2(135,215)
 const NEXT_ENCOUNTER := Vector2(164,258)
 var profile: Data
@@ -172,7 +172,7 @@ func _ready() -> void:
 			# Arrivals stand inside this portal, with their name above them.
 			above = 122 if t.pos.y>=150 else -30
 		if area.id=="gion" and t.has("number"): above=84 if t.number==24 else 22
-		if key in ["gion_20","gion_21"] or (area.id in Areas.Grasslands.HOME and not t.has("front")): above=108
+		if key in ["gion_20","gion_21"] or (area.id in Areas.Grasslands.HOME and t.kind in ["door","site"] and not t.has("front")): above=108
 		var label_at: Vector2 = t.get("front",t.get("sign",t.pos))
 		var label := S.label(self,Rect2(label_at-Vector2(127,above+16),Vector2(254,22)),"",12,S.CREAM,true,true)
 		if key in Areas.CustomNPCs.npcs: label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -326,7 +326,7 @@ func refresh() -> void:
 		if t.kind=="npc":
 			caption=t.title.get_slice(" · ",0)
 			if key in SERVICE_ROLES and " · " in t.title and not label.has_node("Role"):
-				label.position.y -= 26 if key in ["earth_sage","fire_sage"] else 18
+				label.position.y -= 26 if key in ["earth_sage","fire_sage","light_sage"] else 18
 				var role:=S.label(label,Rect2(0,17,label.size.x,18),"("+t.title.get_slice(" · ",1).capitalize()+")",11,Color("98ffd6"),true,true)
 				role.name="Role"
 				role.add_theme_constant_override("outline_size",4)
@@ -343,7 +343,7 @@ func refresh() -> void:
 			caption = "◆   "+caption
 			col = Color("#ffe579")
 		if key=="bluebird": caption=""
-		if key in ["gion_20","gion_21","gion_22","gion_24"] or area.id in Areas.Grasslands.HOME or (area.id in Areas.Temples.REGIONS and t.kind=="door"):
+		if key in ["gion_20","gion_21","gion_22","gion_24"] or (area.id in Areas.Grasslands.HOME and t.kind!="npc") or (area.id in Areas.Temples.REGIONS and t.kind=="door"):
 			caption=t.title
 		label.text = caption
 		label.add_theme_color_override("font_color",col)
@@ -460,7 +460,7 @@ func _at(p: Vector2) -> String:
 		if area.points[key].kind != "wild" and area.points[key].hit.has_point(p): return key
 	# Only the visible text is clickable, not the entire label layout.
 	for key in area.points:
-		if area.points[key].kind not in ["work","npc","site"] and not key.begins_with("portal_") and key not in ["gion_20","gion_21","north_gion","south_gion"]: continue
+		if area.points[key].kind not in ["work","npc","site"] and not key.begins_with("portal_") and key not in area.crossings and key not in ["gion_20","gion_21","north_gion","south_gion"]: continue
 		var label: Label = signs[key]
 		if not label.visible or label.modulate.a < .5: continue
 		var size := label.get_minimum_size()
@@ -519,6 +519,11 @@ func set_working(skill: String, index := 0) -> void:
 	hero.facing = 7
 	if skill=="fishing":
 		var target: Vector2 = area.points.fishing.pos + Vector2(-6,6.5)*Areas.Gion.UNIT
+		if area.id=="west":
+			var site:=preload("res://scripts/work_skills.gd").regional_station(profile,area,skill,index)
+			target=(Vector2(490,374) if site=="fishing_2" else Vector2(426,359))*Areas.Grasslands.UNIT
+		elif area.id=="valley":
+			target=Vector2(243,328)*Areas.Grasslands.UNIT
 		_fishing_line = preload("res://scripts/fishing_line.gd").new(hero,target-hero.position)
 		hero.add_child(_fishing_line)
 		hero.step_direction(target-hero.position)

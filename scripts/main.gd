@@ -333,9 +333,16 @@ func _work_book(skill := "", index := 0) -> void:
 	book.setup(profile,world.area,skill,index)
 
 func _walk_to_work(skill: String, index: int) -> void:
-	if work_session or arena or (profile.area!="gion" and profile.area not in Areas.Rooms.ROOMS): return
+	if work_session or arena: return
+	var site: String
+	if profile.area in Work.REGIONAL_SITES:
+		if not Work.available(profile,skill,index): return
+		site=Work.regional_station(profile,world.area,skill,index)
+		if site.is_empty(): return
+	elif profile.area=="gion" or profile.area in Areas.Rooms.ROOMS:
+		site=Work.station(skill,index) if index>=0 and skill in profile.work_xp else Work.teacher(skill)
+	else: return
 	close_modal()
-	var site := Work.station(skill,index) if index>=0 and skill in profile.work_xp else Work.teacher(skill)
 	if profile.area in Areas.Rooms.ROOMS and site!=profile.area:
 		_travel(Areas.Rooms.DOOR)
 		if profile.area!="gion": return
@@ -396,7 +403,10 @@ func interact(key: String) -> void:
 		return
 	match info.kind:
 		"work":
-			var resource: String={"rice":"Rice","wool":"Sheep Wool"}.get(key,"")
+			var resource: String=info.get("resource",{"rice":"Rice","wool":"Sheep Wool"}.get(key,""))
+			if profile.area in Work.REGIONAL_SITES and info.trade not in profile.work_xp:
+				log_line("Learn "+Work.NAMES[info.trade]+" in Gion first.")
+				return
 			_work_book(info.get("trade",key),0 if resource=="" else Work.find_item(resource)[1])
 		"site":
 			if key=="gion_13" and profile.area==key:

@@ -2,7 +2,9 @@ extends Node3D
 ## Gion and grassland companions are sculpted meshes on named pivots. Every
 ## instance shares its mesh data and glaze. Only the pose belongs to the actor.
 const GRASSLANDS = ["metal_rat","earth_hedgehog","metal_spider","earth_butterfly","metal_wolf","earth_lion","fire_bull","earth_poli","fire_crab","mud_eagle"]
-const IDS = preload("res://scripts/pet_stats.gd").GION + GRASSLANDS
+const VALLEY = ["dark_beetle","wisp","black_bull","light_mouse","night_monkey","angel_butterfly"]
+const WESTERN = ["evil_vulture","light_beetle","light_sheep","night_eagle"]
+const IDS = preload("res://scripts/pet_stats.gd").GION + GRASSLANDS + VALLEY + WESTERN
 const PAINT = preload("res://assets/cast/gion/companion.gdshader")
 const FORMS = {
 	"wood_rat":preload("res://assets/cast/gion/wood_rat.glb"),
@@ -22,9 +24,21 @@ const FORMS = {
 	"earth_poli":preload("res://assets/cast/gion/earth_poli.glb"),
 	"fire_crab":preload("res://assets/cast/gion/fire_crab.glb"),
 	"mud_eagle":preload("res://assets/cast/gion/mud_eagle.glb"),
+	"dark_beetle":preload("res://assets/cast/gion/dark_beetle.glb"),
+	"angel_butterfly":preload("res://assets/cast/gion/angel_butterfly.glb"),
+	"light_mouse":preload("res://assets/cast/gion/light_mouse.glb"),
+	"black_bull":preload("res://assets/cast/gion/black_bull.glb"),
+	"night_monkey":preload("res://assets/cast/gion/night_monkey.glb"),
+	"wisp":preload("res://assets/cast/gion/wisp.glb"),
+	"evil_vulture":preload("res://assets/cast/gion/evil_vulture.glb"),
+	"light_beetle":preload("res://assets/cast/gion/light_beetle.glb"),
+	"light_sheep":preload("res://assets/cast/gion/light_sheep.glb"),
+	"night_eagle":preload("res://assets/cast/gion/night_eagle.glb"),
 }
 static var glaze: ShaderMaterial
 static var smoke: ShaderMaterial
+static var soot: ShaderMaterial
+static var violet: ShaderMaterial
 var id:String
 var body:Node3D
 var head:Node3D
@@ -34,6 +48,7 @@ var rests:Array[Vector3]=[]
 # Resting contact centers, measured from each mesh pivot during setup.
 var soles:Array[Vector3]=[]
 var flaps:Array[Node3D]=[]
+var glints:Array[Node3D]=[]
 var tail:Node3D
 var crest:Node3D
 var mark:Vector3
@@ -57,33 +72,46 @@ func build(key:String) -> void:
 			legs.append(leg)
 			# Give the sheep a little clearance between the fleece and the
 			# cloven hooves, even when viewed from the rear.
-			if id=="dark_sheep": leg.scale.y=1.15
+			if id in ["dark_sheep","light_sheep"]: leg.scale.y=1.15
 			rests.append(leg.position)
 			var mesh:MeshInstance3D=leg
 			soles.append(_sole(mesh))
 	for i in 2:
 		var flap:Node3D=rig.find_child("Flap%d"%i,true,false)
 		if flap: flaps.append(flap)
+		if id=="wisp": glints.append(body.get_node("Glints%d"%i))
 	if not glaze:
 		glaze=ShaderMaterial.new()
 		glaze.shader=PAINT
 		smoke=ShaderMaterial.new()
 		smoke.shader=preload("res://assets/cast/gion/wisp.gdshader")
+		soot=ShaderMaterial.new()
+		soot.shader=preload("res://assets/cast/gion/veil.gdshader")
+		violet=soot.duplicate()
+		violet.set_shader_parameter("tint",Color("9064ea"))
 	# One animated glaze per companion, shared across its glinting
 	# parts. Static pieces still share a single material across the cast.
 	_glints=glaze.duplicate()
+	if id in ["angel_butterfly","light_beetle","wisp","light_mouse","light_sheep"]:
+		_glints.set_shader_parameter("pearl",true)
+	if id=="wisp": _glints.set_shader_parameter("floating",true)
+	if id in ["night_eagle","night_monkey","black_bull","dark_beetle","evil_vulture"]:
+		_glints.set_shader_parameter("moonlight",true)
 	if id in GRASSLANDS: _glints.set_shader_parameter("grassland",true)
+	if id in ["dark_beetle","black_bull"]: _glints.set_shader_parameter("silver_veins",true)
 	if id=="fire_crab":
 		# Broad plates with fine seams keep the eyes legible at field scale.
 		_glints.set_shader_parameter("basalt",true)
 	for piece:MeshInstance3D in rig.find_children("*","MeshInstance3D",true,false):
+		piece.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if id=="dark_sheep" and piece==crest:
 			piece.material_override=smoke
-			piece.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			continue
-		var lights:=piece==crest or piece==head or piece in flaps or piece==eyes or id in GRASSLANDS
+		if piece.name.begins_with("Mist"):
+			piece.material_override=violet if id in ["night_eagle","night_monkey"] else soot
+			continue
+		var lights:=piece==crest or piece==head or piece in flaps or piece==eyes or id in GRASSLANDS or id in VALLEY or id in WESTERN
 		piece.material_override=_glints if lights else glaze
-		piece.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 func _sole(piece:MeshInstance3D) -> Vector3:
 	# One representative contact per foot, from the bottom two centimeters.
@@ -123,15 +151,15 @@ func pose(stride:float,walking:bool,time:float,hit:float,run:=0.,travel:=float(w
 	head.position=base+Vector3(0,.014*idle+.026*spring,0)
 	head.rotation=Vector3(.048*idle+.21*hit-.042,.05*drift,.032*wave)
 	body.position=Vector3(0,(.047+.042*run)*spring,.18*hit)
-	if id=="dark_sheep": body.position.y+=.065
+	if id in ["dark_sheep","light_sheep"]: body.position.y+=.065
 	body.rotation=Vector3(.088*hit+speed*(.08+.047*cos(stride)),0,.042*wave)
 	head.rotation.x-=.081*speed
 	crest.position=mark
 	var still:=(1.-travel)*clampf(1.-t*8.,0.,1.)
 	var breath:=_gesture(time,4.1,1.35)*still
 	var gleam:=force+.35*recoil
-	if id=="dark_sheep": gleam+=breath*.74
-	if id=="fire_beetle": gleam+=_gesture(time,3.5,1.2)*still*.62
+	if id in ["dark_sheep","light_sheep","night_eagle","night_monkey","wisp"]: gleam+=breath*.74
+	if id in ["fire_beetle","dark_beetle","light_beetle"]: gleam+=_gesture(time,3.5,1.2)*still*.62
 	if id=="light_bull": gleam+=_gesture(time,5.3,1.9)*still*.47
 	if id in ["fire_crab","fire_bull"]: gleam+=_gesture(time,2.92,1.91)*.39
 	if id in ["metal_spider","metal_rat","metal_wolf"]: gleam+=breath*.38
@@ -147,7 +175,7 @@ func pose(stride:float,walking:bool,time:float,hit:float,run:=0.,travel:=float(w
 		# a lifted paw forward along the model's positive Z axis.
 		var step:=-sin(phase)*travel
 		leg.position=rests[i]
-		if id in ["dark_sheep","earth_lion","earth_hedgehog"]:
+		if id in ["dark_sheep","light_sheep","earth_lion","earth_hedgehog"]:
 			# The sheep's fore and hind pivots are only .629 units apart. Gather
 			# under the belly with a short arc, reaching further outward
 			# on extension. Blend two poses, never reverse a hoof mid-step.
@@ -215,7 +243,7 @@ func pose(stride:float,walking:bool,time:float,hit:float,run:=0.,travel:=float(w
 				legs[6+i].rotation.x-=tap*.13
 			crest.rotation.z+=still*.115*sin(4.8*time)
 			head.rotation.y-=.17*breath
-		"fire_beetle":
+		"fire_beetle","dark_beetle","light_beetle":
 			# Elytra stay open. The actual flight wings lie between them.
 			for i in 2:
 				var spread:=.061*idle+.093*spring+.194*force+speed*(.226+.106*sin(stride*2.))
@@ -251,7 +279,7 @@ func pose(stride:float,walking:bool,time:float,hit:float,run:=0.,travel:=float(w
 			for i in 2:
 				flaps[i].rotation.x=(1 if i==0 else -1)*.46*wave-.42*force
 				flaps[i].rotation.z=(1 if i==1 else -1)*(.066*idle+.24*force)
-		"dark_sheep":
+		"dark_sheep","light_sheep":
 			crest.position+=Vector3(.022*drift,.028*idle+.042*force,0.)
 			crest.rotation.z=.041*drift+.055*wave
 			crest.rotation.x=.051*idle+.078*spring+.14*force+speed*(.18+.125*sin(stride-.42))
@@ -262,7 +290,7 @@ func pose(stride:float,walking:bool,time:float,hit:float,run:=0.,travel:=float(w
 			crest.rotation.z-=.13*still*_gesture(time-.26,4.1,1.36)
 			tail.rotation.z=.18*breath*sin(time*14.)
 			tail.rotation.x=.09*idle-.1*wave
-		"metal_rat":
+		"metal_rat","light_mouse":
 			# Counterbalance the two-footed stride with the wind-up lotus tail.
 			head.rotation.z+=.045*wave+.024*drift
 			crest.rotation.x=.091*idle-.142*spring+.21*hit
@@ -286,7 +314,7 @@ func pose(stride:float,walking:bool,time:float,hit:float,run:=0.,travel:=float(w
 			for i in 2:
 				flaps[i].rotation.x=.19*sin(time*5.+i*.74)-.59*force
 				legs[6+i].rotation.y+=.2*(1 if i else -1)*breath
-		"earth_butterfly":
+		"earth_butterfly","angel_butterfly":
 			# Independent wingbeat, with a floating phase during the upstroke.
 			var sweep:=sin(time*7.25)+.21*wave
 			body.position.y+=.153+.06*idle-.035*sweep+.06*speed
@@ -311,7 +339,7 @@ func pose(stride:float,walking:bool,time:float,hit:float,run:=0.,travel:=float(w
 			tail.rotation.x=.157*idle+.072*wave
 			tail.rotation.y*=.65
 			for i in 2: flaps[i].rotation.x=.22*roar-.141*speed
-		"fire_bull":
+		"fire_bull","black_bull":
 			# The bell trails a charging head and the arms swing in opposition.
 			var toss:=still*_gesture(time,3.61,1.08)
 			head.rotation.x+=.143*force-.13-.224*toss
@@ -341,7 +369,49 @@ func pose(stride:float,walking:bool,time:float,hit:float,run:=0.,travel:=float(w
 				var pinch:=still*_gesture(time-i*.23,3.3,.92)
 				flaps[i].rotation.x=-.216*pinch-.176*wave-.34*force
 				flaps[i].rotation.y=(1. if i==1 else -1.)*(-.153*pinch+.106*idle-.038*force)
-		"mud_eagle":
+		"wisp":
+			# The halo drifts into alignment a beat behind each dodge.
+			var float_wave:=sin(time*3.38)
+			var tip:=still*_gesture(time,4.6,1.55)
+			body.position.y+=.147+.086*float_wave+.055*speed+.094*tip
+			body.position.x=.078*drift+.046*wave
+			body.rotation.z+=.093*drift+.085*wave
+			head.rotation.x-=.013+.061*tip
+			head.rotation.z+=.123*tip
+			crest.position.y+=.056*cos(time*3.38)+.079*tip
+			crest.rotation.z=-.178*drift-.42*tip
+			crest.rotation.x=.108*wave+.141*hit+.096*float_wave
+			for i in glints.size():
+				glints[i].rotation.y=time*.854+i*PI
+				glints[i].position.y=.925+.21*sin(time*2.15+i*PI)
+				glints[i].scale=Vector3.ONE*(.924+.098*cos(time*3.21+i*PI)+.076*force)
+			for i in 2:
+				flaps[i].rotation.z=(1. if i==1 else -1.)*(.224*idle+.385*force+.275*tip)
+				flaps[i].rotation.x=.163*wave-.417*force
+		"night_monkey":
+			# Twist, cock one ear, then slash with alternating wrists.
+			var listen:=still*_gesture(time,4.42,1.71)
+			head.rotation.y+=.38*listen
+			head.rotation.z+=.104*listen
+			head.rotation.x-=.123+.063*wave
+			crest.rotation.x=.152*idle+.127*wave
+			tail.rotation.y+=.265*drift
+			tail.rotation.x=.126*wave-.134*speed
+			for i in 2:
+				var side:=1. if i==1 else -1.
+				flaps[i].rotation.x=side*.641*wave-(1.15 if i else .718)*force
+				flaps[i].rotation.z=side*(.073*idle+.341*speed+.211*force)
+		"night_eagle":
+			var scan:=still*(_gesture(time,5.62,1.72)-_gesture(time-1.63,5.62,1.61))
+			head.rotation.y+=.75*scan
+			head.rotation.z+=.124*absf(scan)
+			head.rotation.x-=.17+.099*breath
+			crest.rotation.x=-.081*drift+.199*hit
+			tail.rotation.x=-.114*idle+.185*spring
+			for i in 2:
+				var side:=1. if i==1 else -1.
+				flaps[i].rotation.z=side*(.133*idle+.052*spring+.94*force+speed*(.699+.306*wave))
+		"mud_eagle","evil_vulture":
 			# A measured neck bob and a spreading ruff before the peck.
 			var peck:=still*_gesture(time,4.21,.838)
 			head.position.z+=.096*wave+.113*peck

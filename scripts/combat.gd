@@ -825,7 +825,7 @@ func _reward() -> void:
 	drops.append_array(Data.Loot.regional(profile,enemies,rng))
 	var luck: int = profile.stats()[4]
 	if not drops.is_empty() and Data.Loot.herb_roll(rng,luck,collector):
-		var fruit := "Peach" if profile.area == "south" else "Apple"
+		var fruit := "Peach" if profile.area in ["south","west"] else "Apple"
 		drops.append(Data.Loot.grant(profile,fruit))
 		note("hero","hero","Found a Peach in the clover." if fruit == "Peach" else "Found an Apple in the clover.")
 	drops.append_array(Data.Loot.collectibles(profile,enemies,Data.Loot.album_rng))

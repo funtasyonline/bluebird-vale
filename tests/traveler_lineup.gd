@@ -43,13 +43,34 @@ func run() -> void:
 	await _capture("travelers-back",actors)
 	for actor in actors: _pose(actor,7)
 	await _capture("travelers-left",actors)
+	for unit in actors:
+		var rig := unit.figure.adventurer
+		check(rig and not rig.fitted and rig.joints.size()==12,unit.model+" uses the full imported skeleton")
+		var arm := rig.skeleton.find_bone("LeftArm")
+		var knee := rig.skeleton.find_bone("RightLeg")
+		var rest_arm := rig.skeleton.get_bone_pose_rotation(arm)
+		var rest_knee := rig.skeleton.get_bone_pose_rotation(knee)
+		unit._run_progress=1.
+		_pose(unit,1,PI*.28)
+		check(rest_arm.angle_to(rig.skeleton.get_bone_pose_rotation(arm))>.05,"Run swings the imported arm")
+		check(rest_knee.angle_to(rig.skeleton.get_bone_pose_rotation(knee))>.05,"Run flexes the imported knee")
+	await _capture("travelers-running",actors)
 	for i in actors.size():
 		var p := profiles[i]
 		var actor := actors[i]
+		actor._run_progress=0.
 		p.equipment = p.starter_equipment()
 		actor.setup(actor.model,actor._height*.88,p.dye,p)
 		_enlarge_portrait(actor,2)
 		_pose(actor,1 if p.job == "Diviner" else 7)
+		var rig := actor.figure.adventurer
+		check(rig.fitted and rig.model.visible,"Keep the imported portrait under equipment")
+		var fitted_face := false
+		for mesh: MeshInstance3D in rig.model.find_children("*","MeshInstance3D",true,false):
+			if mesh.visible:
+				check(mesh.name in ["Head","Hair","Head_Hair"],"No starting linen clips through class equipment")
+				fitted_face = fitted_face or mesh.name in ["Head","Head_Hair"]
+		check(fitted_face,actor.figure.model_id+" keeps the selected face")
 	await _capture("travelers-geared",actors)
 	if "--fittings" in OS.get_cmdline_user_args():
 		for job in Data.JOBS:

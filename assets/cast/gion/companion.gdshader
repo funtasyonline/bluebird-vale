@@ -8,12 +8,24 @@ varying vec3 local;
 uniform float flare = 0.;
 uniform bool basalt = false;
 uniform bool grassland = false;
+uniform bool silver_veins = false;
+uniform bool moonlight = false;
+uniform bool pearl = false;
+uniform bool floating = false;
 
 void vertex() {
 	// glTF stores linear paint. The compatibility renderer shades in sRGB.
 	paint = OUTPUT_IS_SRGB ? max(1.055*pow(COLOR.rgb,vec3(.4166667))-.055,vec3(0.)) : COLOR.rgb;
 	finish = floor(COLOR.a * 16. + .5);
 	local = VERTEX;
+	if (floating && finish < 1.5) {
+		// The trailing hem undulates independently of the halo and eyes.
+		float hem = 1.-smoothstep(-.62,-.11,local.y);
+		float wave = TIME*3.45+local.x*5.54+local.z*3.74;
+		VERTEX.y += .038*hem*sin(wave);
+		VERTEX.x += .04*hem*sin(TIME*2.43+local.z*3.1);
+		VERTEX.z += .072*hem*cos(TIME*3.45+local.x*2.8);
+	}
 	if (finish > 15.5) {
 		float flutter=1.-smoothstep(.17,.93,paint.g);
 		VERTEX.x+=flutter*.029*sin(TIME*6.2+local.x*12.+local.y*5.);
@@ -139,7 +151,8 @@ void fragment() {
 			color=mix(color,fire,crack);
 		} else if (dark) {
 			color+=vec3(.18,.17,.31)*soft+sky*.15*sharp+vec3(.023,.022,.047)*diffuse;
-			color+=vec3(.31,.26,.86)*(crack*(.96+.28*sin(TIME*2.+local.y*4.)+flare)+rim*.65);
+			vec3 vein = silver_veins ? vec3(.54,.59,.72) : vec3(.31,.26,.86);
+			color+=vein*(crack*(.96+.28*sin(TIME*2.+local.y*4.)+flare)+rim*.65);
 		} else if (frost) {
 			color*=vec3(.88,1.,1.03)*(.78+.36*cell.z);
 			color+=sky*(.15*soft+.33*sharp+.24*edge);
@@ -164,6 +177,25 @@ void fragment() {
 	float sky_edge=smoothstep(.12,.85,n.x+.55*n.y)*edge;
 	float fill=1.-smoothstep(.03,.66,n.y);
 	color+=(grassland?.66:1.)*vec3(.128,.19,.264)*sky_edge + vec3(.025,.013,.029)*fill*edge;
+	if (pearl && (finish<1.5 || finish==3.)) {
+		// Pearlescent glaze with an aqua rim opposite a warm reflected key.
+		float coast=pow(1.-clamp(n.z,0.,1.),1.19);
+		float opal=.5+.5*sin(dot(n,vec3(2.3,8.1,4.1))+local.y*2.8);
+		color=mix(color,color*vec3(.83,.94,1.02),coast*.64);
+		color+=coast*mix(vec3(.22,.115,.035),vec3(.03,.141,.215),opal);
+		color+=sky*(.088*soft+.11*sky_edge)+honey*(.116*sharp+.142*rim);
+		color+=paint*vec3(.083,.071,.043)*fill;
+	}
+	if (moonlight) {
+		// A narrow blue key picks out the layers of dark feathers, black
+		// fur and the grooves in the steel cuffs against the backlight.
+		vec3 glint=vec3(.45,.56,.96);
+		if (finish < 3.5 || finish==11.) {
+			color+=glint*(.116*soft+.123*sharp+.242*sky_edge+.13*rim);
+			color+=vec3(.139,.048,.145)*pow(max(0.,dot(n,normalize(vec3(-.84,-.39,.3)))),4.);
+			color*=.881+.128*diffuse;
+		}
+	}
 	// Keep separation in silver, water and warm ivory under direct light.
 	vec3 glare=max(vec3(0.),color-.82);
 	color=min(color,vec3(.82))+.19*(1.-exp(-glare/.19));

@@ -41,25 +41,44 @@ func setup(traveler, field, preferred := "", recipe := 0) -> void:
 		_render()
 		return
 	# Select a nearby trade without showing it twice or exposing a separate tab.
-	for id in learned:
-		if Work.at_station(profile,area,id): lessons.append(id)
+	if area.id in Work.REGIONAL_SITES:
+		for site in Work.REGIONAL_SITES[area.id]:
+			var origin:=Work.find_item(Work.REGIONAL_SITES[area.id][site][0])
+			if origin[0] in learned and origin[0] not in lessons and Work.at_station(profile,area,origin[0],origin[1]):
+				lessons.append(origin[0])
+	else:
+		for id in learned:
+			if Work.at_station(profile,area,id): lessons.append(id)
 	var requested := preferred in learned
 	if not requested:
 		preferred = learned[0] if lessons.is_empty() else lessons[0]
-		recipe = 0
+		recipe = -1
 	_select(preferred,recipe,requested or preferred in lessons)
 
 func _contain() -> void:
 	if is_inside_tree():
 		S.fit_window(self,true)
 
-func _select(id: String, recipe := 0, open_items := true) -> void:
+func _select(id: String, recipe := -1, open_items := true) -> void:
 	expanded = open_items
 	skill = id
 	results.clear()
-	for i in Work.RECIPES[skill].size():
-		if Work.available(profile,skill,i): results.append([skill,i])
-	index = recipe if Work.available(profile,id,recipe) else 0
+	if area.id in Work.REGIONAL_SITES:
+		# The first local recipe can require an advanced level. Show its
+		# requirement instead of silently falling back to a Gion product.
+		var nearby:=-1
+		for items in Work.REGIONAL_SITES[area.id].values():
+			for item in items:
+				var source:=Work.find_item(item)
+				if source[0]!=id or source in results: continue
+				results.append(source)
+				if nearby<0 and Work.at_station(profile,area,id,source[1]): nearby=source[1]
+		index=recipe if [id,recipe] in results else nearby
+		if index<0 and results: index=results[0][1]
+	else:
+		for i in Work.RECIPES[skill].size():
+			if Work.available(profile,skill,i): results.append([skill,i])
+		index = recipe if Work.available(profile,id,recipe) else 0
 	for category in Work.GROUPS:
 		if skill in Work.GROUPS[category]: group = category
 	_render()
@@ -94,6 +113,10 @@ func _render() -> void:
 	if expanded and not results.is_empty():
 		var height := _products()
 		extent = Vector2(SPAN,maxf(size.y,height+5+_details(height+5)))
+	elif expanded and area.id in Work.REGIONAL_SITES:
+		var unavailable:=S.plate(body,Rect2(258,0,264,48),"azure")
+		S.label(unavailable,Rect2(8,10,248,28),"No local work site",14,S.CREAM,true)
+		extent.x=SPAN
 	set_meta("drag_width",extent.x)
 	set_meta("drag_height",extent.y)
 	_contain()
@@ -151,7 +174,11 @@ func _products() -> int:
 		b.accessibility_name = row[0]
 		b.tooltip_text = _item_note(row[0])
 		if item_icon.is_valid(): S.tex(b,Rect2(5,1,29,29),item_icon.call(row[0]))
-		_line(b,Rect2(41,0,195,31),row[0],S.CREAM)
+		if row[1]>Work.level(profile,skill):
+			_line(b,Rect2(41,0,138,31),row[0],S.CREAM)
+			S.label(b,Rect2(180,0,58,31),"Lv. %d"%row[1],12,LOW,true)
+		else:
+			_line(b,Rect2(41,0,195,31),row[0],S.CREAM)
 	return height
 
 func _line(parent: Control, rect: Rect2, caption: String, color: Color) -> void:
@@ -162,6 +189,14 @@ func _line(parent: Control, rect: Rect2, caption: String, color: Color) -> void:
 		line.add_theme_font_size_override("font_size",11)
 
 func _place(id: String) -> String:
+	if area.id in Work.REGIONAL_SITES:
+		var names:=PackedStringArray()
+		for key in Work.REGIONAL_SITES[area.id]:
+			var point: Dictionary=area.points.get(key,{})
+			if point.get("trade")!=id or point.title in names: continue
+			if id==skill and index>=0 and Work.RECIPES[id][index][0] not in Work.REGIONAL_SITES[area.id][key]: continue
+			names.append(point.title)
+		return " · ".join(names) if names else "No local work site"
 	var site:=Work.station(id,index if id==skill else 0)
 	if site in Gion.WORK_TITLES: return Gion.WORK_TITLES[site]
 	return Gion.PINS[site.right(2).to_int()-1][2]
@@ -183,7 +218,9 @@ func _details(top: int) -> int:
 	var xp: int = profile.work_xp.get(skill,0) % Work.XP_PER_LEVEL
 	var here := Work.at_station(profile,area,skill,index)
 	var reason := Work.work_error(profile,area,skill,index) if here else ""
-	if profile.area!="gion" and profile.area not in profile.Rooms.ROOMS: reason = "Visit Gion to begin work."
+	if profile.area in Work.REGIONAL_SITES:
+		if level<row[1]: reason="Requires %s Lv. %d"%[Work.NAMES[skill],row[1]]
+	elif profile.area!="gion" and profile.area not in profile.Rooms.ROOMS: reason = "Visit Gion to begin work."
 	# Only crafting requires a materials section. Size the panel to its actual
 	# contents so a single gather action does not leave a blank recipe area.
 	var y := 68
