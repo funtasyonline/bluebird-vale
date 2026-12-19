@@ -8,7 +8,7 @@ Sign in over the illustrated kingdom map, choose a server and select a traveler 
 
 **Jump straight into Gion** with [Play Gion.cmd](Play%20Gion.cmd) on Windows or open [Gion.tscn](scenes/Gion.tscn) in Godot 4.8 and press **F6**. This uses an isolated preview traveler. Press **Ctrl+N** to walk to a numbered pin or choose a destination from the map legend. [View all 24 landmarks](docs/funtasy/Gion-map.webp).
 
-**[Open the world atlas](docs/world/index.html)** in a browser to plan a route between the eight main areas and 26 interiors. The map works offline. Dotted roads lead to seven destinations still under construction. In Gion, enter the livestock pasture through the opening on its right to reach Sheep Wool.
+**[Open the world atlas](docs/world/index.html)** in a browser to plan a route between the eight main areas and 30 interiors. The map works offline. Dotted roads lead to ten destinations still under construction. In Gion, enter the livestock pasture through the opening on its right to reach Sheep Wool.
 
 **Visit the grasslands** from Gion. Take the northwest road at **#21** for [Northern Grassland](docs/funtasy/north-overview.png), or the south road at **#20** for [Southern Grassland](docs/funtasy/south-overview.png). Walk through the entrance anywhere across the road. Hover over a minimap dot to see its destination. Select the Earth Temple or Fire Temple on the full map to walk inside. Angelica and Fulami offer [elemental lessons](docs/classes.md#earth-and-fire-temple-lessons) to Mages and Priests. Follow the Gion sign in the southeast of the northern map or on the east edge of the southern map to return. Walk off the roads for encounters.
 
